@@ -30,6 +30,28 @@ that shows where it came from and where it goes (rules and patterns: the Motion 
 `.claude/skills/strm-ui/SKILL.md`). A state change that jumps is a defect, not a style. Subtle,
 smooth, and off under reduced motion through the tokens.
 
+## Information, typography, moments
+
+Readability is part of the product (Jan, 11 Dec 2026). A modal is not a wall of text:
+
+- **Light section labels** title each part (small, quiet, a hairline after them); they label, they
+  do not dominate. One idea per section.
+- **Use structure deliberately:** numbering for steps, bullets for parallel items, **tiles side by
+  side for alternatives** (e.g. two ways to test). Do not add structure where a sentence is enough.
+- **Spread information over the moments it is needed.** The first screen says only what prepares the
+  reader; the rest comes when it applies (a toast at the moment something unlocks, an "about" view
+  under `?` for reference). Never explain in advance what the reader will see later.
+- **The same thing looks the same everywhere** (one lock icon in the welcome and in the toast; its
+  state matches the moment: closed before, open after).
+- **Delight is earned and short:** a playful moment (confetti, an opening lock) runs once, one thing
+  at a time, in one colour, slow enough to read, and not at all under reduced motion.
+
+## Positions
+
+A surface the reader moved (a draggable button, a panel) opens where they left it next time,
+remembered in the browser and clamped to the viewport. On a phone a small control may be dragged by
+its grip; a modal or a sheet may not.
+
 ## Close is not close
 
 - Closing a working surface folds it to its smaller state (panel → bar). Only the smallest state can

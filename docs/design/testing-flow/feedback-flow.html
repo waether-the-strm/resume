@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab · the testing flow v2</title>
+<style>
+:root{
+  color-scheme: light;
+  --paper: light-dark(#f6f4ef,#161513); --paper-raised: light-dark(#ffffff,#1f1d1a);
+  --ink: light-dark(#161513,#efece4); --ink-mute: light-dark(#6b675f,#a39e94); --ink-soft: light-dark(#a39e94,#6b675f);
+  --line: light-dark(#d8d3c8,#34312c); --well: light-dark(#f1eee7,#1a1816);
+  --accent: light-dark(#e4482c,#f0603f); --accent-text: light-dark(#c2371d,#f0603f); --accent-fill: light-dark(#c2371d,#f0603f); --on-accent: light-dark(#ffffff,#161513);
+  --motion-micro: 200ms; --motion-enter: 300ms; --motion-move: 500ms;
+  --ease-out: cubic-bezier(.2,.8,.2,1); --ease-in-out: cubic-bezier(.45,0,.15,1); --ease-spring: cubic-bezier(.3,1.35,.5,1);
+  --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px rgb(0 0 0 / .10);
+  --mono: ui-monospace, "SF Mono", Menlo, monospace; --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* concentric radii, computed: R(outer) = r(child at the edge) + pad + border */
+  --bw: 1px;
+}
+:root[data-theme=dark]{color-scheme:dark}
+:root[data-motion=reduced]{--motion-micro:0ms;--motion-enter:0ms;--motion-move:0ms}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 var(--sans);color:var(--ink);background:light-dark(#e9e6df,#0d0c0b)}
+button{font:inherit;color:inherit}
+
+/* lab chrome */
+.lab{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:center;padding:14px 20px;font:12px/1.4 var(--mono);color:var(--ink-mute)}
+.lab b{color:var(--ink);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--paper-raised)}
+.seg button{border:0;background:none;padding:4px 10px;border-radius:999px;cursor:pointer;font:12px var(--mono);color:var(--ink-mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.lab .act{border:1px solid var(--line);background:var(--paper-raised);border-radius:999px;padding:4px 12px;cursor:pointer;font:12px var(--mono)}
+.state{padding:0 20px 10px;font:12px/1.5 var(--mono);color:var(--ink-mute)}
+.state b{color:var(--ink)}
+
+/* the fake page: a scroller inside the stage */
+.stage-wrap{display:flex;justify-content:center;padding:0 20px 30px}
+.stage{position:relative;overflow:hidden;background:var(--paper);border:1px solid var(--line);border-radius:14px;width:100%;max-width:1280px;height:720px}
+.phone .stage{width:390px;height:760px;border-radius:36px;border-width:8px;border-color:light-dark(#1a1917,#3a3732)}
+.scroller{position:absolute;inset:0;overflow-y:auto;scrollbar-width:thin}
+.scene{min-height:100%;display:grid;place-items:center;text-align:center;padding:40px 60px}
+.scene h1{font:600 clamp(36px,6vw,80px)/1 var(--mono);letter-spacing:-.02em;margin:0}
+.scene h1 em{font-style:normal;color:var(--accent)}
+.scene p{color:var(--ink-mute);max-width:36ch;margin:14px auto 0}
+.scene.card h1{font-size:clamp(28px,4vw,48px)}
+.rail{position:absolute;right:18px;top:50%;translate:0 -50%;display:grid;gap:14px;justify-items:end;font:11px var(--mono);color:var(--ink-soft);pointer-events:none}
+.rail i{display:block;width:6px;height:6px;border-radius:50%;background:var(--ink-soft)}
+.rail i.on{width:20px;height:2px;border-radius:2px;background:var(--accent)}
+.phone .rail{right:8px}.phone .rail span{display:none}
+.blob{position:absolute;left:50%;bottom:18px;translate:-50% 0;background:var(--paper-raised);border:1px solid var(--line);border-radius:18px;padding:8px 16px;font:12px var(--mono);box-shadow:var(--shadow);white-space:nowrap}
+.blob b{color:var(--accent);font-weight:500}
+
+/* ---------- the button A′ ---------- */
+.fb{position:absolute;z-index:20;display:flex;align-items:center;user-select:none;-webkit-user-select:none;
+  --pad:5px; --icon:34px; --r-mid:7px; --r-edge:calc(var(--icon) / 2);
+  --R:calc(var(--r-edge) + var(--pad) + var(--bw));
+  gap:var(--pad);padding:var(--pad);border:var(--bw) solid var(--line);background:var(--paper-raised);box-shadow:var(--shadow);border-radius:var(--R);
+  transition:opacity var(--motion-micro) var(--ease-out), scale var(--motion-micro) var(--ease-out), box-shadow var(--motion-micro)}
+.fb[hidden]{display:none}
+.fb.gone{opacity:0;scale:.9;pointer-events:none}
+.fb.dragging{box-shadow:0 12px 32px rgb(0 0 0/.22);scale:1.03;transition:none}
+.fb .ib{display:grid;place-items:center;width:var(--icon);height:var(--icon);border:0;border-radius:var(--r-edge);background:none;cursor:pointer;color:var(--ink-mute)}
+.fb .ib:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.fb .grip{cursor:grab;touch-action:none;color:var(--ink-soft)}
+.fb.dragging,.fb.dragging .grip{cursor:grabbing}
+.fb .main{height:var(--icon);border:0;border-radius:var(--r-mid);padding:0 14px 0 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;
+  background:var(--accent-fill);color:var(--on-accent);font-weight:500;cursor:pointer;transition:filter var(--motion-micro)}
+.fb .main:hover{filter:brightness(1.07)}
+.fb svg{width:16px;height:16px;display:block}.fb .main svg{width:18px;height:18px}
+.phone .fb{--icon:44px}
+.fb.arrive{animation:arrive var(--motion-move) var(--ease-spring)}
+@keyframes arrive{from{opacity:0;scale:.6;translate:0 12px}}
+.fb.ping::before{content:"";position:absolute;inset:-1px;border-radius:inherit;box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent);animation:ping 1.4s var(--ease-out) 2 .3s;pointer-events:none}
+@keyframes ping{to{box-shadow:0 0 0 10px transparent}}
+:root[data-motion=reduced] .fb.ping::before{animation:none}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* tooltips: desktop with a delay; never on a phone */
+[data-tip]{position:relative}
+[data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;translate:-50% 4px;white-space:nowrap;
+  font:11px/1 var(--mono);background:var(--ink);color:var(--paper);padding:6px 8px;border-radius:6px;opacity:0;pointer-events:none;
+  transition:opacity var(--motion-micro) var(--ease-out), translate var(--motion-micro) var(--ease-out)}
+@media (hover:hover){ .desk [data-tip]:hover::after{opacity:1;translate:-50% 0;transition-delay:450ms} }
+.phone [data-tip]::after,.dragging [data-tip]::after{display:none}
+
+/* ---------- surfaces ---------- */
+.veil{position:absolute;inset:0;background:rgb(0 0 0/.28);opacity:0;pointer-events:none;transition:opacity var(--motion-enter) var(--ease-out);z-index:25}
+.veil.on{opacity:1;pointer-events:auto}
+.surface{position:absolute;z-index:30;background:var(--paper-raised);border:var(--bw) solid var(--line);
+  --bar-pad:10px; --r-icon:6px; border-radius:calc(var(--r-icon) + var(--bar-pad) + var(--bw));
+  box-shadow:0 18px 60px rgb(0 0 0/.18);display:flex;flex-direction:column;overflow:hidden}
+.surface[hidden]{display:none}
+.phone .surface{border-bottom:0;border-left:0;border-right:0}
+.content{display:flex;flex-direction:column;min-height:0;flex:1}
+.bar{display:flex;align-items:center;gap:6px;padding:var(--bar-pad) var(--bar-pad) var(--bar-pad) 18px;border-bottom:1px solid var(--line)}
+.bar.draggable{cursor:grab;touch-action:none}
+.bar h2{font:600 15px/1.2 var(--sans);margin:0;flex:1}
+.bar .ib{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:var(--r-icon);background:none;cursor:pointer;color:var(--ink-mute)}
+.bar .ib:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.bar svg{width:16px;height:16px;display:block}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:8px;padding:2px;margin-right:2px}
+.lang button{border:0;background:none;font:11px var(--mono);padding:3px 7px;border-radius:5px;cursor:pointer;color:var(--ink-mute)}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.lang-l{font:11px var(--mono);color:var(--ink-mute);margin-right:2px}
+.body{padding:18px 22px 6px;overflow:auto;flex:1}
+.foot{display:flex;align-items:center;gap:12px;padding:12px 22px;border-top:1px solid var(--line)}
+.phone .foot{padding-bottom:24px}
+.foot small{flex:1;color:var(--ink-mute);font:12px/1.4 var(--sans)}
+.primary{border:0;background:var(--accent-fill);color:var(--on-accent);border-radius:8px;padding:10px 18px;font-weight:500;cursor:pointer;white-space:nowrap}
+.ghost{border:1px solid var(--line);background:none;border-radius:8px;padding:9px 16px;cursor:pointer}
+
+/* typography of the info: light section labels, one idea per section */
+.sec{margin:0 0 20px}
+.sec:last-child{margin-bottom:12px}
+.label{display:flex;align-items:center;gap:8px;font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-mute);margin:0 0 10px}
+.label::after{content:"";flex:1;height:1px;background:var(--line)}
+.lede{font:600 19px/1.3 var(--sans);margin:2px 0 6px}
+.sec p{margin:0;max-width:56ch;color:var(--ink)}
+.sec p.mute{color:var(--ink-mute);font-size:14px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--well)}
+.tile h4{display:flex;align-items:baseline;gap:8px;margin:0 0 4px;font:600 14px/1.3 var(--sans)}
+.tile h4 span{font:11px var(--mono);color:var(--ink-mute);font-weight:400}
+.tile p{font-size:13.5px;line-height:1.45;color:var(--ink-mute)}
+.unlock-note{display:flex;gap:12px;align-items:flex-start}
+.unlock-note svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--accent-text)}
+ul.list{margin:0;padding:0 0 0 18px}
+ul.list li{margin:0 0 4px}
+ul.list li::marker{color:var(--accent)}
+.badge{font:11px var(--mono);border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:var(--ink-mute)}
+
+/* form */
+.q{margin:0 0 22px}
+.q h3{font:600 14px/1.3 var(--sans);margin:0 0 8px}
+.scale{display:inline-grid;grid-template-columns:repeat(5,40px);gap:6px}
+.scale button{height:40px;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer;font:14px var(--mono)}
+.scale button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:transparent}
+.ends{display:flex;justify-content:space-between;gap:16px;width:224px;font:11px/1.3 var(--mono);color:var(--ink-mute);margin-top:6px}
+.ends span{max-width:48%}.ends span:last-child{text-align:right}
+textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:14px var(--sans);padding:10px;resize:vertical}
+.thanks{display:grid;justify-items:center;text-align:center;padding:26px 18px 22px;gap:8px}
+.thanks strong{font:600 18px var(--sans)}
+.view{animation:viewIn var(--motion-enter) var(--ease-out)}
+@keyframes viewIn{from{opacity:0;translate:0 6px}}
+
+/* ---------- the unlock moment ---------- */
+.achv .ico svg{overflow:visible}
+.achv .shackle,.achv .lockbody{transform-box:view-box}
+.achv .lockbody{transform-origin:10px 11px} /* the middle of the lock */
+.achv .shackle{transform-origin:13px 6.5px}
+.achv.open .shackle{translate:0 -2.2px;rotate:38deg}
+.confetti{position:absolute;z-index:36;pointer-events:none;width:7px;height:7px;border-radius:1.5px}
+.confetti.dot{border-radius:50%;width:6px;height:6px}
+.confetti.bar{width:3px;height:10px}
+
+.achv{position:absolute;z-index:35;display:flex;gap:12px;align-items:center;max-width:320px;padding:16px 20px 16px 16px;align-items:flex-start;
+  background:var(--ink);color:var(--paper);border-radius:12px;box-shadow:0 14px 40px rgb(0 0 0/.25);
+  opacity:0;translate:0 10px;scale:.98;pointer-events:none;transition:opacity var(--motion-enter) var(--ease-out),translate var(--motion-enter) var(--ease-out),scale var(--motion-enter) var(--ease-out)}
+.achv.on{opacity:1;translate:0 0;scale:1;pointer-events:auto}
+.achv .ico{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:var(--accent-fill);color:var(--on-accent)}
+.achv .ico svg{width:20px;height:20px}
+.achv small{display:block;font:500 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--paper) 60%,transparent);margin-bottom:4px}
+.achv strong{display:block;font:600 14px/1.25 var(--sans)}
+.achv span{font-size:13px;color:color-mix(in srgb,var(--paper) 75%,transparent)}
+.arrow{position:absolute;z-index:34;pointer-events:none;overflow:visible;color:var(--accent)}
+.arrow path{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);transition:stroke-dashoffset 700ms var(--ease-out) 250ms}
+.arrow.on path{stroke-dashoffset:0}
+:root[data-motion=reduced] .arrow path{transition:none}
+.toast{position:absolute;z-index:40;left:50%;bottom:74px;translate:-50% 8px;background:var(--ink);color:var(--paper);font:12px var(--mono);padding:9px 14px;border-radius:8px;opacity:0;pointer-events:none;
+  transition:opacity var(--motion-enter) var(--ease-out),translate var(--motion-enter) var(--ease-out);white-space:nowrap}
+.toast.on{opacity:1;translate:-50% 0}
+</style>
+</head>
+<body class="desk">
+<div class="lab">
+  <span><b>Lab</b> · testing flow v2</span>
+  <span>device <span class="seg" id="device"><button data-d="desk" aria-pressed="true">desktop</button><button data-d="phone">phone</button></span></span>
+  <span>form <span class="seg" id="langsel"><button data-l="en" aria-pressed="true">EN</button><button data-l="pl">PL</button></span></span>
+  <span>theme <span class="seg" id="theme"><button data-t="light" aria-pressed="true">light</button><button data-t="dark">dark</button></span></span>
+  <span>motion <span class="seg" id="motion"><button data-m="full" aria-pressed="true">full</button><button data-m="reduced">reduced</button></span></span>
+  <button class="act" id="first">① first visit</button>
+  <button class="act" id="toend">↓ jump to the end</button>
+  <button class="act" id="second">② next visit</button>
+</div>
+<div class="state" id="state"></div>
+
+<div class="stage-wrap"><div class="stage" id="stage">
+  <div class="scroller" id="scroller">
+    <section class="scene"><div><h1>w<em>+</em>w<em>+</em>w</h1><p>The page, in short. Scroll down, the way a tester reads it: the feedback button only appears at the very end.</p></div></section>
+    <section class="scene"><div><h1>what<em>?</em> why<em>?</em> who<em>?</em></h1><p>The equation.</p></div></section>
+    <section class="scene"><div><h1>the words</h1><p>One message, through words, structure and the look.</p></div></section>
+    <section class="scene"><div><h1>the look</h1><p>Almost there.</p></div></section>
+    <section class="scene card"><div><h1>Jan Mirecki</h1><p>Design engineer · Oslo. The card: the end of the page.</p></div></section>
+  </div>
+  <div class="rail"><span>w+w+w</span><i class="on"></i><i></i><span>equation</span><i></i><i></i></div>
+  <div class="blob"><b>0</b> w+w+w · <span style="color:var(--ink-mute)">Jan Mirecki · design engineer</span></div>
+
+  <div class="fb" id="fb" hidden></div>
+  <svg class="arrow" id="arrow" hidden><path id="arrowPath"/></svg>
+  <div class="achv" id="achv" role="status"></div>
+  <div class="veil" id="veil"></div>
+  <section class="surface" id="surface" hidden role="dialog" aria-labelledby="stitle"><div class="content" id="content"></div></section>
+  <div class="toast" id="toast" role="status"></div>
+</div></div>
+
+<script>
+const $=s=>document.querySelector(s), stage=$('#stage'), scroller=$('#scroller'), fb=$('#fb'), surface=$('#surface'), content=$('#content'), veil=$('#veil'), toast=$('#toast'), achv=$('#achv'), arrow=$('#arrow');
+const box=()=>{const r=stage.getBoundingClientRect();return {left:r.left+stage.clientLeft,top:r.top+stage.clientTop,width:stage.clientWidth,height:stage.clientHeight}};
+const I={
+  grip:'<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="5.5" cy="3.5" r="1.3"/><circle cx="10.5" cy="3.5" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12.5" r="1.3"/><circle cx="10.5" cy="12.5" r="1.3"/></svg>',
+  x:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  chat:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.5 4.5h13v9h-7l-4 3v-3h-2z"/></svg>',
+  q:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3"/><circle cx="8" cy="11.6" r=".4" fill="currentColor"/></svg>',
+  fold:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5l4 4 4-4"/></svg>',
+  back:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 4l-4 4 4 4"/></svg>',
+  lockAnim:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><g class="lockbody"><path class="shackle" d="M7 9V6.5a3 3 0 0 1 6 0V9"/><rect x="4" y="9" width="12" height="8" rx="2"/><circle cx="10" cy="13" r="1" fill="currentColor" stroke="none"/></g></svg>',
+  lock:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/><rect x="4" y="9" width="12" height="8" rx="2"/><circle cx="10" cy="13" r="1" fill="currentColor" stroke="none"/></svg>',
+};
+const T={
+ en:{leave:'Leave feedback',move:'Move',close:'Hide for now',fold:'Fold into the button',about:'About this test',form:'Form',back:'Back to the form',
+  hi:'Hi Ada, thanks for testing.',eyebrow:'A draft of strm.dev',
+  s1:'Before you start',s1p:'An honest first impression is what helps, whatever your job and however technical you are. Keep the page in <span class="badge">EN</span>: only the English text is being worked on.',
+  s2:'Two ways to test',quick:'Quick',quickT:'1 min',quickP:'Read the page as it is. Judge the look and how easy it is to read.',comp:'Comparative',compT:'3 min',compP:'Switch the five text versions in the menu at the bottom. Tell which one sounds best.',
+  s3:'When you reach the end',s3p:'Feedback unlocks at the bottom of the page. Until then nothing gets in your way.',start:'Start reading',
+  privacy:'Your notes are used only to improve this site.',
+  achvSmall:'Achievement unlocked',achvBig:'You made it to the very end!',achvSub:'Feedback is open. Tell me everything.',
+  title:'Rate the page',q1:'Look and comfort',q1a:'Tiring',q1b:'Calm and clear',q2:'Do you understand what I do?',q2a:'Not yet',q2b:'Right away',words:'A few words',ph:'A sentence or two is enough.',
+  signed:'Signed: Ada · change',send:'Send the note',thanks:'Thank you, Ada.',thanks2:'Your note is saved.',another:'Leave another note',
+  a1:'What happens with your notes',a1p:'What you send (your name, your notes and how you move through the page) is used only to improve this site. If I ever want to use it another way, I will ask you first.',
+  a2:'Other ways to reach me',a2l:['A message on Messenger','An email to jan@strm.dev','A voice note, if that is easier'],
+  a3:'How to test',hidden:'Hidden until the next visit. Reload to bring it back now.'},
+ pl:{leave:'Oceń stronę',move:'Przesuń',close:'Ukryj na razie',fold:'Zwiń do przycisku',about:'O tym teście',form:'Formularz',back:'Wróć do formularza',
+  hi:'Cześć Ada, dzięki za testowanie.',eyebrow:'Szkic strm.dev',
+  s1:'Zanim zaczniesz',s1p:'Liczy się szczere pierwsze wrażenie, niezależnie od zawodu i tego, jak technicznie podchodzisz. Zostaw stronę po <span class="badge">EN</span>: dopracowuję teraz tylko angielski tekst.',
+  s2:'Dwa sposoby testowania',quick:'Szybki',quickT:'1 min',quickP:'Przeczytaj stronę tak, jak jest. Oceń wygląd i czytelność.',comp:'Porównawczy',compT:'3 min',compP:'Przełączaj pięć wersji tekstu w menu na dole. Powiedz, która brzmi najlepiej.',
+  s3:'Kiedy dojdziesz do końca',s3p:'Formularz odblokuje się na dole strony. Do tego czasu nic nie będzie przeszkadzać.',start:'Zaczynam czytać',
+  privacy:'Twoje uwagi posłużą wyłącznie do ulepszania tej strony.',
+  achvSmall:'Osiągnięcie odblokowane',achvBig:'Udało się, cała strona przeczytana!',achvSub:'Formularz otwarty. Mów śmiało.',
+  title:'Oceń stronę',q1:'Wygląd i wygoda',q1a:'Męcząco',q1b:'Spokojnie i czytelnie',q2:'Czy rozumiesz, czym się zajmuję?',q2a:'Jeszcze nie',q2b:'Od razu',words:'Kilka słów',ph:'Wystarczy zdanie albo dwa.',
+  signed:'Podpis: Ada · zmień',send:'Wyślij notkę',thanks:'Dziękuję, Ada.',thanks2:'Notka zapisana.',another:'Zostaw kolejną notkę',
+  a1:'Co się dzieje z notkami',a1p:'To, co tu wyślesz – imię, uwagi i to, jak przeglądasz stronę – posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał użyć tego inaczej, najpierw zapytam.',
+  a2:'Inne sposoby kontaktu',a2l:['Wiadomość na Messengerze','Mail na jan@strm.dev','Notatka głosowa, jeśli tak wygodniej'],
+  a3:'Jak testować',hidden:'Ukryte do następnej wizyty. Odśwież, żeby wróciło od razu.'}};
+
+/* persisted per browser (localStorage) and per session */
+const LS={get:k=>JSON.parse(localStorage.getItem('flow-'+k)||'null'),set:(k,v)=>localStorage.setItem('flow-'+k,JSON.stringify(v)),clear:()=>Object.keys(localStorage).filter(k=>k.startsWith('flow-')).forEach(k=>localStorage.removeItem(k))};
+const S={device:'desk',lang:'en',open:null,scores:{},hiddenThisSession:false};
+const t=k=>T[S.lang][k];
+const phone=()=>S.device==='phone';
+const reduced=()=>document.documentElement.dataset.motion==='reduced';
+const dur=n=>reduced()?0:n;
+const tip=k=>phone()?'':` data-tip="${t(k)}"`;
+function showState(){
+  $('#state').innerHTML=`browser remembers: tester <b>${!!LS.get('tester')}</b> · welcomed <b>${!!LS.get('welcomed')}</b> · unlocked <b>${!!LS.get('unlocked')}</b> · button and panel positions ${LS.get('pos')?'<b>saved</b>':'default'}`;
+}
+
+/* ---------- button ---------- */
+function renderButton(){
+  fb.innerHTML=`<button class="ib grip" aria-label="${t('move')}"${tip('move')}>${I.grip}</button><button class="main">${I.chat}<span>${t('leave')}</span></button><button class="ib x" aria-label="${t('close')}"${tip('close')}>${I.x}</button>`;
+  fb.querySelector('.main').onclick=()=>openSurface('form');
+  fb.querySelector('.x').onclick=hideButton;
+}
+const posKey=()=>'btn-'+S.device;
+function placeButton(){
+  const r=box(), w=fb.offsetWidth, h=fb.offsetHeight, saved=(LS.get('pos')||{})[posKey()];
+  const p=saved?clamp(saved.x,saved.y):(phone()?{x:r.width-w-14,y:r.height-h-80}:{x:r.width-w-70,y:r.height-h-90});
+  fb.style.left=p.x+'px'; fb.style.top=p.y+'px';
+}
+function clamp(x,y){ const r=box(), w=fb.offsetWidth, h=fb.offsetHeight; return {x:Math.min(Math.max(8,x),r.width-w-(phone()?8:64)), y:Math.min(Math.max(8,y),r.height-h-(phone()?70:68))}; }
+function savePos(key,val){ const all=LS.get('pos')||{}; all[key]=val; LS.set('pos',all); showState(); }
+function showButton(arrive){
+  if(S.hiddenThisSession) return;
+  renderButton(); fb.hidden=false; placeButton();
+  if(arrive){ fb.classList.remove('arrive','ping'); void fb.offsetWidth; fb.classList.add('arrive','ping'); setTimeout(()=>fb.classList.remove('arrive','ping'),3600); }
+}
+function hideButton(){
+  fb.classList.add('gone'); S.hiddenThisSession=true;
+  setTimeout(()=>{fb.hidden=true;fb.classList.remove('gone')},dur(200));
+  flash(t('hidden'));
+}
+function flash(msg){ toast.textContent=msg; toast.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>toast.classList.remove('on'),4000); }
+
+/* drag: desktop and phone, by the grip only */
+fb.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip'); if(!g) return;
+  e.preventDefault();
+  const r=box(), b=fb.getBoundingClientRect(), dx=e.clientX-b.left, dy=e.clientY-b.top, sx=e.clientX, sy=e.clientY; let moving=false;
+  g.setPointerCapture(e.pointerId);
+  const mv=ev=>{ if(!moving&&Math.hypot(ev.clientX-sx,ev.clientY-sy)<4) return; moving=true; fb.classList.add('dragging');
+    const p=clamp(ev.clientX-r.left-dx, ev.clientY-r.top-dy); fb.style.left=p.x+'px'; fb.style.top=p.y+'px'; };
+  const up=()=>{ g.removeEventListener('pointermove',mv); g.removeEventListener('pointerup',up); fb.classList.remove('dragging'); if(moving) savePos(posKey(),{x:fb.offsetLeft,y:fb.offsetTop}); };
+  g.addEventListener('pointermove',mv); g.addEventListener('pointerup',up);
+});
+fb.addEventListener('keydown',e=>{
+  if(!e.target.closest('.grip')) return;
+  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(!d) return;
+  e.preventDefault(); const s=e.shiftKey?40:10, p=clamp(fb.offsetLeft+d[0]*s, fb.offsetTop+d[1]*s);
+  fb.style.left=p.x+'px'; fb.style.top=p.y+'px'; savePos(posKey(),p);
+});
+
+/* ---------- surfaces ---------- */
+const langSeg=()=>`${phone()?'':`<span class="lang-l">${t('form')}</span>`}<span class="lang">${['en','pl'].map(l=>`<button data-lang="${l}" aria-pressed="${S.lang===l}">${l.toUpperCase()}</button>`).join('')}</span>`;
+function tilesHTML(){ return `<div class="tiles">
+  <div class="tile"><h4>${t('quick')} <span>${t('quickT')}</span></h4><p>${t('quickP')}</p></div>
+  <div class="tile"><h4>${t('comp')} <span>${t('compT')}</span></h4><p>${t('compP')}</p></div></div>`; }
+function welcomeHTML(){ return `<div class="bar"><h2 id="stitle" style="font:500 12px var(--mono);color:var(--ink-mute)">${t('eyebrow')}</h2>${langSeg()}</div>
+  <div class="body view">
+    <div class="sec"><p class="lede">${t('hi')}</p></div>
+    <div class="sec"><div class="label">${t('s1')}</div><p>${t('s1p')}</p></div>
+    <div class="sec"><div class="label">${t('s2')}</div>${tilesHTML()}</div>
+    <div class="sec"><div class="label">${t('s3')}</div><div class="unlock-note">${I.lock}<p>${t('s3p')}</p></div></div>
+  </div>
+  <div class="foot"><small>${t('privacy')}</small><button class="primary" data-act="start">${t('start')}</button></div>`; }
+function formHTML(){
+  const sc=k=>`<div class="scale" role="group">${[1,2,3,4,5].map(n=>`<button aria-pressed="${S.scores[k]===n}" data-k="${k}" data-n="${n}">${n}</button>`).join('')}</div>`;
+  return `<div class="bar ${phone()?'':'draggable'}" data-drag><h2 id="stitle">${t('title')}</h2>${langSeg()}
+    <button class="ib" data-act="about" aria-label="${t('about')}"${tip('about')}>${I.q}</button>
+    <button class="ib" data-act="fold" aria-label="${t('fold')}"${tip('fold')}>${I.fold}</button></div>
+   <div class="body view">
+    <div class="q"><h3>${t('q1')}</h3>${sc('a')}<div class="ends"><span>${t('q1a')}</span><span>${t('q1b')}</span></div></div>
+    <div class="q"><h3>${t('q2')}</h3>${sc('b')}<div class="ends"><span>${t('q2a')}</span><span>${t('q2b')}</span></div></div>
+    <div class="q"><h3>${t('words')}</h3><textarea placeholder="${t('ph')}"></textarea></div></div>
+   <div class="foot"><small>${t('signed')}</small><button class="primary" data-act="send">${t('send')}</button></div>`; }
+function aboutHTML(){ return `<div class="bar ${phone()?'':'draggable'}" data-drag><button class="ib" data-act="back" aria-label="${t('back')}"${tip('back')}>${I.back}</button><h2 id="stitle">${t('about')}</h2>
+    <button class="ib" data-act="fold" aria-label="${t('fold')}"${tip('fold')}>${I.fold}</button></div>
+   <div class="body view">
+    <div class="sec"><div class="label">${t('a3')}</div>${tilesHTML()}</div>
+    <div class="sec"><div class="label">${t('a1')}</div><p class="mute">${t('a1p')}</p></div>
+    <div class="sec"><div class="label">${t('a2')}</div><ul class="list">${t('a2l').map(x=>`<li>${x}</li>`).join('')}</ul></div>
+   </div>
+   <div class="foot"><small></small><button class="ghost" data-act="back">${t('back')}</button></div>`; }
+function thanksHTML(){ return `<div class="bar"><h2 id="stitle">${t('title')}</h2><button class="ib" data-act="fold" aria-label="${t('fold')}"${tip('fold')}>${I.fold}</button></div>
+   <div class="thanks view"><strong>${t('thanks')}</strong><span style="color:var(--ink-mute)">${t('thanks2')}</span><button class="ghost" data-act="another">${t('another')}</button></div>`; }
+const HTML={welcome:welcomeHTML,form:formHTML,about:aboutHTML,thanks:thanksHTML};
+
+function rectFor(kind){
+  const r=box();
+  if(phone()){ const h={thanks:220,welcome:Math.min(600,r.height-60),about:Math.min(560,r.height-90),form:Math.min(560,r.height-90)}[kind]; return {x:0,y:r.height-h,w:r.width,h,sheet:true}; }
+  if(kind==='welcome'){ const w=560,h=520; return {x:(r.width-w)/2,y:(r.height-h)/2,w,h}; }
+  const w=390, h=Math.min(kind==='thanks'?220:kind==='about'?600:480, r.height-24);
+  const saved=(LS.get('pos')||{})['panel-desk'];
+  if(saved) return {x:Math.min(Math.max(8,saved.x),r.width-w-8), y:Math.min(Math.max(8,saved.y),r.height-h-8), w, h};
+  const b=fb.hidden?null:fb.getBoundingClientRect();
+  let x=b?Math.min(Math.max(12,(b.right-r.left)-w),r.width-w-90):r.width-w-90;
+  let y=b?((b.top-r.top)>r.height/2?(b.bottom-r.top)-h:(b.top-r.top)):80;
+  return {x,y:Math.min(Math.max(12,y),r.height-h-70),w,h};
+}
+function setRect(R){ Object.assign(surface.style,{left:R.x+'px',top:R.y+'px',width:R.w+'px',height:R.h+'px'}); surface.style.borderBottomLeftRadius=surface.style.borderBottomRightRadius=R.sheet?'0':''; }
+function fill(kind){ content.innerHTML=HTML[kind](); S.open=kind; wire(); }
+function morph(fromEl, opening){
+  const s=surface.getBoundingClientRect(), f=fromEl.getBoundingClientRect(), r=parseFloat(getComputedStyle(fromEl).borderTopLeftRadius)||22;
+  const inset=`inset(${f.top-s.top}px ${s.right-f.right}px ${s.bottom-f.bottom}px ${f.left-s.left}px round ${r}px)`;
+  const full=`inset(0 0 0 0 round ${getComputedStyle(surface).borderTopLeftRadius})`;
+  const d=dur(opening?380:260);
+  const a=surface.animate({clipPath:opening?[inset,full]:[full,inset]},{duration:d,easing:opening?'cubic-bezier(.2,.8,.2,1)':'cubic-bezier(.45,0,.15,1)',fill:'both'});
+  content.animate({opacity:opening?[0,0,1]:[1,0,0],offset:opening?[0,.55,1]:[0,.35,1]},{duration:d,fill:'both'});
+  return a.finished;
+}
+function cancelAnims(){ surface.getAnimations().forEach(a=>a.cancel()); content.getAnimations().forEach(a=>a.cancel()); }
+async function openSurface(kind){
+  setRect(rectFor(kind)); fill(kind); surface.hidden=false; veil.classList.toggle('on',phone()||kind==='welcome');
+  if(!fb.hidden && kind!=='welcome'){ fb.classList.add('gone'); await morph(fb,true); fb.hidden=true; fb.classList.remove('gone'); }
+  else surface.animate({opacity:[0,1],scale:[.96,1]},{duration:dur(300),easing:'cubic-bezier(.2,.8,.2,1)'});
+  hideAchv();
+}
+async function foldSurface(){
+  if(!S.open) return; const was=S.open; S.open=null; veil.classList.remove('on');
+  if(was==='welcome'){ await surface.animate({opacity:[1,0],scale:[1,.97]},{duration:dur(200),fill:'both'}).finished; surface.hidden=true; cancelAnims(); return; }
+  renderButton(); fb.hidden=false; placeButton(); fb.classList.add('gone');
+  await morph(fb,false); surface.hidden=true; cancelAnims(); fb.classList.remove('gone'); fb.querySelector('.main').focus({preventScroll:true});
+}
+function swap(kind){
+  const R=rectFor(kind);
+  surface.style.transition=reduced()?'none':'left var(--motion-move) var(--ease-out),top var(--motion-move) var(--ease-out),width var(--motion-move) var(--ease-out),height var(--motion-move) var(--ease-out)';
+  setRect(R); fill(kind); setTimeout(()=>surface.style.transition='',dur(520));
+}
+let foldTimer;
+function wire(){
+  content.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{ setLang(b.dataset.lang); fill(S.open); });
+  content.querySelectorAll('.scale button').forEach(b=>b.onclick=()=>{S.scores[b.dataset.k]=+b.dataset.n; b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  content.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
+    const a=b.dataset.act; clearTimeout(foldTimer);
+    if(a==='start'){ LS.set('welcomed',true); showState(); foldSurface(); }
+    if(a==='fold') foldSurface();
+    if(a==='about') swap('about');
+    if(a==='back') swap('form');
+    if(a==='send'){ swap('thanks'); foldTimer=setTimeout(foldSurface,2600); }
+    if(a==='another'){ S.scores={}; swap('form'); }
+  });
+  const bar=content.querySelector('.bar.draggable');
+  if(bar) bar.addEventListener('pointerdown',e=>{
+    if(phone()||e.target.closest('button')) return;
+    const r=box(), s=surface.getBoundingClientRect(), dx=e.clientX-s.left, dy=e.clientY-s.top; bar.setPointerCapture(e.pointerId); bar.style.cursor='grabbing';
+    const mv=ev=>{ surface.style.left=Math.min(Math.max(8,ev.clientX-r.left-dx),r.width-s.width-8)+'px'; surface.style.top=Math.min(Math.max(8,ev.clientY-r.top-dy),r.height-s.height-8)+'px'; };
+    const up=()=>{ bar.removeEventListener('pointermove',mv); bar.removeEventListener('pointerup',up); bar.style.cursor=''; savePos('panel-desk',{x:surface.offsetLeft,y:surface.offsetTop}); };
+    bar.addEventListener('pointermove',mv); bar.addEventListener('pointerup',up);
+  });
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&S.open&&S.open!=='welcome') foldSurface(); });
+veil.onclick=()=>{ if(S.open!=='welcome') foldSurface(); };
+
+/* ---------- the unlock ---------- */
+function unlock(){
+  if(LS.get('unlocked')||!LS.get('tester')) return;
+  LS.set('unlocked',true); showState();
+  showButton(true);
+  // the achievement sits beside the button, an arrow draws from it to the button
+  const r=box(), b={left:r.left+fb.offsetLeft,top:r.top+fb.offsetTop,width:fb.offsetWidth,height:fb.offsetHeight}; b.right=b.left+b.width; b.bottom=b.top+b.height;
+  achv.innerHTML=`<div class="ico">${I.lockAnim}</div><div><small>${t('achvSmall')}</small><strong>${t('achvBig')}</strong><span>${t('achvSub')}</span></div>`;
+  const aw=Math.min(320,r.width-32);
+  achv.style.width=aw+'px';
+  const ax=phone()?16:Math.max(16,(b.left-r.left)-aw-70), ay=phone()?Math.max(16,(b.top-r.top)-150):Math.max(16,(b.top-r.top)-120);
+  achv.style.left=ax+'px'; achv.style.top=ay+'px';
+  requestAnimationFrame(()=>{
+    achv.classList.add('on');
+    const a=achv.getBoundingClientRect();
+    const x1=(phone()?a.left+a.width*0.62:a.right+8)-r.left, y1=(phone()?a.bottom+8:a.top+a.height*0.55)-r.top;
+    const x2=(b.left+b.width*(phone()?0.36:0.2))-r.left, y2=b.top-r.top-10;
+    // control point: off the straight line by a quarter of its length, bending outwards
+    const mx=(x1+x2)/2, my=(y1+y2)/2, dx=x2-x1, dy=y2-y1, L=Math.hypot(dx,dy), bend=phone()?-.22:-.3;
+    const cx=mx-dy/L*L*bend, cy=my+dx/L*L*bend;
+    // arrowhead along the tangent at the end (from the control point to the tip)
+    const tx=x2-cx, ty=y2-cy, tl=Math.hypot(tx,ty), ux=tx/tl, uy=ty/tl, h=9, w=.5;
+    const hx1=x2-h*(ux*Math.cos(w)-uy*Math.sin(w)), hy1=y2-h*(uy*Math.cos(w)+ux*Math.sin(w));
+    const hx2=x2-h*(ux*Math.cos(-w)-uy*Math.sin(-w)), hy2=y2-h*(uy*Math.cos(-w)+ux*Math.sin(-w));
+    const d=`M${x1.toFixed(1)},${y1.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} M${hx1.toFixed(1)},${hy1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)} L${hx2.toFixed(1)},${hy2.toFixed(1)}`;
+    celebrate(a, r);
+    arrow.setAttribute('width',r.width); arrow.setAttribute('height',r.height); arrow.style.left='0'; arrow.style.top='0';
+    const p=$('#arrowPath'); p.setAttribute('d',d); arrow.hidden=false; arrow.style.setProperty('--len',p.getTotalLength());
+    arrow.classList.remove('on'); void arrow.offsetWidth; arrow.classList.add('on');
+  });
+  clearTimeout(achv._t); achv._t=setTimeout(hideAchv,8000);
+}
+function burst(a, r){
+  const ox=a.left-r.left+36, oy=a.top-r.top+a.height/2;
+  for(let i=0;i<30;i++){
+    const el=document.createElement('i'); el.className='confetti '+['','dot','bar'][i%3];
+    el.style.background='var(--accent)'; el.style.opacity=String(.55+Math.random()*.45);
+    el.style.left=ox+'px'; el.style.top=oy+'px'; stage.appendChild(el);
+    const ang=(-90+(Math.random()*130-65))*Math.PI/180, sp=90+Math.random()*110, gx=Math.cos(ang)*sp, gy=Math.sin(ang)*sp, rot=(Math.random()*540-270), sway=(Math.random()*40-20);
+    el.animate([
+      {translate:'0 0',rotate:'0deg',opacity:1},
+      {translate:`${gx}px ${gy}px`,rotate:`${rot*.4}deg`,opacity:1,offset:.28,easing:'cubic-bezier(.3,.6,.4,1)'},
+      {translate:`${gx+sway}px ${gy+90}px`,rotate:`${rot*.7}deg`,opacity:1,offset:.62},
+      {translate:`${gx-sway}px ${gy+190}px`,rotate:`${rot}deg`,opacity:0}],
+      {duration:2100+Math.random()*400,delay:Math.random()*90,easing:'cubic-bezier(.25,.75,.4,1)',fill:'both'}).finished.then(()=>el.remove());
+  }
+}
+/* the order, so that one thing happens at a time: the burst, then the lock trembles as the confetti
+   starts to fall, then it springs open once the confetti is gone */
+function celebrate(a, r){
+  const ico=achv.querySelector('.ico'), body=achv.querySelector('.lockbody');
+  if(reduced()){ achv.classList.add('open'); return; }
+  burst(a, r);
+  // something inside wants out: a weak nudge while the confetti still flies, a stronger one, a hard shake, then it bursts open
+  const shake=(deg,jit,ms)=>body.animate({rotate:[0,-deg,deg,-deg*.7,deg*.5,0].map(d=>d+'deg'),translate:['0 0',`${-jit}px 0`,`${jit}px ${-jit*.5}px`,`${-jit*.6}px 0`,`${jit*.4}px 0`,'0 0']},{duration:ms,easing:'ease-in-out'});
+  setTimeout(()=>shake(3,0,420),200);
+  setTimeout(()=>shake(7,.4,480),850);
+  setTimeout(()=>shake(12,.9,520),1550);
+  setTimeout(()=>{
+    achv.classList.add('open');
+    achv.querySelector('.shackle').animate([{translate:'0 0',rotate:'0deg'},{translate:'0 -4.5px',rotate:'8deg',offset:.25},{translate:'0 -2.2px',rotate:'52deg',offset:.6},{translate:'0 -2.2px',rotate:'34deg',offset:.82},{translate:'0 -2.2px',rotate:'38deg'}],{duration:620,easing:'cubic-bezier(.2,.9,.3,1)'});
+    ico.animate({scale:[1,1.22,.96,1]},{duration:560,easing:'cubic-bezier(.3,1.35,.5,1)'});
+  },2300);
+}
+function hideAchv(){ achv.classList.remove('on','open'); arrow.classList.remove('on'); setTimeout(()=>arrow.hidden=true,dur(300)); }
+achv.onclick=hideAchv;
+scroller.addEventListener('scroll',()=>{ if(scroller.scrollTop+scroller.clientHeight>=scroller.scrollHeight-4) unlock(); },{passive:true});
+
+/* ---------- visits ---------- */
+function resetStage(){ surface.hidden=true; cancelAnims(); veil.classList.remove('on'); S.open=null; fb.hidden=true; hideAchv(); toast.classList.remove('on'); }
+function firstVisit(){ LS.clear(); S.hiddenThisSession=false; LS.set('tester',true); resetStage(); scroller.scrollTo({top:0}); showState(); openSurface('welcome'); }
+function nextVisit(){ S.hiddenThisSession=false; resetStage(); scroller.scrollTo({top:0}); showState();
+  if(!LS.get('welcomed')) return openSurface('welcome');
+  if(LS.get('unlocked')) showButton(false); }
+$('#first').onclick=firstVisit; $('#second').onclick=nextVisit;
+$('#toend').onclick=()=>scroller.scrollTo({top:scroller.scrollHeight,behavior:reduced()?'auto':'smooth'});
+
+/* ---------- lab controls ---------- */
+function segs(id,attr,fn){ document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset[attr]);}); }
+function setLang(l){ S.lang=l; document.querySelectorAll('#langsel button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.l===l)); if(!fb.hidden){renderButton();} }
+segs('device','d',d=>{S.device=d; document.body.className=d; const o=S.open; resetStage(); if(o) openSurface(o); else if(LS.get('unlocked')&&!S.hiddenThisSession) showButton(false);});
+segs('langsel','l',l=>{setLang(l); if(S.open) fill(S.open);});
+segs('theme','t',x=>document.documentElement.dataset.theme=x);
+segs('motion','m',x=>document.documentElement.dataset.motion=x);
+firstVisit();
+</script>
+</body>
+</html>
