@@ -142,6 +142,24 @@ export function createBlobFold(clock: BlobClock, onChange: (open: boolean) => vo
   }
 }
 
+/**
+ * Marks which stop of the title is current, and plays the swap when it changes. The title's
+ * stops are rendered by the server; this only writes `is-current` and `data-current`.
+ */
+export function markStop(blobEl: HTMLElement, current: string): void {
+  const changed = blobEl.dataset.current !== undefined && blobEl.dataset.current !== current
+  for (const stop of blobEl.querySelectorAll<HTMLElement>(".ui-blob__stop")) {
+    const on = stop.dataset.stop === current
+    stop.classList.toggle("is-current", on)
+    if (on && changed) {
+      stop.classList.remove("is-swap")
+      void stop.offsetWidth
+      stop.classList.add("is-swap")
+    }
+  }
+  blobEl.dataset.current = current
+}
+
 function coarsePointer(): boolean {
   try {
     return window.matchMedia("(pointer: coarse)").matches
@@ -167,16 +185,16 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
   const root = document.querySelector<HTMLElement>(".ui-blob")
   const title = root?.querySelector<HTMLButtonElement>(".ui-blob__title")
   const menu = root?.querySelector<HTMLElement>(".ui-blob__menu")
-  const name = root?.querySelector<HTMLAnchorElement>(".ui-blob__id")
   const sound = root?.querySelector<HTMLButtonElement>("[data-blob='sound']")
   const theme = root?.querySelector<HTMLButtonElement>("[data-blob='theme']")
   const more = root?.querySelector<HTMLButtonElement>("[data-blob='settings']")
   const strip = root?.querySelector<HTMLElement>(".ui-blob__settings")
   const start = root?.querySelector<HTMLButtonElement>("[data-blob='start']")
-  const cv = root?.querySelector<HTMLAnchorElement>("[data-blob='cv']")
+  const name = root?.querySelector<HTMLAnchorElement>(".ui-blob__id")
   const tldr = document.querySelector<HTMLAnchorElement>(".ui-blob__tldr")
-  if (!root || !title || !menu || !name || !sound || !start || !cv || !tldr) return
-  if (!theme || !more || !strip) return
+  // What a page holds is declared in lib/blob-contents.ts, so most controls are optional:
+  // each is bound only where the server rendered it.
+  if (!root || !title || !menu) return
   // Whoever starts first binds; a second start, from the tour or the entry, does nothing.
   if (root.dataset.bound !== undefined) return
   root.dataset.bound = ""
@@ -184,41 +202,21 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
   const blobEl: HTMLElement = root
   const titleEl: HTMLButtonElement = title
   const menuEl: HTMLElement = menu
-  const nameEl: HTMLAnchorElement = name
-  const soundEl: HTMLButtonElement = sound
-  const themeEl: HTMLButtonElement = theme
-  const moreEl: HTMLButtonElement = more
-  const stripEl: HTMLElement = strip
-  const startEl: HTMLButtonElement = start
-  const cvEl: HTMLAnchorElement = cv
-  const tldrEl: HTMLAnchorElement = tldr
 
   // The title does nothing until this is running, so a page without script does not put a
   // dead control in the tab order. Once bound, it is a real button.
   titleEl.tabIndex = 0
 
-  const stops = [...blobEl.querySelectorAll<HTMLElement>(".ui-blob__stop")]
-  let shown: string | null = null
-
   function paint(state: { nearest: number; named: boolean; after: boolean }): void {
     const view = blobView(state)
     const current = view.current === "after" ? "after" : String(view.current)
-    const changed = shown !== null && shown !== current
-    shown = current
-    for (const stop of stops) {
-      const on = stop.dataset.stop === current
-      stop.classList.toggle("is-current", on)
-      if (on && changed) {
-        stop.classList.remove("is-swap")
-        void stop.offsetWidth
-        stop.classList.add("is-swap")
-      }
-    }
-    blobEl.dataset.current = current
+    markStop(blobEl, current)
     blobEl.classList.toggle("is-slim", view.slim)
-    if (view.slim) nameEl.setAttribute("inert", "")
-    else nameEl.removeAttribute("inert")
-    tldrEl.toggleAttribute("data-after", state.after)
+    if (name) {
+      if (view.slim) name.setAttribute("inert", "")
+      else name.removeAttribute("inert")
+    }
+    tldr?.toggleAttribute("data-after", state.after)
   }
 
   /** Marks which of a setting's rendered values is the one on show. */
@@ -229,20 +227,21 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
   }
 
   function paintSound(on: boolean): void {
-    soundEl.setAttribute("aria-pressed", String(on))
+    if (!sound) return
+    sound.setAttribute("aria-pressed", String(on))
     blobEl.dataset.sound = on ? "on" : "off"
-    show(soundEl, on ? "on" : "off")
+    show(sound, on ? "on" : "off")
   }
 
   function paintTheme(value: Theme | null): void {
-    show(themeEl, value ?? "system")
+    if (theme) show(theme, value ?? "system")
   }
 
   function setSettings(open: boolean): void {
     blobEl.classList.toggle("is-settings", open)
-    moreEl.setAttribute("aria-expanded", String(open))
-    if (open) stripEl.removeAttribute("inert")
-    else stripEl.setAttribute("inert", "")
+    more?.setAttribute("aria-expanded", String(open))
+    if (open) strip?.removeAttribute("inert")
+    else strip?.setAttribute("inert", "")
   }
 
   const fold = createBlobFold(
@@ -270,24 +269,27 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
   blobEl.addEventListener("pointerdown", () => {
     if (fold.isOpen()) fold.poke()
   })
-  nameEl.addEventListener("click", (event) => {
+  name?.addEventListener("click", (event) => {
     if (!fold.namePressed(coarsePointer())) event.preventDefault()
   })
-  moreEl.addEventListener("click", () => {
-    setSettings(moreEl.getAttribute("aria-expanded") !== "true")
+  more?.addEventListener("click", () => {
+    setSettings(more.getAttribute("aria-expanded") !== "true")
   })
-  soundEl.addEventListener("click", () => {
+  sound?.addEventListener("click", () => {
     prefs.setSound(!prefs.sound())
   })
-  themeEl.addEventListener("click", () => {
+  theme?.addEventListener("click", () => {
     prefs.setTheme(nextTheme(prefs.theme()))
   })
-  startEl.addEventListener("click", () => {
+  start?.addEventListener("click", () => {
     fold.close()
     if (store) settle?.goTo(0)
     else window.scrollTo({ top: 0, behavior: prefs.motionAllowed() ? "smooth" : "auto" })
   })
-  cvEl.addEventListener("click", () => fold.close())
+  // A link of the grid leads somewhere: the blob folds as the page moves.
+  for (const link of blobEl.querySelectorAll<HTMLAnchorElement>(".ui-blob__grid > a")) {
+    link.addEventListener("click", () => fold.close())
+  }
 
   const onPointerDown = (event: PointerEvent): void => {
     const target = event.target

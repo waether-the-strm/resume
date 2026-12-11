@@ -117,7 +117,7 @@ test.describe("what a crawler and a link preview get", () => {
     expect(fromCv["@type"]).toBe("Person")
     expect(fromCv.name).toBe((await page.locator("h1").innerText()).trim())
     expect(fromCv.jobTitle).toBe(
-      (await page.locator("header.cv-head p.type-lead").innerText()).trim()
+      (await page.locator("header.cv-head .role strong").innerText()).trim()
     )
     expect(fromCv.address).toBe(
       (
@@ -262,7 +262,14 @@ test.describe("what a crawler and a link preview get", () => {
       expect(existsSync(join(out, "work"))).toBe(false)
       expect(xml).not.toContain("/work/")
       expect(home).not.toContain('href="/work/')
-      expect(readFileSync(join(out, "cv/index.html"), "utf8")).not.toContain('href="/work/')
+      // The CV's blob in production: no language control (English only), the PDF and the
+      // sections, and nothing that leads to the work (#183).
+      const cvPage = readFileSync(join(out, "cv/index.html"), "utf8")
+      expect(cvPage).not.toContain('data-blob="language"')
+      expect(cvPage).not.toContain('href="/work/')
+      expect(cvPage).not.toContain("#work")
+      expect(cvPage).toContain('data-blob="pdf"')
+      expect(cvPage).toContain('data-blob="home"')
       const redirects = readFileSync(join(out, "_redirects"), "utf8")
       expect(redirects).toContain("/pl / 301")
       expect(redirects).toContain("/pl/* / 301")

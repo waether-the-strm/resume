@@ -1,5 +1,5 @@
 import { prefetch } from "astro:prefetch"
-import italicFont from "@strm/ui/fonts/recursive-italic.woff2?url"
+import italicFont from "@strm/ui/fonts/document/inter-italic.woff2?no-inline"
 import { pageUsesItalics } from "../lib/italic"
 
 /**

@@ -78,6 +78,9 @@
 
   /* type: family and voices. A voice is a setting of the MONO axis. */
   --font: var(--p-font-recursive);
+  /* the document pair, for the CV: text, and the voice of names, headings and labels */
+  --font-doc-text: var(--p-font-inter);
+  --font-doc-heading: var(--p-font-space-grotesk);
   --voice-sans: 0;
   --voice-mono: 1;
 

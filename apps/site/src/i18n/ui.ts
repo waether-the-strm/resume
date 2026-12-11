@@ -34,6 +34,7 @@ const en = {
   "blob.start": "the start",
   "blob.work": "the work",
   "blob.cv": "the CV",
+  "blob.pdf": "the PDF",
   // The settings (#127, ADR 0012): a row that unfolds a strip. Lower case, like
   // the rest of the blob; the footer's switch keeps its own capitalised words.
   "blob.settings": "settings",
@@ -89,6 +90,7 @@ const pl: Record<UiKey, string> = {
   "blob.start": "the start",
   "blob.work": "the work",
   "blob.cv": "the CV",
+  "blob.pdf": "the PDF",
   "blob.settings": "settings",
   "blob.theme": "theme",
   "blob.theme.system": "system",

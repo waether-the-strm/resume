@@ -1,5 +1,4 @@
-// The Recursive files: MONO and wght on the upright face, the same characters
-// on the italic face, and an upper bound on each size. Adding a character
+// The Recursive file: MONO and wght on the upright face, and an upper bound on its size. Adding a character
 // under apps/site/src or packages/strm-ui/src fails the character test until
 // the files are rebuilt with src/fonts/subset.mjs.
 import { test } from "node:test"
@@ -7,14 +6,7 @@ import assert from "node:assert/strict"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { requiredCharacters } from "../src/fonts/subset.mjs"
-import {
-  advanceWidth,
-  cmapCodepoints,
-  fvarAxes,
-  glyphId,
-  layoutFeatureTags,
-  readTables,
-} from "./woff2.js"
+import { cmapCodepoints, fvarAxes, layoutFeatureTags, readTables } from "./woff2.js"
 
 const root = join(import.meta.dirname, "..")
 const repo = join(root, "../..")
@@ -24,10 +16,6 @@ const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, "")
 // The committed upright file is about 49 KB. The bound leaves room for a
 // regeneration and still rejects the previous 300 KB files.
 const MAX_BYTES = 80_000
-
-// The italic file, mono voice only, is about 47 KB. Keeping the MONO axis
-// measured 63 KB. 60 KB leaves room for a regeneration and rejects that file.
-const MAX_ITALIC_BYTES = 60_000
 
 function parseUnicodeRange(text) {
   const found = new Set()
@@ -41,7 +29,7 @@ function parseUnicodeRange(text) {
 
 function unicodeRanges(css) {
   const ranges = [...css.matchAll(/unicode-range:\s*([^;]+);/g)]
-  assert.equal(ranges.length, 2, "the upright face and the italic face each declare a range")
+  assert.equal(ranges.length, 1, "the upright face declares its range")
   return ranges.map((range) => parseUnicodeRange(range[1]))
 }
 
@@ -55,7 +43,7 @@ function listed(codepoints) {
     .join(", ")
 }
 
-test("the page offers an upright file and an italic file, and preloads only the upright one", () => {
+test("the page offers one upright file and preloads it", () => {
   const index = code("src/index.css")
   const css = code("src/fonts/recursive.css")
   const fonts = readdirSync(join(root, "src/fonts"))
@@ -63,9 +51,9 @@ test("the page offers an upright file and an italic file, and preloads only the 
     .sort()
   assert.match(index, /fonts\/recursive\.css/)
   assert.doesNotMatch(index, /fontsource/)
-  assert.deepEqual(fonts, ["recursive-italic.woff2", "recursive.woff2"])
+  assert.deepEqual(fonts, ["recursive.woff2"])
   assert.match(css, /font-style:\s*normal[\s\S]*?url\("\.\/recursive\.woff2"\)/)
-  assert.match(css, /font-style:\s*italic[\s\S]*?url\("\.\/recursive-italic\.woff2"\)/)
+  assert.doesNotMatch(css, /font-style:\s*italic|recursive-italic/)
   assert.doesNotMatch(css, /recursive-latin|fontsource|cyrillic|vietnamese/i)
   assert.match(css, /font-family:\s*"Recursive Variable"/)
   assert.match(css, /font-weight:\s*300 1000/)
@@ -75,7 +63,6 @@ test("the page offers an upright file and an italic file, and preloads only the 
   const layout = readFileSync(join(repo, "apps/site/src/layouts/Base.astro"), "utf8")
   assert.match(layout, /rel="preload"/)
   assert.match(layout, /recursive\.woff2/)
-  assert.doesNotMatch(layout, /recursive-italic/)
   assert.doesNotMatch(layout, /recursive-latin/)
 })
 
@@ -123,37 +110,4 @@ test("every character the pages use is in the file and in its unicode-range", ()
       `unicode-range claims a character the set does not: ${listed(overclaimed)}`
     )
   }
-})
-
-test("the italic file has every character of the upright file, is the mono voice, and stays under the size bound", () => {
-  const upright = readTables(readFileSync(join(root, "src/fonts/recursive.woff2")))
-  const italicBytes = readFileSync(join(root, "src/fonts/recursive-italic.woff2"))
-  assert.equal(italicBytes.subarray(0, 4).toString(), "wOF2")
-  const size = statSync(join(root, "src/fonts/recursive-italic.woff2")).size
-  assert.ok(size < MAX_ITALIC_BYTES, `italic subset is ${size} bytes`)
-  const italic = readTables(italicBytes)
-  const uprightChars = cmapCodepoints(upright.get("cmap"))
-  const italicChars = cmapCodepoints(italic.get("cmap"))
-  const missing = [...uprightChars].filter((cp) => !italicChars.has(cp))
-  const extra = [...italicChars].filter((cp) => !uprightChars.has(cp))
-  assert.equal(missing.length, 0, `missing from the italic file: ${listed(missing)}`)
-  assert.equal(extra.length, 0, `in the italic file but not the upright one: ${listed(extra)}`)
-  assert.deepEqual(
-    fvarAxes(italic.get("fvar")).map((axis) => [axis.tag, axis.min, axis.max]),
-    [["wght", 300, 1000]]
-  )
-  assert.deepEqual(layoutFeatureTags(italic.get("GSUB")), ["rvrn"])
-  assert.deepEqual(layoutFeatureTags(italic.get("GPOS")), ["kern"])
-  const widths = ["i", "m", "W"].map((ch) =>
-    advanceWidth(
-      italic.get("hmtx"),
-      italic.get("hhea"),
-      glyphId(italic.get("cmap"), ch.codePointAt(0))
-    )
-  )
-  assert.equal(
-    new Set(widths).size,
-    1,
-    `italic advances are not one mono width: ${widths.join(", ")}`
-  )
 })
