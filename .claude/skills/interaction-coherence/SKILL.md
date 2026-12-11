@@ -23,6 +23,13 @@ exception: **a feedback tool is a showcase of UX, not a bag of content.** The fi
   every viewport. Check every sentence that names a place, a control or an action against the
   render.
 
+## Every change of state moves
+
+Anything that opens, closes, expands, folds, appears or turns into something else gets a transition
+that shows where it came from and where it goes (rules and patterns: the Motion section of
+`.claude/skills/strm-ui/SKILL.md`). A state change that jumps is a defect, not a style. Subtle,
+smooth, and off under reduced motion through the tokens.
+
 ## Close is not close
 
 - Closing a working surface folds it to its smaller state (panel → bar). Only the smallest state can
@@ -74,5 +81,7 @@ exception: **a feedback tool is a showcase of UX, not a bag of content.** The fi
 4. For each question: do label, control and scale read as one unit? Would a tester know what to do?
 5. Close, Escape, drag, keyboard move, focus after each: all consistent?
 6. Does anything overlap the blob, the rail or the content being rated?
+7. Does every change of state have a transition that explains it? Is it subtle, smooth (no dropped
+   frames), and gone under reduced motion?
 
 Put the screenshots of step 1 in the pull request. Jan reviews the states, not the diff.
