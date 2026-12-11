@@ -62,14 +62,14 @@ Playwright specs (assertions in brackets).
 | # | Expected |
 |---|---|
 | G1 | After any wheel, trackpad, touch or key input comes to rest inside the track, the position is inside a hold. [`html[data-stop]` set] |
-| G2 | Each hold shows a complete state: no half-revealed block, no scene seam, no heading over an empty page. |
+| G2 | Each hold shows a complete state: no half-revealed block, no scene seam, no heading over an empty page. An arrival hold is the exception on purpose: its title on, the message out (opacity 0), `--arrive` 1, and nothing else of the scene; every other hold of scenes 1 to 3 has the message in and `--arrive` 0. |
 | G3 | A 100 px wheel tick from any hold never returns to the same hold twice in a row unless the hold is wider than the tick. |
 | G4 | ArrowDown / PageDown / Space go to the next stop, ArrowUp / PageUp / Shift+Space to the previous; after the last stop the next key lands on the card; outside the track the keys scroll natively. |
 | G5 | Rail: chapter ticks and dots jump to their stop; the two arrows step one stop; the marker of the landed stop animates once. |
 | G6 | Any input during a glide cancels it immediately; a finger on the screen never fights a programmatic scroll. |
 | G7 | The payoff sentence is visible only with the finished look (scene 3, t > 0.9). |
 | G8 | Sound is on unless the reader turned it off (stored); it can start only after the first tap, click or key. One click on entering a hold, a beat before the glide settles; passing several holds quickly gives a drier, quieter rattle. |
-| G10 | The blob shows the name of the nearest stop and `n/12`; its name row leads to the card (on touch the first tap unfolds, the second goes) and folds away with the finished look and on the card, where the title reads `the card`. |
+| G10 | The blob shows the name of the nearest stop and its mark (`1.1` to `3.3`; the tour has fifteen stops); its name row leads to the card (on touch the first tap unfolds, the second goes) and folds away with the finished look and on the card, where the title reads `the card`. |
 | G12 | Unfolded, the blob offers sound on/off, the start, the work, the lab; it folds back after ~4.5 s without interaction, on Escape, on a tap outside, or when the reader scrolls on. Folded, its menu is inert. |
 | G13 | Scrolling on from the look, the board warps, blurs and fades over ~0.55 screens as the stage leaves; scrolling back re-forms it; at rest on the look there is no filter. [`#msg` style filter and opacity empty] |
 | G11 | The rail marks the chapter and the nearest stop from the scroll position at once, not after the scene has rendered. |
@@ -84,3 +84,12 @@ Playwright specs (assertions in brackets).
 | F4 | 390 and 360 px: single column, tiles numbered on the text axis, no dots, nothing clipped. |
 | F5 | Keyboard: skip link, paths and the pill are focusable with visible focus. |
 | F6 | `skip the tour` lands on the card. |
+
+## H. The guide leads (#207; `docs/design/guide-attention`)
+| # | Expected |
+|---|---|
+| H1 | Each of scenes 1 to 3 opens with an arrival stop (`words-title`, `structure-title`, `look-title`; `?stage=S&t=0` freezes it): the title alone, large, centred; the message out; the veil on; rail, blob and tldr at about 15 %. |
+| H2 | The first 40 % of the travel after an arrival hands the title over to its corner (scroll-linked, reversible) and brings the content in; `--t` stays 0 until the hand-over is done. |
+| H3 | The title enters with a split-flap once per arrival, not at all under reduced motion; a new title mid-flight replaces the old one. |
+| H4 | Reduced motion and no JS: the still page, titles in place, no veil, no flap. |
+| H5 | Wheel, swipe, keys and the rail still rest only inside holds with the arrivals in the table (G1, G3, G4, G5, G6). |

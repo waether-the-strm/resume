@@ -175,14 +175,11 @@ for (const viewport of viewports) {
 
     test.describe(live.lang, () => {
       test("G1 G3: a 100px wheel tick comes to rest in a hold", async ({ page }) => {
-        // The assertion is G3. At 820px it fails, and the failure is the finding: a 100px
-        // tick from "the answer, alone" returns to that hold. The hold is 0.12 screens,
-        // 98px, so the exemption (wider than the tick) does not cover it, by two pixels.
-        // Marked expected, the way C6 was: the day the page is fixed, this goes red.
-        test.fail(
-          viewport.height === 820,
-          'G3 at 1280×820: a 100px wheel tick from the hold of "the answer, alone" returns to the same hold. That hold is 0.12 screens, 98px, so the exemption does not cover it, by two pixels.'
-        )
+        // The assertion is G3. At 820px it used to fail, and was marked expected (#158): a 100px
+        // tick from "the answer, alone" returned to that hold, which is 0.12 screens, 98px, two
+        // pixels under the tick. With the arrivals (#207) the travel after that hold is 0.30
+        // screens and not 0.56, so the tick is 0.2 of it, past the 12 % that returns, and the
+        // page glides on. Nothing was tuned for it; the marker is gone because it now passes.
         const errors = watchErrors(page)
         await openTour(page, live.path)
         await page.mouse.move(viewport.width / 2, viewport.height / 2)

@@ -61,6 +61,7 @@ Sound and haptics
 ## The v15 model
 1. **Stops.** Twelve complete states of the story (table `STOPS` in `index.html`): the start, `what?`, `why?`,
    `who?`, the equation, the answer alone, the words, the structure, components, tokens, the tiles, the look.
+   (The product has fifteen: item 9.)
 2. **Holds.** Each stop owns a stretch of scroll (0.12–0.45 screens) in which nothing narrative changes. All
    change happens in the travel between two holds. A seam between scenes is always inside a travel.
 3. **Native scroll, then a settle.** No CSS snap, no wheel or touch interception. Once the scroll has been idle
@@ -79,6 +80,25 @@ Sound and haptics
    ratchet. No haptics.
 7. **`svh`** for the stage and the track; a compact layout for short phones so the call fits.
 8. **The payoff line** appears with the finished look (t > 0.9), not with the scene heading.
+
+9. **The guide leads (#207, 11 Dec 2026).** Each scene opens with an *arrival* stop: the scene's title alone,
+   large, centred, the stage veiled, the rail, blob and tldr at about 15 %. The table has fifteen stops: an
+   arrival (`words-title`, `structure-title`, `look-title`; `t` 0, hold 0.25) before the first stop of each of
+   scenes 1 to 3. Reference: `docs/design/guide-attention/`. What the engine does for it:
+   - The travel *into* an arrival still finishes the scene being left, then the new scene is on with its title:
+     the leaving share of a seam is capped at 60 %, so the title has at least 40 % of the travel, and a
+     scene left at its end (nothing to finish) gives it 65 %. The seam never lies on a rest.
+   - The travel *out of* an arrival starts with the hand-over: its first 40 % (`HANDOVER_SHARE`) carries the
+     title to its corner, scroll-linked, while the scene's own `t` waits at 0; only then does `t` advance. So
+     the words, the colour and the notes begin when the title has left the middle.
+   - The engine derives one more number, `arrive` (1 on the arrival and the lead-in, easing to 0 over the
+     hand-over, 0 elsewhere). The page writes it as `--arrive` on `<html>`; the veil, the content's rise, the
+     quiet chrome and the guide's place and scale are CSS functions of it. A frozen moment has `arrive` 1 only
+     at a scene's start (`?stage=2&t=0`), otherwise 0, so every other `?stage=S&t=T` shows what it did.
+   - A rest on an arrival is a complete state: the title on, the content out. Wheel, swipe, keys and the rail
+     land on the arrival like on any stop; a rail *chapter* tick still goes to the stop with the whole scene
+     (`words`, `structure`, `look`), the arrival is reached by scrolling and by the arrows and keys.
+   - Reduced motion and no JS keep the still page: the titles are in place (the guide hidden), no veil, no flap.
 
 Dropped on purpose: a stop on the name line (the weight wave and the call overlap in time, so no clean rest
 exists there; the wave is travel), haptics, one-gesture-one-step wheel hijacking.

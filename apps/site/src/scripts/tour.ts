@@ -1,8 +1,9 @@
 // The tour: the adapter between the engine and the page. It reads the scroll position,
-// asks the engine where that is in the story, and writes three things to the page the
-// server rendered: which scene (`data-scene`, `data-skin`), how far through it (`--t`), and
-// what the guide says. All the looks are CSS (styles/tour.css). The engine knows no DOM;
-// this file knows nothing about the story.
+// asks the engine where that is in the story, and writes four things to the page the
+// server rendered: which scene (`data-scene`, `data-skin`), how far through it (`--t`),
+// what the guide says, and how much of the scene's arrival is on show (`--arrive` on <html>:
+// 1 while the title stands alone in the middle, 0 once it is in its corner). All the looks
+// are CSS (styles/tour.css). The engine knows no DOM; this file knows nothing about the story.
 //
 // It does not run under reduced motion: that reader keeps the finished page, with the blob's
 // menu started on its own (blobMenu), so language and theme are one press away there too.
@@ -17,6 +18,7 @@ import {
   type StopDef,
   type Track,
 } from "@strm/narrative"
+import { enter } from "@strm/ui/text-entrance.js"
 import { createPrefs } from "../lib/prefs"
 import { applyCopyVariant } from "./copy-variant.ts"
 import { createEquationView } from "./equation"
@@ -24,6 +26,9 @@ import { parts } from "./parts"
 import { blobMenu } from "./parts/blob"
 
 const SKINS = ["none", "words", "structure", "look"] as const
+
+/** The page follows a new heading after this long. The scene being entered is still hidden. */
+const ARRIVAL_BEAT_MS = 120
 
 function start(): void {
   // Temporary (#163). A known `?copy=` swaps the opening and the card before a word is
@@ -91,21 +96,64 @@ function start(): void {
       )
     : null
 
-  // A sentence of the guide leaves before the next one arrives (the prototype's 400 ms).
+  // Where the reader is, as the last sample said, for the moments the guide changes its title.
+  let latest = 0
+  // What `--arrive` was before the last sample: the title that is leaving stays where it was.
+  let before = 0
+  // A moment frozen by the URL lands with no entrance: it is a still, not an arrival.
+  const animate = frozen.kind !== "moment"
+
+  // The text of each title, read once: while an entrance runs, the element holds it twice.
+  const titles = new Map<HTMLElement, string>()
+  function introduce(step: Stage): void {
+    const title = sign.querySelector<HTMLElement>(`.step[data-for="${step}"] .title`)
+    if (!title) return
+    if (!titles.has(title)) titles.set(title, title.textContent ?? "")
+    // The title arrives with an entrance when it arrives in the middle. Said again from the
+    // corner (the reader came back up), it melts in as the sentences did.
+    const arriving = animate && latest > 0
+    sign.toggleAttribute("data-melt", !arriving)
+    enter(title, titles.get(title) ?? "", { kind: "split-flap", reduced: !arriving })
+  }
+
+  // A title of the guide leaves before the next one arrives (the prototype's 400 ms). While it
+  // leaves it stays where it was, in the middle or in its corner.
   let leaving = 0
   function say(step: Stage): void {
     window.clearTimeout(leaving)
     const from = sign.dataset.step ?? "0"
-    if (from === "0" || step === 0 || from === String(step)) {
+    const set = () => {
       sign.removeAttribute("data-leaving")
+      sign.style.removeProperty("--arrive")
       sign.dataset.step = String(step)
+      if (step > 0) introduce(step)
+    }
+    if (from === String(step)) {
+      sign.removeAttribute("data-leaving")
+      sign.style.removeProperty("--arrive")
+      return
+    }
+    if (from === "0" || step === 0) {
+      set()
       return
     }
     sign.setAttribute("data-leaving", "")
-    leaving = window.setTimeout(() => {
-      sign.removeAttribute("data-leaving")
-      sign.dataset.step = String(step)
-    }, 400)
+    sign.style.setProperty("--arrive", before.toFixed(3))
+    leaving = window.setTimeout(set, 400)
+  }
+
+  // A change of scene moves the guide, the content and the chrome with a short glide, once;
+  // between changes they follow the scroll one to one.
+  let gliding = 0
+  let started = false
+  function glide(): void {
+    root.setAttribute("data-jump", "")
+    window.clearTimeout(gliding)
+    gliding = window.setTimeout(() => root.removeAttribute("data-jump"), 700)
+  }
+  function paintArrive(arrive: number): void {
+    root.style.setProperty("--arrive", arrive.toFixed(3))
+    root.toggleAttribute("data-arrive", arrive > 0)
   }
 
   const scenes = createScenes({
@@ -113,6 +161,9 @@ function start(): void {
       setTimeout: (callback, ms) => window.setTimeout(callback, ms),
       clearTimeout: (id) => window.clearTimeout(id as number),
     },
+    // The scene's content is hidden under the arrival, so the page may follow the heading
+    // almost at once: nobody sees the switch.
+    beat: ARRIVAL_BEAT_MS,
     transition: createTransitions({
       startViewTransition:
         "startViewTransition" in document
@@ -141,8 +192,12 @@ function start(): void {
     },
   })
 
-  store.subscribe((state) => {
+  store.subscribe((state, previous) => {
+    before = previous.arrive
+    latest = state.arrive
+    if (started && animate && state.stage !== previous.stage) glide()
     scenes.update(state.stage, state.t)
+    paintArrive(state.arrive)
     guide.toggleAttribute("data-pay", state.named)
     guide.toggleAttribute("data-after", state.after)
   })
@@ -151,6 +206,8 @@ function start(): void {
     root.setAttribute("data-tour", "moment")
     store.freeze(frozen)
     const state = store.get()
+    latest = state.arrive
+    paintArrive(state.arrive)
     scenes.jump(state.stage as Stage, state.t)
     guide.toggleAttribute("data-pay", state.named)
     for (const part of parts) part({ store, track: laid, settle: null, prefs, onHowMoves })
@@ -205,7 +262,10 @@ function start(): void {
   // The first paint: where the page already is, with no beat.
   store.setPosition(read())
   const state = store.get()
+  latest = state.arrive
+  paintArrive(state.arrive)
   scenes.jump(state.stage, state.t)
+  started = true
   for (const part of parts) part({ store, track: laid, settle, prefs, onHowMoves })
 }
 

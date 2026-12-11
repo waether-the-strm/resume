@@ -23,7 +23,9 @@ description: The story of the strm.dev home page and its locked decisions — th
      get tokens (`tokens="…"`); boxes fade, mono lets go, sizes walk towards the look.
    - `look`: the real hero. Timed: tiles 01–03 one by one, then the name line with a weight wave through it,
      then the call with air. Colour lands in the first quarter of the scene.
-   The guide says one sentence per scene; the heading always lands ~0.5 s before the page changes.
+   The guide says a title per scene, no subtitle (*First, only words.* · *Same words, given places.* ·
+   *Now the look.*), and each scene opens with that title alone, large, in the middle (the arrival: #207,
+   `docs/design/guide-attention`); it goes to its corner as the content comes in.
    Payoff at the end of `look`: "Same words, read twice. The second time took no effort. That is layout."
 4. **The business card.** `= how? · the same question, answered`, monogram, "I'm Jan, a staff‑level design
    engineer.", role line, one paragraph, three paths (write to me · see the work · or wander). Then three project
@@ -34,7 +36,7 @@ description: The story of the strm.dev home page and its locked decisions — th
 - The name is in the signature from the start and in the `who` block of the message; it is not the opening.
 - The built message is the hero. Headline: "Your product, clear at a glance."
 - The equation does not return as a column at the end; only the kicker echoes it.
-- Guide sentences are short (under 14 words), payoff under 20.
+- Guide titles are short (under 6 words), payoff under 20.
 - Stage 0 is phase-driven (14 thresholds), reversible; one-shot effects fire on crossing in both directions.
 
 ## What was tried and dropped (do not reintroduce without a reason)

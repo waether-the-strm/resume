@@ -9,7 +9,7 @@ const mark = (id: string) =>
     defaultStops.findIndex((stop) => stop.id === id)
   )
 
-test("the marks of the twelve stops are the table of ADR 0011", () => {
+test("the marks of the fifteen stops are the table of ADR 0011", () => {
   assert.deepEqual(
     defaultStops.map((stop) => [stop.id, mark(stop.id)]),
     [
@@ -19,12 +19,15 @@ test("the marks of the twelve stops are the table of ADR 0011", () => {
       ["who", "+"],
       ["equation", "="],
       ["answer", "="],
-      ["words", "1"],
-      ["structure", "2.1"],
-      ["components", "2.2"],
-      ["tokens", "2.3"],
-      ["tiles", "3.1"],
-      ["look", "3.2"],
+      ["words-title", "1.1"],
+      ["words", "1.2"],
+      ["structure-title", "2.1"],
+      ["structure", "2.2"],
+      ["components", "2.3"],
+      ["tokens", "2.4"],
+      ["look-title", "3.1"],
+      ["tiles", "3.2"],
+      ["look", "3.3"],
     ]
   )
 })
@@ -55,5 +58,5 @@ test("scene 0 without a chapter stop is the start and its terms", () => {
 
 test("an index outside the track is refused", () => {
   assert.throws(() => stopMark(defaultStops, -1), /No stop at index -1/)
-  assert.throws(() => stopMark(defaultStops, defaultStops.length), /No stop at index 12/)
+  assert.throws(() => stopMark(defaultStops, defaultStops.length), /No stop at index 15/)
 })

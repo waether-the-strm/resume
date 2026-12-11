@@ -35,7 +35,7 @@ test("the position is the only input: everything else follows", () => {
 test("in a travel there is no stop, but there is a nearest one", () => {
   const store = createStore(track)
   const a = stop("words")
-  const b = stop("structure")
+  const b = stop("structure-title")
   store.setPosition(a.to + (b.from - a.to) * 0.25)
   assert.equal(store.get().stop, -1)
   assert.equal(store.get().nearest, a.index)
@@ -135,4 +135,18 @@ test("the URL contract: defaults, clamping and nonsense", () => {
   assert.deepEqual(parseFrozen("?stage=3&t=7"), { kind: "moment", stage: 3, t: 1 })
   assert.deepEqual(parseFrozen("?stage=9"), { kind: "live" })
   assert.deepEqual(parseFrozen("?stage=1&t=abc"), { kind: "live" })
+})
+
+test("arrive: 1 on an arrival, 0 once handed over, and in frozen moments only at a scene's start", () => {
+  const store = createStore(track)
+  store.setPosition(middle("look-title"))
+  assert.equal(store.get().arrive, 1)
+  store.setPosition(middle("tiles"))
+  assert.equal(store.get().arrive, 0)
+  store.freeze({ kind: "moment", stage: 2, t: 0 })
+  assert.equal(store.get().arrive, 1)
+  store.freeze({ kind: "moment", stage: 2, t: 0.1 })
+  assert.equal(store.get().arrive, 0)
+  store.freeze({ kind: "moment", stage: 0, t: 0 })
+  assert.equal(store.get().arrive, 0)
 })
