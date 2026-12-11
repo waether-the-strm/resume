@@ -1,3 +1,4 @@
+import { inflateSync } from "node:zlib"
 import { expect, test, type Page } from "@playwright/test"
 
 // Real input: clicks, typing, and keys. The preview serves POST /api/telemetry.
@@ -293,12 +294,15 @@ test.describe("the testing layer", () => {
       panel.locator("[data-testing='panel-backdrop'], [data-testing='modal']")
     ).toHaveCount(0)
     await expect(page.locator("[data-testing='panel-backdrop']")).toBeVisible()
-    for (const phrase of ["Hard to look at", "I still don't know"]) {
-      const lines = await panel
-        .locator(".testing-ends span", { hasText: phrase })
-        .evaluate((node) => node.getClientRects().length)
-      expect(lines).toBe(1)
-    }
+    expect(await endsFit(panel)).toBe("")
+  })
+
+  test("scale ends stay inside the control", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 820 })
+    await page.goto("/?test")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    await page.getByRole("button", { name: "Leave feedback" }).click()
+    expect(await endsFit(page.locator("[data-testing='panel']"))).toBe("")
   })
 
   test("a sent note can start another, and folds itself when nothing is focused", async ({
@@ -312,11 +316,14 @@ test.describe("the testing layer", () => {
     await pick(panel, "After scrolling, is it clear what I do?", "5")
     await pick(panel, "How do the texts read?", "3")
     await panel.getByRole("button", { name: "Send the note" }).click()
-    await expect(panel.getByRole("button", { name: "Leave another note" })).toBeVisible()
+    const another = panel.getByRole("button", { name: "Leave another note" })
+    await expect(another).toBeVisible()
     const box = await panel.boundingBox()
+    const anotherBox = await another.boundingBox()
     const viewport = page.viewportSize()
-    if (!box || !viewport) throw new Error("the panel has no box")
+    if (!box || !anotherBox || !viewport) throw new Error("the panel has no box")
     expect(box.height).toBeLessThan(viewport.height * 0.6)
+    expect(anotherBox.width).toBeLessThan(box.width - 80)
     await panel.getByRole("button", { name: "Leave another note" }).click()
     await expect(panel.locator("[data-testing='thanks']")).toHaveCount(0)
     await expect(panel.getByRole("button", { name: "Send the note" })).toBeVisible()
@@ -464,22 +471,64 @@ test.describe("with motion", () => {
     contextOptions: { reducedMotion: "no-preference" },
   })
 
-  test("a move scales the shell and leaves the words alone", async ({ page }) => {
+  test("a move clips the words and does not scale the shell", async ({ page }) => {
     await page.goto("/?test")
     await expect(page.locator("[data-testing='modal']")).toBeVisible()
     const during = await page.evaluate(() => {
       const button = document.querySelector("[data-testing='modal'] button.ui-pill")
       if (!(button instanceof HTMLElement)) return null
       button.click()
+      const surface = document.querySelector("[data-testing='bar']")
       const content = document.querySelector("[data-testing='bar'] .testing-content")
       const shell = document.querySelector("[data-testing='bar'] .testing-shell")
       return {
         content: content instanceof HTMLElement ? content.style.transform : "",
         shell: shell instanceof HTMLElement ? shell.style.transform : "",
+        clip: surface instanceof HTMLElement ? surface.style.clipPath : "",
+        shellWidth: shell instanceof HTMLElement ? shell.style.width : "",
       }
     })
     expect(during?.content ?? "").not.toMatch(/scale\(/)
-    expect(during?.shell ?? "").toMatch(/scale\(/)
+    expect(during?.shell ?? "").not.toMatch(/scale\(/)
+    expect(during?.clip ?? "").toContain("inset")
+    expect(during?.shellWidth ?? "").not.toBe("")
+  })
+
+  test("the sheet stays opaque while the page changes", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 820 })
+    await page.goto("/?test")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    await page.getByRole("button", { name: "Leave feedback" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    await expect(panel).toBeVisible()
+    const spot = await page.evaluate(() => {
+      const node = document.querySelector("[data-testing='panel']")
+      if (!(node instanceof HTMLElement)) return null
+      const box = node.getBoundingClientRect()
+      const bg = getComputedStyle(node).backgroundColor
+      const y = box.top + Math.min(36, box.height / 2)
+      for (let x = box.left + 12; x < box.right - 12; x += 4) {
+        const hit = document.elementFromPoint(x, y)
+        if (!(hit instanceof HTMLElement) || !node.contains(hit)) continue
+        if (hit.matches("p, span, legend, label, button, h2, a, input, textarea")) continue
+        return { x, y, bg }
+      }
+      return { x: box.left + 24, y: box.top + 24, bg }
+    })
+    if (!spot) throw new Error("the panel has no fill")
+    expect(spot.bg).not.toBe("transparent")
+    expect(spot.bg).not.toBe("rgba(0, 0, 0, 0)")
+    await page.mouse.move(160, 420)
+    await page.mouse.wheel(0, 1400)
+    await page.waitForTimeout(300)
+    const shot = await page.screenshot({
+      clip: { x: spot.x, y: spot.y, width: 3, height: 3 },
+    })
+    const pixel = centerPixel(shot)
+    const fill = parseColor(spot.bg)
+    expect(Math.abs(pixel.r - fill.r)).toBeLessThan(28)
+    expect(Math.abs(pixel.g - fill.g)).toBeLessThan(28)
+    expect(Math.abs(pixel.b - fill.b)).toBeLessThan(28)
   })
 
   test("the modal and the panel clear the rail labels", async ({ page }) => {
@@ -526,6 +575,88 @@ function clearOfLabels(page: Page, selector: string) {
     }
     return ""
   }, selector)
+}
+
+async function endsFit(panel: ReturnType<Page["locator"]>) {
+  return panel.locator(".testing-scale").evaluateAll((scales) => {
+    for (const scale of scales) {
+      const choices = scale.querySelector(".testing-choices")
+      const ends = scale.querySelector(".testing-ends")
+      if (!(choices instanceof HTMLElement) || !(ends instanceof HTMLElement)) return "missing"
+      const row = choices.getBoundingClientRect()
+      const spans = [...ends.querySelectorAll("span")]
+      const first = spans[0]
+      const second = spans[1]
+      if (!(first instanceof HTMLElement) || !(second instanceof HTMLElement)) return "spans"
+      const a = first.getBoundingClientRect()
+      const b = second.getBoundingClientRect()
+      if (a.left < row.left - 1 || b.right > row.right + 1 || a.right > row.right + 1) return "past"
+      if (a.width > row.width * 0.5 + 1 || b.width > row.width * 0.5 + 1) return "half"
+      if (b.left - a.right < 16) return "gap"
+    }
+    return ""
+  })
+}
+
+function parseColor(value: string) {
+  const match = value.match(/rgba?\(([^)]+)\)/)
+  const parts = (match?.[1] ?? "").split(",").map((part) => Number.parseFloat(part.trim()))
+  return { r: parts[0] ?? 0, g: parts[1] ?? 0, b: parts[2] ?? 0 }
+}
+
+function centerPixel(png: Buffer) {
+  let offset = 8
+  let width = 0
+  let height = 0
+  let colorType = 6
+  const idat: Buffer[] = []
+  while (offset + 8 <= png.length) {
+    const length = png.readUInt32BE(offset)
+    const type = png.toString("ascii", offset + 4, offset + 8)
+    const data = png.subarray(offset + 8, offset + 8 + length)
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0)
+      height = data.readUInt32BE(4)
+      colorType = data[9] ?? 6
+    } else if (type === "IDAT") idat.push(data)
+    else if (type === "IEND") break
+    offset += 12 + length
+  }
+  const channels = colorType === 6 ? 4 : 3
+  const raw = inflateSync(Buffer.concat(idat))
+  const stride = width * channels
+  const out = Buffer.alloc(height * stride)
+  let src = 0
+  for (let row = 0; row < height; row += 1) {
+    const filter = raw[src] ?? 0
+    src += 1
+    const start = row * stride
+    const prev = start - stride
+    for (let i = 0; i < stride; i += 1) {
+      const sample = raw[src] ?? 0
+      src += 1
+      const left = i >= channels ? (out[start + i - channels] ?? 0) : 0
+      const up = row > 0 ? (out[prev + i] ?? 0) : 0
+      const upLeft = row > 0 && i >= channels ? (out[prev + i - channels] ?? 0) : 0
+      let value = sample
+      if (filter === 1) value = (sample + left) & 255
+      else if (filter === 2) value = (sample + up) & 255
+      else if (filter === 3) value = (sample + Math.floor((left + up) / 2)) & 255
+      else if (filter === 4) {
+        const guess = left + up - upLeft
+        const pa = Math.abs(guess - left)
+        const pb = Math.abs(guess - up)
+        const pc = Math.abs(guess - upLeft)
+        const nearest = pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft
+        value = (sample + nearest) & 255
+      }
+      out[start + i] = value
+    }
+  }
+  const x = Math.min(width - 1, Math.max(0, Math.floor(width / 2)))
+  const y = Math.min(height - 1, Math.max(0, Math.floor(height / 2)))
+  const index = (y * width + x) * channels
+  return { r: out[index] ?? 0, g: out[index + 1] ?? 0, b: out[index + 2] ?? 0 }
 }
 
 async function pick(panel: ReturnType<Page["locator"]>, legend: string, value: string) {

@@ -1,8 +1,8 @@
 // The testing layer is one object: a welcome card, a corner bar, and a feedback
-// panel. The shell moves between those rectangles; the words only fade, so text
-// is never stretched. Closing the panel folds it into the bar. Only the bar can
-// be hidden, and that note is a toast. Telemetry, the storage keys that already
-// existed, and URL activation are unchanged.
+// panel. The window between those rectangles is a clip, never a scale, so the
+// words stay inside the shape and the border keeps its radius. Closing the panel
+// folds it into the bar. Only the bar can be hidden, and that note is a toast.
+// Telemetry, the storage keys that already existed, and URL activation are unchanged.
 
 import type { CopyId, FavoriteId } from "../../testing/schema.ts"
 import { cleanName } from "../../testing/text.ts"
@@ -622,37 +622,112 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     }
     const last = node.getBoundingClientRect()
     if (last.width < 1 || last.height < 1) return
-    const dx = first.left - last.left
-    const dy = first.top - last.top
-    const sx = first.width / last.width
-    const sy = first.height / last.height
     const same =
-      Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sx - 1) < 0.02 && Math.abs(sy - 1) < 0.02
+      Math.abs(first.left - last.left) < 0.5 &&
+      Math.abs(first.top - last.top) < 0.5 &&
+      Math.abs(first.width - last.width) < 1 &&
+      Math.abs(first.height - last.height) < 1
     if (same) {
       fadeContent(content)
       return
     }
-    shell.style.transformOrigin = "top left"
+    const contentBox = content.getBoundingClientRect()
+    const union = {
+      left: Math.min(first.left, last.left),
+      top: Math.min(first.top, last.top),
+      right: Math.max(first.right, last.right),
+      bottom: Math.max(first.bottom, last.bottom),
+    }
+    const held = {
+      left: node.style.left,
+      top: node.style.top,
+      right: node.style.right,
+      bottom: node.style.bottom,
+      width: node.style.width,
+      height: node.style.height,
+      maxHeight: node.style.maxHeight,
+      border: node.style.border,
+      boxShadow: node.style.boxShadow,
+    }
+    // The surface covers both rectangles. The clip and the shell travel from the
+    // old one to the new one. Nothing in that pair is scaled, so a border stays
+    // 1px and the words cannot paint outside the window.
+    node.classList.add("is-moving")
+    node.style.right = "auto"
+    node.style.bottom = "auto"
+    node.style.left = `${union.left}px`
+    node.style.top = `${union.top}px`
+    node.style.width = `${union.right - union.left}px`
+    node.style.height = `${union.bottom - union.top}px`
+    node.style.maxHeight = "none"
+    node.style.border = "0"
+    node.style.boxShadow = "none"
+    content.style.position = "absolute"
+    content.style.left = `${contentBox.left - union.left}px`
+    content.style.top = `${contentBox.top - union.top}px`
+    content.style.width = `${contentBox.width}px`
+    content.style.height = `${contentBox.height}px`
+    const clipOf = (rect: DOMRect) => {
+      const top = Math.max(0, rect.top - union.top)
+      const left = Math.max(0, rect.left - union.left)
+      const right = Math.max(0, union.right - rect.right)
+      const bottom = Math.max(0, union.bottom - rect.bottom)
+      return `inset(${top}px ${right}px ${bottom}px ${left}px round var(--panel-radius))`
+    }
+    const placeShell = (rect: DOMRect) => {
+      shell.style.left = `${rect.left - union.left}px`
+      shell.style.top = `${rect.top - union.top}px`
+      shell.style.width = `${rect.width}px`
+      shell.style.height = `${rect.height}px`
+    }
     shell.style.transition = "none"
-    shell.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
-    content.style.transition = "none"
-    content.style.opacity = "0"
+    shell.style.right = "auto"
+    shell.style.bottom = "auto"
+    placeShell(first)
+    node.style.transition = "none"
+    node.style.clipPath = clipOf(first)
+    let settled = false
+    const finish = () => {
+      if (settled || !node.isConnected) return
+      settled = true
+      node.classList.remove("is-moving")
+      node.style.transition = ""
+      node.style.clipPath = ""
+      node.style.left = held.left
+      node.style.top = held.top
+      node.style.right = held.right
+      node.style.bottom = held.bottom
+      node.style.width = held.width
+      node.style.height = held.height
+      node.style.maxHeight = held.maxHeight
+      node.style.border = held.border
+      node.style.boxShadow = held.boxShadow
+      content.style.position = ""
+      content.style.left = ""
+      content.style.top = ""
+      content.style.width = ""
+      content.style.height = ""
+      shell.style.transition = ""
+      shell.style.left = ""
+      shell.style.top = ""
+      shell.style.right = ""
+      shell.style.bottom = ""
+      shell.style.width = ""
+      shell.style.height = ""
+    }
     viewWindow.requestAnimationFrame(() => {
       viewWindow.requestAnimationFrame(() => {
         if (!node.isConnected) return
-        shell.style.transition = "transform var(--motion-move) var(--ease-out)"
-        shell.style.transform = "none"
-        content.style.transition = "opacity var(--motion-enter) var(--ease-out)"
-        content.style.opacity = "1"
-        const done = () => {
-          shell.style.transition = ""
-          shell.style.transform = ""
-          shell.style.transformOrigin = ""
-          content.style.transition = ""
-          content.style.opacity = ""
-          shell.removeEventListener("transitionend", done)
-        }
-        shell.addEventListener("transitionend", done)
+        const travel = "var(--motion-move) var(--ease-out)"
+        shell.style.transition = `left ${travel}, top ${travel}, width ${travel}, height ${travel}`
+        placeShell(last)
+        node.style.transition = `clip-path ${travel}`
+        node.style.clipPath = clipOf(last)
+        node.addEventListener("transitionend", (event) => {
+          if (event.target !== node || event.propertyName !== "clip-path") return
+          finish()
+        })
+        viewWindow.setTimeout(finish, 900)
       })
     })
   }

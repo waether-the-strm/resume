@@ -5,8 +5,9 @@
  * script the page looks as it does today.
  *
  * One object, three working states (modal, bar, panel) plus a short hidden note.
- * The shell moves between those rectangles. The words only fade, so a change of
- * size never stretches the text. Clearances keep the sheet off the blob, the
+ * A clip moves between those rectangles. Nothing that holds the words or the
+ * border is scaled. The fill lives on the surface, so a page view transition
+ * cannot punch a hole through the sheet. Clearances keep it off the blob, the
  * rail, and the rail's labels.
  */
 
@@ -72,22 +73,35 @@
   z-index: 31;
   box-sizing: border-box;
   padding: 0;
+  view-transition-name: testing-sheet;
 }
 
-.testing .testing-surface.ui-panel {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+/* The page's view transition crossfades the root. This sheet stays its own
+   group, above that crossfade, and does not fade its fill out. */
+::view-transition-group(testing-sheet) {
+  z-index: 2;
+  animation: none;
+}
+
+::view-transition-old(testing-sheet),
+::view-transition-new(testing-sheet) {
+  animation: none;
 }
 
 .testing-shell {
   position: absolute;
-  inset: 0;
+  z-index: 0;
+  box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: var(--panel-radius);
   background: var(--panel-fill);
   box-shadow: var(--shadow-raised);
   pointer-events: none;
+  opacity: 0;
+}
+
+.testing-surface.is-moving .testing-shell {
+  opacity: 1;
 }
 
 .testing-content {
@@ -341,6 +355,10 @@
   flex: 1;
 }
 
+.testing-body > .ui-pill {
+  align-self: flex-start;
+}
+
 .testing-question {
   display: flex;
   flex-direction: column;
@@ -391,14 +409,16 @@
 .testing-ends {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-snug);
-  width: max-content;
+  align-items: flex-start;
+  gap: var(--space-loose);
+  width: 0;
   min-width: 100%;
 }
 
 .testing-ends span {
-  max-width: none;
-  white-space: nowrap;
+  flex: 0 1 auto;
+  max-width: calc(50% - (var(--space-loose) / 2));
+  text-wrap: balance;
 }
 
 .testing-ends span:last-child {
@@ -549,6 +569,7 @@
     max-height: min(72svh, calc(100svh - var(--testing-clear-bottom)));
   }
 
+  .testing-surface[data-testing="panel"],
   .testing-surface[data-testing="panel"] .testing-shell,
   .testing-surface[data-testing="panel"] .testing-content {
     border-radius: var(--panel-radius) var(--panel-radius) 0 0;
