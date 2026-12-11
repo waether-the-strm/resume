@@ -207,11 +207,7 @@
   user-select: none;
 }
 
-/* ui-panel__bar: one pad on the panel drives nest’s outer corner and the title bar layout. */
-.testing-surface.ui-panel:has(> .testing-titlebar.ui-panel__bar) {
-  --panel-bar-pad: var(--space-base);
-}
-
+/* ui-panel__bar: use nest’s --panel-bar-pad; title bar is inside .testing-content, not a direct child. */
 .testing-titlebar.ui-panel__bar {
   padding: var(--panel-bar-pad);
 }

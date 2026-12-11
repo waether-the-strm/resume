@@ -117,5 +117,15 @@ test.describe("testing layer panel bar", () => {
       .getByRole("button", { name: "Leave feedback" })
       .click()
     await barCornerMatchesGrip(page, ".testing-surface[data-testing='panel'].ui-panel")
+    const panel = page.locator(".testing-surface[data-testing='panel'].ui-panel")
+    const fixed = await panel.evaluate((root) => {
+      const bar = root.querySelector(".testing-titlebar.ui-panel__bar") as HTMLElement
+      return {
+        padStart: Number.parseFloat(getComputedStyle(bar).paddingLeft),
+        corner: Number.parseFloat(getComputedStyle(root).borderTopLeftRadius),
+      }
+    })
+    expect(fixed.padStart).toBe(12)
+    expect(fixed.corner).toBe(21)
   })
 })
