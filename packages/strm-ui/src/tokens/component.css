@@ -29,6 +29,18 @@
   --spark-beat: calc(var(--motion-micro) * 0.7);
   --spark-layer: 9;
 
+  /*
+   * entrance: how a title arrives (text-entrance.js). The rise's delays are shares of a role, so
+   * the reduced profile removes them with the rest. The split-flap's rhythm lives in the script.
+   */
+  --entrance-rise-time: var(--motion-move);
+  --entrance-rise-ease: var(--ease-out);
+  --entrance-rise-start: calc(var(--motion-micro) * 0.45);
+  --entrance-rise-stagger: calc(var(--motion-micro) * 0.425);
+  --entrance-rise-lift: 0.45em;
+  --entrance-rise-blur: 6px;
+  --entrance-flip-ink: currentColor;
+
   /* tiles: a numbered list on a text axis */
   --tiles-indent: 44px;
   --tiles-pad: 14px;
