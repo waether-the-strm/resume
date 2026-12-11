@@ -330,6 +330,8 @@ if (notes) {
   let mode = "list"
   let current = 0
   let open = -1
+  let scrollFrame = 0
+  let scrollSettled = true
   const saved = () => { try { return localStorage.getItem("fr-mode") } catch { return null } }
   const keep = (value) => { try { localStorage.setItem("fr-mode", value) } catch {} }
   const fromHash = () => cards.findIndex((card) => "#" + card.id === location.hash)
@@ -355,8 +357,104 @@ if (notes) {
     }
   }
   function mark(index) {
-    const id = index >= 0 ? cards[index].id : ""
+    const card = index >= 0 ? cards[index] : null
+    const id = card ? card.id : ""
+    // The hash is the address of the note. Taking the id off while it is written
+    // keeps the browser from scrolling to that anchor.
+    if (card) card.removeAttribute("id")
     history.replaceState(null, "", location.pathname + location.search + (id ? "#" + id : ""))
+    if (card && id) card.id = id
+  }
+  function clearHeight(event) {
+    if (event.target !== notes || event.propertyName !== "height") return
+    notes.style.height = ""
+    notes.removeEventListener("transitionend", clearHeight)
+    releaseSpace()
+  }
+  function glide(to) {
+    const from = notes.getBoundingClientRect().height
+    notes.removeEventListener("transitionend", clearHeight)
+    notes.style.height = to + "px"
+    if (Math.abs(to - from) < 1) {
+      notes.style.height = ""
+      releaseSpace()
+      return
+    }
+    notes.addEventListener("transitionend", clearHeight)
+  }
+  function motionMs() {
+    const time = getComputedStyle(document.documentElement).getPropertyValue("--motion-move").trim()
+    const amount = parseFloat(time)
+    if (!amount) return 0
+    return time.endsWith("ms") ? amount : amount * 1000
+  }
+  function holdSpace(extra) {
+    let spacer = document.getElementById("fr-scroll-hold")
+    if (extra < 1) {
+      if (spacer) spacer.remove()
+      return
+    }
+    if (!spacer) {
+      spacer = document.createElement("div")
+      spacer.id = "fr-scroll-hold"
+      spacer.setAttribute("aria-hidden", "true")
+      ;(pager || notes).after(spacer)
+    }
+    spacer.style.transition = "none"
+    spacer.style.height = "0px"
+    void spacer.offsetHeight
+    spacer.style.transition = "height var(--motion-move) var(--ease-out)"
+    spacer.style.height = extra + "px"
+  }
+  function releaseSpace() {
+    const spacer = document.getElementById("fr-scroll-hold")
+    if (!spacer || !scrollSettled || notes.style.height) return
+    spacer.style.transition = "none"
+    const tick = () => {
+      if (!spacer.isConnected) return
+      const height = spacer.getBoundingClientRect().height
+      if (height <= 8) {
+        spacer.remove()
+        return
+      }
+      spacer.style.height = height - 8 + "px"
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }
+  function bringNotesUp() {
+    const delta = notes.getBoundingClientRect().top
+    if (delta >= 0) return
+    const target = window.scrollY + delta
+    if (scrollFrame) cancelAnimationFrame(scrollFrame)
+    scrollSettled = false
+    if (!(motionMs() > 0 && motionOn())) {
+      window.scrollTo({ top: target, behavior: "instant" })
+      scrollFrame = 0
+      scrollSettled = true
+      return
+    }
+    const finish = () => {
+      scrollFrame = 0
+      scrollSettled = true
+      releaseSpace()
+    }
+    const run = () => {
+      const before = window.scrollY
+      const remaining = target - before
+      if (Math.abs(remaining) <= 8) {
+        window.scrollTo({ top: target, behavior: "instant" })
+        finish()
+        return
+      }
+      window.scrollTo({ top: before + Math.sign(remaining) * 8, behavior: "instant" })
+      if (Math.abs(window.scrollY - before) < 1) {
+        finish()
+        return
+      }
+      scrollFrame = requestAnimationFrame(run)
+    }
+    scrollFrame = requestAnimationFrame(run)
   }
   function setMode(next) {
     if (next === mode) return
@@ -365,6 +463,7 @@ if (notes) {
     for (const card of cards) card.classList.remove("is-leaving")
     mode = next
     keep(mode)
+    if (toList) notes.style.height = ""
     if (mode === "one") { current = open >= 0 ? open : Math.max(current, 0); mark(current) }
     else { open = current; mark(open) }
     paint()
@@ -374,12 +473,32 @@ if (notes) {
     const next = Math.min(cards.length - 1, Math.max(0, current + step))
     if (next === current) return
     const prev = cards[current]
+    const from = notes.getBoundingClientRect().height
+    notes.style.transition = "none"
+    notes.style.height = from + "px"
+    void notes.offsetHeight
+    notes.style.transition = ""
+    // Only when the reader is already inside a long note. Same moment as the fade.
+    bringNotesUp()
     for (const card of cards) card.classList.remove("is-leaving")
     if (prev) prev.classList.add("is-leaving")
     notes.dataset.dir = step < 0 ? "-1" : "1"
     current = next
     mark(current)
     paint()
+    const arrived = cards[current]
+    let to = from
+    if (arrived) {
+      arrived.style.alignSelf = "start"
+      arrived.style.height = "max-content"
+      to = arrived.getBoundingClientRect().height
+      arrived.style.height = ""
+      arrived.style.alignSelf = ""
+    }
+    if (to > 1) {
+      if (from > to + 1) holdSpace(from - to)
+      glide(to)
+    } else notes.style.height = ""
   }
 
   const start = fromHash()
@@ -428,6 +547,7 @@ if (notes) {
 `
 
 const STYLE = `
+html{overflow-anchor:none}
 .fr{max-inline-size:44rem;margin-inline:auto;padding:var(--space-loose) var(--space-base) var(--space-section)}
 :where(.fr) :where(h1,h2,h3,p,dl,dd,ul){margin:0;padding:0}
 :where(.fr) :where(ul){list-style:none}
@@ -475,12 +595,12 @@ const STYLE = `
 .fr-name-big{font-size:var(--type-lead-size);line-height:1.25;font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow-wrap:anywhere}
 .fr-card-head{display:none}
 .fr-notes[data-mode="one"] .fr-row{display:none}
-.fr-notes[data-mode="one"]{--fr-dir:1;display:grid;position:relative}
+.fr-notes[data-mode="one"]{--fr-dir:1;display:grid;position:relative;overflow:hidden;overflow-anchor:none;margin-block-end:var(--space-snug);transition:height var(--motion-move) var(--ease-out)}
 .fr-notes[data-mode="one"][data-dir="-1"]{--fr-dir:-1}
-/* One step is a fade plus the overlay's 8px travel. The card that leaves shares the cell and is taken out of flow, so it cannot sit above the next one. Its panel does not fold: only the current card and the one leaving stay open, with the expand transition off. */
+/* One step is a fade plus the overlay's 8px travel. The card that leaves shares the cell and is taken out of flow. The container's height runs from the old card to the new one on --motion-move, so the pager glides. A margin keeps the card off the sticky pager. */
 .fr-notes[data-mode="one"]>.fr-card{grid-area:1/1;margin:0;box-shadow:var(--shadow-raised);transition-behavior:allow-discrete;transition-property:opacity,translate,display;transition-duration:var(--overlay-exit);transition-timing-function:var(--ease-out)}
 .fr-notes[data-mode="one"]>.fr-card:not(.is-current){position:absolute;inset-inline:0;inset-block-start:0;inline-size:100%;z-index:0;pointer-events:none;display:none;opacity:0;translate:0 calc(var(--overlay-from-travel) * var(--fr-dir) * -1)}
-.fr-notes[data-mode="one"]>.fr-card.is-current{position:relative;z-index:1;opacity:1;translate:0 0;transition-duration:var(--overlay-enter)}
+.fr-notes[data-mode="one"]>.fr-card.is-current{position:relative;z-index:1;align-self:start;opacity:1;translate:0 0;transition-duration:var(--overlay-enter)}
 @starting-style{.fr-notes[data-mode="one"]>.fr-card.is-current{opacity:0;translate:0 calc(var(--overlay-from-travel) * var(--fr-dir))}}
 .fr-notes[data-mode="one"]>.fr-card>.ui-expand__panel,.fr-notes[data-mode="one"]>.fr-card>.ui-expand__panel>.ui-expand__content{transition:none}
 .fr-notes[data-mode="one"]>.fr-card:is(.is-current,.is-leaving)>.ui-expand__panel{grid-template-rows:1fr}

@@ -378,6 +378,17 @@ test("each note is a compact button row with an expandable body", async () => {
   assert.ok(html.includes('classList.add("is-leaving")'))
   assert.ok(html.includes("position:absolute"))
   assert.ok(!html.includes('scroll(notes, "start")'))
+  assert.ok(html.includes('behavior: "instant"'))
+  assert.ok(html.includes("requestAnimationFrame"))
+  assert.ok(
+    html.includes('id = "fr-scroll-hold"') ||
+      html.includes('id="fr-scroll-hold"') ||
+      html.includes("fr-scroll-hold")
+  )
+  assert.ok(html.includes('card.removeAttribute("id")'))
+  assert.ok(html.includes("history.replaceState"))
+  assert.ok(html.includes("transition:height var(--motion-move) var(--ease-out)"))
+  assert.ok(html.includes("margin-block-end:var(--space-snug)"))
   assert.ok(html.includes('class="fr-context ui-expand"'))
   assert.ok(html.includes('class="ui-expand__trigger" id="silent-h"'))
   assert.ok(html.includes("notes.dataset.dir"))
