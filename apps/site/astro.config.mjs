@@ -1,7 +1,32 @@
 import { execFileSync } from "node:child_process"
+import { rmSync, writeFileSync } from "node:fs"
 import sitemap from "@astrojs/sitemap"
-import { defineConfig, envField } from "astro/config"
+import { defineConfig } from "astro/config"
+import { launched } from "./src/i18n/locales.ts"
 import { staysUnindexed } from "./src/lib/indexing.ts"
+import { buildStage } from "./src/lib/stage.ts"
+import { redirectsFile, unlaunchedShareImages } from "./src/lib/stage-files.ts"
+
+// The stage of this build: production, preview or local (ADR 0013). Read here, once, from
+// STRM_STAGE, and handed to every bundle as `__STRM_STAGE__` so the pages and the browser
+// scripts see the same value. The deploy workflow sets production, the preview workflow
+// preview; unset is local.
+const stage = buildStage()
+
+// What a stage leaves out is not built. After the build, write `_redirects` for languages
+// this stage does not launch, and drop their share images. See src/lib/stage-files.ts.
+function stageFiles() {
+  return {
+    name: "strm-stage-files",
+    hooks: {
+      "astro:build:done": ({ dir }) => {
+        const redirects = redirectsFile()
+        if (redirects) writeFileSync(new URL("_redirects", dir), redirects)
+        for (const image of unlaunchedShareImages()) rmSync(new URL(image, dir), { force: true })
+      },
+    },
+  }
+}
 
 // One date for every URL: the commit this build was made from, not the clock
 // at build time. A rebuild of the same commit does not pretend the pages
@@ -32,19 +57,9 @@ export default defineConfig({
   // first paint no longer waits for the font and the page shifts when it arrives. Measured
   // in `tests/perf-budget.ts`. Check the home page's `<link rel="stylesheet">` count when a
   // sheet nears the limit.
-  vite: { build: { assetsInlineLimit: 16384 } },
-  // STRM_PRODUCTION=true marks the build that may be indexed. Astro's boolean
-  // field accepts only the strings "true" and "false". Unset stays noindex.
-  // The production workflow sets it; previews do not. See src/lib/indexing.ts.
-  env: {
-    schema: {
-      STRM_PRODUCTION: envField.boolean({
-        context: "server",
-        access: "public",
-        optional: true,
-        default: false,
-      }),
-    },
+  vite: {
+    build: { assetsInlineLimit: 16384 },
+    define: { __STRM_STAGE__: JSON.stringify(stage) },
   },
   // Internal links only: Astro skips anything on another origin. Hover also
   // prefetches on focus. Touch is the tap strategy, and a slow connection or
@@ -59,8 +74,8 @@ export default defineConfig({
     routing: { prefixDefaultLocale: false },
   },
   // Astro 7 does not write a sitemap. This integration lists built pages and adds
-  // hreflang only for a path that exists in more than one locale. Norwegian is
-  // not launched, so it is not an alternate. Paths that stay unindexed (/ui,
+  // hreflang only for a path that exists in more than one locale. Only the
+  // languages this stage launches are listed (production: English alone). Paths that stay unindexed (/ui,
   // the 404) are left out: the sitemap lists only what a production build may
   // index. lastmod is the commit above, the same value on every URL.
   integrations: [
@@ -69,11 +84,9 @@ export default defineConfig({
       lastmod: commitLastModified(),
       i18n: {
         defaultLocale: "en",
-        locales: {
-          en: "en",
-          pl: "pl",
-        },
+        locales: Object.fromEntries(launched.map((locale) => [locale, locale])),
       },
     }),
+    stageFiles(),
   ],
 })

@@ -9,4 +9,15 @@
   },
   // Required by `wrangler preview`; an empty block means previews use the settings above.
   "previews": {},
+  // strm.dev, from the production deploy only (a `v*.*.*` tag, deploy.yml). `wrangler preview`
+  // does not attach routes. www.strm.dev is attached so it has a certificate and a proxied
+  // record; a zone Redirect Rule sends it to the apex before the Worker runs (issue #6).
+  "routes": [
+    { "pattern": "strm.dev", "custom_domain": true },
+    { "pattern": "www.strm.dev", "custom_domain": true },
+  ],
+  // Explicit, because routes flip Wrangler's defaults: without these, the first production
+  // deploy would switch off workers.dev and, with it, the preview URLs of every pull request.
+  "workers_dev": true,
+  "preview_urls": true,
 }

@@ -29,7 +29,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # The stage of the build (ADR 0013): English only, indexable, /pl redirected home.
       - run: pnpm build
+        env:
+          STRM_STAGE: production
       - name: Deploy to Cloudflare
         working-directory: apps/site
         run: pnpm exec wrangler deploy --message "${GITHUB_REF_NAME}"

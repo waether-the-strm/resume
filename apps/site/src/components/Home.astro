@@ -120,21 +120,23 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
     other language stays one link away, here. With scripts on, nothing of this is rendered, so no
     empty band is left at the foot. Theme cannot change without a script: the system's applies.
   -->
-  <noscript>
-    <footer>
-      <nav class="type-label languages" aria-label={t(locale, "nav.language")}>
-        {
-          launched
-            .filter((other) => other !== locale)
-            .map((other) => (
-              <a href={localePath(other)} lang={other} hreflang={other}>
-                {localeNames[other]}
-              </a>
-            ))
-        }
-      </nav>
-    </footer>
-  </noscript>
+  {
+    launched.length > 1 && (
+      <noscript>
+        <footer>
+          <nav class="type-label languages" aria-label={t(locale, "nav.language")}>
+            {launched
+              .filter((other) => other !== locale)
+              .map((other) => (
+                <a href={localePath(other)} lang={other} hreflang={other}>
+                  {localeNames[other]}
+                </a>
+              ))}
+          </nav>
+        </footer>
+      </noscript>
+    )
+  }
 </Base>
 
 <script>

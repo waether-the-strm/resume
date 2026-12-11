@@ -22,20 +22,22 @@ const notFoundPath = (other: Locale) => {
     <h1 class="type-title">{t(locale, "notFound.title")}</h1>
     <p class="type-lead">{t(locale, "notFound.lead")}</p>
     <a class="ui-pill" href={localePath(locale)}>{t(locale, "notFound.home")}</a>
-    <nav class="type-label languages" aria-label={t(locale, "nav.language")}>
-      {
-        launched.map((other) => (
-          <a
-            href={notFoundPath(other)}
-            lang={other}
-            hreflang={other}
-            aria-current={other === locale ? "true" : undefined}
-          >
-            {localeNames[other]}
-          </a>
-        ))
-      }
-    </nav>
+    {
+      launched.length > 1 && (
+        <nav class="type-label languages" aria-label={t(locale, "nav.language")}>
+          {launched.map((other) => (
+            <a
+              href={notFoundPath(other)}
+              lang={other}
+              hreflang={other}
+              aria-current={other === locale ? "true" : undefined}
+            >
+              {localeNames[other]}
+            </a>
+          ))}
+        </nav>
+      )
+    }
   </main>
 </Base>
 

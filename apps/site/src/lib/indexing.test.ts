@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { PRODUCTION_ENV, emitsNoindex, staysUnindexed } from "./indexing.ts"
+import { emitsNoindex, staysUnindexed } from "./indexing.ts"
 
 const indexable = ["/", "/cv", "/cv/", "/pl/", "/pl", "/pl/cv", "/pl/cv/"]
 
@@ -14,10 +14,6 @@ const held = [
   "/pl/404",
   "/pl/404/",
 ]
-
-test("the production flag is STRM_PRODUCTION", () => {
-  assert.equal(PRODUCTION_ENV, "STRM_PRODUCTION")
-})
 
 test("a non-production build noindexes every page", () => {
   for (const path of [...indexable, ...held]) {

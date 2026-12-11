@@ -114,13 +114,22 @@ const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? local
                   <span data-v="dark">{t(locale, "blob.theme.dark")}</span>
                 </span>
               </button>
-              <a href={localePath(next)} hreflang={next} data-blob="language">
-                <span>{t(locale, "blob.language")}</span>
-                <span class="ui-blob__value">
-                  <span class="is-on" lang={locale}>{localeNames[locale]}</span>
-                </span>
-                <span class="ui-blob__next" lang={next}>{localeNames[next]}</span>
-              </a>
+              {
+                /* Only when another language is launched in this stage (lib/stage.ts). */
+                launched.length > 1 && (
+                  <a href={localePath(next)} hreflang={next} data-blob="language">
+                    <span>{t(locale, "blob.language")}</span>
+                    <span class="ui-blob__value">
+                      <span class="is-on" lang={locale}>
+                        {localeNames[locale]}
+                      </span>
+                    </span>
+                    <span class="ui-blob__next" lang={next}>
+                      {localeNames[next]}
+                    </span>
+                  </a>
+                )
+              }
               {/* Temporary (#163): the copy-variant select. See scripts/copy-variant.ts. */}
               <label data-blob="copy">
                 <span>{t(locale, "blob.copy")}</span>
