@@ -2,15 +2,20 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { activeKeys, copySwitchWanted, createMemory, testingActive } from "./active.ts"
 import {
+  asksFavorite,
   copyVariant,
   langFromSearch,
   readIdentity,
   readMinimized,
+  readPanelPlace,
   readPlace,
+  readSeen,
+  rememberSeen,
   testerFromSearch,
   testingKeys,
   writeLang,
   writeMinimized,
+  writePanelPlace,
   writePlace,
   writeWelcomed,
 } from "./session.ts"
@@ -82,6 +87,29 @@ test("the widget remembers where it was dropped, and whether it was minimized", 
   assert.equal(readPlace(memory), null)
   writeMinimized(memory, false)
   assert.equal(readMinimized(memory), false)
+})
+
+test("seen variants accumulate, and the favourite question waits for a second one", () => {
+  const memory = createMemory()
+  assert.deepEqual(readSeen(memory), [])
+  assert.equal(asksFavorite([]), false)
+  assert.deepEqual(rememberSeen(memory, ""), [""])
+  assert.equal(asksFavorite(readSeen(memory)), false)
+  assert.deepEqual(rememberSeen(memory, ""), [""])
+  assert.deepEqual(rememberSeen(memory, "b"), ["", "b"])
+  assert.equal(memory.getItem(testingKeys.seen), "-,b")
+  assert.equal(asksFavorite(readSeen(memory)), true)
+  memory.setItem(testingKeys.seen, "nope,a,a,c")
+  assert.deepEqual(readSeen(memory), ["a", "c"])
+})
+
+test("the panel place is stored apart from the bar", () => {
+  const memory = createMemory()
+  assert.equal(readPanelPlace(memory), null)
+  writePanelPlace(memory, 20.2, 30.8)
+  writePlace(memory, 1, 2)
+  assert.deepEqual(readPanelPlace(memory), { x: 20, y: 31 })
+  assert.deepEqual(readPlace(memory), { x: 1, y: 2 })
 })
 
 test("a name drops control characters and stays short", () => {

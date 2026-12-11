@@ -6,6 +6,13 @@ import type { CopyId, FeedbackLang } from "../../testing/schema.ts"
 import { cleanName } from "../../testing/text.ts"
 import type { Memory } from "./active.ts"
 
+function parsePlace(raw: string | null): WidgetPlace | null {
+  if (!raw) return null
+  const match = /^(-?\d{1,5}),(-?\d{1,5})$/.exec(raw)
+  if (!match || match[1] === undefined || match[2] === undefined) return null
+  return { x: Number(match[1]), y: Number(match[2]) }
+}
+
 export type { Memory }
 
 export const testingKeys = {
@@ -18,6 +25,11 @@ export const testingKeys = {
   milestones: "strm.testing.milestones",
   place: "strm.testing.place",
   minimized: "strm.testing.minimized",
+  // Which copy variants this session has actually shown. The single `variant` key
+  // stays the last one (watch.ts); this set is only for the "which version" question.
+  seen: "strm.testing.seen",
+  // Where the feedback panel was dropped. The bar keeps `place`.
+  panel: "strm.testing.panel",
 } as const
 
 export interface TestingIdentity {
@@ -79,15 +91,52 @@ export interface WidgetPlace {
 
 /** The last place the bar was dropped, or null when it still sits in the corner. */
 export function readPlace(memory: Memory): WidgetPlace | null {
-  const raw = memory.getItem(testingKeys.place)
-  if (!raw) return null
-  const match = /^(-?\d{1,5}),(-?\d{1,5})$/.exec(raw)
-  if (!match || match[1] === undefined || match[2] === undefined) return null
-  return { x: Number(match[1]), y: Number(match[2]) }
+  return parsePlace(memory.getItem(testingKeys.place))
 }
 
 export function writePlace(memory: Memory, x: number, y: number): void {
   memory.setItem(testingKeys.place, `${Math.round(x)},${Math.round(y)}`)
+}
+
+/** The last place the feedback panel was dropped, or null when it still uses the sheet. */
+export function readPanelPlace(memory: Memory): WidgetPlace | null {
+  return parsePlace(memory.getItem(testingKeys.panel))
+}
+
+export function writePanelPlace(memory: Memory, x: number, y: number): void {
+  memory.setItem(testingKeys.panel, `${Math.round(x)},${Math.round(y)}`)
+}
+
+/**
+ * Copy variants this session has shown, in first-seen order.
+ * The default variant is stored as `-`, because the id itself is an empty string.
+ */
+export function readSeen(memory: Memory): CopyId[] {
+  const raw = memory.getItem(testingKeys.seen)
+  if (!raw) return []
+  const seen: CopyId[] = []
+  for (const part of raw.split(",")) {
+    const id = part === "-" ? "" : part
+    if ((id === "" || id === "a" || id === "b" || id === "c" || id === "d") && !seen.includes(id)) {
+      seen.push(id)
+    }
+  }
+  return seen
+}
+
+/** Records `id` if it is new and returns every variant seen so far. */
+export function rememberSeen(memory: Memory, id: CopyId): CopyId[] {
+  const seen = readSeen(memory)
+  if (!seen.includes(id)) {
+    seen.push(id)
+    memory.setItem(testingKeys.seen, seen.map((item) => (item === "" ? "-" : item)).join(","))
+  }
+  return seen
+}
+
+/** The "which version" question applies only after a second variant was on screen. */
+export function asksFavorite(seen: readonly CopyId[]): boolean {
+  return seen.length > 1
 }
 
 export function readMinimized(memory: Memory): boolean {
