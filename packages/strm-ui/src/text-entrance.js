@@ -200,7 +200,11 @@ export function enter(element, text, options = {}) {
   return entrance
 }
 
-/** A ceiling for the rise, long enough for the slowest token profile, in ms. */
+/**
+ * A ceiling for the rise, in ms: the animation's own end (`animationend`) ends it, this only
+ * covers an event that never comes. Generous on purpose, so a slowed animation clock (devtools,
+ * a review at 0.1x) is not cut short; the cost of waiting is a hidden duplicate for a few seconds.
+ */
 function riseBudget(words) {
-  return 90 + words * 85 + 800 + 200
+  return 6000 + words * 85
 }
