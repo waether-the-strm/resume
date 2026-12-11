@@ -58,4 +58,33 @@ test.describe("the CV page", () => {
     const scheme = await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)
     expect(scheme).toBe("light")
   })
+
+  test("the page sets its type in the document pair and does not fetch Recursive", async ({
+    page,
+  }) => {
+    const fonts: string[] = []
+    page.on("response", (response) => {
+      if (response.url().endsWith(".woff2")) fonts.push(response.url())
+    })
+    await page.goto("/cv/")
+    await page.evaluate(() => document.fonts.ready)
+    const names = fonts.map((url) => url.split("/").pop() ?? "")
+    expect(names.some((name) => name.startsWith("inter."))).toBe(true)
+    expect(names.some((name) => name.startsWith("space-grotesk."))).toBe(true)
+    expect(names.some((name) => name.startsWith("recursive"))).toBe(false)
+    const families = await page.evaluate(() => ({
+      text: getComputedStyle(document.querySelector(".prose p") as Element).fontFamily,
+      heading: getComputedStyle(document.querySelector("h1") as Element).fontFamily,
+    }))
+    expect(families.text).toContain("Inter Document")
+    expect(families.heading).toContain("Space Grotesk Document")
+  })
+
+  test("printed, the CV fits two A4 pages", async ({ page }) => {
+    await page.goto("/cv/")
+    await page.emulateMedia({ media: "print" })
+    const pdf = await page.pdf({ format: "A4", preferCSSPageSize: true, printBackground: true })
+    const pages = pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)
+    expect(pages?.length).toBe(2)
+  })
 })

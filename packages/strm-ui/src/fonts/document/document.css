@@ -1,0 +1,54 @@
+/*
+ * The document typefaces: the pair of the printed CV, used on /cv (OFL-1.1, see OFL-Inter.txt and
+ * OFL-SpaceGrotesk.txt). Imported by the CV page only, so no other page carries these rules or
+ * fetches the files.
+ *
+ * Inter 4.001 for text: opsz pinned to 14, wght 400 to 600. 16.9 KB.
+ * Inter Italic, wght pinned to 400: the one italic line of the page (the quoted talk). 10.6 KB.
+ * Space Grotesk 2.000 for headings, names and labels: wght 500 to 700. 12.7 KB.
+ * Both are subsets of the official Google Fonts files, with the same character list as the
+ * Recursive file. /cv sets all its type in this pair, so the page fetches 40.2 KB of font (29.6 KB when the italic is not needed) and
+ * does not fetch (or preload) Recursive.
+ * Rebuild: node packages/strm-ui/src/fonts/document/subset.mjs --fetch
+ *
+ * The `?no-inline` keeps Vite from turning a small file into a data URI inside the stylesheet
+ * (the site inlines assets under 16 KB); each file is fetched on its own.
+ *
+ * Fallbacks are the system faces; the preload on /cv keeps the swap short.
+ */
+
+@font-face {
+  font-family: "Inter Document";
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url("./inter.woff2?no-inline") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0, U+00AB, U+00B0, U+00B7, U+00BB, U+00C5-00C6, U+00D3, U+00D7-00D8,
+    U+00E5-00E6, U+00F3, U+00F8, U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C,
+    U+2010-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2190-2193, U+2212, U+2264-2265;
+}
+
+@font-face {
+  font-family: "Inter Document";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./inter-italic.woff2?no-inline") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0, U+00AB, U+00B0, U+00B7, U+00BB, U+00C5-00C6, U+00D3, U+00D7-00D8,
+    U+00E5-00E6, U+00F3, U+00F8, U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C,
+    U+2010-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2190-2193, U+2212, U+2264-2265;
+}
+
+@font-face {
+  font-family: "Space Grotesk Document";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("./space-grotesk.woff2?no-inline") format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0, U+00AB, U+00AD, U+00B0, U+00B7, U+00BB, U+00C5-00C6, U+00D3, U+00D7-00D8,
+    U+00E5-00E6, U+00F3, U+00F8, U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C,
+    U+2010-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2190-2193, U+2212, U+2264-2265;
+}

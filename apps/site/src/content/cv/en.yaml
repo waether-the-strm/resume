@@ -15,7 +15,7 @@ contacts:
     label: strm.dev
     href: https://strm.dev
   - kind: linkedin
-    label: linkedin.com/in/janmirecki
+    label: in/janmirecki
     href: https://www.linkedin.com/in/janmirecki/
 headings:
   profile: Profile
@@ -26,7 +26,7 @@ headings:
   education: Education
 profile:
   quote: >-
-    "Very, very few people or organizations know why they do what they do."
+    Very, very few people or organizations know why they do what they do.
   author: Simon Sinek
   work: How Great Leaders Inspire Action
   source: TEDx 2009
@@ -56,3 +56,23 @@ process:
     text: >-
       I prototype in code and with AI, turn what works into production frontend, and follow it through
       release to check it behaves as designed.
+work:
+  - title: LetsReg sign-in
+    project: letsreg-sign-in
+    link: https://app.letsreg.com/no/sign-in
+    text: >-
+      Designed and built end to end, with an interactive animated background configurable per brand in
+      Storybook.
+  - title: LetsReg design system
+    project: design-system
+    text: One system for a migration and a new product.
+  - title: GSR
+    project: gsr
+    link: https://obiekty.gosir-piaseczno.pl/
+    text: Reservation platform for sports centres.
+  - title: Biletomat.pl
+    project: biletomat
+    link: https://biletomat.pl
+    text: Web and mobile redesign of a ticketing platform.
+  - title: jan-ui
+    text: My own design system and AI toolkit, with an e-ink profile.

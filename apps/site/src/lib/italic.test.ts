@@ -23,6 +23,6 @@ test("a locale that is not launched is included only when asked", () => {
 test("the CV component is that page, and it is where the italics are", () => {
   const source = readFileSync(new URL("../components/Cv.astro", import.meta.url), "utf8")
   assert.match(source, new RegExp(`path="${italicPage}"`))
-  assert.match(source, /\.tools\s*\{[^}]*font-style:\s*italic/)
+  assert.doesNotMatch(source, /\.tools\s*\{[^}]*font-style:\s*italic/)
   assert.match(source, /em\s*\{[^}]*font-style:\s*italic/)
 })

@@ -220,6 +220,19 @@
   --cv-mark: 7px;
   --cv-step: 24px;
   --cv-icon: 1.1em;
+  --cv-name: clamp(34px, 4.4vw, 46px);
+  --cv-role: 19px;
+  --cv-quote: clamp(20px, 2.2vw, 24px);
+  --cv-font-text: var(--font-doc-text);
+  --cv-font-heading: var(--font-doc-heading);
+  --cv-weight-text: 400;
+  --cv-weight-strong: 600;
+  --cv-weight-heading: 700;
+  --cv-weight-label: 700;
+  --cv-weight-quote: 500;
+  --cv-features: "ss01", "cv11";
+  --cv-tracking-name: -0.035em;
+  --cv-tracking-label: 0.14em;
 }
 
 @media (max-width: 760px) {
@@ -291,5 +304,8 @@
     --cv-leading: 1.42;
     --cv-mark: 1.6mm;
     --cv-step: 6mm;
+    --cv-name: 34pt;
+    --cv-role: 13pt;
+    --cv-quote: 14pt;
   }
 }

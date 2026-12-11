@@ -4,7 +4,8 @@
 import Base from "../layouts/Base.astro"
 import Words from "./Words.astro"
 import { many, projectHrefs, singleWithLocale } from "../i18n/content"
-import { defaultLocale, localePath, type Locale } from "../i18n/locales"
+import "@strm/ui/fonts/document/document.css"
+import { localePath, type Locale } from "../i18n/locales"
 import { t } from "../i18n/ui"
 
 interface Props {
@@ -25,14 +26,6 @@ const jobs = byOrder(await many("experience", locale))
 const schools = byOrder(await many("education", locale))
 const skillRows = byOrder(await many("skills", locale))
 const hrefs = await projectHrefs(locale)
-const selected = [...(await many("projects", locale))].sort((a, b) => {
-  const af = a.data.featured
-  const bf = b.data.featured
-  if (af !== undefined && bf !== undefined) return af - bf
-  if (af !== undefined) return -1
-  if (bf !== undefined) return 1
-  return a.data.title.localeCompare(b.data.title, defaultLocale)
-})
 
 // Periods are written "Aug 2021 – Oct 2025". The left column of a job shows the whole span:
 // the start of its oldest role and the end of its newest. Nothing here is new content.
@@ -90,9 +83,15 @@ function blocks(descriptions: Description[]) {
 }
 ---
 
-<Base title={`${cv.name} – ${cv.role}`} description={cv.tagline} locale={locale} path="/cv">
+<Base
+  title={`${cv.name} – ${cv.role}`}
+  description={cv.tagline}
+  locale={locale}
+  path="/cv"
+  fonts="document"
+>
   <main class="cv" lang={contentLocale !== locale ? contentLocale : undefined}>
-    <nav class="type-label cv-nav" aria-label={t(locale, "cv.nav")}>
+    <nav class="cv-nav" aria-label={t(locale, "cv.nav")}>
       <a href={localePath(locale)}>{t(locale, "cv.back")}</a>
       <a href={pdf} download>{t(locale, "cv.download")}</a>
     </nav>
@@ -126,10 +125,12 @@ function blocks(descriptions: Description[]) {
       </address>
     </header>
     <section class="row" aria-labelledby="cv-profile">
-      <h2 id="cv-profile" class="label type-micro">{cv.headings.profile}</h2>
+      <h2 id="cv-profile" class="label">{cv.headings.profile}</h2>
       <div class="body">
         <blockquote class="quote">
-          <p class="quote-text"><Words text={cv.profile.quote} locale={contentLocale} /></p>
+          <p class="quote-text">
+            <Words text={cv.profile.quote} locale={contentLocale} />
+          </p>
           <p class="by">
             {cv.profile.author}, <em>{cv.profile.work}</em>, {cv.profile.source}
           </p>
@@ -175,7 +176,7 @@ function blocks(descriptions: Description[]) {
       </ol>
     </section>
     <section class="row experience" aria-labelledby="cv-experience">
-      <h2 id="cv-experience" class="label type-micro">{cv.headings.experience}</h2>
+      <h2 id="cv-experience" class="label">{cv.headings.experience}</h2>
       {
         jobs.map((job) => {
           const when = span(job.data.roles)
@@ -224,18 +225,18 @@ function blocks(descriptions: Description[]) {
       }
     </section>
     <section class="row" aria-labelledby="cv-work">
-      <h2 id="cv-work" class="label type-micro">{cv.headings.work}</h2>
+      <h2 id="cv-work" class="label">{cv.headings.work}</h2>
       <dl class="rows">
         {
-          selected.map((project) => {
-            const href = hrefs.get(project.slug)
+          cv.work.map((item) => {
+            const href = item.project ? hrefs.get(item.project) : undefined
             return (
               <div>
-                <dt>{href ? <a href={href}>{project.data.title}</a> : project.data.title}</dt>
+                <dt>{href ? <a href={href}>{item.title}</a> : item.title}</dt>
                 <dd>
-                  {project.data.summary}
-                  {project.data.link && (
-                    <a class="live" href={project.data.link}>
+                  <Words text={item.text} locale={contentLocale} />
+                  {item.link && (
+                    <a class="live" href={item.link}>
                       {t(locale, "cv.live")}
                       <svg
                         class="icon"
@@ -254,7 +255,7 @@ function blocks(descriptions: Description[]) {
       </dl>
     </section>
     <section class="row" aria-labelledby="cv-skills">
-      <h2 id="cv-skills" class="label type-micro">{cv.headings.skills}</h2>
+      <h2 id="cv-skills" class="label">{cv.headings.skills}</h2>
       <dl class="rows">
         {
           skillRows.map((row) => (
@@ -267,7 +268,7 @@ function blocks(descriptions: Description[]) {
       </dl>
     </section>
     <section class="row" aria-labelledby="cv-education">
-      <h2 id="cv-education" class="label type-micro">{cv.headings.education}</h2>
+      <h2 id="cv-education" class="label">{cv.headings.education}</h2>
       <ul class="schools">
         {
           schools.map((school) => (
@@ -300,18 +301,30 @@ function blocks(descriptions: Description[]) {
     padding: 0;
     list-style: none;
   }
-  strong {
-    font-weight: inherit;
-    font-variation-settings:
-      "MONO" var(--voice-sans),
-      "wght" var(--type-title-weight);
-  }
+  /* The document pair (strm-ui, fonts/document): Inter for text, Space Grotesk for names,
+     headings and labels. The Recursive voices and weights of the type roles do not apply here. */
   .cv {
     max-width: var(--cv-max);
     margin: 0 auto;
     padding: 40px 40px 96px;
+    font-family: var(--cv-font-text);
+    font-weight: var(--cv-weight-text);
+    font-variation-settings: normal;
+    font-feature-settings: var(--cv-features);
     font-size: var(--cv-text);
     line-height: var(--cv-leading);
+  }
+  h1,
+  h2,
+  h3,
+  dt,
+  .role,
+  .dates {
+    font-family: var(--cv-font-heading);
+    font-feature-settings: normal;
+  }
+  strong {
+    font-weight: var(--cv-weight-strong);
   }
   .cv a {
     color: inherit;
@@ -347,13 +360,14 @@ function blocks(descriptions: Description[]) {
     justify-content: space-between;
     gap: var(--space-base);
     margin-bottom: var(--space-block);
+    font-size: var(--cv-small);
   }
-  .cv-nav a {
+  .cv .cv-nav a {
     color: var(--ink-mute);
     text-decoration: none;
     padding-block: var(--space-snug);
   }
-  .cv-nav a:hover {
+  .cv .cv-nav a:hover {
     color: var(--ink);
   }
 
@@ -370,16 +384,30 @@ function blocks(descriptions: Description[]) {
     display: grid;
     gap: var(--space-tight);
   }
+  h1 {
+    color: var(--ink);
+    font-size: var(--cv-name);
+    font-weight: var(--cv-weight-heading);
+    line-height: 0.95;
+    letter-spacing: var(--cv-tracking-name);
+    margin-bottom: var(--space-tight);
+  }
   .role {
-    font-size: calc(var(--cv-text) * 1.3);
+    font-size: var(--cv-role);
+    font-weight: var(--cv-weight-heading);
     line-height: 1.2;
+    letter-spacing: -0.01em;
   }
   .role strong {
     color: var(--ink);
+    font-weight: inherit;
   }
   .slash {
     color: var(--accent-text);
     margin-inline: 0.2em;
+  }
+  .sub {
+    font-weight: var(--cv-weight-quote);
   }
   .sub,
   .tagline,
@@ -389,6 +417,9 @@ function blocks(descriptions: Description[]) {
   .period,
   .place {
     color: var(--ink-mute);
+  }
+  .tagline {
+    font-size: calc(var(--cv-text) * 1.15);
   }
   address {
     font-style: normal;
@@ -422,7 +453,10 @@ function blocks(descriptions: Description[]) {
   .label {
     color: var(--ink);
     text-transform: uppercase;
-    font-size: var(--cv-small);
+    font-size: calc(var(--cv-small) * 0.9);
+    font-weight: var(--cv-weight-label);
+    letter-spacing: var(--cv-tracking-label);
+    line-height: 1.3;
     align-self: start;
   }
   .label::before {
@@ -442,13 +476,24 @@ function blocks(descriptions: Description[]) {
     margin-bottom: var(--space-base);
   }
   .quote-text {
-    font-size: var(--type-lead-size);
-    line-height: 1.25;
+    max-width: 34ch;
     color: var(--ink);
-    font-variation-settings:
-      "MONO" var(--voice-sans),
-      "wght" 500;
-    max-width: 30ch;
+    font-family: var(--cv-font-heading);
+    font-feature-settings: normal;
+    font-size: var(--cv-quote);
+    font-weight: var(--cv-weight-quote);
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    text-indent: -0.45em;
+  }
+  .quote-text::before {
+    content: "\201C";
+    color: var(--accent);
+  }
+  .quote-text::after {
+    content: "\201D";
+    color: var(--accent);
   }
   .by {
     margin-top: var(--space-tight);
@@ -466,7 +511,7 @@ function blocks(descriptions: Description[]) {
     font-size: calc(var(--cv-text) * 1.1);
   }
 
-  /* process: three steps, an arrow between */
+  /* process: three steps, an arrow between. The icon hangs in the margin of its step. */
   .process-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -480,18 +525,20 @@ function blocks(descriptions: Description[]) {
     display: grid;
     gap: var(--space-tight);
     align-content: start;
+    padding-left: calc(var(--cv-icon) + var(--space-snug));
   }
   .process h3 {
-    display: flex;
-    gap: var(--space-tight);
-    align-items: center;
     color: var(--ink);
     font-size: calc(var(--cv-text) * 1.1);
-    font-variation-settings:
-      "MONO" var(--voice-sans),
-      "wght" var(--type-title-weight);
+    font-weight: var(--cv-weight-heading);
+    line-height: 1.25;
   }
   .process h3 .icon {
+    position: absolute;
+    left: 0;
+    top: 0.15em;
+    width: calc(var(--cv-icon) * 1.05);
+    height: calc(var(--cv-icon) * 1.05);
     color: var(--accent);
   }
   .process p {
@@ -500,22 +547,23 @@ function blocks(descriptions: Description[]) {
   }
   .step-arrow {
     position: absolute;
-    top: 0;
+    top: 50%;
     left: calc(100% + var(--space-block) / 2 - var(--cv-step) / 2);
     display: grid;
     place-items: center;
     width: var(--cv-step);
     height: var(--cv-step);
-    border: 1px solid var(--line);
+    translate: 0 -50%;
     border-radius: var(--radius-pill);
-    color: var(--ink-mute);
+    background: var(--line);
+    color: var(--paper-raised);
   }
   .step-arrow svg {
-    width: 60%;
-    height: 60%;
+    width: 70%;
+    height: 70%;
     stroke: currentColor;
     fill: none;
-    stroke-width: 2.4;
+    stroke-width: 3;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
@@ -536,29 +584,30 @@ function blocks(descriptions: Description[]) {
   }
   .dates {
     font-size: var(--cv-small);
+    font-weight: var(--cv-weight-quote);
     font-variant-numeric: tabular-nums;
     display: grid;
     align-content: start;
   }
   .dates strong {
     color: var(--ink);
+    font-weight: var(--cv-weight-heading);
   }
   .job h3 {
     color: var(--ink);
-    font-size: calc(var(--cv-text) * 1.15);
+    font-size: calc(var(--cv-text) * 1.2);
+    font-weight: var(--cv-weight-heading);
     line-height: 1.25;
-    font-variation-settings:
-      "MONO" var(--voice-sans),
-      "wght" 700;
   }
   .place {
     margin-left: 0.4em;
-    font-variation-settings:
-      "MONO" var(--voice-sans),
-      "wght" 500;
+    font-weight: var(--cv-weight-quote);
   }
   .roles {
     margin: 2px 0 var(--space-tight);
+  }
+  .roles strong {
+    color: var(--ink);
   }
   .roles .period {
     margin-left: 0.5em;
@@ -594,7 +643,6 @@ function blocks(descriptions: Description[]) {
   }
   .tools {
     font-size: var(--cv-small);
-    font-style: italic;
   }
 
   /* selected work and skills: a term and its description */
@@ -609,9 +657,8 @@ function blocks(descriptions: Description[]) {
   }
   .rows dt {
     color: var(--ink);
-    font-variation-settings:
-      "MONO" var(--voice-sans),
-      "wght" 700;
+    font-size: calc(var(--cv-text) * 0.99);
+    font-weight: var(--cv-weight-heading);
   }
   .live {
     margin-left: 0.4em;
@@ -634,7 +681,9 @@ function blocks(descriptions: Description[]) {
     color: var(--ink);
   }
   .schools .period {
+    font-family: var(--cv-font-heading);
     font-size: var(--cv-small);
+    font-weight: var(--cv-weight-quote);
     font-variant-numeric: tabular-nums;
     text-align: right;
   }
@@ -685,7 +734,7 @@ function blocks(descriptions: Description[]) {
   /* print: A4, the CV as a sheet. Light always; the page's own chrome is left out. */
   @page {
     size: A4;
-    margin: 12mm 15mm;
+    margin: 10mm 15mm 9mm;
   }
   @media print {
     :global(:root) {
@@ -705,8 +754,14 @@ function blocks(descriptions: Description[]) {
       display: none;
     }
     .row {
-      padding-block: 3.5mm;
+      padding-block: 2.5mm;
       break-inside: auto;
+    }
+    .job {
+      padding-bottom: 2.4mm;
+    }
+    .items {
+      gap: 0;
     }
     .process li,
     .rows > div,
@@ -719,9 +774,6 @@ function blocks(descriptions: Description[]) {
     }
     .cv a {
       text-decoration: none;
-    }
-    .quote-text {
-      font-size: 14pt;
     }
   }
 </style>
