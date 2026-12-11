@@ -86,8 +86,9 @@ for (const viewport of viewports) {
         await page.goto(`/?stage=${scene.stage}&t=0`)
         await expect(page.locator("html")).toHaveAttribute("data-tour", "moment")
         await expect(page.locator(".guide .step").nth(scene.stage - 1)).toContainText(scene.title)
+        // The guide's module is fetched when the page starts on a moment, so the reading waits for it.
+        await expect.poll(async () => (await look(page)).arrive).toBe(1)
         const arrival = await look(page)
-        expect(arrival.arrive).toBe(1)
         expect(arrival.messageOpacity, "the message waits").toBeLessThan(0.02)
         expect(arrival.veil, "the stage is veiled").toBeGreaterThan(0.5)
         // The rail and the blob follow with a short fade, so they are read when it has run.
@@ -103,13 +104,15 @@ for (const viewport of viewports) {
         )
         // Large: the title is rendered big, and wider than the corner's label would be.
         expect(arrival.guide.width).toBeGreaterThan(viewport.width * 0.3)
-        await expect(page.locator(".guide .pay")).toBeHidden()
+        // The payoff is not part of an arrival: it hangs under the title in the corner, at the end.
+        await expect(page.locator(".guide .pay")).toHaveCSS("opacity", "0")
       })
 
       test(`H1: the same scene a moment later is read, not an arrival (${scene.id})`, async ({
         page,
       }) => {
         await page.goto(`/?stage=${scene.stage}&t=0.1`)
+        await expect(page.locator(".guide")).toHaveAttribute("data-step", String(scene.stage))
         const read = await look(page)
         expect(read.arrive).toBe(0)
         expect(read.messageOpacity).toBe(1)

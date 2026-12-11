@@ -40,8 +40,9 @@ export function createGuide(sign: HTMLElement, root: HTMLElement, animate: boole
   }
 
   return {
-    // A title of the guide leaves before the next one arrives (the prototype's 400 ms). While it
-    // leaves it stays where it was, in the middle or in its corner.
+    // A title of the guide leaves before the next one arrives (the prototype's 400 ms), or before
+    // none is left (back to the equation). While it leaves it stays where it was, in the middle or
+    // in its corner, so `how` does not jump to the middle on its own.
     say(step) {
       window.clearTimeout(leaving)
       const from = sign.dataset.step ?? "0"
@@ -54,7 +55,7 @@ export function createGuide(sign: HTMLElement, root: HTMLElement, animate: boole
       if (from === String(step)) {
         sign.removeAttribute("data-leaving")
         sign.style.removeProperty("--arrive")
-      } else if (from === "0" || step === 0) {
+      } else if (from === "0") {
         set()
       } else {
         sign.setAttribute("data-leaving", "")
