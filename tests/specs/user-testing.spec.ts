@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 // Real input: clicks, typing, and keys. The preview serves POST /api/telemetry.
-// The layer is on only for a testing address (`?test`, `?t=`, `?fl=`, …).
+// The layer is on only for a testing address (`?test`, `?tester=`, `?fl=`, …).
 
 test.describe("a visitor without a testing address", () => {
   test("sees no layer, sends nothing, and has no copy select", async ({ page }) => {
@@ -40,9 +40,7 @@ test.describe("the testing layer", () => {
   test("a testing address keeps the layer on for the session", async ({ page }) => {
     await page.goto("/?test")
     const modal = page.locator("[data-testing='modal']")
-    await expect(modal).toContainText(
-      "is kept only until one version of the text is chosen, then all of it is deleted."
-    )
+    await expect(modal).toContainText("is used only to improve this site.")
     await modal.getByRole("button", { name: "Got it" }).click()
     await page.goto("/")
     await expect(page.locator("[data-testing='bar']")).toBeVisible()

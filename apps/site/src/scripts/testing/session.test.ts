@@ -9,7 +9,6 @@ import {
   readPlace,
   testerFromSearch,
   testingKeys,
-  tourOwnsProgress,
   writeLang,
   writeMinimized,
   writePlace,
@@ -18,17 +17,15 @@ import {
 
 const id = () => "session-1"
 
-test("a tester name arrives as tester or t, and the tour keeps t", () => {
+test("a tester name arrives only as tester; t stays the tour's", () => {
   assert.equal(testerFromSearch("?tester=Ada"), "Ada")
-  assert.equal(testerFromSearch("?t=Ada"), "Ada")
+  assert.equal(testerFromSearch("?t=Ada"), null)
   assert.equal(testerFromSearch("?tester=Bea&t=Ada"), "Bea")
   assert.equal(testerFromSearch("?tester="), "")
   assert.equal(testerFromSearch("?stage=2&t=0.5"), null)
   assert.equal(testerFromSearch("?stage=jan&t=1"), null)
   assert.equal(testerFromSearch("?stage=2&t=0.5&tester=Ada"), "Ada")
   assert.equal(testerFromSearch(""), null)
-  assert.equal(tourOwnsProgress(new URLSearchParams("stage=2&t=0.5")), true)
-  assert.equal(tourOwnsProgress(new URLSearchParams("t=Ada")), false)
 })
 
 test("the feedback language is independent of whatever else is in the address", () => {
@@ -47,7 +44,7 @@ test("the name and language persist, and the default language is English", () =>
   assert.equal(first.sessionId, "session-1")
   assert.equal(first.welcomed, false)
 
-  const named = readIdentity("?t=Ada&fl=pl", memory, id)
+  const named = readIdentity("?tester=Ada&fl=pl", memory, id)
   assert.equal(named.name, "Ada")
   assert.equal(named.lang, "pl")
   assert.equal(named.sessionId, "session-1")
@@ -99,8 +96,9 @@ test("only a testing address turns the layer on, and the session keeps it on", (
   assert.equal(testingActive("", off), false)
   assert.equal(testingActive("?copy=a", off), false)
   assert.equal(testingActive("?stage=2&t=0.5", off), false)
+  assert.equal(testingActive("?t=Ada", off), false)
   assert.equal(off.getItem(activeKeys.active), null)
-  for (const search of ["?test", "?t=Ada", "?tester=Ada", "?fl=pl", "?feedbackLang=en"]) {
+  for (const search of ["?test", "?tester=Ada", "?fl=pl", "?feedbackLang=en"]) {
     const memory = createMemory()
     assert.equal(testingActive(search, memory), true, search)
     assert.equal(testingActive("", memory), true, `${search}, then a plain address`)

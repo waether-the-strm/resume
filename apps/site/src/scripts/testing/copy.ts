@@ -92,7 +92,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     widget:
       "You can shrink this feedback bar to an icon, move it, or close it. If you close it, refresh the page and it comes back.",
     stored:
-      "What you send here (your name, your notes, and how you move through the page) is kept only until one version of the text is chosen, then all of it is deleted.",
+      "What you send here (your name, your notes and how you move through the page) is used only to improve this site. If I ever want to use your feedback in any other way, I will tell you and ask for your consent first.",
     dismiss: "Got it",
     nameLabel: "Your name or nickname",
     namePlaceholder: "Your name or nickname",
@@ -149,9 +149,8 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
       "Przycisk „Oceń stronę” w rogu ułatwi Ci szybkie zebranie uwag. Jeśli jednak wolisz napisać na Messengerze, wysłać maila albo nagrać głosówkę – śmiało, każda forma jest super.",
     widget:
       "Ten pasek z opinią możesz zwinąć do ikony, przesunąć albo zamknąć. Jeśli go zamkniesz, wystarczy odświeżyć stronę, żeby wrócił.",
-    // DRAFT for Jan (11 Dec 2026): the storage note, not yet read by him.
     stored:
-      "To, co tu wyślesz – imię, uwagi i to, jak przeglądasz stronę – trzymam tylko do wyboru jednej wersji tekstu. Potem wszystko usuwam.",
+      "To, co tu wyślesz – imię, uwagi i to, jak przeglądasz stronę – posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał wykorzystać Twój feedback w inny sposób, najpierw Cię o tym poinformuję i zapytam o zgodę.",
     dismiss: "Jasne",
     nameLabel: "Twoje imię lub ksywka",
     namePlaceholder: "Twoje imię lub ksywka",

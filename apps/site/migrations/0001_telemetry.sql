@@ -1,5 +1,5 @@
 -- Temporary testing notes and reading events (#165). Applied to the D1 database
--- bound as TELEMETRY_DB in wrangler.jsonc. Deleted with the layer.
+-- bound as TELEMETRY_DB in wrangler.jsonc. The data is used only to improve the site.
 
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

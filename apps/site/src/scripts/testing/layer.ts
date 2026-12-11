@@ -11,7 +11,6 @@ import {
   readMinimized,
   readPlace,
   replaceQuery,
-  tourOwnsProgress,
   writeLang,
   writeMinimized,
   writeName,
@@ -170,7 +169,6 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const next = replaceQuery(viewWindow.location.href, (params) => {
       if (session.name) params.set("tester", session.name)
       else params.delete("tester")
-      if (!tourOwnsProgress(params)) params.delete("t")
     })
     writeAddress(next)
   }

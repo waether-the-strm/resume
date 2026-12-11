@@ -100,12 +100,11 @@ export function writeMinimized(memory: Memory, minimized: boolean): void {
 
 /**
  * The name from the URL, or null when the URL does not set one.
- * `tester` wins. `t` is the alias except while the tour owns it.
+ * Only `tester`: `t` belongs to the tour's links (`?stage=2&t=0.5`).
  */
 export function testerFromSearch(search: string): string | null {
   const params = new URLSearchParams(search)
   if (params.has("tester")) return cleanName(params.get("tester") ?? "")
-  if (params.has("t") && !tourOwnsProgress(params)) return cleanName(params.get("t") ?? "")
   return null
 }
 
@@ -119,19 +118,6 @@ export function copyVariant(search: string): CopyId {
   const value = new URLSearchParams(search).get("copy")
   if (value === "a" || value === "b" || value === "c" || value === "d") return value
   return ""
-}
-
-/**
- * True when `t` is the tour's progress, not a tester's name. Also in active.ts: the layer
- * chunk keeps its own copy, so loading it does not reach back into the page's script.
- */
-export function tourOwnsProgress(params: URLSearchParams): boolean {
-  const stage = params.get("stage")
-  if (stage === null) return false
-  if (stage !== "jan" && !/^[0-3]$/.test(stage)) return false
-  const raw = params.get("t")
-  if (raw === null) return false
-  return Number.isFinite(Number(raw))
 }
 
 export function replaceQuery(href: string, mutate: (params: URLSearchParams) => void): string {

@@ -64,7 +64,7 @@ export function browserMemory(): Memory {
 
 /**
  * The testing layer is off for every visitor until an address asks for it: `?test`, a
- * tester name (`?tester=`, or `?t=` when the tour does not own it) or a feedback
+ * tester name (`?tester=`) or a feedback
  * language (`?feedbackLang=`, `?fl=`). Once asked, it stays on for the session, so
  * moving around the site keeps it.
  */
@@ -87,15 +87,5 @@ export function copySwitchWanted(search: string, memory: Memory): boolean {
 }
 
 function namedInSearch(params: URLSearchParams): boolean {
-  return params.has("tester") || (params.has("t") && !tourOwnsProgress(params))
-}
-
-/** True when `t` is the tour's progress, not a tester's name. Mirrored in session.ts. */
-function tourOwnsProgress(params: URLSearchParams): boolean {
-  const stage = params.get("stage")
-  if (stage === null) return false
-  if (stage !== "jan" && !/^[0-3]$/.test(stage)) return false
-  const raw = params.get("t")
-  if (raw === null) return false
-  return Number.isFinite(Number(raw))
+  return params.has("tester")
 }

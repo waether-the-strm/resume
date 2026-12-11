@@ -13,8 +13,8 @@
   },
   // Temporary testing notes and reading events (#165, #173). The schema is
   // migrations/0001_telemetry.sql, applied with `wrangler d1 migrations apply
-  // strm-telemetry --remote`. Previews share this database: accepted for the
-  // testing window, and all of it is deleted when one copy variant is chosen.
+  // strm-telemetry --remote`. Previews share this database, accepted for the testing
+  // window. The data is used only to improve the site (the welcome note says so).
   "d1_databases": [
     {
       "binding": "TELEMETRY_DB",
