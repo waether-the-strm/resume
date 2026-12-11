@@ -1,31 +1,48 @@
-// The welcome modal, the corner bar, and the feedback drawer. Built in the
-// browser, so the server HTML is the page it is today. Tokens and the existing
-// type classes only; the surface is ui-panel and the action is ui-pill.
+// The testing layer is one object: a welcome card, a corner bar, and a feedback
+// panel. Moving between them is a flip of that surface (instant when --motion-move
+// is 0). Closing the panel folds it into the bar. Only the bar can be hidden.
+// Telemetry, the storage keys that already existed, and URL activation are unchanged.
 
-import type { FavoriteId } from "../../testing/schema.ts"
+import type { CopyId, FavoriteId } from "../../testing/schema.ts"
 import { cleanName } from "../../testing/text.ts"
 import { testingCopy, type TestingLang, type TestingPhrases } from "./copy.ts"
 import { feedbackSubmitted, modalDismissed, postTelemetry, postTelemetryAwait } from "./events.ts"
 import {
+  asksFavorite,
   copyVariant,
   readMinimized,
+  readPanelPlace,
   readPlace,
+  rememberSeen,
   replaceQuery,
   writeLang,
   writeMinimized,
   writeName,
+  writePanelPlace,
   writePlace,
   writeWelcomed,
   type WidgetPlace,
 } from "./session.ts"
 import { pageContext, type WatchedSession } from "./watch.ts"
 
-type View = "modal" | "bar" | "drawer"
+type View = "modal" | "bar" | "panel" | "hidden"
 
 interface Scores {
   visuals?: number
   clarity?: number
   tone?: number
+}
+
+interface Box {
+  w: number
+  h: number
+}
+
+interface Clearance {
+  right: number
+  bottom: number
+  margin: number
+  gap: number
 }
 
 interface Drag {
@@ -36,8 +53,12 @@ interface Drag {
   startTop: number
   moved: boolean
   hadPlace: boolean
-  bar: HTMLElement
+  surface: HTMLElement
+  boxBefore: Box | null
 }
+
+const SVG = "http://www.w3.org/2000/svg"
+const versionOrder: readonly CopyId[] = ["", "a", "b", "c", "d"]
 
 export function mountTesting(doc: Document, session: WatchedSession): void {
   if (doc.querySelector("[data-testing-root]")) return
@@ -52,39 +73,37 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
 
   let view: View = session.memory.getItem("strm.testing.welcomed") === "1" ? "bar" : "modal"
   let editing = false
+  let editingSignature = false
   let greet = session.name.length > 0
   let openedAt = viewWindow.performance.now()
   let scores: Scores = {}
-  let favorite: FavoriteId = copyVariant(viewWindow.location.search)
+  let favorite: FavoriteId | null = null
   let comment = ""
   let error = ""
-  let sent = false
+  let thanks = false
   let thanksName = ""
   let sending = false
+  let sentMark = false
   let minimized = readMinimized(session.memory)
   let place = readPlace(session.memory)
-  let widgetClosed = false
+  let panelPlace = readPanelPlace(session.memory)
+  let panelBox: Box | null = null
+  let modalPlace: WidgetPlace | null = null
+  let seen = rememberSeen(session.memory, copyVariant(viewWindow.location.search))
   let drag: Drag | null = null
+  let clearance: Clearance | null = null
   const frozen: Element[] = []
 
   const paint = (focusSelector: string | null) => {
     endDrag(false)
+    const previous = root.querySelector<HTMLElement>("[data-testing-surface]")
+    const first = previous?.getBoundingClientRect() ?? null
     const phrases = testingCopy[session.lang]
     root.replaceChildren()
-    if (view === "bar") {
-      if (!widgetClosed) {
-        const bar = buildBar(phrases)
-        root.append(bar)
-        settle(bar)
-      }
-      setInert(false)
-    } else if (view === "modal") {
-      root.append(buildModal(phrases))
-      setInert(true)
-    } else {
-      root.append(buildDrawer(phrases))
-      setInert(true)
-    }
+    const surface = render(phrases)
+    if (surface) settle(surface)
+    if (surface && first && first.width > 0 && moves()) flip(surface, first)
+    setInert(view === "modal" || view === "panel")
     if (focusSelector) root.querySelector<HTMLElement>(focusSelector)?.focus()
   }
 
@@ -95,24 +114,63 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       endDrag(false)
       return
     }
-    const dialog = root.querySelector<HTMLElement>("[data-testing-dialog]")
-    if (!dialog) return
-    if (event.key === "Escape") {
-      event.preventDefault()
-      event.stopPropagation()
-      if (editing) {
-        editing = false
-        paint("[data-testing='change-name']")
-        return
-      }
-      if (view === "modal") dismissModal()
-      else closeDrawer()
+    if (event.key === "Tab") {
+      const dialog = root.querySelector<HTMLElement>("[data-testing-dialog]")
+      if (dialog) trap(dialog, event)
       return
     }
-    if (event.key === "Tab") trap(dialog, event)
+    if (event.key !== "Escape") return
+    if (editing) {
+      event.preventDefault()
+      event.stopPropagation()
+      editing = false
+      paint("[data-testing='change-name']")
+      return
+    }
+    if (editingSignature) {
+      event.preventDefault()
+      event.stopPropagation()
+      editingSignature = false
+      paint(session.name ? "[data-testing='change-signature']" : "[data-testing='signature']")
+      return
+    }
+    if (view === "modal") {
+      event.preventDefault()
+      event.stopPropagation()
+      dismissModal()
+      return
+    }
+    if (view === "panel") {
+      event.preventDefault()
+      event.stopPropagation()
+      foldPanel()
+      return
+    }
+    if (view === "bar" && !minimized) {
+      event.preventDefault()
+      event.stopPropagation()
+      setMinimized(true)
+    }
   }
   doc.addEventListener("keydown", onKey, true)
+  viewWindow.addEventListener("resize", () => {
+    clearance = null
+    const surface = root.querySelector<HTMLElement>("[data-testing-surface]")
+    if (!surface) return
+    const stored = storedPlace(surface)
+    if (!stored) return
+    settle(surface)
+    pin(surface, clamp(surface, stored.x, stored.y))
+  })
   paint(view === "modal" ? "[data-testing-dialog]" : null)
+
+  function render(phrases: TestingPhrases): HTMLElement | null {
+    if (view === "hidden") return buildHidden(phrases)
+    if (view === "bar") return buildBar(phrases)
+    const kind = view === "modal" ? "modal" : "panel"
+    root.append(backdropOf(kind))
+    return kind === "modal" ? buildModal(phrases) : buildPanel(phrases)
+  }
 
   function dismissModal(): void {
     const elapsed = viewWindow.performance.now() - openedAt
@@ -123,32 +181,32 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     paint("[data-testing='feedback']")
   }
 
-  function closeDrawer(): void {
+  function foldPanel(): void {
     view = "bar"
-    sent = false
-    thanksName = ""
     error = ""
     sending = false
-    paint("[data-testing='feedback']")
+    editingSignature = false
+    paint(minimized ? "[data-testing='expand']" : "[data-testing='feedback']")
   }
 
-  function openModal(): void {
-    view = "modal"
-    editing = false
-    greet = session.name.length > 0
-    openedAt = viewWindow.performance.now()
-    paint("[data-testing-dialog]")
-  }
-
-  function openDrawer(): void {
-    view = "drawer"
-    sent = false
-    thanksName = ""
+  function openPanel(): void {
+    view = "panel"
+    thanks = false
     error = ""
-    scores = {}
-    comment = ""
-    favorite = copyVariant(viewWindow.location.search)
+    sending = false
+    seen = rememberSeen(session.memory, copyVariant(viewWindow.location.search))
     paint("[data-testing-dialog]")
+  }
+
+  function setMinimized(next: boolean): void {
+    minimized = next
+    writeMinimized(session.memory, minimized)
+    paint(minimized ? "[data-testing='expand']" : "[data-testing='shrink']")
+  }
+
+  function hideBar(): void {
+    view = "hidden"
+    paint("[data-testing='hidden']")
   }
 
   function setLang(lang: TestingLang): void {
@@ -178,70 +236,140 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     if (next !== here) viewWindow.history.replaceState(viewWindow.history.state, "", next)
   }
 
-  function chrome(phrases: TestingPhrases): HTMLElement {
-    const group = el(doc, "div", "testing-chrome")
-    const toggle = iconButton(
-      minimized ? phrases.expand : phrases.shrink,
-      minimized ? "+" : "–",
-      minimized ? "expand" : "shrink"
-    )
-    toggle.addEventListener("click", () => {
-      minimized = !minimized
-      writeMinimized(session.memory, minimized)
-      paint(minimized ? "[data-testing='expand']" : "[data-testing='shrink']")
-    })
-    const move = iconButton(phrases.move, "←→", "move")
-    move.classList.add("testing-grip")
-    move.addEventListener("pointerdown", startDrag)
-    move.addEventListener("keydown", nudge)
-    move.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight ArrowUp ArrowDown")
-    const closeWidget = iconButton(phrases.closeWidget, "×", "close-widget")
-    closeWidget.addEventListener("click", () => {
-      widgetClosed = true
-      paint(null)
-      // The bar is gone, so focus goes back to the page instead of falling to <body>.
-      const main = doc.querySelector<HTMLElement>("main")
-      if (main) {
-        if (!main.hasAttribute("tabindex")) main.tabIndex = -1
-        main.focus({ preventScroll: true })
-      }
-    })
-    group.append(toggle, move, closeWidget)
-    return group
+  function storedPlace(node: HTMLElement): WidgetPlace | null {
+    if (node.dataset.testing === "panel") return panelPlace
+    if (node.dataset.testing === "modal") return modalPlace
+    if (node.dataset.testing === "bar" || node.dataset.testing === "hidden") return place
+    return null
   }
 
-  function iconButton(label: string, mark: string, testing: string): HTMLButtonElement {
-    const button = el(doc, "button", "type-micro testing-chrome-button")
-    button.type = "button"
-    button.dataset.testing = testing
-    button.setAttribute("aria-label", label)
-    const glyph = el(doc, "span", "testing-mark", mark)
-    glyph.setAttribute("aria-hidden", "true")
-    button.append(glyph)
-    return button
-  }
-
-  function settle(bar: HTMLElement): void {
-    if (!place) return
-    pin(bar, clamp(bar, place.x, place.y))
-  }
-
-  function pin(bar: HTMLElement, next: WidgetPlace): void {
-    bar.style.right = "auto"
-    bar.style.left = `${next.x}px`
-    bar.style.top = `${next.y}px`
-  }
-
-  function clamp(node: HTMLElement, x: number, y: number): WidgetPlace {
-    const maxX = Math.max(0, doc.documentElement.clientWidth - node.offsetWidth)
-    const maxY = Math.max(0, viewWindow.innerHeight - node.offsetHeight)
-    return {
-      x: Math.round(Math.min(maxX, Math.max(0, x))),
-      y: Math.round(Math.min(maxY, Math.max(0, y))),
+  function savePlace(node: HTMLElement, next: WidgetPlace): void {
+    if (node.dataset.testing === "panel") {
+      panelPlace = next
+      writePanelPlace(session.memory, next.x, next.y)
+      return
+    }
+    if (node.dataset.testing === "modal") {
+      modalPlace = next
+      return
+    }
+    if (node.dataset.testing === "bar") {
+      place = next
+      writePlace(session.memory, next.x, next.y)
     }
   }
 
-  /** The keyboard way to move the bar: arrow keys, a step at a time, kept like a drop. */
+  function settle(node: HTMLElement): void {
+    const stored = storedPlace(node)
+    if (!stored) return
+    if (node.dataset.testing === "panel" && panelBox) {
+      node.style.width = `${panelBox.w}px`
+      node.style.height = `${panelBox.h}px`
+    }
+    pin(node, clamp(node, stored.x, stored.y))
+  }
+
+  function pin(node: HTMLElement, next: WidgetPlace): void {
+    node.classList.add("is-placed")
+    node.style.right = "auto"
+    node.style.bottom = "auto"
+    node.style.left = `${next.x}px`
+    node.style.top = `${next.y}px`
+    if (node.dataset.testing === "panel") {
+      node.style.maxHeight = "calc(100svh - var(--testing-clear-bottom) - var(--space-base))"
+    }
+  }
+
+  function clearanceOf(): Clearance {
+    if (clearance) return clearance
+    const probe = doc.createElement("div")
+    probe.style.position = "absolute"
+    probe.style.visibility = "hidden"
+    probe.style.pointerEvents = "none"
+    probe.style.paddingTop = "var(--testing-clear-bottom)"
+    probe.style.paddingRight = "var(--testing-clear-right)"
+    probe.style.paddingBottom = "var(--space-base)"
+    probe.style.paddingLeft = "var(--space-tight)"
+    root.append(probe)
+    const style = getComputedStyle(probe)
+    clearance = {
+      bottom: Number.parseFloat(style.paddingTop) || 0,
+      right: Number.parseFloat(style.paddingRight) || 0,
+      margin: Number.parseFloat(style.paddingBottom) || 0,
+      gap: Number.parseFloat(style.paddingLeft) || 0,
+    }
+    probe.remove()
+    return clearance
+  }
+
+  function obstacles(): DOMRect[] {
+    const found: DOMRect[] = []
+    for (const node of doc.querySelectorAll(".ui-blob, .ui-blob__tldr, .ui-rail")) {
+      if (!(node instanceof HTMLElement)) continue
+      const style = getComputedStyle(node)
+      if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        Number(style.opacity) === 0
+      ) {
+        continue
+      }
+      const rect = node.getBoundingClientRect()
+      if (rect.width < 2 || rect.height < 2) continue
+      found.push(rect)
+    }
+    return found
+  }
+
+  function clamp(node: HTMLElement, x: number, y: number): WidgetPlace {
+    const gap = clearanceOf()
+    const w = node.offsetWidth
+    const h = node.offsetHeight
+    const viewW = doc.documentElement.clientWidth
+    const viewH = viewWindow.innerHeight
+    const minX = gap.margin
+    const minY = gap.margin
+    const maxX = Math.max(minX, viewW - w - gap.margin)
+    const maxY = Math.max(minY, viewH - h - gap.margin)
+    let px = Math.round(Math.min(maxX, Math.max(minX, x)))
+    let py = Math.round(Math.min(maxY, Math.max(minY, y)))
+    const blocks = obstacles()
+    for (let pass = 0; pass < 6; pass += 1) {
+      const box = { left: px, top: py, right: px + w, bottom: py + h }
+      let hit = false
+      for (const raw of blocks) {
+        const ob = {
+          left: raw.left - gap.gap,
+          top: raw.top - gap.gap,
+          right: raw.right + gap.gap,
+          bottom: raw.bottom + gap.gap,
+        }
+        if (
+          box.right <= ob.left ||
+          box.left >= ob.right ||
+          box.bottom <= ob.top ||
+          box.top >= ob.bottom
+        ) {
+          continue
+        }
+        hit = true
+        const options = [
+          { dx: 0, dy: -(box.bottom - ob.top) },
+          { dx: -(box.right - ob.left), dy: 0 },
+          { dx: 0, dy: ob.bottom - box.top },
+          { dx: ob.right - box.left, dy: 0 },
+        ].sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy))
+        const step = options[0]
+        if (!step) break
+        px = Math.round(Math.min(maxX, Math.max(minX, px + step.dx)))
+        py = Math.round(Math.min(maxY, Math.max(minY, py + step.dy)))
+        break
+      }
+      if (!hit) break
+    }
+    return { x: px, y: py }
+  }
+
   function nudge(event: KeyboardEvent): void {
     const step = event.shiftKey ? 64 : 16
     const offsets: Record<string, [number, number]> = {
@@ -253,26 +381,41 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const offset = offsets[event.key]
     const handle = event.currentTarget
     if (!offset || !(handle instanceof HTMLElement)) return
-    const bar = handle.closest<HTMLElement>("[data-testing='bar']")
-    if (!bar) return
-    // The tour steps on arrow keys too; this press belongs to the bar.
+    const surface = handle.closest<HTMLElement>("[data-testing-surface]")
+    if (!surface) return
     event.preventDefault()
     event.stopPropagation()
-    const rect = bar.getBoundingClientRect()
-    const next = clamp(bar, rect.left + offset[0], rect.top + offset[1])
-    place = next
-    writePlace(session.memory, next.x, next.y)
-    pin(bar, next)
+    if (surface.dataset.testing === "panel" && !panelBox) {
+      const rect = surface.getBoundingClientRect()
+      panelBox = { w: Math.round(rect.width), h: Math.round(rect.height) }
+      surface.style.width = `${panelBox.w}px`
+      surface.style.height = `${panelBox.h}px`
+    }
+    const rect = surface.getBoundingClientRect()
+    const next = clamp(surface, rect.left + offset[0], rect.top + offset[1])
+    savePlace(surface, next)
+    pin(surface, next)
   }
 
   function startDrag(event: PointerEvent): void {
     if (event.button !== 0) return
     const handle = event.currentTarget
     if (!(handle instanceof HTMLElement)) return
-    const bar = handle.closest<HTMLElement>("[data-testing='bar']")
-    if (!bar) return
+    const target = event.target
+    if (target instanceof Element) {
+      const control = target.closest("button, a, input, textarea, label")
+      if (control && !control.matches("[data-testing='move']")) return
+    }
+    const surface = handle.closest<HTMLElement>("[data-testing-surface]")
+    if (!surface) return
     event.preventDefault()
-    const rect = bar.getBoundingClientRect()
+    const rect = surface.getBoundingClientRect()
+    const boxBefore = panelBox
+    if (surface.dataset.testing === "panel") {
+      panelBox = { w: Math.round(rect.width), h: Math.round(rect.height) }
+      surface.style.width = `${panelBox.w}px`
+      surface.style.height = `${panelBox.h}px`
+    }
     drag = {
       pointerId: event.pointerId,
       originX: event.clientX,
@@ -280,10 +423,12 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       startLeft: rect.left,
       startTop: rect.top,
       moved: false,
-      hadPlace: place !== null,
-      bar,
+      hadPlace: storedPlace(surface) !== null,
+      surface,
+      boxBefore,
     }
-    pin(bar, { x: rect.left, y: rect.top })
+    pin(surface, { x: rect.left, y: rect.top })
+    surface.classList.add("is-dragging")
     handle.setPointerCapture(event.pointerId)
     viewWindow.addEventListener("pointermove", onDragMove)
     viewWindow.addEventListener("pointerup", onDragEnd)
@@ -295,8 +440,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const dx = event.clientX - drag.originX
     const dy = event.clientY - drag.originY
     if (Math.hypot(dx, dy) >= 4) drag.moved = true
-    const next = clamp(drag.bar, drag.startLeft + dx, drag.startTop + dy)
-    pin(drag.bar, next)
+    pin(drag.surface, clamp(drag.surface, drag.startLeft + dx, drag.startTop + dy))
   }
 
   function onDragEnd(event: PointerEvent): void {
@@ -316,21 +460,78 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     viewWindow.removeEventListener("pointermove", onDragMove)
     viewWindow.removeEventListener("pointerup", onDragEnd)
     viewWindow.removeEventListener("pointercancel", onDragCancel)
-    if (!current.bar.isConnected) return
+    current.surface.classList.remove("is-dragging")
+    if (!current.surface.isConnected) return
     if (persist) {
-      const rect = current.bar.getBoundingClientRect()
-      const next = clamp(current.bar, rect.left, rect.top)
-      place = next
-      writePlace(session.memory, next.x, next.y)
-      pin(current.bar, next)
+      const rect = current.surface.getBoundingClientRect()
+      const next = clamp(current.surface, rect.left, rect.top)
+      savePlace(current.surface, next)
+      pin(current.surface, next)
       return
     }
-    if (current.hadPlace && place) pin(current.bar, clamp(current.bar, place.x, place.y))
-    else {
-      current.bar.style.left = ""
-      current.bar.style.top = ""
-      current.bar.style.right = ""
+    if (current.surface.dataset.testing === "panel") panelBox = current.boxBefore
+    const stored = storedPlace(current.surface)
+    if (current.hadPlace && stored) {
+      if (current.surface.dataset.testing === "panel" && panelBox) {
+        current.surface.style.width = `${panelBox.w}px`
+        current.surface.style.height = `${panelBox.h}px`
+      }
+      pin(current.surface, clamp(current.surface, stored.x, stored.y))
+      return
     }
+    current.surface.classList.remove("is-placed")
+    current.surface.style.left = ""
+    current.surface.style.top = ""
+    current.surface.style.right = ""
+    current.surface.style.bottom = ""
+    current.surface.style.width = ""
+    current.surface.style.height = ""
+    current.surface.style.maxHeight = ""
+  }
+
+  function moves(): boolean {
+    const probe = doc.createElement("div")
+    probe.style.position = "absolute"
+    probe.style.visibility = "hidden"
+    probe.style.transitionDuration = "var(--motion-move)"
+    root.append(probe)
+    const duration = getComputedStyle(probe).transitionDuration
+    probe.remove()
+    return duration !== "0s" && duration !== "0ms"
+  }
+
+  function flip(node: HTMLElement, first: DOMRect): void {
+    const last = node.getBoundingClientRect()
+    if (last.width < 1 || last.height < 1) return
+    const dx = first.left - last.left
+    const dy = first.top - last.top
+    const sx = first.width / last.width
+    const sy = first.height / last.height
+    if (
+      Math.abs(dx) < 0.5 &&
+      Math.abs(dy) < 0.5 &&
+      Math.abs(sx - 1) < 0.02 &&
+      Math.abs(sy - 1) < 0.02
+    ) {
+      return
+    }
+    node.style.transformOrigin = "top left"
+    node.style.transition = "none"
+    node.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
+    viewWindow.requestAnimationFrame(() => {
+      viewWindow.requestAnimationFrame(() => {
+        if (!node.isConnected) return
+        node.style.transition = "transform var(--motion-move) var(--ease-out)"
+        node.style.transform = "none"
+        const done = () => {
+          node.style.transition = ""
+          node.style.transform = ""
+          node.style.transformOrigin = ""
+          node.removeEventListener("transitionend", done)
+        }
+        node.addEventListener("transitionend", done)
+      })
+    })
   }
 
   function setInert(on: boolean): void {
@@ -346,47 +547,114 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     }
   }
 
-  function buildBar(phrases: TestingPhrases): HTMLElement {
-    const bar = el(doc, "aside", "testing-bar ui-panel")
-    bar.dataset.testing = "bar"
-    bar.setAttribute("aria-label", phrases.barLabel)
-    if (!minimized) {
-      const variant = el(doc, "span", "type-micro testing-variant")
-      variant.textContent = phrases.variantLine(copyVariant(viewWindow.location.search))
-      const feedback = el(doc, "button", "ui-pill", phrases.feedback)
-      feedback.type = "button"
-      feedback.dataset.testing = "feedback"
-      feedback.addEventListener("click", openDrawer)
-      const help = el(doc, "button", "type-micro testing-help", "?")
-      help.type = "button"
-      help.setAttribute("aria-label", phrases.instructions)
-      help.addEventListener("click", openModal)
-      bar.append(variant, feedback, langSwitch(phrases), help)
+  function titleBar(
+    phrases: TestingPhrases,
+    title: string | null,
+    titleId: string | null
+  ): HTMLElement {
+    const bar = el(doc, "div", "testing-titlebar")
+    bar.append(grip(phrases))
+    if (title && titleId) {
+      const heading = el(doc, "h2", "testing-title type-body", title)
+      heading.id = titleId
+      bar.append(heading)
     }
-    bar.append(chrome(phrases))
+    if (sentMark && view === "bar") {
+      const mark = el(doc, "span", "testing-sent", phrases.sentMark)
+      mark.dataset.testing = "sent-mark"
+      bar.append(mark)
+    }
+    bar.append(langSwitch(phrases))
+    bar.addEventListener("pointerdown", startDrag)
     return bar
   }
 
+  function grip(phrases: TestingPhrases): HTMLButtonElement {
+    const button = el(doc, "button", "testing-grip")
+    button.type = "button"
+    button.dataset.testing = "move"
+    button.setAttribute("aria-label", phrases.move)
+    button.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight ArrowUp ArrowDown")
+    button.append(gripIcon(doc))
+    button.addEventListener("keydown", nudge)
+    return button
+  }
+
+  function iconButton(label: string, testing: string, icon: SVGSVGElement): HTMLButtonElement {
+    const button = el(doc, "button", "testing-icon")
+    button.type = "button"
+    button.dataset.testing = testing
+    button.dataset.tip = label
+    button.setAttribute("aria-label", label)
+    button.append(icon)
+    return button
+  }
+
+  function buildBar(phrases: TestingPhrases): HTMLElement {
+    const bar = el(doc, "aside", "testing-surface ui-panel")
+    bar.dataset.testing = "bar"
+    bar.dataset.testingSurface = ""
+    bar.setAttribute(
+      "aria-label",
+      sentMark ? `${phrases.barLabel}, ${phrases.sentMark}` : phrases.barLabel
+    )
+    const row = titleBar(phrases, null, null)
+    if (!minimized) {
+      const feedback = el(doc, "button", "ui-pill", phrases.feedback)
+      feedback.type = "button"
+      feedback.dataset.testing = "feedback"
+      feedback.addEventListener("click", openPanel)
+      const handle = row.querySelector("[data-testing='move']")
+      if (handle) handle.after(feedback)
+      const shrink = iconButton(phrases.shrink, "shrink", lineIcon(doc, "M3 8h10"))
+      shrink.addEventListener("click", () => setMinimized(true))
+      const hide = iconButton(phrases.hide, "hide", crossIcon(doc))
+      hide.addEventListener("click", hideBar)
+      row.append(shrink, hide)
+    } else {
+      row.querySelector(".testing-lang")?.remove()
+      const expand = iconButton(phrases.expand, "expand", squareIcon(doc))
+      expand.addEventListener("click", () => setMinimized(false))
+      const hide = iconButton(phrases.hide, "hide", crossIcon(doc))
+      hide.addEventListener("click", hideBar)
+      row.append(expand, hide)
+    }
+    bar.append(row)
+    root.append(bar)
+    return bar
+  }
+
+  function buildHidden(phrases: TestingPhrases): HTMLElement {
+    const note = el(doc, "p", "testing-surface ui-panel type-body", phrases.hiddenNote)
+    note.dataset.testing = "hidden"
+    note.dataset.testingSurface = ""
+    note.tabIndex = -1
+    note.setAttribute("role", "status")
+    root.append(note)
+    return note
+  }
+
   function buildModal(phrases: TestingPhrases): HTMLElement {
-    const backdrop = backdropOf("modal")
-    const dialog = sheet("testing-title")
+    const dialog = sheet("testing-modal-title")
     dialog.dataset.testing = "modal"
-    const head = el(doc, "div", "testing-head")
-    const title = el(doc, "h2", "type-lead")
-    title.id = "testing-title"
-    title.textContent = greet && session.name ? phrases.titleNamed(session.name) : phrases.title
-    head.append(title, langSwitch(phrases))
-    const body = el(doc, "div", "testing-body type-body")
+    const head = titleBar(phrases, phrases.barLabel, "testing-modal-title")
+    const body = el(doc, "div", "testing-body")
+    const greeting = el(
+      doc,
+      "p",
+      "type-lead",
+      greet && session.name ? phrases.titleNamed(session.name) : phrases.title
+    )
+    body.append(greeting)
     for (const text of [
       phrases.honest,
       phrases.language,
       phrases.quick,
       phrases.comparative,
       phrases.respond,
-      phrases.widget,
       phrases.stored,
     ]) {
-      body.append(el(doc, "p", undefined, text))
+      body.append(el(doc, "p", "type-body", text))
     }
     body.append(nameControl(phrases))
     const foot = el(doc, "div", "testing-foot")
@@ -395,34 +663,27 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     dismiss.addEventListener("click", dismissModal)
     foot.append(dismiss)
     dialog.append(head, body, foot)
-    backdrop.append(dialog)
-    return backdrop
+    root.append(dialog)
+    return dialog
   }
 
-  function buildDrawer(phrases: TestingPhrases): HTMLElement {
-    const backdrop = backdropOf("drawer")
-    const dialog = sheet("testing-drawer-title")
-    dialog.dataset.testing = "drawer"
-    const head = el(doc, "div", "testing-head")
-    const titles = el(doc, "div")
-    const title = el(doc, "h2", "type-lead", phrases.drawerLabel)
-    title.id = "testing-drawer-title"
-    const watching = el(doc, "p", "type-micro testing-variant")
-    watching.textContent = phrases.variantLine(copyVariant(viewWindow.location.search))
-    titles.append(title, watching)
-    const close = el(doc, "button", "type-micro testing-close", phrases.close)
-    close.type = "button"
-    close.addEventListener("click", closeDrawer)
-    head.append(titles, langSwitch(phrases), close)
+  function buildPanel(phrases: TestingPhrases): HTMLElement {
+    const dialog = sheet("testing-panel-title")
+    dialog.dataset.testing = "panel"
+    const head = titleBar(phrases, phrases.feedback, "testing-panel-title")
+    const fold = iconButton(phrases.fold, "fold", lineIcon(doc, "M3 8h10"))
+    fold.addEventListener("click", foldPanel)
+    head.append(fold)
     dialog.append(head)
-    dialog.append(sent ? thanksBody(phrases) : formBody(phrases))
-    backdrop.append(dialog)
-    return backdrop
+    dialog.append(thanks ? thanksBody(phrases) : formBody(phrases))
+    root.append(dialog)
+    return dialog
   }
 
   function thanksBody(phrases: TestingPhrases): HTMLElement {
     const body = el(doc, "div", "testing-body")
     const line = el(doc, "p", "type-body")
+    line.dataset.testing = "thanks"
     line.textContent = thanksName ? phrases.thanksNamed(thanksName) : phrases.thanks
     body.append(line)
     return body
@@ -432,35 +693,35 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const form = doc.createElement("form")
     form.className = "testing-form"
     form.noValidate = true
-    form.append(
-      scale("visuals", phrases.visuals, undefined, phrases.visualsLow, phrases.visualsHigh),
-      scale(
-        "clarity",
-        phrases.clarity,
-        phrases.clarityQuestion,
-        phrases.clarityLow,
-        phrases.clarityHigh
-      ),
-      scale(
-        "tone",
-        phrases.tone,
-        phrases.toneQuestion,
-        phrases.toneLow,
-        phrases.toneHigh,
-        phrases.toneHint
-      ),
-      favorites(phrases),
-      wordsField(phrases),
-      signatureField(phrases)
+    const scroll = el(doc, "div", "testing-scroll")
+    const reading = el(
+      doc,
+      "p",
+      "type-body",
+      phrases.variantSentence(copyVariant(viewWindow.location.search))
     )
-    const alert = el(doc, "p", "type-micro testing-error")
+    reading.dataset.testing = "variant"
+    const required = el(doc, "p", "testing-quiet", phrases.requiredScores)
+    required.id = "testing-required"
+    scroll.append(
+      reading,
+      required,
+      scale("visuals", phrases.visuals, undefined, phrases.visualsLow, phrases.visualsHigh),
+      scale("clarity", phrases.clarity, undefined, phrases.clarityLow, phrases.clarityHigh),
+      scale("tone", phrases.tone, phrases.toneHint, phrases.toneLow, phrases.toneHigh)
+    )
+    if (asksFavorite(seen)) scroll.append(favorites(phrases))
+    scroll.append(wordsField(phrases), signatureField(phrases))
+    const alert = el(doc, "p", "testing-error")
     alert.id = "testing-error"
     alert.setAttribute("role", "alert")
     alert.textContent = error
     const send = el(doc, "button", "ui-pill", phrases.send)
     send.type = "submit"
     send.disabled = sending
-    form.append(alert, send)
+    const foot = el(doc, "div", "testing-foot")
+    foot.append(alert, send)
+    form.append(scroll, foot)
     form.addEventListener("submit", (event) => {
       event.preventDefault()
       void submit(form, phrases)
@@ -471,23 +732,24 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   function scale(
     name: keyof Scores,
     legend: string,
-    question: string | undefined,
+    hint: string | undefined,
     low: string,
-    high: string,
-    hint?: string
+    high: string
   ): HTMLFieldSetElement {
     const field = doc.createElement("fieldset")
-    const caption = el(doc, "legend", "type-label", legend)
-    field.append(caption)
-    if (question) field.append(el(doc, "p", "type-body", question))
-    if (hint) field.append(el(doc, "p", "type-micro testing-hint", hint))
-    const row = el(doc, "div", "testing-scale")
+    field.className = "testing-question"
+    field.setAttribute("aria-describedby", "testing-required")
+    field.append(el(doc, "legend", "type-body", legend))
+    if (hint) field.append(el(doc, "p", "testing-hint", hint))
+    const wrap = el(doc, "div", "testing-scale")
+    const row = el(doc, "div", "testing-choices")
     for (let value = 1; value <= 5; value += 1) {
       row.append(choice(`${name}`, String(value), String(value), scores[name] === value))
     }
-    const ends = el(doc, "p", "type-micro testing-ends")
+    const ends = el(doc, "p", "testing-ends")
     ends.append(el(doc, "span", undefined, low), el(doc, "span", undefined, high))
-    field.append(row, ends)
+    wrap.append(row, ends)
+    field.append(wrap)
     row.addEventListener("change", () => {
       const selected = field.querySelector<HTMLInputElement>("input:checked")
       const number = Number(selected?.value)
@@ -498,31 +760,28 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
 
   function favorites(phrases: TestingPhrases): HTMLFieldSetElement {
     const field = doc.createElement("fieldset")
-    field.append(el(doc, "legend", "type-label", phrases.favorite))
-    const row = el(doc, "div", "testing-scale")
-    const options: { value: FavoriteId; label: string }[] = [
-      { value: "one", label: phrases.favoriteOne },
-      { value: "", label: phrases.variant("") },
-      { value: "a", label: phrases.variant("a") },
-      { value: "b", label: phrases.variant("b") },
-      { value: "c", label: phrases.variant("c") },
-      { value: "d", label: phrases.variant("d") },
-    ]
-    for (const option of options) {
-      row.append(choice("favorite", option.value, option.label, favorite === option.value))
+    field.className = "testing-question"
+    field.append(el(doc, "legend", "type-body", phrases.favorite))
+    const row = el(doc, "div", "testing-choices is-wrap")
+    for (const id of versionOrder) {
+      if (!seen.includes(id)) continue
+      row.append(choice("favorite", id, phrases.versionName(id), favorite === id))
     }
     row.addEventListener("change", () => {
       const selected = field.querySelector<HTMLInputElement>("input:checked")
-      if (selected && isFavorite(selected.value)) favorite = selected.value
+      if (selected && isFavorite(selected.value) && selected.value !== "one")
+        favorite = selected.value
     })
     field.append(row)
     return field
   }
 
   function wordsField(phrases: TestingPhrases): HTMLElement {
-    const wrap = el(doc, "div", "testing-field-wrap")
-    const label = el(doc, "label", "type-label", phrases.words)
+    const wrap = el(doc, "div", "testing-question")
+    const row = el(doc, "div", "testing-label-row")
+    const label = el(doc, "label", "type-body", phrases.words)
     label.htmlFor = "testing-words"
+    row.append(label, el(doc, "span", "testing-quiet", phrases.wordsOptional))
     const area = doc.createElement("textarea")
     area.id = "testing-words"
     area.className = "testing-field"
@@ -532,30 +791,64 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     area.addEventListener("input", () => {
       comment = area.value
     })
-    wrap.append(label, area)
+    wrap.append(row, area)
     return wrap
   }
 
   function signatureField(phrases: TestingPhrases): HTMLElement {
-    const wrap = el(doc, "div", "testing-field-wrap")
-    const label = el(doc, "label", "type-label", phrases.signature)
+    const wrap = el(doc, "div", "testing-question")
+    if (session.name && !editingSignature) {
+      const line = el(doc, "p", "testing-signed type-body")
+      line.append(el(doc, "span", undefined, phrases.signed(session.name)))
+      line.append(el(doc, "span", "testing-signed-dot", "·"))
+      const change = el(doc, "button", undefined, phrases.changeSignature)
+      change.type = "button"
+      change.dataset.testing = "change-signature"
+      change.setAttribute("aria-label", phrases.changeSignatureLabel)
+      change.addEventListener("click", () => {
+        editingSignature = true
+        paint("[data-testing='signature']")
+      })
+      const dot = line.querySelector(".testing-signed-dot")
+      if (dot) dot.setAttribute("aria-hidden", "true")
+      line.append(change)
+      wrap.append(line)
+      return wrap
+    }
+    const label = el(doc, "label", "type-body", phrases.nameLabel)
     label.htmlFor = "testing-signature"
     const input = doc.createElement("input")
     input.id = "testing-signature"
     input.className = "testing-field"
+    input.dataset.testing = "signature"
     input.maxLength = 80
     input.setAttribute("autocomplete", "nickname")
     input.value = session.name
     input.placeholder = phrases.namePlaceholder
     input.addEventListener("input", () => applyName(input.value))
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return
+      event.preventDefault()
+      editingSignature = false
+      paint(session.name ? "[data-testing='change-signature']" : "[data-testing='signature']")
+    })
+    if (editingSignature) {
+      input.addEventListener("blur", () => {
+        viewWindow.setTimeout(() => {
+          if (view !== "panel" || !editingSignature) return
+          editingSignature = false
+          paint(session.name ? "[data-testing='change-signature']" : "[data-testing='signature']")
+        }, 0)
+      })
+    }
     wrap.append(label, input)
     return wrap
   }
 
   function nameControl(phrases: TestingPhrases): HTMLElement {
     if (!greet || editing) {
-      const wrap = el(doc, "div", "testing-field-wrap")
-      const label = el(doc, "label", "type-label", phrases.nameLabel)
+      const wrap = el(doc, "div", "testing-question")
+      const label = el(doc, "label", "type-body", phrases.nameLabel)
       label.htmlFor = "testing-modal-name"
       const input = doc.createElement("input")
       input.id = "testing-modal-name"
@@ -574,7 +867,6 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
           greet = session.name.length > 0
           paint(greet ? "[data-testing='change-name']" : "[data-testing='name']")
         })
-        // Paint after the click that left the field, so that click still lands.
         input.addEventListener("blur", () => {
           viewWindow.setTimeout(() => {
             if (view !== "modal" || !editing) return
@@ -589,7 +881,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       wrap.append(label, input)
       return wrap
     }
-    const button = el(doc, "button", "type-micro testing-change", phrases.changeName)
+    const button = el(doc, "button", "testing-signed", phrases.changeName)
     button.type = "button"
     button.dataset.testing = "change-name"
     button.addEventListener("click", () => {
@@ -615,30 +907,33 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const group = el(doc, "div", "testing-lang")
     group.setAttribute("role", "group")
     group.setAttribute("aria-label", phrases.langLabel)
-    for (const code of ["pl", "en"] as const) {
-      const button = el(doc, "button", "type-micro", code.toUpperCase())
+    group.append(el(doc, "span", "testing-lang-name", phrases.formLang))
+    const segment = el(doc, "div", "testing-segment")
+    for (const code of ["en", "pl"] as const) {
+      const button = el(doc, "button", undefined, code.toUpperCase())
       button.type = "button"
       button.dataset.lang = code
       button.setAttribute("aria-pressed", String(session.lang === code))
       button.addEventListener("click", () => setLang(code))
-      group.append(button)
+      segment.append(button)
     }
+    group.append(segment)
     return group
   }
 
-  function backdropOf(kind: "modal" | "drawer"): HTMLElement {
+  function backdropOf(kind: "modal" | "panel"): HTMLElement {
     const backdrop = el(doc, "div", "testing-backdrop")
-    backdrop.dataset.testing = kind === "modal" ? "modal-backdrop" : "drawer-backdrop"
-    backdrop.addEventListener("click", (event) => {
-      if (event.target !== backdrop) return
+    backdrop.dataset.testing = kind === "modal" ? "modal-backdrop" : "panel-backdrop"
+    backdrop.addEventListener("click", () => {
       if (kind === "modal") dismissModal()
-      else closeDrawer()
+      else foldPanel()
     })
     return backdrop
   }
 
   function sheet(titleId: string): HTMLElement {
-    const dialog = el(doc, "div", "ui-panel testing-sheet")
+    const dialog = el(doc, "div", "testing-surface ui-panel")
+    dialog.dataset.testingSurface = ""
     dialog.dataset.testingDialog = ""
     dialog.setAttribute("role", "dialog")
     dialog.setAttribute("aria-modal", "true")
@@ -652,28 +947,32 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const visuals = readScore(form, "visuals")
     const clarity = readScore(form, "clarity")
     const tone = readScore(form, "tone")
-    const picked = form.querySelector<HTMLInputElement>("input[name='testing-favorite']:checked")
     const note = (form.querySelector("#testing-words") as HTMLTextAreaElement | null)?.value ?? ""
-    const signature =
-      (form.querySelector("#testing-signature") as HTMLInputElement | null)?.value ?? ""
-    const chosen = picked?.value
-    if (
-      visuals === null ||
-      clarity === null ||
-      tone === null ||
-      chosen === undefined ||
-      !isFavorite(chosen)
-    ) {
-      error = phrases.missingScores
+    const showError = (message: string) => {
+      error = message
       const alert = form.querySelector(".testing-error")
       if (alert) alert.textContent = error
+    }
+    if (visuals === null || clarity === null || tone === null) {
+      showError(phrases.missingScores)
       return
+    }
+    let chosen: FavoriteId = "one"
+    if (asksFavorite(seen)) {
+      const picked = form.querySelector<HTMLInputElement>("input[name='testing-favorite']:checked")
+      if (!picked || !isFavorite(picked.value) || picked.value === "one") {
+        showError(phrases.missingFavorite)
+        return
+      }
+      chosen = picked.value
+      favorite = chosen
     }
     error = ""
     sending = true
     const button = form.querySelector<HTMLButtonElement>("button[type='submit']")
     if (button) button.disabled = true
-    applyName(signature)
+    const signatureInput = form.querySelector("#testing-signature") as HTMLInputElement | null
+    if (signatureInput) applyName(signatureInput.value)
     const payload = feedbackSubmitted(
       pageContext(doc, session),
       { visuals, clarity, tone },
@@ -684,16 +983,19 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     try {
       const response = await postTelemetryAwait(payload)
       if (!response.ok) throw new Error(String(response.status))
-      sent = true
+      thanks = true
       thanksName = session.name
+      sentMark = true
       sending = false
+      scores = {}
+      comment = ""
+      favorite = null
+      editingSignature = false
       paint("[data-testing-dialog]")
     } catch {
       sending = false
-      error = phrases.sendFailed
       if (button) button.disabled = false
-      const alert = form.querySelector(".testing-error")
-      if (alert) alert.textContent = error
+      showError(phrases.sendFailed)
     }
   }
 }
@@ -748,4 +1050,53 @@ function el<T extends keyof HTMLElementTagNameMap>(
   if (className) node.className = className
   if (text !== undefined) node.textContent = text
   return node
+}
+
+function svgEl(doc: Document): SVGSVGElement {
+  const node = doc.createElementNS(SVG, "svg")
+  node.setAttribute("viewBox", "0 0 16 16")
+  node.setAttribute("width", "16")
+  node.setAttribute("height", "16")
+  node.setAttribute("aria-hidden", "true")
+  return node
+}
+
+function gripIcon(doc: Document): SVGSVGElement {
+  const node = svgEl(doc)
+  for (const [cx, cy] of [
+    [5, 3],
+    [11, 3],
+    [5, 8],
+    [11, 8],
+    [5, 13],
+    [11, 13],
+  ] as const) {
+    const dot = doc.createElementNS(SVG, "circle")
+    dot.setAttribute("cx", String(cx))
+    dot.setAttribute("cy", String(cy))
+    dot.setAttribute("r", "1.15")
+    dot.setAttribute("fill", "currentColor")
+    node.append(dot)
+  }
+  return node
+}
+
+function lineIcon(doc: Document, d: string): SVGSVGElement {
+  const node = svgEl(doc)
+  node.setAttribute("fill", "none")
+  const path = doc.createElementNS(SVG, "path")
+  path.setAttribute("d", d)
+  path.setAttribute("stroke", "currentColor")
+  path.setAttribute("stroke-width", "1.5")
+  path.setAttribute("stroke-linecap", "round")
+  node.append(path)
+  return node
+}
+
+function squareIcon(doc: Document): SVGSVGElement {
+  return lineIcon(doc, "M4 4h8v8H4z")
+}
+
+function crossIcon(doc: Document): SVGSVGElement {
+  return lineIcon(doc, "M4.5 4.5l7 7M11.5 4.5l-7 7")
 }

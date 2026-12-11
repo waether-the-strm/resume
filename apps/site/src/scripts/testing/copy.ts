@@ -1,31 +1,19 @@
-// Copy for the temporary testing layer. Jan specified both languages (23 Nov 2026).
-// This is not the site draft rule: Polish is written, and it is not a copy of English.
+// Copy for the temporary testing layer.
+// English is written for the coherent testing UI (#180).
+// Polish that Jan wrote on 23 Nov 2026 is kept where the sentence is still true.
+// Polish that this pass changed is a draft for him: he writes Polish UI copy.
 // The page's own strings stay in i18n/ui.ts. Nothing here is a claim about the work.
 
 import type { CopyId } from "../../testing/schema.ts"
 
 export type TestingLang = "pl" | "en"
 
-const variantEn: Record<CopyId, string> = {
-  "": "Default",
-  a: "A",
-  b: "B",
-  c: "C",
-  d: "D",
-}
-
-const variantPl: Record<CopyId, string> = {
-  "": "Domyślna",
-  a: "A",
-  b: "B",
-  c: "C",
-  d: "D",
-}
-
 export interface TestingPhrases {
   barLabel: string
-  drawerLabel: string
+  /** Accessible name: this switch is the form, not the page. */
   langLabel: string
+  /** The short visible label beside the segmented control. */
+  formLang: string
   title: string
   titleNamed: (name: string) => string
   honest: string
@@ -33,50 +21,61 @@ export interface TestingPhrases {
   quick: string
   comparative: string
   respond: string
-  widget: string
   stored: string
   dismiss: string
   nameLabel: string
   namePlaceholder: string
   changeName: string
   feedback: string
-  instructions: string
-  close: string
+  fold: string
   shrink: string
   expand: string
   move: string
-  closeWidget: string
-  variant: (id: CopyId) => string
-  variantLine: (id: CopyId) => string
+  /** Accessible name of hide. Says how the bar comes back. */
+  hide: string
+  /** The line left on screen once the bar is hidden. */
+  hiddenNote: string
+  sentMark: string
+  variantSentence: (id: CopyId) => string
+  versionName: (id: CopyId) => string
   visuals: string
   visualsLow: string
   visualsHigh: string
   clarity: string
-  clarityQuestion: string
   clarityLow: string
   clarityHigh: string
   tone: string
-  toneQuestion: string
   toneHint: string
   toneLow: string
   toneHigh: string
+  requiredScores: string
   favorite: string
-  favoriteOne: string
   words: string
+  wordsOptional: string
   wordsPlaceholder: string
-  signature: string
+  signed: (name: string) => string
+  /** Visible word in "Signed: Ada · change". */
+  changeSignature: string
+  /** Accessible name of that control. */
+  changeSignatureLabel: string
   send: string
   missingScores: string
+  missingFavorite: string
   sendFailed: string
   thanks: string
   thanksNamed: (name: string) => string
 }
 
+const versionEn = (id: CopyId): string =>
+  id === "" ? "The default" : `Version ${id.toUpperCase()}`
+const versionPl = (id: CopyId): string =>
+  id === "" ? "Wersja domyślna" : `Wersja ${id.toUpperCase()}`
+
 export const testingCopy: Record<TestingLang, TestingPhrases> = {
   en: {
     barLabel: "Page testing",
-    drawerLabel: "Leave feedback",
-    langLabel: "Feedback language",
+    langLabel: "Form language, not the page",
+    formLang: "Form",
     title: "This is a draft of the new site.",
     titleNamed: (name) => `Hi ${name}! Thanks for being here.`,
     honest:
@@ -86,11 +85,9 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     quick:
       "Quick (1 min): look at the page as it is and judge the visual impression and readability.",
     comparative:
-      "Comparative (3 min): switch the five text versions in the top menu (only one will remain) and say which sounds best.",
+      "Comparative (3 min): switch the five text versions in the menu at the bottom (only one will remain) and say which sounds best.",
     respond:
-      "The “Leave feedback” button in the corner is there to make specific notes easy. A Messenger message, an email, or a voice note is equally welcome.",
-    widget:
-      "You can shrink this feedback bar to an icon, move it, or close it. If you close it, refresh the page and it comes back.",
+      "A short note, a Messenger message, an email, or a voice note: any of these is welcome.",
     stored:
       "What you send here (your name, your notes and how you move through the page) is used only to improve this site. If I ever want to use your feedback in any other way, I will tell you and ask for your consent first.",
     dismiss: "Got it",
@@ -98,43 +95,49 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     namePlaceholder: "Your name or nickname",
     changeName: "Not you? Change name",
     feedback: "Leave feedback",
-    instructions: "Open the testing notes",
-    close: "Close",
+    fold: "Fold into the bar",
     shrink: "Shrink to an icon",
     expand: "Expand",
     move: "Move",
-    closeWidget: "Close the bar",
-    variant: (id) => variantEn[id],
-    variantLine: (id) => `Copy · ${variantEn[id]}`,
+    hide: "Hide the bar. Reload the page, or open the testing link, to bring it back.",
+    hiddenNote: "Hidden. Reload the page, or open the testing link, to bring it back.",
+    sentMark: "Sent",
+    variantSentence: (id) =>
+      id === ""
+        ? "You are reading the default version of the text."
+        : `You are reading version ${id.toUpperCase()} of the text.`,
+    versionName: versionEn,
     visuals: "Visuals & flow",
     visualsLow: "Hard to look at",
     visualsHigh: "Calm and clear",
-    clarity: "Clarity of message",
-    clarityQuestion: "After scrolling, is it clear what I do?",
+    clarity: "After scrolling, is it clear what I do?",
     clarityLow: "I still don't know",
     clarityHigh: "Clear straight away",
-    tone: "Copy tone & readability",
-    toneQuestion: "How do the texts read?",
+    tone: "How do the texts read?",
     toneHint: "This is about the English variants.",
     toneLow: "Stiff",
     toneHigh: "Natural",
-    favorite: "Favourite variant",
-    favoriteOne: "Only viewed one",
+    requiredScores: "The three scores are required.",
+    favorite: "Which version do you prefer?",
     words: "A few words from you",
+    wordsOptional: "Optional",
     wordsPlaceholder: "A sentence or two is enough.",
-    signature: "Your name",
+    signed: (name) => `Signed: ${name}`,
+    changeSignature: "change",
+    changeSignatureLabel: "Change the signature",
     send: "Send the note",
     missingScores: "Choose a score on each of the three scales.",
+    missingFavorite: "Choose which version you prefer.",
     sendFailed: "That didn't send. Try again in a moment.",
-    thanks:
-      "Thanks. This stays in the corner, so you can leave another note after you switch variants.",
-    thanksNamed: (name) =>
-      `Thanks, ${name}. This stays in the corner, so you can leave another note after you switch variants.`,
+    thanks: "Thanks. You can leave another note.",
+    thanksNamed: (name) => `Thanks, ${name}. You can leave another note.`,
   },
   pl: {
     barLabel: "Panel testowy strony",
-    drawerLabel: "Oceń stronę",
-    langLabel: "Język formularza",
+    // Draft for Jan. His line was "Język formularza".
+    langLabel: "Język formularza, nie strony",
+    // Draft for Jan.
+    formLang: "Formularz",
     title: "To szkic mojej nowej strony.",
     titleNamed: (name) => `Hej ${name}! Dzięki, że tu jesteś.`,
     honest:
@@ -143,12 +146,12 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
       "Na razie szlifuję tylko angielskie teksty: masz do wyboru pięć wersji (domyślną oraz A–D). Polska wersja strony jest jeszcze w surowym szkicu, więc oceniając treść, zostań przy angielskiej.",
     quick:
       "Wersja szybka (1 min): przejrzyj stronę tak, jak się otworzyła, i daj znać, jak się na nią patrzy i czy wszystko jest czytelne.",
+    // Draft for Jan: "w menu u góry" was wrong. The menu sits at the bottom.
     comparative:
-      "Wersja porównawcza (3 min): przeklikaj pięć wersji tekstu w menu u góry (finalnie zostanie tylko jedna) i wskaż, która brzmi najlepiej.",
+      "Wersja porównawcza (3 min): przeklikaj pięć wersji tekstu w menu na dole (finalnie zostanie tylko jedna) i wskaż, która brzmi najlepiej.",
+    // Draft for Jan. The welcome no longer names a button the reader has not seen.
     respond:
-      "Przycisk „Oceń stronę” w rogu ułatwi Ci szybkie zebranie uwag. Jeśli jednak wolisz napisać na Messengerze, wysłać maila albo nagrać głosówkę – śmiało, każda forma jest super.",
-    widget:
-      "Ten pasek z opinią możesz zwinąć do ikony, przesunąć albo zamknąć. Jeśli go zamkniesz, wystarczy odświeżyć stronę, żeby wrócił.",
+      "Krótka notatka, wiadomość na Messengerze, mail albo głosówka – każda forma jest tak samo dobra.",
     stored:
       "To, co tu wyślesz – imię, uwagi i to, jak przeglądasz stronę – posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał wykorzystać Twój feedback w inny sposób, najpierw Cię o tym poinformuję i zapytam o zgodę.",
     dismiss: "Jasne",
@@ -156,37 +159,51 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     namePlaceholder: "Twoje imię lub ksywka",
     changeName: "To nie Ty? Zmień",
     feedback: "Oceń stronę",
-    instructions: "Pokaż instrukcję",
-    close: "Zamknij",
+    // Draft for Jan.
+    fold: "Zwiń do paska",
     shrink: "Zwiń do ikony",
     expand: "Rozwiń",
     move: "Przesuń",
-    closeWidget: "Zamknij pasek",
-    variant: (id) => variantPl[id],
-    variantLine: (id) => `Tekst · ${variantPl[id]}`,
+    // Draft for Jan.
+    hide: "Ukryj pasek. Odśwież stronę albo otwórz link testowy, żeby wrócił.",
+    // Draft for Jan.
+    hiddenNote: "Ukryty. Odśwież stronę albo otwórz link testowy, żeby wrócił.",
+    // Draft for Jan.
+    sentMark: "Wysłane",
+    // Draft for Jan.
+    variantSentence: (id) =>
+      id === "" ? "Czytasz domyślną wersję tekstu." : `Czytasz wersję ${id.toUpperCase()} tekstu.`,
+    // Draft for Jan.
+    versionName: versionPl,
     visuals: "Wygląd i wygoda",
     visualsLow: "Męcząco",
     visualsHigh: "Spokojnie i czytelnie",
-    clarity: "Zrozumiałość przekazu",
-    clarityQuestion: "Czy po przewinięciu rozumiesz, czym się zajmuję?",
+    clarity: "Czy po przewinięciu rozumiesz, czym się zajmuję?",
     clarityLow: "Nadal nie wiem",
     clarityHigh: "Wiem od razu",
-    tone: "Brzmienie i styl tekstów",
-    toneQuestion: "Jak czyta Ci się te teksty?",
+    tone: "Jak czyta Ci się te teksty?",
     toneHint: "Dotyczy wersji angielskich.",
     toneLow: "Sztucznie",
     toneHigh: "Naturalnie",
+    // Draft for Jan.
+    requiredScores: "Trzy oceny są wymagane.",
     favorite: "Która wersja najbardziej Ci leży?",
-    favoriteOne: "Oglądałem/am tylko jedną",
     words: "Kilka słów od siebie",
+    // Draft for Jan.
+    wordsOptional: "Opcjonalne",
     wordsPlaceholder: "Wystarczy zdanie albo dwa – co przykuło uwagę, a co zgrzyta?",
-    signature: "Podpis",
+    // Draft for Jan. His word for the field was "Podpis".
+    signed: (name) => `Podpis: ${name}`,
+    // Draft for Jan.
+    changeSignature: "zmień",
+    changeSignatureLabel: "Zmień podpis",
     send: "Wyślij opinię",
     missingScores: "Zaznacz ocenę na wszystkich trzech skalach.",
+    // Draft for Jan.
+    missingFavorite: "Wybierz wersję, którą wolisz.",
     sendFailed: "Nie udało się wysłać. Spróbuj za chwilę.",
-    thanks:
-      "Dzięki! Pasek zostaje w rogu – jeśli przełączysz wersję tekstu, możesz dorzucić kolejną opinię.",
-    thanksNamed: (name) =>
-      `Dzięki, ${name}! Pasek zostaje w rogu – jeśli przełączysz wersję tekstu, możesz dorzucić kolejną opinię.`,
+    // Draft for Jan.
+    thanks: "Dzięki. Możesz zostawić kolejną opinię.",
+    thanksNamed: (name) => `Dzięki, ${name}. Możesz zostawić kolejną opinię.`,
   },
 }

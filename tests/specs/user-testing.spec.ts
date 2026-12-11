@@ -47,9 +47,7 @@ test.describe("the testing layer", () => {
     expect(await page.locator("[data-blob='copy']").getAttribute("hidden")).toBeNull()
   })
 
-  test("the bar moves from the keyboard, and closing it hands focus to the page", async ({
-    page,
-  }) => {
+  test("the bar moves from the keyboard, and hiding it leaves the way back", async ({ page }) => {
     await page.goto("/?test")
     await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
     const bar = page.locator("[data-testing='bar']")
@@ -61,9 +59,13 @@ test.describe("the testing layer", () => {
     if (!before || !after) throw new Error("the widget has no box")
     expect(after.x).toBeLessThan(before.x - 10)
     expect(after.y).toBeGreaterThan(before.y + 10)
-    await bar.getByRole("button", { name: "Close the bar" }).click()
+    await bar.getByRole("button", { name: "Hide the bar" }).click()
     await expect(bar).toHaveCount(0)
-    await expect(page.locator("main")).toBeFocused()
+    const note = page.locator("[data-testing='hidden']")
+    await expect(note).toBeVisible()
+    await expect(note).toBeFocused()
+    await expect(note).toContainText("Reload the page")
+    await expect(note).toContainText("testing link")
   })
 
   test("the first visit opens the modal, and dismiss leaves the bar", async ({ page }) => {
@@ -72,16 +74,38 @@ test.describe("the testing layer", () => {
     await expect(modal).toBeVisible()
     await expect(modal).toContainText("This is a draft of the new site.")
     await expect(modal).toContainText("An honest first impression matters")
+    await expect(modal).toContainText("menu at the bottom")
+    await expect(modal).not.toContainText("shrink this feedback bar")
+    await expect(modal).not.toContainText("in the corner")
     await modal.getByRole("button", { name: "Got it" }).click()
-    await expect(modal).toBeHidden()
+    await expect(modal).toHaveCount(0)
     const bar = page.locator("[data-testing='bar']")
     await expect(bar).toBeVisible()
-    await expect(bar.getByRole("button", { name: "Leave feedback" })).toBeVisible()
-    await bar.getByRole("button", { name: "Open the testing notes" }).click()
-    await expect(modal).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Leave feedback" })).toBeFocused()
+    await expect(bar).not.toContainText("Copy ·")
+  })
+
+  test("Escape folds one level, and focus lands on what remains", async ({ page }) => {
+    await page.goto("/?test")
+    await expect(page.locator("[data-testing='modal']")).toBeVisible()
     await page.keyboard.press("Escape")
-    await expect(modal).toBeHidden()
+    const bar = page.locator("[data-testing='bar']")
     await expect(bar).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Leave feedback" })).toBeFocused()
+
+    await bar.getByRole("button", { name: "Leave feedback" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    await expect(panel).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(panel).toHaveCount(0)
+    await expect(bar.getByRole("button", { name: "Leave feedback" })).toBeFocused()
+
+    await page.keyboard.press("Escape")
+    await expect(bar.getByRole("button", { name: "Expand" })).toBeFocused()
+    await expect(bar.getByRole("button", { name: "Leave feedback" })).toHaveCount(0)
+    await page.keyboard.press("Escape")
+    await expect(page.locator("[data-testing='hidden']")).toHaveCount(0)
+    await expect(bar.getByRole("button", { name: "Expand" })).toBeVisible()
   })
 
   test("the feedback language does not change the page language", async ({ page }) => {
@@ -97,7 +121,8 @@ test.describe("the testing layer", () => {
     await expect(page.locator("[data-testing='modal']")).toContainText(
       "To szkic mojej nowej strony."
     )
-    await expect(page.locator("[data-testing='modal']")).toContainText("Oceń stronę")
+    await expect(page.locator("[data-testing='modal']")).toContainText("Formularz")
+    await expect(page.locator("[data-testing='modal']")).toContainText("menu na dole")
     await expect(page).toHaveURL(/feedbackLang=pl/)
     await page
       .locator("[data-testing='modal']")
@@ -126,7 +151,7 @@ test.describe("the testing layer", () => {
     await expect(page.locator(".message .headline")).toContainText("understood in seconds")
     await expect(page.locator("html")).toHaveAttribute("lang", "en")
     const modal = page.locator("[data-testing='modal']")
-    await expect(modal).toContainText("Oceń stronę")
+    await expect(modal).toContainText("Jasne")
     await modal.getByRole("button", { name: "Jasne" }).click()
 
     await page.locator(".ui-blob__title").focus()
@@ -140,7 +165,10 @@ test.describe("the testing layer", () => {
     await expect(page).toHaveURL(/feedbackLang=pl/)
     await expect(page.locator(".message .headline")).toContainText("Clarity, built in.")
     await expect(page.locator("html")).toHaveAttribute("lang", "en")
-    await expect(page.locator("[data-testing='bar']")).toContainText("Tekst · B")
+    const bar = page.locator("[data-testing='bar']")
+    await expect(bar).not.toContainText("Tekst")
+    await bar.getByRole("button", { name: "Oceń stronę" }).click()
+    await expect(page.locator("[data-testing='variant']")).toContainText("Czytasz wersję B tekstu.")
   })
 
   test("a name from the address greets them, and they can change it", async ({ page }) => {
@@ -155,67 +183,121 @@ test.describe("the testing layer", () => {
     await expect(page).toHaveURL(/tester=Bea/)
   })
 
-  test("submitting a note shows the thank-you state", async ({ page }) => {
+  test("submitting a note shows thanks, then the bar carries a sent mark", async ({ page }) => {
     await page.goto("/?tester=Ada&copy=b")
     await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
     await page.getByRole("button", { name: "Leave feedback" }).click()
-    const drawer = page.locator("[data-testing='drawer']")
-    await expect(drawer).toBeVisible()
-    await expect(drawer).toContainText("Copy · B")
-    await expect(drawer.getByRole("radio", { name: "B", exact: true })).toBeChecked()
+    const panel = page.locator("[data-testing='panel']")
+    await expect(panel).toBeVisible()
+    await expect(panel.locator("[data-testing='variant']")).toContainText(
+      "You are reading version B of the text."
+    )
+    await expect(panel.getByRole("group", { name: "Which version do you prefer?" })).toHaveCount(0)
+    await expect(panel.getByRole("button", { name: "Change the signature" })).toBeVisible()
+    await expect(panel).toContainText("Signed: Ada")
+    await expect(panel.getByRole("textbox", { name: "Your name or nickname" })).toHaveCount(0)
+    const send = panel.getByRole("button", { name: "Send the note" })
+    await expect(send).toBeInViewport()
 
-    await pick(drawer, "Visuals & flow", "4")
-    await pick(drawer, "Clarity of message", "5")
-    await pick(drawer, "Copy tone & readability", "3")
-    await drawer
+    await pick(panel, "Visuals & flow", "4")
+    await pick(panel, "After scrolling, is it clear what I do?", "5")
+    await pick(panel, "How do the texts read?", "3")
+    await panel
       .getByRole("textbox", { name: "A few words from you" })
       .fill("The hierarchy is calm.")
-    await expect(drawer.getByRole("textbox", { name: "Your name" })).toHaveValue("Ada")
 
     const sent = page.waitForResponse(async (response) => {
       if (!response.url().endsWith("/api/telemetry") || response.request().method() !== "POST")
         return false
       return (response.request().postData() ?? "").includes("feedback_submitted")
     })
-    await drawer.getByRole("button", { name: "Send the note" }).click()
-    expect((await sent).ok()).toBe(true)
-    await expect(drawer).toContainText("Thanks, Ada.")
-    await expect(drawer).toContainText("stays in the corner")
-    await drawer.getByRole("button", { name: "Close" }).click()
-    await expect(page.locator("[data-testing='bar']")).toBeVisible()
+    await send.click()
+    const response = await sent
+    expect(response.ok()).toBe(true)
+    expect(response.request().postData() ?? "").toContain('"favorite":"one"')
+    await expect(panel.locator("[data-testing='thanks']")).toContainText("Thanks, Ada.")
+    await expect(panel.locator("[data-testing='thanks']")).toContainText("another note")
+    await panel.getByRole("button", { name: "Fold into the bar" }).click()
+    const bar = page.locator("[data-testing='bar']")
+    await expect(bar).toBeVisible()
+    await expect(bar.locator("[data-testing='sent-mark']")).toHaveText("Sent")
     await expect(page.locator(".message .headline")).toContainText("Clarity, built in.")
+
+    await bar.getByRole("button", { name: "Leave feedback" }).click()
+    await expect(panel.locator("[data-testing='thanks']")).toHaveCount(0)
+    await expect(panel.getByRole("button", { name: "Send the note" })).toBeVisible()
   })
 
-  test("a missing score is said in the feedback language and is not sent", async ({ page }) => {
-    await page.goto("/?fl=pl")
-    await page.locator("[data-testing='modal']").getByRole("button", { name: "Jasne" }).click()
-    await page.getByRole("button", { name: "Oceń stronę" }).click()
-    const drawer = page.locator("[data-testing='drawer']")
+  test("which version appears only after a second variant, with nothing selected", async ({
+    page,
+  }) => {
+    await page.goto("/?test&copy=a")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    await page.goto("/?copy=b")
+    await page.getByRole("button", { name: "Leave feedback" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    const group = panel.getByRole("group", { name: "Which version do you prefer?" })
+    await expect(group).toBeVisible()
+    const radios = group.getByRole("radio")
+    await expect(radios).toHaveCount(2)
+    await expect(radios.nth(0)).not.toBeChecked()
+    await expect(radios.nth(1)).not.toBeChecked()
+    await expect(panel.getByText("Oglądałem/am")).toHaveCount(0)
+
     let posts = 0
     page.on("request", (request) => {
       if (request.method() === "POST" && request.url().endsWith("/api/telemetry")) {
         if ((request.postData() ?? "").includes("feedback_submitted")) posts += 1
       }
     })
-    await drawer.getByRole("button", { name: "Wyślij opinię" }).click()
-    await expect(drawer).toContainText("Zaznacz ocenę na wszystkich trzech skalach.")
-    await expect(drawer).not.toContainText("Dzięki.")
+    await pick(panel, "Visuals & flow", "2")
+    await pick(panel, "After scrolling, is it clear what I do?", "2")
+    await pick(panel, "How do the texts read?", "2")
+    await panel.getByRole("button", { name: "Send the note" }).click()
+    await expect(panel).toContainText("Choose which version you prefer.")
     expect(posts).toBe(0)
   })
 
-  test("the widget can shrink, move, and close, and a reload brings it back", async ({ page }) => {
+  test("a missing score is said in the feedback language and is not sent", async ({ page }) => {
+    await page.goto("/?fl=pl")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Jasne" }).click()
+    await page.getByRole("button", { name: "Oceń stronę" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    let posts = 0
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/api/telemetry")) {
+        if ((request.postData() ?? "").includes("feedback_submitted")) posts += 1
+      }
+    })
+    await panel.getByRole("button", { name: "Wyślij opinię" }).click()
+    await expect(panel).toContainText("Zaznacz ocenę na wszystkich trzech skalach.")
+    await expect(panel).not.toContainText("Dzięki.")
+    expect(posts).toBe(0)
+  })
+
+  test("the send button stays on screen on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto("/?test")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    await page.getByRole("button", { name: "Leave feedback" }).click()
+    await expect(
+      page.locator("[data-testing='panel']").getByRole("button", { name: "Send the note" })
+    ).toBeInViewport()
+  })
+
+  test("the widget can shrink, move, and hide, and a reload brings the bar back", async ({
+    page,
+  }) => {
     await page.goto("/?test")
     const modal = page.locator("[data-testing='modal']")
-    await expect(modal).toContainText(
-      "You can shrink this feedback bar to an icon, move it, or close it. If you close it, refresh the page and it comes back."
-    )
+    await expect(modal).not.toContainText("shrink this feedback bar")
     await modal.getByRole("button", { name: "Got it" }).click()
     const bar = page.locator("[data-testing='bar']")
 
     await bar.getByRole("button", { name: "Leave feedback" }).click()
     await page
-      .locator("[data-testing='drawer']")
-      .getByRole("button", { name: "Close", exact: true })
+      .locator("[data-testing='panel']")
+      .getByRole("button", { name: "Fold into the bar" })
       .click()
     await expect(bar.getByRole("button", { name: "Shrink to an icon" })).toBeVisible()
 
@@ -255,8 +337,9 @@ test.describe("the testing layer", () => {
     expect(Math.abs(expandedAgain.x - expanded.x)).toBeLessThan(2)
     expect(Math.abs(expandedAgain.y - expanded.y)).toBeLessThan(2)
 
-    await bar.getByRole("button", { name: "Close the bar" }).click()
+    await bar.getByRole("button", { name: "Hide the bar" }).click()
     await expect(bar).toHaveCount(0)
+    await expect(page.locator("[data-testing='hidden']")).toContainText("testing link")
     const stored = await page.evaluate(() => sessionStorage.getItem("strm.testing.place"))
     await page.reload()
     await expect(bar).toBeVisible()
@@ -264,23 +347,20 @@ test.describe("the testing layer", () => {
     expect(await page.evaluate(() => sessionStorage.getItem("strm.testing.place"))).toBe(stored)
   })
 
-  test("Polish names the widget controls, and Zamknij still closes the drawer", async ({
-    page,
-  }) => {
+  test("Polish names the fold, and the panel has no Zamknij", async ({ page }) => {
     await page.goto("/?feedbackLang=pl")
     const modal = page.locator("[data-testing='modal']")
-    await expect(modal).toContainText(
-      "Ten pasek z opinią możesz zwinąć do ikony, przesunąć albo zamknąć. Jeśli go zamkniesz, wystarczy odświeżyć stronę, żeby wrócił."
-    )
+    await expect(modal).not.toContainText("zwinąć do ikony, przesunąć albo zamknąć")
     await modal.getByRole("button", { name: "Jasne" }).click()
     const bar = page.locator("[data-testing='bar']")
     await expect(bar.getByRole("button", { name: "Zwiń do ikony" })).toBeVisible()
     await expect(bar.getByRole("button", { name: "Przesuń" })).toBeVisible()
-    await expect(bar.getByRole("button", { name: "Zamknij pasek" })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Ukryj pasek" })).toBeVisible()
     await bar.getByRole("button", { name: "Oceń stronę" }).click()
-    await expect(
-      page.locator("[data-testing='drawer']").getByRole("button", { name: "Zamknij", exact: true })
-    ).toBeVisible()
+    const panel = page.locator("[data-testing='panel']")
+    await expect(panel.getByRole("button", { name: "Zwiń do paska" })).toBeVisible()
+    await expect(panel.getByRole("button", { name: "Zamknij" })).toHaveCount(0)
+    await expect(panel).not.toContainText("Zamknij")
   })
 })
 
@@ -295,8 +375,8 @@ test.describe("without JavaScript", () => {
   })
 })
 
-async function pick(drawer: ReturnType<Page["locator"]>, legend: string, value: string) {
-  await drawer
+async function pick(panel: ReturnType<Page["locator"]>, legend: string, value: string) {
+  await panel
     .getByRole("group", { name: legend })
     .getByRole("radio", { name: value, exact: true })
     .click()
