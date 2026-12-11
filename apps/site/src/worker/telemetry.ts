@@ -2,7 +2,12 @@
 // exists. A preview without the binding logs the validated event and still
 // answers 200, so the tester's form is not punished for a missing database.
 
-import { bodyWithinLimit, parseTelemetry, type TelemetryEvent } from "../testing/schema.ts"
+import {
+  bodyWithinLimit,
+  MAX_BODY,
+  parseTelemetry,
+  type TelemetryEvent,
+} from "../testing/schema.ts"
 
 export interface TelemetryDb {
   prepare(sql: string): {
@@ -27,12 +32,23 @@ const INSERT = "INSERT INTO events (event, session_id, payload) VALUES (?, ?, ?)
 
 const sharedHits = new Map<string, number[]>()
 
+// Session ids are chosen by the client, so the rate-limit map is swept of
+// expired keys once it grows past this, instead of growing for the isolate's life.
+const MAX_KEYS = 5_000
+
 export async function handleTelemetry(
   request: Request,
   env: TelemetryEnv,
   options: TelemetryOptions = {}
 ): Promise<Response> {
   if (request.method !== "POST") return text(405, "method")
+  // The layer posts from the same origin. A browser on another site always sends
+  // Origin on a cross-origin POST, so this keeps other pages from posting through
+  // a visitor. It does not stop a script without a browser; the rate limit does.
+  const origin = request.headers.get("origin")
+  if (origin !== null && origin !== new URL(request.url).origin) return text(403, "origin")
+  const declared = Number(request.headers.get("content-length") ?? "0")
+  if (declared > MAX_BODY) return text(413, "size")
   const now = options.now ?? Date.now
   const hits = options.hits ?? sharedHits
   const windowMs = options.windowMs ?? 60_000
@@ -78,6 +94,11 @@ export function allow(
   now: number,
   windowMs: number
 ): boolean {
+  if (hits.size > MAX_KEYS) {
+    for (const [stale, times] of hits) {
+      if (times.every((at) => now - at >= windowMs)) hits.delete(stale)
+    }
+  }
   const recent = (hits.get(key) ?? []).filter((at) => now - at < windowMs)
   if (recent.length >= limit) {
     hits.set(key, recent)

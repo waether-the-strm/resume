@@ -10,7 +10,7 @@ import {
   type PageContext,
 } from "../scripts/testing/events.ts"
 import { parseTelemetry } from "../testing/schema.ts"
-import { handleTelemetry, type TelemetryDb } from "./telemetry.ts"
+import { allow, handleTelemetry, type TelemetryDb } from "./telemetry.ts"
 
 const context: PageContext = {
   sessionId: "session-1",
@@ -147,4 +147,35 @@ test("a store failure answers 500 and keeps the event in the log", async () => {
   const logged = JSON.parse(lines[0] ?? "{}") as { error?: string; telemetry?: { type?: string } }
   assert.equal(logged.error, "store_failed")
   assert.equal(logged.telemetry?.type, "modal_dismissed")
+})
+
+test("a post from another origin or a declared oversize body is refused before it is read", async () => {
+  const lines: string[] = []
+  const options = { log: (line: string) => lines.push(line), hits: new Map() }
+  const body = JSON.stringify(clickEvent("session-1", "cta_clicked"))
+  const foreign = new Request("https://strm.dev/api/telemetry", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://evil.example" },
+    body,
+  })
+  assert.equal((await handleTelemetry(foreign, {}, options)).status, 403)
+  const same = new Request("https://strm.dev/api/telemetry", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://strm.dev" },
+    body,
+  })
+  assert.equal((await handleTelemetry(same, {}, options)).status, 200)
+  const declared = new Request("https://strm.dev/api/telemetry", {
+    method: "POST",
+    headers: { "content-length": "9000" },
+    body,
+  })
+  assert.equal((await handleTelemetry(declared, {}, options)).status, 413)
+})
+
+test("expired rate-limit keys are swept once the map is large", () => {
+  const hits = new Map<string, number[]>()
+  for (let i = 0; i < 5_001; i++) hits.set(`session:${i}`, [0])
+  assert.equal(allow(hits, "session:new", 10, 120_000, 60_000), true)
+  assert.equal(hits.size, 1)
 })

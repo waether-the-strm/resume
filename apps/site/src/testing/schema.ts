@@ -107,7 +107,7 @@ export type TelemetryEvent =
   | ClickEvent
   | FeedbackSubmitted
 
-const MAX_BODY = 8_000
+export const MAX_BODY = 8_000
 const MAX_COMMENT = 2_000
 const MAX_OPEN_MS = 86_400_000
 
