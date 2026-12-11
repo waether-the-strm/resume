@@ -5,6 +5,8 @@
 // When the Worker does not find that stylesheet, the motion roles are undefined, so a
 // fade does not run and the end state shows at once. A grid rule placed before the link
 // still closes a row, and loses to the same selectors in strm-ui when the file is found.
+// The closed state and `inert` are added by the script. Without JavaScript a note body
+// stays open (`html:not(.js)`), which is how the page read before the disclosure.
 
 import type { FeedbackReport, Note, SilentSession } from "./feedback-data.ts"
 
@@ -82,6 +84,7 @@ export function renderPage(report: FeedbackReport, options: PageOptions = {}): s
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Feedback review</title>
+<script>document.documentElement.classList.add("js")</script>
 <style>${FALLBACK}</style>
 ${link}
 <style>${STYLE}</style>
@@ -218,7 +221,7 @@ function renderNote(note: Note, id: string): string {
   const snippet = firstLine(note.comment)
   const label = `Visuals ${note.scores.visuals}, clarity ${note.scores.clarity}, tone ${note.scores.tone}, out of 5`
   return `<article class="fr-card ui-expand" id="${esc(id)}" data-session="${esc(note.sessionId)}">
-  <button type="button" class="fr-row ui-expand__trigger" aria-expanded="false" aria-controls="${esc(id)}-body">
+  <button type="button" class="fr-row ui-expand__trigger" aria-controls="${esc(id)}-body">
     <span class="fr-row-top"><span class="fr-name">${esc(name)}</span><span class="fr-meta">${when}</span></span>
     <span class="fr-row-meta">
       <span class="fr-mini" role="img" aria-label="${esc(label)}"><b>${note.scores.visuals}</b><b>${note.scores.clarity}</b><b>${note.scores.tone}</b></span>
@@ -227,7 +230,7 @@ function renderNote(note: Note, id: string): string {
     </span>
     <span class="fr-snippet${snippet ? "" : " fr-empty"}">${snippet ? esc(snippet) : "No comment"}</span>
   </button>
-  <div class="ui-expand__panel" id="${esc(id)}-body" inert>
+  <div class="ui-expand__panel" id="${esc(id)}-body">
   <div class="ui-expand__content">
   <div class="fr-body">
     <header class="fr-card-head">
@@ -335,7 +338,7 @@ if (notes) {
     notes.dataset.mode = mode
     cards.forEach((card, index) => {
       const row = card.querySelector(".fr-row")
-      const panel = card.querySelector(".ui-expand__panel")
+      const panel = card.querySelector(":scope > .ui-expand__panel")
       const expanded = mode === "one" ? index === current : index === open
       row.setAttribute("aria-expanded", String(expanded))
       if (expanded) panel.removeAttribute("inert")
@@ -357,22 +360,26 @@ if (notes) {
   }
   function setMode(next) {
     if (next === mode) return
+    const toList = next === "list"
+    if (toList) notes.classList.add("is-snap")
+    for (const card of cards) card.classList.remove("is-leaving")
     mode = next
     keep(mode)
     if (mode === "one") { current = open >= 0 ? open : Math.max(current, 0); mark(current) }
     else { open = current; mark(open) }
     paint()
-    const card = cards[mode === "one" ? current : open]
-    if (card) scroll(card, "nearest")
+    if (toList) { void notes.offsetHeight; notes.classList.remove("is-snap") }
   }
   function go(step) {
     const next = Math.min(cards.length - 1, Math.max(0, current + step))
     if (next === current) return
+    const prev = cards[current]
+    for (const card of cards) card.classList.remove("is-leaving")
+    if (prev) prev.classList.add("is-leaving")
     notes.dataset.dir = step < 0 ? "-1" : "1"
     current = next
     mark(current)
     paint()
-    scroll(notes, "start")
   }
 
   const start = fromHash()
@@ -468,12 +475,19 @@ const STYLE = `
 .fr-name-big{font-size:var(--type-lead-size);line-height:1.25;font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow-wrap:anywhere}
 .fr-card-head{display:none}
 .fr-notes[data-mode="one"] .fr-row{display:none}
-.fr-notes[data-mode="one"]{--fr-dir:1}
+.fr-notes[data-mode="one"]{--fr-dir:1;display:grid;position:relative}
 .fr-notes[data-mode="one"][data-dir="-1"]{--fr-dir:-1}
-.fr-notes[data-mode="one"] .fr-card{box-shadow:var(--shadow-raised);transition-behavior:allow-discrete;transition-property:opacity,translate,display;transition-duration:var(--overlay-exit);transition-timing-function:var(--ease-out)}
-.fr-notes[data-mode="one"] .fr-card:not(.is-current){display:none;opacity:0;translate:0 calc(var(--overlay-from-travel) * var(--fr-dir) * -1)}
-.fr-notes[data-mode="one"] .fr-card.is-current{opacity:1;translate:0 0;transition-duration:var(--overlay-enter)}
-@starting-style{.fr-notes[data-mode="one"] .fr-card.is-current{opacity:0;translate:0 calc(var(--overlay-from-travel) * var(--fr-dir))}}
+/* One step is a fade plus the overlay's 8px travel. The card that leaves shares the cell and is taken out of flow, so it cannot sit above the next one. Its panel does not fold: only the current card and the one leaving stay open, with the expand transition off. */
+.fr-notes[data-mode="one"]>.fr-card{grid-area:1/1;margin:0;box-shadow:var(--shadow-raised);transition-behavior:allow-discrete;transition-property:opacity,translate,display;transition-duration:var(--overlay-exit);transition-timing-function:var(--ease-out)}
+.fr-notes[data-mode="one"]>.fr-card:not(.is-current){position:absolute;inset-inline:0;inset-block-start:0;inline-size:100%;z-index:0;pointer-events:none;display:none;opacity:0;translate:0 calc(var(--overlay-from-travel) * var(--fr-dir) * -1)}
+.fr-notes[data-mode="one"]>.fr-card.is-current{position:relative;z-index:1;opacity:1;translate:0 0;transition-duration:var(--overlay-enter)}
+@starting-style{.fr-notes[data-mode="one"]>.fr-card.is-current{opacity:0;translate:0 calc(var(--overlay-from-travel) * var(--fr-dir))}}
+.fr-notes[data-mode="one"]>.fr-card>.ui-expand__panel,.fr-notes[data-mode="one"]>.fr-card>.ui-expand__panel>.ui-expand__content{transition:none}
+.fr-notes[data-mode="one"]>.fr-card:is(.is-current,.is-leaving)>.ui-expand__panel{grid-template-rows:1fr}
+.fr-notes[data-mode="one"]>.fr-card:is(.is-current,.is-leaving)>.ui-expand__panel>.ui-expand__content{opacity:1}
+.fr-notes.is-snap>.fr-card>.ui-expand__panel,.fr-notes.is-snap>.fr-card>.ui-expand__panel>.ui-expand__content{transition:none}
+html:not(.js) .fr-card>.ui-expand__panel{grid-template-rows:1fr}
+html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-loose)}
 .fr-notes[data-mode="one"] .fr-card-head{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:baseline;justify-content:space-between}
 /* The pressed segment is a colour, which is paint, so it does not fade. The pager is what appears and leaves. */

@@ -369,11 +369,15 @@ test("each note is a compact button row with an expandable body", async () => {
   const response = await handleFeedback(get("/_feedback-review", basic(PASSWORD)), env(), opts())
   const html = await response.text()
   assert.equal(
-    html.match(/<button type="button" class="fr-row ui-expand__trigger" aria-expanded="false"/g)
-      ?.length,
+    html.match(/<button type="button" class="fr-row ui-expand__trigger" aria-controls="/g)?.length,
     2
   )
-  assert.ok(html.includes('class="ui-expand__panel" id="note-session-ada-body" inert'))
+  assert.ok(html.includes('class="ui-expand__panel" id="note-session-ada-body"'))
+  assert.ok(!html.includes('id="note-session-ada-body" inert'))
+  assert.ok(html.includes('panel.setAttribute("inert", "")'))
+  assert.ok(html.includes('classList.add("is-leaving")'))
+  assert.ok(html.includes("position:absolute"))
+  assert.ok(!html.includes('scroll(notes, "start")'))
   assert.ok(html.includes('class="fr-context ui-expand"'))
   assert.ok(html.includes('class="ui-expand__trigger" id="silent-h"'))
   assert.ok(html.includes("notes.dataset.dir"))
@@ -394,4 +398,15 @@ test("each note is a compact button row with an expandable body", async () => {
     await handleFeedback(get("/_feedback-review?favorite=a", basic(PASSWORD)), env(), opts())
   ).text()
   assert.ok(!single.includes('id="pager"') && !single.includes('class="fr-mode"'))
+})
+
+test("without JavaScript a note body is open and not inert", () => {
+  const html = renderPage(buildReport(ROWS))
+  const boot = html.indexOf('classList.add("js")')
+  const fallback = html.indexOf("grid-template-rows:0fr")
+  assert.ok(boot !== -1 && fallback !== -1 && boot < fallback)
+  assert.match(html, /html:not\(\.js\) \.fr-card>\.ui-expand__panel\{grid-template-rows:1fr\}/)
+  assert.ok(!html.includes('id="note-session-ada-body" inert'))
+  assert.match(html, /id="note-session-ada-body"/)
+  assert.match(html, /Calm &amp; clear\./)
 })
