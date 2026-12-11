@@ -25,19 +25,19 @@ exception: **a feedback tool is a showcase of UX, not a bag of content.** The fi
 
 ## Close is not close
 
-- Closing a working surface folds it to its smaller state (panel → bar). Only the smallest state
-  can be hidden, and hiding says how to bring it back.
+- Closing a working surface folds it to its smaller state (panel → bar). Only the smallest state can
+  be hidden, and hiding says how to bring it back.
 - Escape does what the folding control does. Focus lands on the thing that remains.
 
 ## Controls
 
 - Window-like surfaces get a quiet title bar that is also the drag handle, with icon buttons in a
-  consistent order (minimise, then hide). Icons, not words ("Zamknij"), each with an accessible
-  name and a tooltip.
+  consistent order (minimise, then hide). Icons, not words ("Zamknij"), each with an accessible name
+  and a tooltip.
 - A drag affordance looks like one (a grip, the cursor changes over the handle), never an arrow
   glyph like `←→`. Draggable things can also be moved from the keyboard.
-- Secondary switches (language of the form, settings) are subtle: a small segmented control, not
-  two loose words at the same weight as the title.
+- Secondary switches (language of the form, settings) are subtle: a small segmented control, not two
+  loose words at the same weight as the title.
 - One control per meaning. If the page and the tool both have a language, say which is which, or
   show only one.
 
