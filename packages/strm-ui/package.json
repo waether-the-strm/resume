@@ -8,6 +8,7 @@
     "./tokens/*": "./src/tokens/*",
     "./theme-init.js": "./src/theme-init.js",
     "./components/*": "./src/components/*",
+    "./utilities/*": "./src/utilities/*",
     "./fonts/*": "./src/fonts/*"
   },
   "scripts": {

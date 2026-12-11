@@ -9,6 +9,11 @@
  *   </div>
  */
 .ui-nest {
+  --nest-bw: 1px;
+  --nest-pad: var(--space-tight);
+  --nest-r-mid: 7px;
+  --nest-r-icon: var(--radius-control);
+  --nest-icon-size: 34px;
   --ui-bw: var(--nest-bw);
   --ui-pad: var(--nest-pad);
   --ui-r-mid: var(--nest-r-mid);
@@ -31,6 +36,10 @@
 }
 
 .ui-panel:has(.ui-panel__bar) {
+  --nest-bw: 1px;
+  --nest-r-mid: 7px;
+  --nest-r-icon: var(--radius-control);
+  --panel-bar-pad: var(--space-snug);
   --ui-bw: var(--nest-bw);
   --ui-pad: var(--panel-bar-pad);
   --ui-r-mid: var(--nest-r-mid);
