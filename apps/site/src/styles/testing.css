@@ -4,9 +4,10 @@
  * token. Nothing here matches an element the server rendered, so without the
  * script the page looks as it does today.
  *
- * One object, three working states (modal, bar, panel) plus the hidden note.
- * A flip on the surface, timed by --motion-move, is what shows the change.
- * Clearances keep the sheet off the blob and the rail.
+ * One object, three working states (modal, bar, panel) plus a short hidden note.
+ * The shell moves between those rectangles. The words only fade, so a change of
+ * size never stretches the text. Clearances keep the sheet off the blob, the
+ * rail, and the rail's labels.
  */
 
 .testing {
@@ -24,6 +25,16 @@
   cursor: pointer;
 }
 
+.testing button.testing-grip {
+  cursor: grab;
+}
+
+.testing .testing-surface.is-dragging,
+.testing .testing-surface.is-dragging .testing-titlebar,
+.testing .testing-surface.is-dragging button.testing-grip {
+  cursor: grabbing;
+}
+
 .testing button.ui-pill {
   border: 0;
   cursor: pointer;
@@ -38,7 +49,14 @@
 .testing h2,
 .testing legend {
   margin: 0;
+  padding: 0;
   font-weight: var(--type-body-weight);
+}
+
+.testing-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
 }
 
 .testing-backdrop {
@@ -46,6 +64,7 @@
   z-index: 30;
   inset: 0;
   background: transparent;
+  animation: testing-fade var(--motion-enter) var(--ease-out);
 }
 
 .testing-surface {
@@ -55,6 +74,68 @@
   padding: 0;
 }
 
+.testing .testing-surface.ui-panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.testing-shell {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--panel-fill);
+  box-shadow: var(--shadow-raised);
+  pointer-events: none;
+}
+
+.testing-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.testing-surface[data-testing="modal"] .testing-content,
+.testing-surface[data-testing="panel"] .testing-content {
+  overflow: hidden;
+  border-radius: var(--panel-radius);
+}
+
+.testing-surface[data-testing="bar"] .testing-content,
+.testing-surface[data-testing="hidden"] .testing-content {
+  flex: none;
+}
+
+.testing-surface.is-arriving {
+  animation: testing-arrive var(--motion-enter) var(--ease-out);
+}
+
+@keyframes testing-arrive {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes testing-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 .testing-surface[data-testing="modal"] {
   top: var(--space-base);
   right: var(--testing-clear-right);
@@ -62,7 +143,6 @@
   flex-direction: column;
   width: min(32rem, calc(100vw - var(--testing-clear-right) - var(--space-loose)));
   max-height: calc(100svh - var(--testing-clear-bottom) - var(--space-base));
-  overflow: hidden;
 }
 
 .testing-surface[data-testing="bar"] {
@@ -80,7 +160,11 @@
   display: flex;
   flex-direction: column;
   width: min(26rem, calc(100vw - var(--testing-clear-right) - var(--space-section)));
-  overflow: hidden;
+}
+
+.testing-surface[data-testing="panel"][data-thanks] {
+  bottom: auto;
+  height: auto;
 }
 
 .testing-surface[data-testing="hidden"] {
@@ -88,12 +172,11 @@
   right: var(--space-base);
   max-width: min(22rem, calc(100vw - (2 * var(--space-base))));
   padding: var(--space-snug) var(--space-base);
+  transition: opacity var(--motion-enter) var(--ease-out);
 }
 
-.testing-surface.is-dragging,
-.testing-surface.is-dragging .testing-titlebar,
-.testing-surface.is-dragging .testing-grip {
-  cursor: grabbing;
+.testing-surface[data-testing="hidden"].is-leaving {
+  opacity: 0;
 }
 
 .testing-titlebar {
@@ -124,13 +207,13 @@
 }
 
 .testing-grip {
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
   width: var(--space-block);
   height: var(--space-block);
   color: var(--ink-mute);
-  cursor: grab;
   touch-action: none;
 }
 
@@ -144,7 +227,8 @@
   color: var(--ink-mute);
 }
 
-.testing-icon[data-tip]::after {
+.testing-icon[data-tip]::after,
+.testing-grip[data-tip]::after {
   content: attr(data-tip);
   position: absolute;
   top: calc(100% + var(--space-hair));
@@ -173,7 +257,9 @@
 }
 
 .testing-icon[data-tip]:hover::after,
-.testing-icon[data-tip]:focus-visible::after {
+.testing-icon[data-tip]:focus-visible::after,
+.testing-grip[data-tip]:hover::after,
+.testing-grip[data-tip]:focus-visible::after {
   opacity: 1;
 }
 
@@ -306,12 +392,13 @@
   display: flex;
   justify-content: space-between;
   gap: var(--space-snug);
-  width: 0;
+  width: max-content;
   min-width: 100%;
 }
 
 .testing-ends span {
-  max-width: 46%;
+  max-width: none;
+  white-space: nowrap;
 }
 
 .testing-ends span:last-child {
@@ -434,10 +521,6 @@
     }
   }
 
-  .testing-lang-name {
-    display: none;
-  }
-
   .testing-surface[data-testing="bar"] {
     padding: var(--space-hair);
   }
@@ -458,16 +541,22 @@
 
   .testing-surface[data-testing="panel"] {
     top: auto;
-    left: var(--space-snug);
-    right: var(--space-snug);
+    left: 0;
+    right: 0;
     bottom: var(--testing-clear-bottom);
     width: auto;
-    height: min(62svh, calc(100svh - var(--testing-clear-bottom) - var(--space-base)));
+    height: min(72svh, calc(100svh - var(--testing-clear-bottom)));
+    max-height: min(72svh, calc(100svh - var(--testing-clear-bottom)));
   }
 
-  html[data-tour] .testing-surface[data-testing="modal"],
-  html[data-tour] .testing-surface[data-testing="panel"] {
-    right: var(--testing-clear-right);
+  .testing-surface[data-testing="panel"] .testing-shell,
+  .testing-surface[data-testing="panel"] .testing-content {
+    border-radius: var(--panel-radius) var(--panel-radius) 0 0;
+  }
+
+  .testing-surface[data-testing="panel"][data-thanks] {
+    bottom: var(--testing-clear-bottom);
+    height: auto;
   }
 
   .testing-body,

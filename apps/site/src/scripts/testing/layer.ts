@@ -1,7 +1,8 @@
 // The testing layer is one object: a welcome card, a corner bar, and a feedback
-// panel. Moving between them is a flip of that surface (instant when --motion-move
-// is 0). Closing the panel folds it into the bar. Only the bar can be hidden.
-// Telemetry, the storage keys that already existed, and URL activation are unchanged.
+// panel. The shell moves between those rectangles; the words only fade, so text
+// is never stretched. Closing the panel folds it into the bar. Only the bar can
+// be hidden, and that note is a toast. Telemetry, the storage keys that already
+// existed, and URL activation are unchanged.
 
 import type { CopyId, FavoriteId } from "../../testing/schema.ts"
 import { cleanName } from "../../testing/text.ts"
@@ -25,7 +26,7 @@ import {
 } from "./session.ts"
 import { pageContext, type WatchedSession } from "./watch.ts"
 
-type View = "modal" | "bar" | "panel" | "hidden"
+type View = "modal" | "bar" | "panel" | "hidden" | "gone"
 
 interface Scores {
   visuals?: number
@@ -92,18 +93,44 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   let seen = rememberSeen(session.memory, copyVariant(viewWindow.location.search))
   let drag: Drag | null = null
   let clearance: Clearance | null = null
+  let thanksTimer = 0
+  let toastTimer = 0
+  let toastHideTimer = 0
+  let onToastPointer: ((event: PointerEvent) => void) | null = null
   const frozen: Element[] = []
 
   const paint = (focusSelector: string | null) => {
     endDrag(false)
+    clearThanksTimer()
+    clearToast()
     const previous = root.querySelector<HTMLElement>("[data-testing-surface]")
     const first = previous?.getBoundingClientRect() ?? null
+    const fromBar = previous?.dataset.testing === "bar"
+    syncClearance()
     const phrases = testingCopy[session.lang]
     root.replaceChildren()
     const surface = render(phrases)
-    if (surface) settle(surface)
-    if (surface && first && first.width > 0 && moves()) flip(surface, first)
-    setInert(view === "modal" || view === "panel")
+    if (surface) {
+      if (
+        surface.dataset.testing === "panel" &&
+        fromBar &&
+        first &&
+        first.width > 0 &&
+        wideSheet()
+      ) {
+        const rect = surface.getBoundingClientRect()
+        panelBox = null
+        const next = clamp(surface, first.right - rect.width, first.top)
+        savePlace(surface, next)
+        pin(surface, next)
+      } else {
+        settle(surface)
+      }
+      if (moves()) reveal(surface, first)
+    }
+    setInert(blocking())
+    if (view === "hidden") armToast()
+    if (view === "panel" && thanks) armThanksFold()
     if (focusSelector) root.querySelector<HTMLElement>(focusSelector)?.focus()
   }
 
@@ -116,7 +143,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     }
     if (event.key === "Tab") {
       const dialog = root.querySelector<HTMLElement>("[data-testing-dialog]")
-      if (dialog) trap(dialog, event)
+      if (dialog?.getAttribute("aria-modal") === "true") trap(dialog, event)
       return
     }
     if (event.key !== "Escape") return
@@ -154,7 +181,8 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   }
   doc.addEventListener("keydown", onKey, true)
   viewWindow.addEventListener("resize", () => {
-    clearance = null
+    if (drag) return
+    syncClearance()
     const surface = root.querySelector<HTMLElement>("[data-testing-surface]")
     if (!surface) return
     const stored = storedPlace(surface)
@@ -162,14 +190,51 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     settle(surface)
     pin(surface, clamp(surface, stored.x, stored.y))
   })
+  const refreshClearance = () => {
+    if (drag) return
+    syncClearance()
+    const surface = root.querySelector<HTMLElement>("[data-testing-surface].is-placed")
+    if (!surface) return
+    const stored = storedPlace(surface)
+    if (!stored) return
+    pin(surface, clamp(surface, stored.x, stored.y))
+  }
+  const watch = new MutationObserver(() => {
+    refreshClearance()
+    viewWindow.requestAnimationFrame(refreshClearance)
+  })
+  watch.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-tour"] })
+  const rail = doc.querySelector(".ui-rail")
+  if (rail) {
+    watch.observe(rail, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["class", "aria-current"],
+    })
+  }
   paint(view === "modal" ? "[data-testing-dialog]" : null)
 
   function render(phrases: TestingPhrases): HTMLElement | null {
-    if (view === "hidden") return buildHidden(phrases)
-    if (view === "bar") return buildBar(phrases)
-    const kind = view === "modal" ? "modal" : "panel"
-    root.append(backdropOf(kind))
-    return kind === "modal" ? buildModal(phrases) : buildPanel(phrases)
+    if (view === "gone") return null
+    if (view === "hidden") return dress(buildHidden(phrases))
+    if (view === "bar") return dress(buildBar(phrases))
+    if (blocking()) root.append(backdropOf(view === "modal" ? "modal" : "panel"))
+    const surface = view === "modal" ? buildModal(phrases) : buildPanel(phrases)
+    if (!blocking()) surface.setAttribute("aria-modal", "false")
+    return dress(surface)
+  }
+
+  function wideSheet(): boolean {
+    return viewWindow.matchMedia("(min-width: 761px)").matches
+  }
+
+  function blocking(): boolean {
+    if (view === "modal") return true
+    return view === "panel" && !wideSheet()
+  }
+
+  function placeable(node: HTMLElement): boolean {
+    return !(node.dataset.testing === "panel" && !wideSheet())
   }
 
   function dismissModal(): void {
@@ -237,7 +302,10 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   }
 
   function storedPlace(node: HTMLElement): WidgetPlace | null {
-    if (node.dataset.testing === "panel") return panelPlace
+    if (node.dataset.testing === "panel") {
+      if (!wideSheet()) return null
+      return panelPlace
+    }
     if (node.dataset.testing === "modal") return modalPlace
     if (node.dataset.testing === "bar" || node.dataset.testing === "hidden") return place
     return null
@@ -272,9 +340,17 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   function pin(node: HTMLElement, next: WidgetPlace): void {
     node.classList.add("is-placed")
     node.style.right = "auto"
-    node.style.bottom = "auto"
     node.style.left = `${next.x}px`
     node.style.top = `${next.y}px`
+    const stretched =
+      node.dataset.testing === "panel" && !node.hasAttribute("data-thanks") && !panelBox
+    if (stretched) {
+      node.style.bottom = `${clearanceOf().bottom}px`
+      node.style.height = ""
+      node.style.maxHeight = ""
+      return
+    }
+    node.style.bottom = "auto"
     if (node.dataset.testing === "panel") {
       node.style.maxHeight = "calc(100svh - var(--testing-clear-bottom) - var(--space-base))"
     }
@@ -302,20 +378,51 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     return clearance
   }
 
-  function obstacles(): DOMRect[] {
+  function railLabels(): DOMRect[] {
+    const viewW = doc.documentElement.clientWidth
     const found: DOMRect[] = []
-    for (const node of doc.querySelectorAll(".ui-blob, .ui-blob__tldr, .ui-rail")) {
+    for (const node of doc.querySelectorAll(".ui-rail__label")) {
       if (!(node instanceof HTMLElement)) continue
       const style = getComputedStyle(node)
-      if (
-        style.display === "none" ||
-        style.visibility === "hidden" ||
-        Number(style.opacity) === 0
-      ) {
-        continue
-      }
-      const rect = node.getBoundingClientRect()
+      if (style.display === "none" || style.visibility === "hidden") continue
+      const rect = laidOut(node)
+      if (rect.width < 2 || rect.height < 2 || rect.right < viewW * 0.55) continue
+      found.push(rect)
+    }
+    return found
+  }
+
+  function syncClearance(): void {
+    clearance = null
+    const token = clearanceOf()
+    const labels = railLabels()
+    if (labels.length === 0) {
+      root.style.removeProperty("--testing-clear-right")
+      return
+    }
+    let left = labels[0]?.left ?? token.right
+    for (const rect of labels) left = Math.min(left, rect.left)
+    const needed = Math.max(token.right, doc.documentElement.clientWidth - left + token.gap)
+    root.style.setProperty("--testing-clear-right", `${Math.round(needed)}px`)
+    clearance = null
+    clearanceOf()
+  }
+
+  function obstacles(): DOMRect[] {
+    const found: DOMRect[] = []
+    const nodes = [
+      ...doc.querySelectorAll(".ui-blob, .ui-blob__tldr, .ui-rail"),
+      ...doc.querySelectorAll(".ui-rail__label"),
+    ]
+    for (const node of nodes) {
+      if (!(node instanceof HTMLElement)) continue
+      const style = getComputedStyle(node)
+      const label = node.classList.contains("ui-rail__label")
+      if (style.display === "none" || style.visibility === "hidden") continue
+      if (!label && Number(style.opacity) === 0) continue
+      const rect = label ? laidOut(node) : node.getBoundingClientRect()
       if (rect.width < 2 || rect.height < 2) continue
+      if (label && rect.right < doc.documentElement.clientWidth * 0.55) continue
       found.push(rect)
     }
     return found
@@ -382,7 +489,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const handle = event.currentTarget
     if (!offset || !(handle instanceof HTMLElement)) return
     const surface = handle.closest<HTMLElement>("[data-testing-surface]")
-    if (!surface) return
+    if (!surface || !placeable(surface)) return
     event.preventDefault()
     event.stopPropagation()
     if (surface.dataset.testing === "panel" && !panelBox) {
@@ -407,7 +514,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       if (control && !control.matches("[data-testing='move']")) return
     }
     const surface = handle.closest<HTMLElement>("[data-testing-surface]")
-    if (!surface) return
+    if (!surface || !placeable(surface)) return
     event.preventDefault()
     const rect = surface.getBoundingClientRect()
     const boxBefore = panelBox
@@ -500,38 +607,150 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     return duration !== "0s" && duration !== "0ms"
   }
 
-  function flip(node: HTMLElement, first: DOMRect): void {
+  function reveal(node: HTMLElement, first: DOMRect | null): void {
+    const shell = node.querySelector<HTMLElement>(".testing-shell")
+    const content = node.querySelector<HTMLElement>(".testing-content")
+    if (!shell || !content) return
+    if (!first || first.width < 1 || first.height < 1) {
+      if (node.dataset.testing === "modal") {
+        node.classList.add("is-arriving")
+        node.addEventListener("animationend", () => node.classList.remove("is-arriving"), {
+          once: true,
+        })
+      }
+      return
+    }
     const last = node.getBoundingClientRect()
     if (last.width < 1 || last.height < 1) return
     const dx = first.left - last.left
     const dy = first.top - last.top
     const sx = first.width / last.width
     const sy = first.height / last.height
-    if (
-      Math.abs(dx) < 0.5 &&
-      Math.abs(dy) < 0.5 &&
-      Math.abs(sx - 1) < 0.02 &&
-      Math.abs(sy - 1) < 0.02
-    ) {
+    const same =
+      Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sx - 1) < 0.02 && Math.abs(sy - 1) < 0.02
+    if (same) {
+      fadeContent(content)
       return
     }
-    node.style.transformOrigin = "top left"
-    node.style.transition = "none"
-    node.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
+    shell.style.transformOrigin = "top left"
+    shell.style.transition = "none"
+    shell.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`
+    content.style.transition = "none"
+    content.style.opacity = "0"
     viewWindow.requestAnimationFrame(() => {
       viewWindow.requestAnimationFrame(() => {
         if (!node.isConnected) return
-        node.style.transition = "transform var(--motion-move) var(--ease-out)"
-        node.style.transform = "none"
+        shell.style.transition = "transform var(--motion-move) var(--ease-out)"
+        shell.style.transform = "none"
+        content.style.transition = "opacity var(--motion-enter) var(--ease-out)"
+        content.style.opacity = "1"
         const done = () => {
-          node.style.transition = ""
-          node.style.transform = ""
-          node.style.transformOrigin = ""
-          node.removeEventListener("transitionend", done)
+          shell.style.transition = ""
+          shell.style.transform = ""
+          shell.style.transformOrigin = ""
+          content.style.transition = ""
+          content.style.opacity = ""
+          shell.removeEventListener("transitionend", done)
         }
-        node.addEventListener("transitionend", done)
+        shell.addEventListener("transitionend", done)
       })
     })
+  }
+
+  function fadeContent(content: HTMLElement): void {
+    content.style.transition = "none"
+    content.style.opacity = "0"
+    viewWindow.requestAnimationFrame(() => {
+      viewWindow.requestAnimationFrame(() => {
+        if (!content.isConnected) return
+        content.style.transition = "opacity var(--motion-enter) var(--ease-out)"
+        content.style.opacity = "1"
+        const done = () => {
+          content.style.transition = ""
+          content.style.opacity = ""
+          content.removeEventListener("transitionend", done)
+        }
+        content.addEventListener("transitionend", done)
+      })
+    })
+  }
+
+  function clearThanksTimer(): void {
+    if (!thanksTimer) return
+    viewWindow.clearTimeout(thanksTimer)
+    thanksTimer = 0
+  }
+
+  function focusInsideControls(): boolean {
+    const active = doc.activeElement
+    return (
+      active instanceof HTMLElement &&
+      root.contains(active) &&
+      active.matches("button, input, textarea, select, a")
+    )
+  }
+
+  function armThanksFold(): void {
+    clearThanksTimer()
+    if (view !== "panel" || !thanks) return
+    thanksTimer = viewWindow.setTimeout(() => {
+      thanksTimer = 0
+      if (view !== "panel" || !thanks) return
+      if (focusInsideControls()) {
+        const onBlur = () => {
+          root.removeEventListener("focusout", onBlur)
+          armThanksFold()
+        }
+        root.addEventListener("focusout", onBlur)
+        return
+      }
+      foldPanel()
+    }, 2500)
+  }
+
+  function clearToast(): void {
+    if (toastTimer) viewWindow.clearTimeout(toastTimer)
+    if (toastHideTimer) viewWindow.clearTimeout(toastHideTimer)
+    toastTimer = 0
+    toastHideTimer = 0
+    if (onToastPointer) {
+      doc.removeEventListener("pointerdown", onToastPointer, true)
+      onToastPointer = null
+    }
+  }
+
+  function armToast(): void {
+    clearToast()
+    toastTimer = viewWindow.setTimeout(() => finishToast(), 4000)
+    onToastPointer = () => finishToast()
+    doc.addEventListener("pointerdown", onToastPointer, true)
+  }
+
+  function finishToast(): void {
+    if (view !== "hidden") return
+    clearToast()
+    const note = root.querySelector<HTMLElement>("[data-testing='hidden']")
+    const remove = () => {
+      if (view !== "hidden") return
+      view = "gone"
+      root.replaceChildren()
+    }
+    if (!note || !moves()) {
+      remove()
+      return
+    }
+    note.classList.add("is-leaving")
+    note.addEventListener("transitionend", remove, { once: true })
+    toastHideTimer = viewWindow.setTimeout(remove, 1000)
+  }
+
+  function dress(node: HTMLElement): HTMLElement {
+    const shell = el(doc, "div", "testing-shell")
+    shell.setAttribute("aria-hidden", "true")
+    const content = el(doc, "div", "testing-content")
+    while (node.firstChild) content.append(node.firstChild)
+    node.append(shell, content)
+    return node
   }
 
   function setInert(on: boolean): void {
@@ -564,7 +783,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       mark.dataset.testing = "sent-mark"
       bar.append(mark)
     }
-    bar.append(langSwitch(phrases))
+    if (view !== "bar") bar.append(langSwitch(phrases))
     bar.addEventListener("pointerdown", startDrag)
     return bar
   }
@@ -574,6 +793,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     button.type = "button"
     button.dataset.testing = "move"
     button.setAttribute("aria-label", phrases.move)
+    button.dataset.tip = phrases.move
     button.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight ArrowUp ArrowDown")
     button.append(gripIcon(doc))
     button.addEventListener("keydown", nudge)
@@ -625,11 +845,12 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   }
 
   function buildHidden(phrases: TestingPhrases): HTMLElement {
-    const note = el(doc, "p", "testing-surface ui-panel type-body", phrases.hiddenNote)
+    const note = el(doc, "div", "testing-surface ui-panel")
     note.dataset.testing = "hidden"
     note.dataset.testingSurface = ""
     note.tabIndex = -1
     note.setAttribute("role", "status")
+    note.append(el(doc, "p", "type-body", phrases.hiddenNote))
     root.append(note)
     return note
   }
@@ -671,9 +892,10 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const dialog = sheet("testing-panel-title")
     dialog.dataset.testing = "panel"
     const head = titleBar(phrases, phrases.feedback, "testing-panel-title")
-    const fold = iconButton(phrases.fold, "fold", lineIcon(doc, "M3 8h10"))
+    const fold = iconButton(phrases.fold, "fold", lineIcon(doc, "M3.5 6.5l4.5 4 4.5-4"))
     fold.addEventListener("click", foldPanel)
     head.append(fold)
+    if (thanks) dialog.dataset.thanks = ""
     dialog.append(head)
     dialog.append(thanks ? thanksBody(phrases) : formBody(phrases))
     root.append(dialog)
@@ -685,7 +907,16 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const line = el(doc, "p", "type-body")
     line.dataset.testing = "thanks"
     line.textContent = thanksName ? phrases.thanksNamed(thanksName) : phrases.thanks
-    body.append(line)
+    const again = el(doc, "button", "ui-pill", phrases.another)
+    again.type = "button"
+    again.dataset.testing = "another"
+    again.addEventListener("click", () => {
+      thanks = false
+      thanksName = ""
+      error = ""
+      paint("[data-testing-dialog]")
+    })
+    body.append(line, again)
     return body
   }
 
@@ -703,9 +934,10 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     reading.dataset.testing = "variant"
     const required = el(doc, "p", "testing-quiet", phrases.requiredScores)
     required.id = "testing-required"
+    const intro = el(doc, "div", "testing-intro")
+    intro.append(reading, required)
     scroll.append(
-      reading,
-      required,
+      intro,
       scale("visuals", phrases.visuals, undefined, phrases.visualsLow, phrases.visualsHigh),
       scale("clarity", phrases.clarity, undefined, phrases.clarityLow, phrases.clarityHigh),
       scale("tone", phrases.tone, phrases.toneHint, phrases.toneLow, phrases.toneHigh)
@@ -998,6 +1230,25 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       showError(phrases.sendFailed)
     }
   }
+}
+
+function laidOut(node: HTMLElement): DOMRect {
+  const rect = node.getBoundingClientRect()
+  const style = getComputedStyle(node)
+  let x = 0
+  let y = 0
+  if (style.transform !== "none") {
+    const shift = new DOMMatrix(style.transform)
+    x += shift.m41
+    y += shift.m42
+  }
+  if (style.translate && style.translate !== "none") {
+    const parts = style.translate.split(" ")
+    x += Number.parseFloat(parts[0] ?? "0") || 0
+    y += Number.parseFloat(parts[1] ?? "0") || 0
+  }
+  if (x === 0 && y === 0) return rect
+  return new DOMRect(rect.x - x, rect.y - y, rect.width, rect.height)
 }
 
 function readScore(form: HTMLFormElement, name: string): number | null {

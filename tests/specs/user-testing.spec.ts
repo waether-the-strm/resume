@@ -217,6 +217,7 @@ test.describe("the testing layer", () => {
     expect(response.request().postData() ?? "").toContain('"favorite":"one"')
     await expect(panel.locator("[data-testing='thanks']")).toContainText("Thanks, Ada.")
     await expect(panel.locator("[data-testing='thanks']")).toContainText("another note")
+    await expect(panel.getByRole("button", { name: "Leave another note" })).toBeVisible()
     await panel.getByRole("button", { name: "Fold into the bar" }).click()
     const bar = page.locator("[data-testing='bar']")
     await expect(bar).toBeVisible()
@@ -279,10 +280,103 @@ test.describe("the testing layer", () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto("/?test")
     await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    await expect(page.locator("[data-testing='bar'] .testing-lang")).toHaveCount(0)
     await page.getByRole("button", { name: "Leave feedback" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    const box = await panel.boundingBox()
+    const viewport = page.viewportSize()
+    if (!box || !viewport) throw new Error("the panel has no box")
+    expect(box.x).toBeLessThan(2)
+    expect(box.x + box.width).toBeGreaterThan(viewport.width - 20)
+    await expect(panel.getByRole("button", { name: "Send the note" })).toBeInViewport()
     await expect(
-      page.locator("[data-testing='panel']").getByRole("button", { name: "Send the note" })
-    ).toBeInViewport()
+      panel.locator("[data-testing='panel-backdrop'], [data-testing='modal']")
+    ).toHaveCount(0)
+    await expect(page.locator("[data-testing='panel-backdrop']")).toBeVisible()
+    for (const phrase of ["Hard to look at", "I still don't know"]) {
+      const lines = await panel
+        .locator(".testing-ends span", { hasText: phrase })
+        .evaluate((node) => node.getClientRects().length)
+      expect(lines).toBe(1)
+    }
+  })
+
+  test("a sent note can start another, and folds itself when nothing is focused", async ({
+    page,
+  }) => {
+    await page.goto("/?tester=Ada")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    await page.getByRole("button", { name: "Leave feedback" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    await pick(panel, "Visuals & flow", "4")
+    await pick(panel, "After scrolling, is it clear what I do?", "5")
+    await pick(panel, "How do the texts read?", "3")
+    await panel.getByRole("button", { name: "Send the note" }).click()
+    await expect(panel.getByRole("button", { name: "Leave another note" })).toBeVisible()
+    const box = await panel.boundingBox()
+    const viewport = page.viewportSize()
+    if (!box || !viewport) throw new Error("the panel has no box")
+    expect(box.height).toBeLessThan(viewport.height * 0.6)
+    await panel.getByRole("button", { name: "Leave another note" }).click()
+    await expect(panel.locator("[data-testing='thanks']")).toHaveCount(0)
+    await expect(panel.getByRole("button", { name: "Send the note" })).toBeVisible()
+
+    await pick(panel, "Visuals & flow", "4")
+    await pick(panel, "After scrolling, is it clear what I do?", "5")
+    await pick(panel, "How do the texts read?", "3")
+    await panel.getByRole("button", { name: "Send the note" }).click()
+    await expect(panel.getByRole("button", { name: "Leave another note" })).toBeVisible()
+    await expect(page.locator("[data-testing='bar'] [data-testing='sent-mark']")).toHaveText(
+      "Sent",
+      {
+        timeout: 4000,
+      }
+    )
+    await expect(panel).toHaveCount(0)
+  })
+
+  test("the hidden note fades, on a click or after a moment", async ({ page }) => {
+    await page.goto("/?test")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    await page.getByRole("button", { name: "Hide the bar" }).click()
+    const note = page.locator("[data-testing='hidden']")
+    await expect(note).toBeVisible()
+    await page.locator(".message .headline").click()
+    await expect(note).toHaveCount(0)
+    await expect(page.locator("[data-testing='bar']")).toHaveCount(0)
+
+    await page.reload()
+    await page.getByRole("button", { name: "Hide the bar" }).click()
+    await expect(page.locator("[data-testing='hidden']")).toBeVisible()
+    await expect(page.locator("[data-testing='hidden']")).toHaveCount(0, { timeout: 6000 })
+    await expect(page.locator("[data-testing]")).toHaveCount(0)
+  })
+
+  test("the grip is a grab handle", async ({ page }) => {
+    await page.goto("/?test")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    const grip = page.locator("[data-testing='bar'] [data-testing='move']")
+    await expect(grip).toHaveCSS("cursor", "grab")
+    await expect(grip).toHaveAttribute("data-tip", "Move")
+  })
+
+  test("a wide panel leaves the page usable", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 820 })
+    await page.goto("/?test")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    await page.getByRole("button", { name: "Leave feedback" }).click()
+    await expect(page.locator("[data-testing='panel-backdrop']")).toHaveCount(0)
+    const blocked = await page.evaluate(() => {
+      const message = document.querySelector(".message")
+      let node = message instanceof HTMLElement ? message : null
+      while (node && node.parentElement !== document.body) node = node.parentElement
+      return node?.hasAttribute("inert") ?? false
+    })
+    expect(blocked).toBe(false)
+    await page.locator(".message .headline").click()
+    await expect(page.locator("[data-testing='panel']")).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(page.locator("[data-testing='bar']")).toBeVisible()
   })
 
   test("the widget can shrink, move, and hide, and a reload brings the bar back", async ({
@@ -364,6 +458,42 @@ test.describe("the testing layer", () => {
   })
 })
 
+test.describe("with motion", () => {
+  test.use({
+    viewport: { width: 1280, height: 820 },
+    contextOptions: { reducedMotion: "no-preference" },
+  })
+
+  test("a move scales the shell and leaves the words alone", async ({ page }) => {
+    await page.goto("/?test")
+    await expect(page.locator("[data-testing='modal']")).toBeVisible()
+    const during = await page.evaluate(() => {
+      const button = document.querySelector("[data-testing='modal'] button.ui-pill")
+      if (!(button instanceof HTMLElement)) return null
+      button.click()
+      const content = document.querySelector("[data-testing='bar'] .testing-content")
+      const shell = document.querySelector("[data-testing='bar'] .testing-shell")
+      return {
+        content: content instanceof HTMLElement ? content.style.transform : "",
+        shell: shell instanceof HTMLElement ? shell.style.transform : "",
+      }
+    })
+    expect(during?.content ?? "").not.toMatch(/scale\(/)
+    expect(during?.shell ?? "").toMatch(/scale\(/)
+  })
+
+  test("the modal and the panel clear the rail labels", async ({ page }) => {
+    await page.goto("/?test")
+    await expect(page.locator("html")).toHaveAttribute("data-tour", /.+/)
+    await expect(page.locator(".ui-rail__label").first()).toBeVisible()
+    await expect.poll(() => clearOfLabels(page, "[data-testing='modal']")).toBe("")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    await page.getByRole("button", { name: "Leave feedback" }).click()
+    await expect(page.locator("[data-testing='panel']")).toBeVisible()
+    await expect.poll(() => clearOfLabels(page, "[data-testing='panel']")).toBe("")
+  })
+})
+
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false })
 
@@ -374,6 +504,29 @@ test.describe("without JavaScript", () => {
     await expect(page.locator(".message .headline")).not.toContainText("understood in seconds")
   })
 })
+
+function clearOfLabels(page: Page, selector: string) {
+  return page.evaluate((sel) => {
+    const node = document.querySelector(sel)
+    if (!(node instanceof HTMLElement)) return "missing"
+    const box = node.getBoundingClientRect()
+    for (const label of document.querySelectorAll(".ui-rail__label")) {
+      if (!(label instanceof HTMLElement)) continue
+      const style = getComputedStyle(label)
+      if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0)
+        continue
+      const rect = label.getBoundingClientRect()
+      if (rect.width < 2 || rect.height < 2) continue
+      const clear =
+        box.right <= rect.left ||
+        box.left >= rect.right ||
+        box.bottom <= rect.top ||
+        box.top >= rect.bottom
+      if (!clear) return `${Math.round(box.right)} overlaps ${Math.round(rect.left)}`
+    }
+    return ""
+  }, selector)
+}
 
 async function pick(panel: ReturnType<Page["locator"]>, legend: string, value: string) {
   await panel

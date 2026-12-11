@@ -64,6 +64,8 @@ export interface TestingPhrases {
   sendFailed: string
   thanks: string
   thanksNamed: (name: string) => string
+  /** The control on the thank-you state. Opens a fresh note. */
+  another: string
 }
 
 const versionEn = (id: CopyId): string =>
@@ -131,6 +133,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     sendFailed: "That didn't send. Try again in a moment.",
     thanks: "Thanks. You can leave another note.",
     thanksNamed: (name) => `Thanks, ${name}. You can leave another note.`,
+    another: "Leave another note",
   },
   pl: {
     barLabel: "Panel testowy strony",
@@ -205,5 +208,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     // Draft for Jan.
     thanks: "Dzięki. Możesz zostawić kolejną opinię.",
     thanksNamed: (name) => `Dzięki, ${name}. Możesz zostawić kolejną opinię.`,
+    // Draft for Jan.
+    another: "Zostaw kolejną opinię",
   },
 }
