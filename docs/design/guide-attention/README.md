@@ -14,8 +14,3 @@ tldr go quiet. Scrolling on, the title shrinks and travels to its corner while t
   (`apps/site/src/scripts/tour.ts` writes attributes, the looks are in `styles/tour.css`).
 - Not in the lab on purpose: the lab has one 2.2-screen scene and scrolls freely; the site has stops
   and a settle (`docs/spec/scroll-navigation.md`), so the arrival is a hold in the stop table.
-
-## Stills of the entrances (#206)
-
-`refs/entrances-*.png`: the demo on `/ui/primitives` at 1280 and 390, light and dark. Each sheet is
-three frames: the split-flap mid-flip, landed, and the rise mid-way (English and Polish lines).
