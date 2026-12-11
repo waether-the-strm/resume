@@ -1,6 +1,10 @@
 // The HTML of GET /_feedback-review (#174). One reader, Jan. Every tester string goes
 // through `esc`; the styles read strm-ui tokens only (the built stylesheet is linked, and
 // the few rules below use its roles), so light, dark and the phone follow the site.
+//
+// When the Worker does not find that stylesheet, the motion roles are undefined, so a
+// fade does not run and the end state shows at once. A grid rule placed before the link
+// still closes a row, and loses to the same selectors in strm-ui when the file is found.
 
 import type { FeedbackReport, Note, SilentSession } from "./feedback-data.ts"
 
@@ -61,6 +65,10 @@ function furthestText(value: { milestone: string; depth: number } | null): strin
   return `${MILESTONE_NAMES[value.milestone] ?? value.milestone}, ${value.depth}% deep`
 }
 
+/* Closes a disclosure with the same selectors as ui-expand, before the site stylesheet.
+   Same specificity, so strm-ui wins when it loads and adds the fade. */
+const FALLBACK = `.ui-expand__panel{display:grid;grid-template-rows:0fr}.ui-expand__content{min-height:0;overflow:hidden}.ui-expand:is([open],:has(> .ui-expand__trigger[aria-expanded="true"]))>.ui-expand__panel{grid-template-rows:1fr}`
+
 export function renderPage(report: FeedbackReport, options: PageOptions = {}): string {
   const filter = options.filter ?? null
   const shown = filter === null ? report.notes : report.notes.filter((n) => n.favorite === filter)
@@ -74,6 +82,7 @@ export function renderPage(report: FeedbackReport, options: PageOptions = {}): s
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Feedback review</title>
+<style>${FALLBACK}</style>
 ${link}
 <style>${STYLE}</style>
 </head>
@@ -97,7 +106,7 @@ ${renderFilters(report, filter)}
   ${shown.length === 0 ? `<p class="fr-empty">${report.notes.length === 0 ? "No notes yet." : "No notes with this favourite."}</p>` : `<div class="fr-notes" id="notes" data-mode="list">\n${shown.map((note, index) => renderNote(note, noteId(shown, index))).join("\n")}\n</div>${shown.length > 1 ? PAGER(shown.length) : ""}`}
 </section>
 ${renderSilent(report.silent)}
-<dialog class="fr-dialog" id="confirm" aria-labelledby="confirm-h">
+<dialog class="fr-dialog ui-overlay" id="confirm" aria-labelledby="confirm-h">
   <form method="dialog">
     <h2 id="confirm-h" class="fr-h2">Delete this session?</h2>
     <p id="confirm-text" class="fr-meta"></p>
@@ -182,7 +191,7 @@ const MODE_TOGGLE = `<div class="fr-mode" role="group" aria-label="View">
     </div>`
 
 const PAGER = (total: number): string => `
-<nav class="fr-pager" id="pager" aria-label="Notes" hidden>
+<nav class="fr-pager" id="pager" aria-label="Notes">
   <button type="button" class="fr-button" data-step="-1">Previous</button>
   <p class="fr-pos" id="pos" aria-live="polite">1 / ${total}</p>
   <button type="button" class="fr-button" data-step="1">Next</button>
@@ -208,8 +217,8 @@ function renderNote(note: Note, id: string): string {
   const favourite = esc(FAVORITE_NAMES[note.favorite] ?? note.favorite)
   const snippet = firstLine(note.comment)
   const label = `Visuals ${note.scores.visuals}, clarity ${note.scores.clarity}, tone ${note.scores.tone}, out of 5`
-  return `<article class="fr-card" id="${esc(id)}" data-session="${esc(note.sessionId)}">
-  <button type="button" class="fr-row" aria-expanded="false" aria-controls="${esc(id)}-body">
+  return `<article class="fr-card ui-expand" id="${esc(id)}" data-session="${esc(note.sessionId)}">
+  <button type="button" class="fr-row ui-expand__trigger" aria-expanded="false" aria-controls="${esc(id)}-body">
     <span class="fr-row-top"><span class="fr-name">${esc(name)}</span><span class="fr-meta">${when}</span></span>
     <span class="fr-row-meta">
       <span class="fr-mini" role="img" aria-label="${esc(label)}"><b>${note.scores.visuals}</b><b>${note.scores.clarity}</b><b>${note.scores.tone}</b></span>
@@ -218,7 +227,9 @@ function renderNote(note: Note, id: string): string {
     </span>
     <span class="fr-snippet${snippet ? "" : " fr-empty"}">${snippet ? esc(snippet) : "No comment"}</span>
   </button>
-  <div class="fr-body" id="${esc(id)}-body">
+  <div class="ui-expand__panel" id="${esc(id)}-body" inert>
+  <div class="ui-expand__content">
+  <div class="fr-body">
     <header class="fr-card-head">
       <h3 class="fr-name-big">${esc(name)}<span class="fr-signed">${signed}</span></h3>
       <time class="fr-meta" datetime="${esc(note.receivedAt)}">${when}</time>
@@ -230,8 +241,9 @@ function renderNote(note: Note, id: string): string {
     </dl>
     <p class="fr-facts"><span>Favourite <strong>${favourite}</strong></span><span>Saw copy <strong>${esc(COPY_NAMES[note.copy] ?? note.copy)}</strong></span></p>
     ${note.comment ? `<p class="fr-comment">${esc(note.comment)}</p>` : `<p class="fr-empty">No comment.</p>`}
-    <details class="fr-context">
-      <summary>Context of this session</summary>
+    <details class="fr-context ui-expand">
+      <summary class="ui-expand__trigger">Context of this session</summary>
+      <div class="ui-expand__panel"><div class="ui-expand__content">
       <dl class="fr-ctx">
         <div><dt>Device</dt><dd>${c.device === "phone" ? "Phone" : "Desktop"}, ${c.viewport.w} x ${c.viewport.h}</dd></div>
         <div><dt>Time to the note</dt><dd>${esc(formatDuration(c.secondsToNote))}</dd></div>
@@ -242,10 +254,13 @@ function renderNote(note: Note, id: string): string {
         <div><dt>Theme</dt><dd>${esc(c.theme || "unknown")}</dd></div>
         <div><dt>Reduced motion</dt><dd>${c.reducedMotion ? "yes" : "no"}</dd></div>
       </dl>
+      </div></div>
     </details>
     <footer class="fr-card-foot">
       <button type="button" class="fr-button fr-quiet" data-delete="${esc(note.sessionId)}" data-label="${esc(name)}">Delete session</button>
     </footer>
+  </div>
+  </div>
   </div>
 </article>`
 }
@@ -263,9 +278,11 @@ function renderSilent(silent: SilentSession[]): string {
     })
     .join("")
   return `<section class="fr-silent" aria-labelledby="silent-h">
-  <details>
-    <summary id="silent-h">${silent.length} ${silent.length === 1 ? "session" : "sessions"} without a note</summary>
+  <details class="ui-expand">
+    <summary class="ui-expand__trigger" id="silent-h">${silent.length} ${silent.length === 1 ? "session" : "sessions"} without a note</summary>
+    <div class="ui-expand__panel"><div class="ui-expand__content">
     <ul class="fr-silent-list">${rows}</ul>
+    </div></div>
   </details>
 </section>`
 }
@@ -290,6 +307,17 @@ dialog.addEventListener("close", async () => {
   else { target.disabled = false; target.textContent = "Failed, try again" }
 })
 
+function motionOn() {
+  let stored = null
+  try { stored = localStorage.getItem("strm-motion") } catch {}
+  if (stored === "reduced" || stored === "full") document.documentElement.dataset.motion = stored
+  if (stored === "reduced") return false
+  if (stored === "full") return true
+  try { return !matchMedia("(prefers-reduced-motion: reduce)").matches } catch { return true }
+}
+const scroll = (el, block) => el.scrollIntoView({ block, behavior: motionOn() ? "smooth" : "auto" })
+motionOn()
+
 const notes = document.getElementById("notes")
 if (notes) {
   const cards = [...notes.querySelectorAll(".fr-card")]
@@ -307,16 +335,17 @@ if (notes) {
     notes.dataset.mode = mode
     cards.forEach((card, index) => {
       const row = card.querySelector(".fr-row")
-      const body = card.querySelector(".fr-body")
+      const panel = card.querySelector(".ui-expand__panel")
       const expanded = mode === "one" ? index === current : index === open
       row.setAttribute("aria-expanded", String(expanded))
-      body.hidden = !expanded
-      card.hidden = mode === "one" && index !== current
+      if (expanded) panel.removeAttribute("inert")
+      else panel.setAttribute("inert", "")
       card.classList.toggle("is-open", expanded)
+      card.classList.toggle("is-current", mode === "one" && index === current)
     })
     segs.forEach((seg) => seg.setAttribute("aria-pressed", String(seg.dataset.mode === mode)))
     if (pager) {
-      pager.hidden = mode !== "one"
+      pager.classList.toggle("is-on", mode === "one")
       pager.querySelector('[data-step="-1"]').disabled = current === 0
       pager.querySelector('[data-step="1"]').disabled = current === cards.length - 1
       pos.textContent = (current + 1) + " / " + cards.length
@@ -334,22 +363,23 @@ if (notes) {
     else { open = current; mark(open) }
     paint()
     const card = cards[mode === "one" ? current : open]
-    if (card) card.scrollIntoView({ block: "nearest" })
+    if (card) scroll(card, "nearest")
   }
   function go(step) {
     const next = Math.min(cards.length - 1, Math.max(0, current + step))
     if (next === current) return
+    notes.dataset.dir = step < 0 ? "-1" : "1"
     current = next
     mark(current)
     paint()
-    notes.scrollIntoView({ block: "start" })
+    scroll(notes, "start")
   }
 
   const start = fromHash()
   mode = saved() === "one" ? "one" : "list"
   if (start >= 0) { current = start; open = start }
   paint()
-  if (start >= 0 && mode === "list") cards[start].scrollIntoView({ block: "center" })
+  if (start >= 0 && mode === "list") scroll(cards[start], "center")
 
   notes.addEventListener("click", (event) => {
     const row = event.target instanceof Element ? event.target.closest(".fr-row") : null
@@ -420,7 +450,9 @@ const STYLE = `
 .fr-seg[aria-pressed="true"]{background:var(--accent-fill);color:var(--on-accent)}
 .fr-card{background:var(--paper-raised);border-radius:var(--radius-panel);margin-block-end:var(--space-snug);overflow:hidden}
 .fr-card.is-open{box-shadow:var(--shadow-raised)}
-.fr-row{font:inherit;font-variation-settings:inherit;text-align:start;inline-size:100%;display:grid;gap:var(--space-tight);padding:var(--space-base) var(--space-loose);border:0;background:transparent;color:var(--ink);cursor:pointer;min-block-size:2.75rem}
+.fr-row{font:inherit;font-variation-settings:inherit;text-align:start;inline-size:100%;display:grid;grid-template-columns:auto 1fr;gap:var(--space-tight);padding:var(--space-base) var(--space-loose);border:0;background:transparent;color:var(--ink);cursor:pointer;min-block-size:2.75rem}
+.fr-row::before{grid-row:1 / span 3;align-self:center}
+.fr-row>*{grid-column:2}
 .fr-row:hover{background:var(--paper)}
 .fr-row[aria-expanded="true"]{cursor:default;background:transparent}
 .fr-row-top{display:flex;flex-wrap:wrap;gap:var(--space-hair) var(--space-base);justify-content:space-between;align-items:baseline}
@@ -433,15 +465,22 @@ const STYLE = `
 .fr-snippet.fr-empty{color:var(--ink-mute)}
 .fr-row[aria-expanded="true"] .fr-snippet{display:none}
 .fr-body{display:grid;gap:var(--space-base);padding:0 var(--space-loose) var(--space-loose)}
-.fr-body[hidden]{display:none}
 .fr-name-big{font-size:var(--type-lead-size);line-height:1.25;font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow-wrap:anywhere}
 .fr-card-head{display:none}
 .fr-notes[data-mode="one"] .fr-row{display:none}
-.fr-notes[data-mode="one"] .fr-card{box-shadow:var(--shadow-raised)}
+.fr-notes[data-mode="one"]{--fr-dir:1}
+.fr-notes[data-mode="one"][data-dir="-1"]{--fr-dir:-1}
+.fr-notes[data-mode="one"] .fr-card{box-shadow:var(--shadow-raised);transition-behavior:allow-discrete;transition-property:opacity,translate,display;transition-duration:var(--overlay-exit);transition-timing-function:var(--ease-out)}
+.fr-notes[data-mode="one"] .fr-card:not(.is-current){display:none;opacity:0;translate:0 calc(var(--overlay-from-travel) * var(--fr-dir) * -1)}
+.fr-notes[data-mode="one"] .fr-card.is-current{opacity:1;translate:0 0;transition-duration:var(--overlay-enter)}
+@starting-style{.fr-notes[data-mode="one"] .fr-card.is-current{opacity:0;translate:0 calc(var(--overlay-from-travel) * var(--fr-dir))}}
 .fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-loose)}
 .fr-notes[data-mode="one"] .fr-card-head{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:baseline;justify-content:space-between}
-.fr-pager{position:sticky;inset-block-end:var(--space-base);display:flex;gap:var(--space-snug);align-items:center;justify-content:space-between;padding:var(--space-tight);background:var(--paper-raised);border-radius:var(--radius-pill);box-shadow:var(--shadow-raised)}
-.fr-pager[hidden]{display:none}
+/* The pressed segment is a colour, which is paint, so it does not fade. The pager is what appears and leaves. */
+.fr-pager{position:sticky;inset-block-end:var(--space-base);display:flex;gap:var(--space-snug);align-items:center;justify-content:space-between;padding:var(--space-tight);background:var(--paper-raised);border-radius:var(--radius-pill);box-shadow:var(--shadow-raised);opacity:0;transition-behavior:allow-discrete;transition-property:opacity,display;transition-duration:var(--overlay-exit);transition-timing-function:var(--ease-out)}
+.fr-pager:not(.is-on){display:none}
+.fr-pager.is-on{opacity:1;transition-duration:var(--overlay-enter)}
+@starting-style{.fr-pager.is-on{opacity:0}}
 .fr-pager .fr-button{flex:0 0 auto;min-inline-size:6.5rem}
 .fr-pager .fr-button:disabled{opacity:.4;cursor:default}
 .fr-pos{font-variation-settings:"MONO" var(--voice-mono),"wght" 500}

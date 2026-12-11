@@ -307,6 +307,15 @@ test("the list is the same data as JSON", async () => {
   assert.equal(body.silent.length, 1)
 })
 
+test("a missing stylesheet still closes a row, and loses to strm-ui when the link is present", () => {
+  const html = renderPage(buildReport(ROWS), { stylesheet: "/_astro/Base.abc123.css" })
+  const fallback = html.indexOf("grid-template-rows:0fr")
+  const link = html.indexOf('href="/_astro/Base.abc123.css"')
+  assert.ok(fallback !== -1 && link !== -1 && fallback < link)
+  const bare = renderPage(buildReport(ROWS))
+  assert.ok(bare.includes("grid-template-rows:0fr") && !bare.includes('rel="stylesheet"'))
+})
+
 test("the stylesheet of the site is linked when the home page names it", async () => {
   const ASSETS = {
     async fetch() {
@@ -359,7 +368,17 @@ test("delete without credentials touches nothing", async () => {
 test("each note is a compact button row with an expandable body", async () => {
   const response = await handleFeedback(get("/_feedback-review", basic(PASSWORD)), env(), opts())
   const html = await response.text()
-  assert.equal(html.match(/<button type="button" class="fr-row" aria-expanded="false"/g)?.length, 2)
+  assert.equal(
+    html.match(/<button type="button" class="fr-row ui-expand__trigger" aria-expanded="false"/g)
+      ?.length,
+    2
+  )
+  assert.ok(html.includes('class="ui-expand__panel" id="note-session-ada-body" inert'))
+  assert.ok(html.includes('class="fr-context ui-expand"'))
+  assert.ok(html.includes('class="ui-expand__trigger" id="silent-h"'))
+  assert.ok(html.includes("notes.dataset.dir"))
+  assert.ok(html.includes('behavior: motionOn() ? "smooth" : "auto"'))
+  assert.ok(!html.includes("body.hidden") && !html.includes("card.hidden"))
   assert.ok(html.includes('aria-controls="note-session-ada-body"'))
   // The snippet is the first line of the comment, escaped.
   assert.ok(
