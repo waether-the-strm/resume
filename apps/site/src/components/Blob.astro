@@ -75,9 +75,12 @@ const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? local
             <span>{t(locale, "blob.start")}</span>
             <span class="ui-blob__mark" aria-hidden="true">↑</span>
           </button>
-          <a href="#work" data-blob="work">
-            <span>{t(locale, "blob.work")}</span>
-            <span class="ui-blob__mark" aria-hidden="true">↓</span>
+          {
+            /* In the place of the work (#work, "the work", ↓) until case studies are published (#47). */
+          }
+          <a href={localePath(locale, "/cv/")} data-blob="cv">
+            <span>{t(locale, "blob.cv")}</span>
+            <span class="ui-blob__mark" aria-hidden="true">→</span>
           </a>
           <button
             type="button"

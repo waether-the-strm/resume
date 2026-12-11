@@ -11,9 +11,10 @@ paths:
     note: rola albo projekt
     href: mailto:jan@strm.dev
     tone: primary
-  - label: zobacz prace
-    note: wybrane projekty
-    href: "#work"
+  # Zamiast „zobacz prace" (#work, wybrane projekty), dopóki nie ma opublikowanych case studies (#47).
+  - label: przeczytaj CV
+    note: doświadczenie i proces
+    href: /pl/cv/
   - label: albo pobłądź
     note: notatki i eksperymenty, wkrótce
     href: "#jan"
