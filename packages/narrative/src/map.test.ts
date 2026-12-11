@@ -2,7 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { oracle, prototypeStops } from "./fixtures/prototype-v016.ts"
 import { arrive, HANDOVER_SHARE, holdAt, nearest, place, reached, stopFor } from "./map.ts"
-import { defaultStops, layout, type Stage } from "./stops.ts"
+import { defaultStops, layout, type Stage, type Track } from "./stops.ts"
 
 const track = layout(defaultStops)
 // The oracle was generated from the prototype's twelve stops, so it checks that table.
@@ -78,6 +78,8 @@ test("the table is data: another table gives another track", () => {
   assert.ok(close(place(short, 0.3).t, 0.5))
 })
 
+// `arrive` takes the scene `place` gave, as the store passes it.
+const arriveAt = (of: Track, position: number) => arrive(of, position, place(of, position).stage)
 const at = (id: string) => track.stops.find((stop) => stop.id === id)!
 
 test("each scene opens with an arrival, at t 0, before any other stop of the scene", () => {
@@ -93,12 +95,12 @@ test("the arrival: the title alone in the hold, and the lead-in to it", () => {
   for (const id of ["words-title", "structure-title", "look-title"]) {
     const stop = at(id)
     for (const position of [stop.from, (stop.from + stop.to) / 2, stop.to]) {
-      assert.equal(arrive(track, position), 1, `${id} at ${position}`)
+      assert.equal(arriveAt(track, position), 1, `${id} at ${position}`)
     }
     // the new scene's title is on before the hold starts: the seam is not at the rest
     const before = stop.from - stop.travel * 0.2
     assert.equal(place(track, before).stage, stop.stage, `${id} lead-in`)
-    assert.equal(arrive(track, before), 1)
+    assert.equal(arriveAt(track, before), 1)
   }
 })
 
@@ -107,10 +109,10 @@ test("the hand-over takes the first share of the travel after the arrival, and t
   const words = at("words")
   const over = words.travel * HANDOVER_SHARE
   const start = title.to
-  assert.equal(arrive(track, start), 1)
-  assert.ok(arrive(track, start + over * 0.5) > 0.4 && arrive(track, start + over * 0.5) < 0.6)
-  assert.equal(arrive(track, start + over), 0)
-  assert.equal(arrive(track, words.from), 0)
+  assert.equal(arriveAt(track, start), 1)
+  assert.ok(arriveAt(track, start + over * 0.5) > 0.4 && arriveAt(track, start + over * 0.5) < 0.6)
+  assert.equal(arriveAt(track, start + over), 0)
+  assert.equal(arriveAt(track, words.from), 0)
   // t does not move until the title has gone
   assert.equal(place(track, start + over * 0.9).t, 0)
   assert.ok(place(track, start + over + 0.05).t > 0)
@@ -118,13 +120,13 @@ test("the hand-over takes the first share of the travel after the arrival, and t
 })
 
 test("arrive only falls as the reader goes on and rises back, and the equation has none", () => {
-  assert.equal(arrive(track, 0), 0)
-  assert.equal(arrive(track, at("answer").to), 0)
+  assert.equal(arriveAt(track, 0), 0)
+  assert.equal(arriveAt(track, at("answer").to), 0)
   for (const stage of [1, 2, 3]) {
     const stops = track.stops.filter((stop) => stop.stage === stage)
     let last = 1
     for (let p = stops[0]!.to; p <= stops[1]!.from; p += 0.005) {
-      const value = arrive(track, p)
+      const value = arriveAt(track, p)
       assert.ok(value <= last + 1e-9, `stage ${stage} rose at ${p}`)
       last = value
     }

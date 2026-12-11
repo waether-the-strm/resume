@@ -21,6 +21,7 @@ import {
 import { createPrefs } from "../lib/prefs"
 import { applyCopyVariant } from "./copy-variant.ts"
 import { createEquationView } from "./equation"
+import type { Guide } from "./guide.ts"
 import { parts } from "./parts"
 import { blobMenu } from "./parts/blob"
 
@@ -98,84 +99,22 @@ function start(): void {
       )
     : null
 
-  // Where the reader is, as the last sample said, for the moments the guide changes its title.
-  let latest = 0
-  // What `--arrive` was before the last sample: the title that is leaving stays where it was.
-  let before = 0
-  // A moment frozen by the URL lands with no entrance: it is a still, not an arrival.
+  // A moment frozen by the URL lands with no entrance and no glide: it is a still.
   const animate = frozen.kind !== "moment"
 
-  // The entrance is a module of its own, fetched on the first scroll: the first title is several
-  // screens away, and the home page's script stays small (the performance budget counts it).
-  type Enter = typeof import("@strm/ui/text-entrance.js").enter
-  let entrance: Enter | null = null
-  const load = (): Promise<Enter> => {
-    return import("@strm/ui/text-entrance.js").then((module) => (entrance = module.enter))
-  }
-  addEventListener("scroll", () => void load(), { once: true, passive: true })
-
-  // The text of each title, read once: while an entrance runs, the element holds it twice.
-  const titles = new Map<HTMLElement, string>()
-  function introduce(step: Stage): void {
-    const title = sign.querySelector<HTMLElement>(`.step[data-for="${step}"] .title`)
-    if (!title) return
-    if (!titles.has(title)) titles.set(title, title.textContent ?? "")
-    const text = titles.get(title) ?? ""
-    // The title arrives with an entrance when it arrives in the middle. Said again from the
-    // corner (the reader came back up), it melts in as the sentences did.
-    const arriving = animate && latest > 0
-    sign.toggleAttribute("data-melt", !arriving)
-    if (entrance) {
-      entrance(title, text, { kind: "split-flap", reduced: !arriving })
-    } else if (arriving) {
-      // A jump (a key, the rail) beat the first scroll to it: the title waits, hidden, for the module.
-      title.setAttribute("data-wait", "")
-      void load().then((enter) => {
-        title.removeAttribute("data-wait")
-        enter(title, text, { kind: "split-flap", reduced: !(animate && latest > 0) })
-      })
-    }
-  }
-
-  // A title of the guide leaves before the next one arrives (the prototype's 400 ms). While it
-  // leaves it stays where it was, in the middle or in its corner.
-  let leaving = 0
-  function say(step: Stage): void {
-    window.clearTimeout(leaving)
-    const from = sign.dataset.step ?? "0"
-    const set = () => {
-      sign.removeAttribute("data-leaving")
-      sign.style.removeProperty("--arrive")
-      sign.dataset.step = String(step)
-      if (step > 0) introduce(step)
-    }
-    if (from === String(step)) {
-      sign.removeAttribute("data-leaving")
-      sign.style.removeProperty("--arrive")
-      return
-    }
-    if (from === "0" || step === 0) {
-      set()
-      return
-    }
-    sign.setAttribute("data-leaving", "")
-    sign.style.setProperty("--arrive", before.toFixed(3))
-    leaving = window.setTimeout(set, 400)
-  }
-
-  // A change of scene moves the guide, the content and the chrome with a short glide, once;
-  // between changes they follow the scroll one to one.
-  let gliding = 0
-  let started = false
-  function glide(): void {
-    root.setAttribute("data-jump", "")
-    window.clearTimeout(gliding)
-    gliding = window.setTimeout(() => root.removeAttribute("data-jump"), 700)
-  }
-  function paintArrive(arrive: number): void {
-    root.style.setProperty("--arrive", arrive.toFixed(3))
-    root.toggleAttribute("data-arrive", arrive > 0)
-  }
+  // The guide's titles and the arrival (`--arrive`) are a module of their own, fetched on the first
+  // scroll: the first title is several screens away, and the home page's script stays small (the
+  // performance budget counts it). Until it is there the guide has said nothing and `--arrive` is
+  // 0; a page that starts scrolled (restored, or a frozen moment) asks for it at once.
+  let titles: Guide | null = null
+  const loadTitles = () =>
+    import("./guide.ts").then((module) => {
+      titles = module.createGuide(sign, root, animate)
+      const state = store.get()
+      titles.paint(state, state)
+      titles.say(current)
+    })
+  addEventListener("scroll", () => void loadTitles(), { once: true, passive: true })
 
   const scenes = createScenes({
     clock: {
@@ -191,11 +130,11 @@ function start(): void {
           : undefined,
       // Under an arrival the scene is hidden: the words flying into their places would only
       // ghost under the title, so the skin changes directly, unseen.
-      motionAllowed: () => prefs.motionAllowed() && latest === 0,
+      motionAllowed: () => prefs.motionAllowed() && !store.get().arrive,
     }),
     heading(next) {
       current = next
-      say(next)
+      titles?.say(next)
       guide.toggleAttribute("data-how", next > 0 || (equation?.corner() ?? false))
     },
     show(scene) {
@@ -215,11 +154,8 @@ function start(): void {
   })
 
   store.subscribe((state, previous) => {
-    before = previous.arrive
-    latest = state.arrive
-    if (started && animate && state.stage !== previous.stage) glide()
+    titles?.paint(state, previous)
     scenes.update(state.stage, state.t)
-    paintArrive(state.arrive)
     guide.toggleAttribute("data-pay", state.named)
     guide.toggleAttribute("data-after", state.after)
   })
@@ -228,9 +164,8 @@ function start(): void {
     root.setAttribute("data-tour", "moment")
     store.freeze(frozen)
     const state = store.get()
-    latest = state.arrive
-    paintArrive(state.arrive)
     scenes.jump(state.stage as Stage, state.t)
+    void loadTitles()
     guide.toggleAttribute("data-pay", state.named)
     for (const part of parts) part({ store, track: laid, settle: null, prefs, onHowMoves })
     return
@@ -284,10 +219,8 @@ function start(): void {
   // The first paint: where the page already is, with no beat.
   store.setPosition(read())
   const state = store.get()
-  latest = state.arrive
-  paintArrive(state.arrive)
   scenes.jump(state.stage, state.t)
-  started = true
+  if (state.position > 0) void loadTitles()
   for (const part of parts) part({ store, track: laid, settle, prefs, onHowMoves })
 }
 
