@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { handle, notFoundPages, type Env } from "./worker.ts"
+import { handle, notFoundPages, type Env } from "./not-found.ts"
 
 const origin = "https://strm.dev"
 

@@ -1,19 +1,19 @@
-// The Worker in front of the static assets (issue #57).
+// Misses: an address with no file gets the site's 404 page (issue #57).
 //
 // The site is still static (ADR 0002): every page is a file in `dist`, served by the
-// assets router before this script runs. This script is invoked only when no asset
-// matches (`run_worker_first` is not set), so it answers misses and nothing else.
+// assets router before the Worker runs. The Worker (`worker/index.ts`) is invoked when
+// no asset matches, and passes the request here.
 //
-// Why it exists: `assets.not_found_handling: "404-page"` is honoured by `wrangler deploy`
-// but not by Worker Previews. For an assets-only Worker, `wrangler preview` uploads
-// Wrangler's no-op script, which answers every miss with a 9-byte `Not found`
+// Why a script at all: `assets.not_found_handling: "404-page"` is honoured by
+// `wrangler deploy` but not by Worker Previews of an assets-only Worker. `wrangler preview`
+// then uploads Wrangler's no-op script, which answers every miss with a 9-byte `Not found`
 // (cloudflare/workers-sdk#16047, #16534). With a script of our own, a miss gets the
 // site's 404 page on a preview and in production alike.
 //
 // The page is the one in the language of the path: `/pl/nope` gets `/pl/404/` when that
 // page was built, everything else gets `/404`. Both keep status 404.
 
-import { defaultLocale, locales } from "./i18n/locales.ts"
+import { defaultLocale, locales } from "../i18n/locales.ts"
 
 /** The part of the `ASSETS` binding this script uses. */
 export interface Assets {
@@ -50,8 +50,4 @@ export function notFoundPages(pathname: string): string[] {
   const first = pathname.split("/")[1] ?? ""
   const locale = locales.find((l) => l !== defaultLocale && l === first)
   return locale ? [`/${locale}/404/`, "/404"] : ["/404"]
-}
-
-export default {
-  fetch: handle,
 }

@@ -4,8 +4,8 @@
   "compatibility_date": "2026-11-20",
   // A static site (ADR 0002): the Astro build output, served by the assets router.
   // The script runs only when no asset matches, and answers with the 404 page.
-  // Previews ignore not_found_handling without it (issue #57, src/worker.ts).
-  "main": "./src/worker.ts",
+  // Previews ignore not_found_handling without it (issue #57, src/worker/not-found.ts).
+  "main": "./worker/index.ts",
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
