@@ -8,21 +8,36 @@
  *     <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Close">…</button>
  *   </div>
  */
-.ui-nest,
-.ui-panel:has(.ui-panel__bar),
-.testing-surface[data-testing="bar"] {
+.ui-nest {
   --ui-bw: var(--nest-bw);
+  --ui-pad: var(--nest-pad);
   --ui-r-mid: var(--nest-r-mid);
   --ui-r-start: var(--nest-r-mid);
   --ui-r-end: var(--nest-r-mid);
   --ui-r-out-start: calc(var(--ui-r-start) + var(--ui-pad) + var(--ui-bw));
   --ui-r-out-end: calc(var(--ui-r-end) + var(--ui-pad) + var(--ui-bw));
+  display: flex;
+  align-items: center;
+  gap: var(--ui-pad);
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: var(--ui-bw) solid var(--line);
+  padding: var(--ui-pad);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-raised);
+  border-radius: var(--ui-r-out-start) var(--ui-r-out-end) var(--ui-r-out-end) var(--ui-r-out-start);
+  transition: border-radius var(--motion-enter) var(--ease-out);
 }
 
 .ui-panel:has(.ui-panel__bar) {
+  --ui-bw: var(--nest-bw);
   --ui-pad: var(--panel-bar-pad);
+  --ui-r-mid: var(--nest-r-mid);
   --ui-r-start: var(--nest-r-icon);
   --ui-r-end: var(--nest-r-icon);
+  --ui-r-out-start: calc(var(--ui-r-start) + var(--ui-pad) + var(--ui-bw));
+  --ui-r-out-end: calc(var(--ui-r-end) + var(--ui-pad) + var(--ui-bw));
   --panel-radius: var(--ui-r-out-start);
   padding: 0;
   overflow: hidden;
@@ -39,11 +54,6 @@
   border-bottom: var(--nest-bw) solid var(--line);
 }
 
-/* Testing layer title bars also carry `testing-titlebar`; pad must match `--ui-pad`. */
-.testing-titlebar.ui-panel__bar {
-  padding: var(--panel-bar-pad);
-}
-
 .ui-panel__bar .ui-panel__title {
   flex: 1;
   min-width: 0;
@@ -52,22 +62,6 @@
   white-space: nowrap;
   margin: 0;
   font-weight: var(--type-body-weight);
-}
-
-.ui-nest {
-  --ui-pad: var(--nest-pad);
-  display: flex;
-  align-items: center;
-  gap: var(--ui-pad);
-  width: max-content;
-  max-width: 100%;
-  box-sizing: border-box;
-  border: var(--ui-bw) solid var(--line);
-  padding: var(--ui-pad);
-  background: var(--paper-raised);
-  box-shadow: var(--shadow-raised);
-  border-radius: var(--ui-r-out-start) var(--ui-r-out-end) var(--ui-r-out-end) var(--ui-r-out-start);
-  transition: border-radius var(--motion-enter) var(--ease-out);
 }
 
 .ui-nest--round-start {
@@ -110,9 +104,15 @@
   border-radius: calc(var(--nest-icon-size) / 2);
 }
 
-.ui-nest__icon:hover,
+@media (hover: hover) {
+  .ui-nest__icon:hover,
+  .ui-panel__icon:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    color: var(--ink);
+  }
+}
+
 .ui-nest__icon:focus-visible,
-.ui-panel__icon:hover,
 .ui-panel__icon:focus-visible {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--ink);
@@ -145,8 +145,4 @@
 
 .ui-nest .ui-pill {
   border-radius: var(--ui-r-mid);
-}
-
-.testing-surface[data-testing="bar"] {
-  --ui-pad: var(--nest-pad);
 }
