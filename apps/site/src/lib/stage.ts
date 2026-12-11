@@ -57,10 +57,12 @@ export function mayBeIndexed(stage: Stage): boolean {
 }
 
 /**
- * The "Selected work" section at the foot of the home page (#182). Unfinished: production
- * does not build it, previews and local builds do, so it can be designed there. Delete this
- * function when the section is ready; the type checker lists the places that asked.
+ * The work of the site (#182): the "Selected work" section of the home page and the project
+ * pages (`/work/<slug>`) it links to. Unfinished: production builds none of it (no section, no
+ * page, no sitemap entry, no link from the CV), previews and local builds do, so it can be
+ * designed there. Delete this function when the work is ready; the type checker lists the places
+ * that asked.
  */
-export function showsSelectedWork(stage: Stage): boolean {
+export function showsWork(stage: Stage): boolean {
   return stage !== "production"
 }

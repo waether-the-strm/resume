@@ -5,7 +5,7 @@ import Base from "../layouts/Base.astro"
 import { launched, localeNames, localePath, type Locale } from "../i18n/locales"
 import { narrative } from "../i18n/content"
 import { t } from "../i18n/ui"
-import { buildStage, showsSelectedWork } from "../lib/stage"
+import { buildStage, showsWork } from "../lib/stage"
 import Blob from "./Blob.astro"
 import Card from "./Card.astro"
 import Equation from "./Equation.astro"
@@ -113,7 +113,7 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
     <section class="jan" id="jan">
       <Card locale={locale} />
       {
-        showsSelectedWork(buildStage()) && (
+        showsWork(buildStage()) && (
           <>
             <h2 class="type-micro work-heading" id="work">
               {t(locale, "work.heading")}

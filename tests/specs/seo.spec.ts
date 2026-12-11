@@ -228,6 +228,8 @@ test.describe("what a crawler and a link preview get", () => {
     const preview = (await sitemap(request))
       .map((entry) => entry.loc)
       .filter((loc) => !new URL(loc).pathname.startsWith("/pl/"))
+      // The project pages are not built in production either (#182).
+      .filter((loc) => !new URL(loc).pathname.startsWith("/work/"))
       .sort()
     const out = mkdtempSync(join(tmpdir(), "strm-prod-"))
     try {
@@ -255,6 +257,12 @@ test.describe("what a crawler and a link preview get", () => {
       expect(home).not.toContain('class="ui-work"')
       expect(home).not.toContain('class="type-micro work-heading')
       expect(home).not.toContain("#work")
+      // Nor are the project pages: no directory, no sitemap entry, no link from the home page
+      // or the CV.
+      expect(existsSync(join(out, "work"))).toBe(false)
+      expect(xml).not.toContain("/work/")
+      expect(home).not.toContain('href="/work/')
+      expect(readFileSync(join(out, "cv/index.html"), "utf8")).not.toContain('href="/work/')
       const redirects = readFileSync(join(out, "_redirects"), "utf8")
       expect(redirects).toContain("/pl / 301")
       expect(redirects).toContain("/pl/* / 301")
