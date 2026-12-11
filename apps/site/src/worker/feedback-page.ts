@@ -90,8 +90,11 @@ ${link}
 ${renderSummary(report)}
 ${renderFilters(report, filter)}
 <section aria-labelledby="notes-h">
-  <h2 id="notes-h" class="fr-h2">${filter === null ? "Notes, newest first" : `Notes, favourite: ${esc(FAVORITE_NAMES[filter] ?? filter)}`} <span class="fr-count">${shown.length}</span></h2>
-  ${shown.length === 0 ? `<p class="fr-empty">${report.notes.length === 0 ? "No notes yet." : "No notes with this favourite."}</p>` : shown.map(renderNote).join("\n")}
+  <div class="fr-notes-head">
+    <h2 id="notes-h" class="fr-h2">${filter === null ? "Notes, newest first" : `Notes, favourite: ${esc(FAVORITE_NAMES[filter] ?? filter)}`} <span class="fr-count">${shown.length}</span></h2>
+    ${shown.length > 1 ? MODE_TOGGLE : ""}
+  </div>
+  ${shown.length === 0 ? `<p class="fr-empty">${report.notes.length === 0 ? "No notes yet." : "No notes with this favourite."}</p>` : `<div class="fr-notes" id="notes" data-mode="list">\n${shown.map((note, index) => renderNote(note, noteId(shown, index))).join("\n")}\n</div>${shown.length > 1 ? PAGER(shown.length) : ""}`}
 </section>
 ${renderSilent(report.silent)}
 <dialog class="fr-dialog" id="confirm" aria-labelledby="confirm-h">
@@ -165,7 +168,32 @@ function scoreRow(label: string, value: number): string {
   return `<div class="fr-score"><dt>${esc(label)}</dt><dd><span class="fr-marks" aria-hidden="true">${marks}</span><span class="fr-num">${value}<span class="fr-of">/5</span></span></dd></div>`
 }
 
-function renderNote(note: Note): string {
+/** A stable anchor per note: the session id, with a suffix when a session sent two. */
+function noteId(notes: Note[], index: number): string {
+  const note = notes[index]
+  if (!note) return "note"
+  const earlier = notes.slice(0, index).filter((n) => n.sessionId === note.sessionId).length
+  return `note-${note.sessionId}${earlier === 0 ? "" : `-${earlier + 1}`}`
+}
+
+const MODE_TOGGLE = `<div class="fr-mode" role="group" aria-label="View">
+      <button type="button" class="fr-seg" data-mode="list" aria-pressed="true">List</button>
+      <button type="button" class="fr-seg" data-mode="one" aria-pressed="false">One by one</button>
+    </div>`
+
+const PAGER = (total: number): string => `
+<nav class="fr-pager" id="pager" aria-label="Notes" hidden>
+  <button type="button" class="fr-button" data-step="-1">Previous</button>
+  <p class="fr-pos" id="pos" aria-live="polite">1 / ${total}</p>
+  <button type="button" class="fr-button" data-step="1">Next</button>
+</nav>`
+
+function firstLine(comment: string): string {
+  const line = comment.split(/\r?\n/).find((l) => l.trim() !== "") ?? ""
+  return line.trim()
+}
+
+function renderNote(note: Note, id: string): string {
   const c = note.context
   const switchedText =
     c.switches.length === 0
@@ -176,34 +204,49 @@ function renderNote(note: Note): string {
   const name = note.testerName || note.signature || "Anonymous"
   const signed =
     note.signature && note.signature !== note.testerName ? ` (signed ${esc(note.signature)})` : ""
-  return `<article class="fr-card" data-session="${esc(note.sessionId)}">
-  <header class="fr-card-head">
-    <h3 class="fr-name">${esc(name)}<span class="fr-signed">${signed}</span></h3>
-    <time class="fr-meta" datetime="${esc(note.receivedAt)}">${esc(formatDate(note.receivedAt))}</time>
-  </header>
-  <dl class="fr-scores">
-    ${scoreRow("Visuals", note.scores.visuals)}
-    ${scoreRow("Clarity", note.scores.clarity)}
-    ${scoreRow("Tone", note.scores.tone)}
-  </dl>
-  <p class="fr-facts"><span>Favourite <strong>${esc(FAVORITE_NAMES[note.favorite] ?? note.favorite)}</strong></span><span>Saw copy <strong>${esc(COPY_NAMES[note.copy] ?? note.copy)}</strong></span></p>
-  ${note.comment ? `<p class="fr-comment">${esc(note.comment)}</p>` : `<p class="fr-empty">No comment.</p>`}
-  <details class="fr-context">
-    <summary>Context of this session</summary>
-    <dl class="fr-ctx">
-      <div><dt>Device</dt><dd>${c.device === "phone" ? "Phone" : "Desktop"}, ${c.viewport.w} x ${c.viewport.h}</dd></div>
-      <div><dt>Time to the note</dt><dd>${esc(formatDuration(c.secondsToNote))}</dd></div>
-      <div><dt>Furthest point</dt><dd>${esc(furthestText(c.furthest))}</dd></div>
-      <div><dt>Versions switched</dt><dd>${switchedText}</dd></div>
-      <div><dt>Feedback language</dt><dd>${esc(c.feedbackLang || "unknown")}</dd></div>
-      <div><dt>Page language</dt><dd>${esc(c.pageLang || "unknown")}</dd></div>
-      <div><dt>Theme</dt><dd>${esc(c.theme || "unknown")}</dd></div>
-      <div><dt>Reduced motion</dt><dd>${c.reducedMotion ? "yes" : "no"}</dd></div>
+  const when = esc(formatDate(note.receivedAt))
+  const favourite = esc(FAVORITE_NAMES[note.favorite] ?? note.favorite)
+  const snippet = firstLine(note.comment)
+  const label = `Visuals ${note.scores.visuals}, clarity ${note.scores.clarity}, tone ${note.scores.tone}, out of 5`
+  return `<article class="fr-card" id="${esc(id)}" data-session="${esc(note.sessionId)}">
+  <button type="button" class="fr-row" aria-expanded="false" aria-controls="${esc(id)}-body">
+    <span class="fr-row-top"><span class="fr-name">${esc(name)}</span><span class="fr-meta">${when}</span></span>
+    <span class="fr-row-meta">
+      <span class="fr-mini" role="img" aria-label="${esc(label)}"><b>${note.scores.visuals}</b><b>${note.scores.clarity}</b><b>${note.scores.tone}</b></span>
+      <span class="fr-tag">Favourite ${favourite}</span>
+      <span class="fr-tag">${c.device === "phone" ? "Phone" : "Desktop"}</span>
+    </span>
+    <span class="fr-snippet${snippet ? "" : " fr-empty"}">${snippet ? esc(snippet) : "No comment"}</span>
+  </button>
+  <div class="fr-body" id="${esc(id)}-body">
+    <header class="fr-card-head">
+      <h3 class="fr-name-big">${esc(name)}<span class="fr-signed">${signed}</span></h3>
+      <time class="fr-meta" datetime="${esc(note.receivedAt)}">${when}</time>
+    </header>
+    <dl class="fr-scores">
+      ${scoreRow("Visuals", note.scores.visuals)}
+      ${scoreRow("Clarity", note.scores.clarity)}
+      ${scoreRow("Tone", note.scores.tone)}
     </dl>
-  </details>
-  <footer class="fr-card-foot">
-    <button class="fr-button fr-quiet" data-delete="${esc(note.sessionId)}" data-label="${esc(name)}">Delete session</button>
-  </footer>
+    <p class="fr-facts"><span>Favourite <strong>${favourite}</strong></span><span>Saw copy <strong>${esc(COPY_NAMES[note.copy] ?? note.copy)}</strong></span></p>
+    ${note.comment ? `<p class="fr-comment">${esc(note.comment)}</p>` : `<p class="fr-empty">No comment.</p>`}
+    <details class="fr-context">
+      <summary>Context of this session</summary>
+      <dl class="fr-ctx">
+        <div><dt>Device</dt><dd>${c.device === "phone" ? "Phone" : "Desktop"}, ${c.viewport.w} x ${c.viewport.h}</dd></div>
+        <div><dt>Time to the note</dt><dd>${esc(formatDuration(c.secondsToNote))}</dd></div>
+        <div><dt>Furthest point</dt><dd>${esc(furthestText(c.furthest))}</dd></div>
+        <div><dt>Versions switched</dt><dd>${switchedText}</dd></div>
+        <div><dt>Feedback language</dt><dd>${esc(c.feedbackLang || "unknown")}</dd></div>
+        <div><dt>Page language</dt><dd>${esc(c.pageLang || "unknown")}</dd></div>
+        <div><dt>Theme</dt><dd>${esc(c.theme || "unknown")}</dd></div>
+        <div><dt>Reduced motion</dt><dd>${c.reducedMotion ? "yes" : "no"}</dd></div>
+      </dl>
+    </details>
+    <footer class="fr-card-foot">
+      <button type="button" class="fr-button fr-quiet" data-delete="${esc(note.sessionId)}" data-label="${esc(name)}">Delete session</button>
+    </footer>
+  </div>
 </article>`
 }
 
@@ -243,9 +286,108 @@ dialog.addEventListener("close", async () => {
   const id = target.dataset.delete
   target.disabled = true
   const response = await fetch("/api/feedback/" + encodeURIComponent(id), { method: "DELETE" })
-  if (response.ok) location.reload()
+  if (response.ok) { history.replaceState(null, "", location.pathname + location.search); location.reload() }
   else { target.disabled = false; target.textContent = "Failed, try again" }
 })
+
+const notes = document.getElementById("notes")
+if (notes) {
+  const cards = [...notes.querySelectorAll(".fr-card")]
+  const pager = document.getElementById("pager")
+  const pos = document.getElementById("pos")
+  const segs = [...document.querySelectorAll(".fr-seg")]
+  let mode = "list"
+  let current = 0
+  let open = -1
+  const saved = () => { try { return localStorage.getItem("fr-mode") } catch { return null } }
+  const keep = (value) => { try { localStorage.setItem("fr-mode", value) } catch {} }
+  const fromHash = () => cards.findIndex((card) => "#" + card.id === location.hash)
+
+  function paint() {
+    notes.dataset.mode = mode
+    cards.forEach((card, index) => {
+      const row = card.querySelector(".fr-row")
+      const body = card.querySelector(".fr-body")
+      const expanded = mode === "one" ? index === current : index === open
+      row.setAttribute("aria-expanded", String(expanded))
+      body.hidden = !expanded
+      card.hidden = mode === "one" && index !== current
+      card.classList.toggle("is-open", expanded)
+    })
+    segs.forEach((seg) => seg.setAttribute("aria-pressed", String(seg.dataset.mode === mode)))
+    if (pager) {
+      pager.hidden = mode !== "one"
+      pager.querySelector('[data-step="-1"]').disabled = current === 0
+      pager.querySelector('[data-step="1"]').disabled = current === cards.length - 1
+      pos.textContent = (current + 1) + " / " + cards.length
+    }
+  }
+  function mark(index) {
+    const id = index >= 0 ? cards[index].id : ""
+    history.replaceState(null, "", location.pathname + location.search + (id ? "#" + id : ""))
+  }
+  function setMode(next) {
+    if (next === mode) return
+    mode = next
+    keep(mode)
+    if (mode === "one") { current = open >= 0 ? open : Math.max(current, 0); mark(current) }
+    else { open = current; mark(open) }
+    paint()
+    const card = cards[mode === "one" ? current : open]
+    if (card) card.scrollIntoView({ block: "nearest" })
+  }
+  function go(step) {
+    const next = Math.min(cards.length - 1, Math.max(0, current + step))
+    if (next === current) return
+    current = next
+    mark(current)
+    paint()
+    notes.scrollIntoView({ block: "start" })
+  }
+
+  const start = fromHash()
+  mode = saved() === "one" ? "one" : "list"
+  if (start >= 0) { current = start; open = start }
+  paint()
+  if (start >= 0 && mode === "list") cards[start].scrollIntoView({ block: "center" })
+
+  notes.addEventListener("click", (event) => {
+    const row = event.target instanceof Element ? event.target.closest(".fr-row") : null
+    if (!row || mode !== "list") return
+    const index = cards.indexOf(row.closest(".fr-card"))
+    open = open === index ? -1 : index
+    mark(open)
+    paint()
+  })
+  segs.forEach((seg) => seg.addEventListener("click", () => setMode(seg.dataset.mode)))
+  if (pager) pager.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-step]") : null
+    if (button) go(Number(button.dataset.step))
+  })
+  document.addEventListener("keydown", (event) => {
+    if (mode !== "one" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
+    if (dialog.open) return
+    const tag = event.target instanceof Element ? event.target.tagName : ""
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return
+    if (event.key === "ArrowLeft") { go(-1); event.preventDefault() }
+    if (event.key === "ArrowRight") { go(1); event.preventDefault() }
+  })
+  let x = 0, y = 0
+  notes.addEventListener("touchstart", (event) => { x = event.changedTouches[0].clientX; y = event.changedTouches[0].clientY }, { passive: true })
+  notes.addEventListener("touchend", (event) => {
+    if (mode !== "one") return
+    const dx = event.changedTouches[0].clientX - x
+    const dy = event.changedTouches[0].clientY - y
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1)
+  }, { passive: true })
+  window.addEventListener("hashchange", () => {
+    const index = fromHash()
+    if (index < 0) return
+    current = index
+    open = index
+    paint()
+  })
+}
 `
 
 const STYLE = `
@@ -271,9 +413,38 @@ const STYLE = `
 .fr-chip{display:inline-flex;gap:var(--space-tight);align-items:center;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--line);border-radius:var(--radius-pill);color:var(--ink);text-decoration:none;background:var(--paper)}
 .fr-chip[aria-current]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 .fr-chip[aria-current] .fr-count{color:inherit}
-.fr-card{background:var(--paper-raised);border-radius:var(--radius-panel);box-shadow:var(--shadow-raised);padding:var(--space-loose);margin-block-end:var(--space-base);display:grid;gap:var(--space-base)}
-.fr-card-head{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:baseline;justify-content:space-between}
-.fr-name{font-size:var(--type-lead-size);line-height:1.25;font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow-wrap:anywhere}
+.fr-notes-head{display:flex;flex-wrap:wrap;gap:var(--space-snug);align-items:center;justify-content:space-between;margin-block-end:var(--space-snug)}
+.fr-notes-head .fr-h2{margin-block-end:0}
+.fr-mode{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-pill);padding:var(--space-hair)}
+.fr-seg{font:inherit;font-variation-settings:inherit;min-block-size:2.75rem;padding-inline:var(--space-base);border:0;border-radius:var(--radius-pill);background:transparent;color:var(--ink-mute);cursor:pointer}
+.fr-seg[aria-pressed="true"]{background:var(--accent-fill);color:var(--on-accent)}
+.fr-card{background:var(--paper-raised);border-radius:var(--radius-panel);margin-block-end:var(--space-snug);overflow:hidden}
+.fr-card.is-open{box-shadow:var(--shadow-raised)}
+.fr-row{font:inherit;font-variation-settings:inherit;text-align:start;inline-size:100%;display:grid;gap:var(--space-tight);padding:var(--space-base) var(--space-loose);border:0;background:transparent;color:var(--ink);cursor:pointer;min-block-size:2.75rem}
+.fr-row:hover{background:var(--paper)}
+.fr-row[aria-expanded="true"]{cursor:default;background:transparent}
+.fr-row-top{display:flex;flex-wrap:wrap;gap:var(--space-hair) var(--space-base);justify-content:space-between;align-items:baseline}
+.fr-name{font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow-wrap:anywhere}
+.fr-row-meta{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-snug);align-items:center;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
+.fr-mini{display:inline-flex;gap:var(--space-hair)}
+.fr-mini b{min-inline-size:1.5rem;padding-inline:var(--space-tight);text-align:center;font-variation-settings:"MONO" var(--voice-mono),"wght" 650;color:var(--ink);background:var(--paper);border-radius:var(--radius-mark)}
+.fr-tag{white-space:nowrap}
+.fr-snippet{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
+.fr-snippet.fr-empty{color:var(--ink-mute)}
+.fr-row[aria-expanded="true"] .fr-snippet{display:none}
+.fr-body{display:grid;gap:var(--space-base);padding:0 var(--space-loose) var(--space-loose)}
+.fr-body[hidden]{display:none}
+.fr-name-big{font-size:var(--type-lead-size);line-height:1.25;font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow-wrap:anywhere}
+.fr-card-head{display:none}
+.fr-notes[data-mode="one"] .fr-row{display:none}
+.fr-notes[data-mode="one"] .fr-card{box-shadow:var(--shadow-raised)}
+.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-loose)}
+.fr-notes[data-mode="one"] .fr-card-head{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:baseline;justify-content:space-between}
+.fr-pager{position:sticky;inset-block-end:var(--space-base);display:flex;gap:var(--space-snug);align-items:center;justify-content:space-between;padding:var(--space-tight);background:var(--paper-raised);border-radius:var(--radius-pill);box-shadow:var(--shadow-raised)}
+.fr-pager[hidden]{display:none}
+.fr-pager .fr-button{flex:0 0 auto;min-inline-size:6.5rem}
+.fr-pager .fr-button:disabled{opacity:.4;cursor:default}
+.fr-pos{font-variation-settings:"MONO" var(--voice-mono),"wght" 500}
 .fr-signed{font-size:var(--type-body-size);color:var(--ink-mute);font-variation-settings:"MONO" var(--voice-sans),"wght" 400}
 .fr-scores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-base)}
 .fr-score dd{display:grid;gap:var(--space-tight)}
@@ -298,5 +469,5 @@ const STYLE = `
 .fr-dialog{border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);padding:var(--space-loose);max-inline-size:min(26rem,calc(100vw - 2 * var(--space-base)));box-shadow:var(--shadow-raised)}
 .fr-dialog::backdrop{background:var(--veil)}
 .fr-actions{display:flex;flex-wrap:wrap;gap:var(--space-snug);justify-content:flex-end;margin-block-start:var(--space-loose)}
-@media (max-width:30rem){.fr-scores{gap:var(--space-snug)}.fr-bar{grid-template-columns:7rem 1fr 1.5rem}.fr-card{padding:var(--space-base)}}
+@media (max-width:30rem){.fr-scores{gap:var(--space-snug)}.fr-bar{grid-template-columns:7rem 1fr 1.5rem}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}
 `

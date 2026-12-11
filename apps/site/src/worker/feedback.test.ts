@@ -292,9 +292,9 @@ test("the filter keeps only the chosen favourite", async () => {
   const page = async (query: string): Promise<string> =>
     (await handleFeedback(get(`/_feedback-review${query}`, basic(PASSWORD)), env(), opts())).text()
   const a = await page("?favorite=a")
-  assert.ok(a.includes("Ada") && !a.includes('<h3 class="fr-name">Cy'))
+  assert.ok(a.includes("Ada") && !a.includes('<span class="fr-name">Cy'))
   const standard = await page("?favorite=default")
-  assert.ok(standard.includes("Cy") && !standard.includes('<h3 class="fr-name">Ada'))
+  assert.ok(standard.includes("Cy") && !standard.includes('<span class="fr-name">Ada'))
   const unknown = await page("?favorite=zzz")
   assert.ok(unknown.includes("Ada") && unknown.includes("Cy"))
 })
@@ -354,4 +354,25 @@ test("delete without credentials touches nothing", async () => {
   )
   assert.equal(response.status, 401)
   assert.deepEqual(db.deleted, [])
+})
+
+test("each note is a compact button row with an expandable body", async () => {
+  const response = await handleFeedback(get("/_feedback-review", basic(PASSWORD)), env(), opts())
+  const html = await response.text()
+  assert.equal(html.match(/<button type="button" class="fr-row" aria-expanded="false"/g)?.length, 2)
+  assert.ok(html.includes('aria-controls="note-session-ada-body"'))
+  // The snippet is the first line of the comment, escaped.
+  assert.ok(
+    html.includes(
+      '<span class="fr-snippet">&lt;script&gt;alert(1)&lt;/script&gt; Calm &amp; clear.</span>'
+    )
+  )
+  // Both modes are offered, with the pager and a state the buttons report.
+  assert.ok(html.includes('data-mode="one" aria-pressed="false"'))
+  assert.ok(html.includes('id="pager"') && html.includes("1 / 2"))
+  // The filter leaves one note: no mode toggle, no pager.
+  const single = await (
+    await handleFeedback(get("/_feedback-review?favorite=a", basic(PASSWORD)), env(), opts())
+  ).text()
+  assert.ok(!single.includes('id="pager"') && !single.includes('class="fr-mode"'))
 })

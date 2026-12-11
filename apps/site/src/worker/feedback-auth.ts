@@ -2,6 +2,10 @@
 // the Worker secret FEEDBACK_PASSWORD. Cloudflare Access can only gate a path on a hostname in
 // a Cloudflare zone, and until the release the Worker lives on workers.dev. After the release the
 // Access JWT check replaces or joins this function; the routes call nothing else.
+//
+// Where the secret goes. Production: `wrangler secret put FEEDBACK_PASSWORD`. A preview does not
+// inherit it (the base-config secret did not reach an existing preview); it is set per preview:
+// `wrangler preview secret put FEEDBACK_PASSWORD --name <preview>` (for example `pr-189`).
 
 import { allow, type TelemetryLimiter } from "./telemetry.ts"
 
