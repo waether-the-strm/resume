@@ -22,6 +22,8 @@ export interface StopDef {
   t: number
   travel: number
   hold: number
+  /** The first stop of a scene: its title alone, the message out (#207). */
+  arrival?: boolean
 }
 
 export interface PlacedStop extends StopDef {
@@ -52,6 +54,10 @@ export interface PageReading {
   blobStop: string | null
   blobTitle: string
   nearest: string | null
+  /** `--arrive` on <html>: 1 while the scene's title stands alone, 0 once it is in its corner. */
+  arrive: number
+  /** The opacity of the whole message: 0 under an arrival, 1 once the hand-over is done. */
+  messageOpacity: number
 }
 
 export interface PlacedReading extends PageReading {
@@ -196,6 +202,9 @@ const FULLY_IN = 0.98
  */
 const BLOCK_UP = 0.9
 
+/** `--arrive` on an arrival hold. One hundredth under 1 covers the CSS variable's rounding. */
+const ARRIVAL_ON = 0.99
+
 /**
  * The look's weight wave rests at 400, and at 800 for a name the wave has passed
  * (`400 + 450 * near * (1 - nm * kept) + 400 * nm * kept` in `tour.css`). The visual
@@ -245,8 +254,24 @@ export function describeHold(row: PlacedReading, index: number): string[] {
       problems.push(`${where}: guide step ${row.guideStep} over scene ${stop.stage}`)
     }
     if (row.skin !== skin) problems.push(`${where}: skin ${row.skin}, expected ${skin}`)
-    const shown = row.blockOpacities.some((block) => block.opacity >= BLOCK_UP)
-    if (!shown) problems.push(`${where}: heading over an empty page`)
+    if (stop.arrival === true) {
+      // An arrival is the one hold where the heading stands over an empty page on purpose: the
+      // title alone, the veil on, and the message waiting (#207).
+      if (row.arrive < ARRIVAL_ON) problems.push(`${where}: the arrival is at ${row.arrive}, not 1`)
+      if (row.messageOpacity > OPACITY_HIDDEN) {
+        problems.push(
+          `${where}: the message is on (${row.messageOpacity.toFixed(2)}) under the title`
+        )
+      }
+    } else {
+      const shown = row.blockOpacities.some((block) => block.opacity >= BLOCK_UP)
+      if (!shown) problems.push(`${where}: heading over an empty page`)
+      if (row.arrive > 1 - ARRIVAL_ON)
+        problems.push(`${where}: the arrival is still at ${row.arrive}`)
+      if (row.messageOpacity < FULLY_IN) {
+        problems.push(`${where}: the message is not fully in (${row.messageOpacity.toFixed(2)})`)
+      }
+    }
     if (stop.stage < 3 && row.pay) problems.push(`${where}: the payoff is up before the look`)
     const progress = Number(row.progress)
     // `--t` is the stop's t. 0.002 is the slack of writing it through a CSS variable and reading it back.
@@ -412,6 +437,7 @@ export function readPage(): PageReading {
       t: Number(stop.t),
       travel: Number(stop.travel),
       hold: Number(stop.hold),
+      arrival: stop.arrival === true,
     }
   })
   const screenHeight = stage.offsetHeight
@@ -459,6 +485,8 @@ export function readPage(): PageReading {
     blobStop: blob instanceof HTMLElement ? (blob.dataset.stop ?? null) : null,
     blobTitle: blob?.querySelector(".ui-blob__label")?.textContent?.trim() ?? "",
     nearest: nearest instanceof HTMLElement ? (nearest.dataset.index ?? null) : null,
+    arrive: Number(getComputedStyle(document.documentElement).getPropertyValue("--arrive")) || 0,
+    messageOpacity: opacityOf(message) ?? 0,
   }
 }
 

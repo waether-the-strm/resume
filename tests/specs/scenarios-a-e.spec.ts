@@ -439,6 +439,9 @@ for (const viewport of viewports) {
             const seen: unknown[] = []
             // The tour takes some places off the page while it announces the crossing, so a
             // frame loop keeps the last place each one was seen at, as the reader saw it.
+            // Every place `how` was seen in the guide over the last frames: with the title arriving
+            // in the middle, the guide is gliding when `how` leaves it going back (#207).
+            const trail: { x: number; y: number }[] = []
             const last: Record<"equation" | "corner", { x: number; y: number } | null> = {
               equation: null,
               corner: null,
@@ -453,6 +456,8 @@ for (const viewport of viewports) {
               last.equation = look(".equation .how .q") ?? last.equation
               if (document.querySelector(".guide")?.hasAttribute("data-how")) {
                 last.corner = look(".guide .how") ?? last.corner
+                if (last.corner) trail.push(last.corner)
+                if (trail.length > 90) trail.shift()
               }
               requestAnimationFrame(frame)
             }
@@ -467,7 +472,10 @@ for (const viewport of viewports) {
                   x: parseFloat(node.style.getPropertyValue("--spark-x")),
                   y: parseFloat(node.style.getPropertyValue("--spark-y")),
                   equation: last.equation,
-                  corner: last.corner,
+                  // Where `how` stands as the spark is added; if the guide is already off the
+                  // page (going back), where it was last seen.
+                  corner: look(".guide .how") ?? last.corner,
+                  trail: [...trail],
                 })
               }
             }).observe(document.body, { childList: true })
@@ -481,6 +489,7 @@ for (const viewport of viewports) {
             y: number
             equation: { x: number; y: number } | null
             corner: { x: number; y: number } | null
+            trail: { x: number; y: number }[]
           }
           const seen = () =>
             page.evaluate(() => (window as unknown as { sparksSeen: Seen[] }).sparksSeen)
@@ -507,11 +516,9 @@ for (const viewport of viewports) {
             near(forward[0] as Seen, forward[0]?.equation ?? null),
             "first: the equation"
           ).toBe(true)
-          // The corner is fixed to the viewport: read it where it stands once the spark has landed.
-          const corner = await page.locator(".guide .how").evaluate((element) => {
-            const box = element.getBoundingClientRect()
-            return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-          })
+          // The corner is where `how` stood when the spark was added. It is not read afterwards:
+          // the next scene's title arrives in the middle (#207), and `how` goes there with it.
+          const corner = forward[1]?.corner ?? null
           expect(near(forward[1] as Seen, corner), "second: the corner").toBe(true)
           for (const spark of forward) {
             expect(spark.hidden).toBe("true")
@@ -537,7 +544,12 @@ for (const viewport of viewports) {
             const box = element.getBoundingClientRect()
             return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
           })
-          expect(near(back[0] as Seen, corner), "back, first: the corner").toBe(true)
+          // The guide may be gliding as `how` leaves it, so the spark is where `how` was seen in it
+          // in the last frames, not at one fixed corner.
+          expect(
+            back[0]?.trail.some((place) => near(back[0] as Seen, place)),
+            "back, first: where how was seen in the guide"
+          ).toBe(true)
           expect(near(back[1] as Seen, equationNow), "back, second: the equation").toBe(true)
           await expect(page.locator(".ui-spark")).toHaveCount(0)
         })

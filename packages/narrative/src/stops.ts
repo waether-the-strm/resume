@@ -20,6 +20,13 @@ export interface StopDef {
   hold: number
   /** Set on the stop that stands for a whole chapter on the rail. */
   chapter?: Stage
+  /**
+   * The first stop of a scene (1, 2 or 3): the scene's title arrives alone, large and centred,
+   * and the content waits (the guide leads, #207). `t` is 0. In the travel to the next stop of
+   * its scene, the first share of it (`HANDOVER_SHARE`) hands the title over to its corner while
+   * the scene's own progress stays at 0; only after that does `t` advance.
+   */
+  arrival?: boolean
 }
 
 export interface PlacedStop extends StopDef {
@@ -52,7 +59,10 @@ export function layout(
   return { stops: placed, length: at, weights }
 }
 
-/** The twelve stops of the prototype at v0.16.0. The default until stops come from content. */
+/**
+ * The stops of the tour: the prototype's twelve at v0.16.0, and an arrival at the start of each of
+ * the three scenes (#207). The default until stops come from content (`content/track`).
+ */
 export const defaultStops: readonly StopDef[] = [
   { id: "start", stage: 0, t: 0, travel: 0, hold: 0.05 },
   { id: "what", stage: 0, t: 0.2, travel: 0.2, hold: 0.12 },
@@ -60,11 +70,16 @@ export const defaultStops: readonly StopDef[] = [
   { id: "who", stage: 0, t: 0.45, travel: 0.13, hold: 0.12 },
   { id: "equation", stage: 0, t: 0.59, travel: 0.16, hold: 0.2, chapter: 0 },
   { id: "answer", stage: 0, t: 0.78, travel: 0.22, hold: 0.12 },
-  { id: "words", stage: 1, t: 1, travel: 0.56, hold: 0.22, chapter: 1 },
-  { id: "structure", stage: 2, t: 0.12, travel: 0.3, hold: 0.18, chapter: 2 },
+  // The three arrivals: the scene's title alone. The travel into one finishes the scene being
+  // left, then the title is on; the travel out of it hands the title over to its corner.
+  { id: "words-title", stage: 1, t: 0, travel: 0.3, hold: 0.25, arrival: true },
+  { id: "words", stage: 1, t: 1, travel: 0.45, hold: 0.22, chapter: 1 },
+  { id: "structure-title", stage: 2, t: 0, travel: 0.22, hold: 0.25, arrival: true },
+  { id: "structure", stage: 2, t: 0.12, travel: 0.35, hold: 0.18, chapter: 2 },
   { id: "components", stage: 2, t: 0.55, travel: 0.22, hold: 0.14 },
   { id: "tokens", stage: 2, t: 0.78, travel: 0.16, hold: 0.14 },
-  { id: "tiles", stage: 3, t: 0.32, travel: 0.4, hold: 0.16 },
+  { id: "look-title", stage: 3, t: 0, travel: 0.22, hold: 0.25, arrival: true },
+  { id: "tiles", stage: 3, t: 0.32, travel: 0.45, hold: 0.16 },
   // The weight wave and the call are travel: there is no clean rest between them.
   { id: "look", stage: 3, t: 1, travel: 0.52, hold: 0.45, chapter: 3 },
 ]

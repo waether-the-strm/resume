@@ -1,7 +1,7 @@
 // The engine's state. One store; the scroll position is the single input and everything else is
 // derived from it. Parts of the interface subscribe. Nothing reads the DOM to learn the state,
 // and nothing keeps its own copy.
-import { holdAt, nearest, place, stopFor } from "./map.ts"
+import { arrive, holdAt, nearest, place, stopFor } from "./map.ts"
 import type { Stage, Track } from "./stops.ts"
 import type { Frozen } from "./url.ts"
 
@@ -14,6 +14,11 @@ export interface State {
   stage: Stage
   /** Progress through that scene, 0 to 1. */
   t: number
+  /**
+   * How much of the scene's arrival is on show: 1 when its title stands alone in the middle, 0
+   * once it has gone to its corner. Always 0 on the equation and on the card.
+   */
+  arrive: number
   /** The stop whose hold contains the position, or -1 in a travel. */
   stop: number
   /** The stop the reader is closest to. Never -1. */
@@ -55,6 +60,7 @@ function derive(track: Track, raw: number, landed: number): State {
     position: raw,
     stage,
     t,
+    arrive: arrive(track, position),
     stop,
     nearest: nearest(track, position),
     landed: landed === stop ? landed : -1,
@@ -101,6 +107,7 @@ export function createStore(track: Track): Store {
           position: track.length + 1,
           stage: 3,
           t: 1,
+          arrive: 0,
           stop: -1,
           nearest: last,
           landed: -1,
@@ -117,6 +124,8 @@ export function createStore(track: Track): Store {
         position: at.from,
         stage: frozen.stage,
         t: frozen.t,
+        // A moment at the very start of a scene is its arrival; any later one is read.
+        arrive: frozen.stage > 0 && frozen.t === 0 && at.arrival === true && exact ? 1 : 0,
         stop: exact ? index : -1,
         nearest: index,
         landed: -1,

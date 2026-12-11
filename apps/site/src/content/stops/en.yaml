@@ -1,11 +1,14 @@
 names:
   equation: the equation
   answer: the answer, alone
+  words-title: words, the title
   words: the words
+  structure-title: structure, the title
   structure: the structure
   components: components
   tokens: tokens
   tiles: the tiles
+  look-title: look, the title
   look: the look
 rail:
   equation: equation
