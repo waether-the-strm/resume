@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab · the feedback button</title>
+<style>
+/* strm-ui values, copied for the lab */
+:root{
+  color-scheme: light;
+  --paper: light-dark(#f6f4ef,#161513);
+  --paper-raised: light-dark(#ffffff,#1f1d1a);
+  --ink: light-dark(#161513,#efece4);
+  --ink-mute: light-dark(#6b675f,#a39e94);
+  --ink-soft: light-dark(#a39e94,#6b675f);
+  --line: light-dark(#d8d3c8,#34312c);
+  --accent: light-dark(#e4482c,#f0603f);
+  --accent-text: light-dark(#c2371d,#f0603f);
+  --accent-fill: light-dark(#c2371d,#f0603f);
+  --on-accent: light-dark(#ffffff,#161513);
+  --motion-micro: 200ms; --motion-enter: 300ms; --motion-move: 500ms;
+  --ease-out: cubic-bezier(.2,.8,.2,1); --ease-in-out: cubic-bezier(.45,0,.15,1);
+  --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px rgb(0 0 0 / .10);
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+:root[data-theme=dark]{color-scheme:dark}
+:root[data-motion=reduced]{--motion-micro:0ms;--motion-enter:0ms;--motion-move:0ms}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 var(--sans);color:var(--ink);background:light-dark(#e9e6df,#0d0c0b)}
+button{font:inherit;color:inherit}
+
+/* lab chrome */
+.lab{display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:14px 20px;font:12px/1.4 var(--mono);color:var(--ink-mute)}
+.lab b{color:var(--ink);font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--paper-raised)}
+.seg button{border:0;background:none;padding:4px 10px;border-radius:999px;cursor:pointer;font:12px var(--mono);color:var(--ink-mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.lab .reset{border:1px solid var(--line);background:var(--paper-raised);border-radius:999px;padding:4px 12px;cursor:pointer;font:12px var(--mono)}
+.notes{padding:0 20px 10px;font:12px/1.5 var(--mono);color:var(--ink-mute);max-width:1100px}
+.notes p{margin:0}
+
+/* the fake page */
+.stage-wrap{display:flex;justify-content:center;padding:0 20px 30px}
+.stage{position:relative;overflow:hidden;background:var(--paper);border:1px solid var(--line);border-radius:14px;width:100%;max-width:1280px;height:720px;touch-action:pan-y}
+.phone .stage{width:390px;height:760px;border-radius:36px;border-width:8px;border-color:light-dark(#1a1917,#3a3732)}
+.page{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:40px}
+.page h1{font:600 clamp(40px,7vw,84px)/1 var(--mono);letter-spacing:-.02em;margin:0}
+.page h1 em{font-style:normal;color:var(--accent)}
+.page p{color:var(--ink-mute);max-width:36ch;margin:14px auto 0}
+.rail{position:absolute;right:18px;top:50%;translate:0 -50%;display:grid;gap:14px;justify-items:end;font:11px var(--mono);color:var(--ink-soft)}
+.rail i{display:block;width:6px;height:6px;border-radius:50%;background:var(--ink-soft)}
+.rail i.on{width:20px;height:2px;border-radius:2px;background:var(--accent)}
+.phone .rail{right:8px}.phone .rail span{display:none}
+.blob{position:absolute;left:50%;bottom:18px;translate:-50% 0;background:var(--paper-raised);border:1px solid var(--line);border-radius:18px;padding:8px 16px;font:12px var(--mono);box-shadow:var(--shadow);white-space:nowrap}
+.blob b{color:var(--accent);font-weight:500}
+
+/* ---------- the feedback button: shared ---------- */
+.fb{position:absolute;z-index:20;display:flex;align-items:center;user-select:none;-webkit-user-select:none;
+  transition:opacity var(--motion-micro) var(--ease-out), scale var(--motion-micro) var(--ease-out), box-shadow var(--motion-micro)}
+.fb[hidden]{display:none}
+.fb.gone{opacity:0;scale:.9;pointer-events:none}
+.fb.dragging{box-shadow:0 12px 32px rgb(0 0 0/.22);scale:1.03;transition:none}
+.ib{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:50%;background:none;cursor:pointer;color:var(--ink-mute)}
+.ib:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.ib:focus-visible,.fb button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ib svg,.fb svg{width:16px;height:16px;display:block}
+.grip{cursor:grab;touch-action:none;color:var(--ink-soft)}
+.dragging .grip,.dragging{cursor:grabbing}
+.phone .grip{display:none}
+
+/* tooltips: desktop with a hover delay; never on a phone */
+[data-tip]{position:relative}
+[data-tip]::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;translate:-50% 4px;white-space:nowrap;
+  font:11px/1 var(--mono);background:var(--ink);color:var(--paper);padding:6px 8px;border-radius:6px;opacity:0;pointer-events:none;
+  transition:opacity var(--motion-micro) var(--ease-out), translate var(--motion-micro) var(--ease-out);transition-delay:0s}
+@media (hover:hover){ [data-tip]:hover::after{opacity:1;translate:-50% 0;transition-delay:450ms} }
+.phone [data-tip]::after,.dragging [data-tip]::after{display:none}
+
+/* A · pill with a grip */
+.fb.v-a{gap:2px;padding:4px 4px 4px 2px;background:var(--paper-raised);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow)}
+.fb.v-a .main{border:0;cursor:pointer;background:var(--accent-fill);color:var(--on-accent);border-radius:999px;padding:8px 16px;font-weight:500;display:flex;gap:8px;align-items:center}
+.fb.v-a .main:hover{filter:brightness(1.06)}
+.fb.v-a .x{width:28px;height:28px}
+
+
+/* A′ · Jan's take (11 Dec): rectangle in the middle, concentric ends.
+   The outer radius is computed, never typed: radius of the child at that edge + padding + border.
+   A child with a round background at an edge → the end is round; a rectangle at an edge → a soft corner. */
+.fb.v-a2{
+  --pad:5px; --bw:1px; --icon:34px; --r-mid:7px;
+  --r-start:calc(var(--icon) / 2); --r-end:calc(var(--icon) / 2);
+  --R-start:calc(var(--r-start) + var(--pad) + var(--bw)); --R-end:calc(var(--r-end) + var(--pad) + var(--bw));
+  gap:var(--pad); padding:var(--pad); border:var(--bw) solid var(--line); background:var(--paper-raised); box-shadow:var(--shadow);
+  border-radius:var(--R-start) var(--R-end) var(--R-end) var(--R-start);
+}
+.fb.v-a2 .ib{width:var(--icon);height:var(--icon);border-radius:var(--r-start)}
+.fb.v-a2 .x{border-radius:var(--r-end)}
+.fb.v-a2 .main{height:var(--icon);border:0;border-radius:var(--r-mid);padding:0 14px 0 12px;display:flex;gap:8px;align-items:center;white-space:nowrap;
+  background:var(--accent-fill);color:var(--on-accent);font-weight:500;cursor:pointer;transition:filter var(--motion-micro)}
+.fb.v-a2 .main:hover{filter:brightness(1.07)}
+.fb.v-a2 .main svg{width:18px;height:18px;flex:none}
+/* phone: no grip, so the rectangle sits at the start edge → the start corner follows it; the close becomes a soft square to match */
+.phone .fb.v-a2{--icon:44px; --r-start:var(--r-mid); --r-end:var(--r-mid)}
+.phone .fb.v-a2 .main{padding:0 16px;font-size:15px}
+
+/* B · round button, label on hover, close as a corner badge */
+.fb.v-b{width:52px;height:52px;border-radius:26px;background:var(--accent-fill);color:var(--on-accent);box-shadow:var(--shadow);cursor:grab;touch-action:none;
+  transition:width var(--motion-enter) var(--ease-out),opacity var(--motion-micro),scale var(--motion-micro),box-shadow var(--motion-micro)}
+.fb.v-b .main{all:unset;display:flex;align-items:center;gap:10px;padding:0 16px;height:100%;cursor:pointer;white-space:nowrap;overflow:hidden;font-weight:500}
+.fb.v-b .main svg{width:22px!important;height:22px!important;flex:none}
+.fb.v-b .label{opacity:0;transition:opacity var(--motion-micro)}
+@media (hover:hover){ .desk .fb.v-b:hover:not(.dragging){width:178px} .desk .fb.v-b:hover .label{opacity:1;transition-delay:120ms} }
+.fb.v-b .x{position:absolute;top:-6px;right:-6px;width:22px;height:22px;background:var(--paper-raised);color:var(--ink);border:1px solid var(--line);opacity:0;transition:opacity var(--motion-micro)}
+.fb.v-b .x svg{width:11px;height:11px}
+.desk .fb.v-b:hover .x,.fb.v-b:focus-within .x,.phone .fb.v-b .x{opacity:1}
+
+/* C · tab on the edge, moves along it */
+.fb.v-c{right:0!important;left:auto!important;flex-direction:column;gap:4px;padding:8px 6px;background:var(--accent-fill);color:var(--on-accent);border-radius:12px 0 0 12px;box-shadow:var(--shadow)}
+.fb.v-c .main{all:unset;cursor:pointer;writing-mode:vertical-rl;rotate:180deg;font-weight:500;padding:6px 2px;letter-spacing:.02em}
+.fb.v-c .ib{color:var(--on-accent);width:26px;height:26px}
+.fb.v-c .grip{color:color-mix(in srgb,var(--on-accent) 70%,transparent);cursor:ns-resize}
+
+/* D · split pill: feedback + about */
+.fb.v-d{background:var(--ink);color:var(--paper);border-radius:999px;box-shadow:var(--shadow);padding:3px;gap:0}
+.fb.v-d .grip{color:color-mix(in srgb,var(--paper) 55%,transparent);width:26px}
+.fb.v-d .main{border:0;background:none;color:inherit;cursor:pointer;padding:7px 12px 7px 6px;font-weight:500;display:flex;gap:8px;align-items:center}
+.fb.v-d .main i{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.fb.v-d .sep{width:1px;height:18px;background:color-mix(in srgb,var(--paper) 25%,transparent)}
+.fb.v-d .ib{color:color-mix(in srgb,var(--paper) 75%,transparent);width:30px;height:30px}
+.fb.v-d .ib:hover{color:var(--paper);background:color-mix(in srgb,var(--paper) 12%,transparent)}
+
+/* phone: bigger targets, fixed corner, no drag */
+.phone .fb .ib{width:40px;height:40px}
+.phone .surface .foot{padding-bottom:26px}
+.phone .surface{border-left:0;border-right:0;border-bottom:0}
+.phone .fb.v-b .x{width:26px;height:26px}
+
+/* ---------- surfaces: panel and welcome, one shell ---------- */
+.veil{position:absolute;inset:0;background:rgb(0 0 0/.28);opacity:0;pointer-events:none;transition:opacity var(--motion-enter) var(--ease-out);z-index:25}
+.veil.on{opacity:1;pointer-events:auto}
+.surface{position:absolute;z-index:30;background:var(--paper-raised);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 60px rgb(0 0 0/.18);display:flex;flex-direction:column;overflow:hidden}
+.surface[hidden]{display:none}
+.surface .content{display:flex;flex-direction:column;min-height:0;flex:1}
+.bar{display:flex;align-items:center;gap:6px;padding:10px 10px 10px 16px;border-bottom:1px solid var(--line)}
+.surface .ib{border-radius:6px} /* soft squares: the panel corner (17) = 6 + bar padding 10 + border 1 */
+.bar h2{font:600 15px/1.2 var(--sans);margin:0;flex:1}
+.bar.draggable{cursor:grab;touch-action:none}
+.phone .bar.draggable{cursor:default}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;margin-right:4px}
+.lang button{border:0;background:none;font:11px var(--mono);padding:3px 7px;border-radius:999px;cursor:pointer;color:var(--ink-mute)}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.lang-l{font:11px var(--mono);color:var(--ink-mute);margin-right:4px}
+.body{padding:16px 18px;overflow:auto;flex:1}
+.q{margin:0 0 22px}
+.q h3{font:600 14px/1.3 var(--sans);margin:0 0 8px}
+.scale{display:inline-grid;grid-template-columns:repeat(5,40px);gap:6px}
+.scale button{height:40px;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer;font:14px var(--mono)}
+.scale button[aria-pressed=true]{background:var(--accent-fill);color:var(--on-accent);border-color:transparent}
+.ends{display:flex;justify-content:space-between;gap:16px;width:224px;font:11px/1.3 var(--mono);color:var(--ink-mute);margin-top:6px}
+.ends span:last-child{text-align:right}
+textarea{width:100%;min-height:72px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:14px var(--sans);padding:10px;resize:vertical}
+.foot{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line)}
+.foot small{flex:1;color:var(--ink-mute);font:12px var(--mono)}
+.primary{border:0;background:var(--accent-fill);color:var(--on-accent);border-radius:999px;padding:9px 18px;font-weight:500;cursor:pointer}
+.ghost{border:1px solid var(--line);background:none;border-radius:999px;padding:8px 16px;cursor:pointer}
+.welcome .body p{margin:0 0 12px;max-width:52ch}
+.welcome .body p.quiet{font-size:13px;color:var(--ink-mute)}
+.thanks{display:grid;place-items:center;text-align:center;padding:28px 18px;gap:10px}
+.thanks strong{font:600 18px var(--sans)}
+.view{animation:viewIn var(--motion-enter) var(--ease-out)}
+@keyframes viewIn{from{opacity:0;translate:0 6px}}
+.toast{position:absolute;z-index:40;left:50%;bottom:72px;translate:-50% 8px;background:var(--ink);color:var(--paper);font:12px var(--mono);padding:9px 14px;border-radius:999px;opacity:0;pointer-events:none;
+  transition:opacity var(--motion-enter) var(--ease-out),translate var(--motion-enter) var(--ease-out);white-space:nowrap}
+.toast.on{opacity:1;translate:-50% 0}
+.restore{position:absolute;z-index:40;left:16px;top:14px;font:11px var(--mono);color:var(--ink-mute);background:none;border:1px dashed var(--line);border-radius:999px;padding:4px 10px;cursor:pointer}
+</style>
+</head>
+<body class="desk">
+<div class="lab">
+  <span><b>Lab</b> · the feedback button</span>
+  <span>variant <span class="seg" id="variant">
+    <button data-v="a2" aria-pressed="true">A′ Jan</button><button data-v="a">A before</button><button data-v="b">B round</button><button data-v="c">C edge tab</button><button data-v="d">D split + ?</button></span></span>
+  <span>device <span class="seg" id="device"><button data-d="desk" aria-pressed="true">desktop</button><button data-d="phone">phone</button></span></span>
+  <span>theme <span class="seg" id="theme"><button data-t="light" aria-pressed="true">light</button><button data-t="dark">dark</button></span></span>
+  <span>motion <span class="seg" id="motion"><button data-m="full" aria-pressed="true">full</button><button data-m="reduced">reduced</button></span></span>
+  <button class="reset" id="first">↺ first visit</button>
+</div>
+<div class="notes" id="notes"></div>
+
+<div class="stage-wrap"><div class="stage" id="stage">
+  <div class="page"><div><h1>w<em>+</em>w<em>+</em>w</h1><p>A stand-in for the page. The rail is on the right, the blob at the bottom. Drag the button, open it, close it.</p></div></div>
+  <div class="rail"><span>w+w+w</span><i class="on"></i><i></i><span>equation</span><i></i><i></i></div>
+  <div class="blob"><b>0</b> w+w+w · <span style="color:var(--ink-mute)">Jan Mirecki · design engineer</span></div>
+
+  <div class="fb" id="fb" hidden></div>
+  <div class="veil" id="veil"></div>
+  <section class="surface" id="surface" hidden role="dialog" aria-modal="false" aria-labelledby="stitle"><div class="content" id="content"></div></section>
+  <div class="toast" id="toast" role="status"></div>
+  <button class="restore" id="restore" hidden>lab: bring the button back</button>
+</div></div>
+
+<script>
+const box=()=>{const r=stage.getBoundingClientRect();return {left:r.left+stage.clientLeft,top:r.top+stage.clientTop,width:stage.clientWidth,height:stage.clientHeight,right:r.left+stage.clientLeft+stage.clientWidth,bottom:r.top+stage.clientTop+stage.clientHeight}};
+const $=s=>document.querySelector(s), stage=$('#stage'), fb=$('#fb'), surface=$('#surface'), content=$('#content'), veil=$('#veil'), toast=$('#toast');
+const I={
+  grip:'<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="5.5" cy="3.5" r="1.3"/><circle cx="10.5" cy="3.5" r="1.3"/><circle cx="5.5" cy="8" r="1.3"/><circle cx="10.5" cy="8" r="1.3"/><circle cx="5.5" cy="12.5" r="1.3"/><circle cx="10.5" cy="12.5" r="1.3"/></svg>',
+  x:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+  chat:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3.5 4.5h13v9h-7l-4 3v-3h-2z"/></svg>',
+  q:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.3"/><circle cx="8" cy="11.6" r=".4" fill="currentColor"/></svg>',
+  fold:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5l4 4 4-4"/></svg>',
+  back:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 4l-4 4 4 4"/></svg>',
+};
+const saved=JSON.parse(localStorage.getItem('fb-lab-pos')||'{}');
+const S={v:'a2',device:'desk',lang:'en',pos:saved.pos||{},panel:saved.panel||{},open:null,scores:{},closed:false};
+const T={en:{leave:'Leave feedback',short:'Feedback',about:'About this test',move:'Move',close:'Close — reload brings it back',fold:'Fold into the button',form:'Form',
+  title:'Rate the page',wTitle:'Thanks for looking at my draft.',w1:'This is a draft of my new site. I would love to know what reads well and what trips you up.',w2:'Leave a note whenever you like with the button. Three quick scores and a few words are enough.',
+  w3:'What you send (your name, your notes and how you move through the page) is used only to improve this site.',got:'Got it',q1:'Look and comfort',q1a:'Tiring',q1b:'Calm and clear',q2:'Do you understand what I do?',q2a:'Not yet',q2b:'Right away',
+  words:'A few words',ph:'A sentence or two is enough.',signed:'Signed: Ada · change',send:'Send the note',thanks:'Thank you, Ada.',thanks2:'Your note is saved.',another:'Leave another note',hidden:'Feedback is hidden. Reload the page to bring it back.'},
+ pl:{leave:'Oceń stronę',short:'Opinia',about:'O tym teście',move:'Przesuń',close:'Zamknij — odświeżenie przywraca',fold:'Zwiń do przycisku',form:'Formularz',
+  title:'Oceń stronę',wTitle:'Dzięki, że oglądasz mój szkic.',w1:'To szkic mojej nowej strony. Chcę wiedzieć, co czyta się dobrze, a o co się potykasz.',w2:'Notkę zostawisz w każdej chwili przyciskiem. Wystarczą trzy szybkie oceny i kilka słów.',
+  w3:'To, co tu wyślesz – imię, uwagi i to, jak przeglądasz stronę – posłuży mi wyłącznie do ulepszania tej strony.',got:'Jasne',q1:'Wygląd i wygoda',q1a:'Męcząco',q1b:'Spokojnie i czytelnie',q2:'Czy rozumiesz, czym się zajmuję?',q2a:'Jeszcze nie',q2b:'Od razu',
+  words:'Kilka słów',ph:'Wystarczy zdanie albo dwa.',signed:'Podpis: Ada · zmień',send:'Wyślij notkę',thanks:'Dziękuję, Ada.',thanks2:'Notka zapisana.',another:'Zostaw kolejną notkę',hidden:'Opinie ukryte. Odśwież stronę, żeby wróciły.'}};
+const t=k=>T[S.lang][k];
+const phone=()=>S.device==='phone';
+const tip=(k)=>phone()?'':` data-tip="${t(k)}"`;
+const dur=n=>document.documentElement.dataset.motion==='reduced'?0:n;
+const reduced=()=>document.documentElement.dataset.motion==='reduced';
+
+/* ---------- notes per variant ---------- */
+const NOTES={
+ a2:'A′ · Jan\'s take: the button in the middle is a soft rectangle, not a pill inside a pill; the ends are concentric with the round grip and close (outer radius = inner radius + padding + border, computed in CSS). On a phone there is no grip, so the start corner follows the rectangle and the close becomes a soft square. Positions of the button and of the panel are remembered (also after a reload).',
+ a:'A · the current pill, slimmed: grip · Leave feedback · close. Drag by the grip. Minimise is gone. About-the-test lives in the panel header (?).',
+ b:'B · a round button that shows its label on hover. The whole button drags (a press without movement opens). Close is a small corner badge on hover; on a phone it is always visible.',
+ c:'C · a tab on the right edge that slides along it. It never covers content in the middle of the page and cannot be lost. Close sits at its foot.',
+ d:'D · a split pill: grip · Feedback · ? · close. The ? reopens the welcome from the button itself, so the "about" is one tap away without opening the form.'};
+
+/* ---------- render the button ---------- */
+function renderButton(){
+  fb.className='fb v-'+S.v; fb.hidden=S.closed||!!S.open;
+  const v=S.v;
+  if(v==='a2') fb.innerHTML=`<button class="ib grip" aria-label="${t('move')}"${tip('move')}>${I.grip}</button><button class="main">${I.chat}<span>${t('leave')}</span></button><button class="ib x" aria-label="${t('close')}"${tip('close')}>${I.x}</button>`;
+  if(v==='a') fb.innerHTML=`<button class="ib grip" aria-label="${t('move')}"${tip('move')}>${I.grip}</button><button class="main">${I.chat}<span>${t('leave')}</span></button><button class="ib x" aria-label="${t('close')}"${tip('close')}>${I.x}</button>`;
+  if(v==='b') fb.innerHTML=`<button class="main" aria-label="${t('leave')}">${I.chat}<span class="label">${t('leave')}</span></button><button class="ib x" aria-label="${t('close')}"${tip('close')}>${I.x}</button>`;
+  if(v==='c') fb.innerHTML=`<button class="ib grip" aria-label="${t('move')}"${tip('move')}>${I.grip}</button><button class="main">${t('short')}</button><button class="ib x" aria-label="${t('close')}">${I.x}</button>`;
+  if(v==='d') fb.innerHTML=`<button class="ib grip" aria-label="${t('move')}"${tip('move')}>${I.grip}</button><button class="main"><i></i>${t('short')}</button><span class="sep"></span><button class="ib about" aria-label="${t('about')}"${tip('about')}>${I.q}</button><button class="ib x" aria-label="${t('close')}"${tip('close')}>${I.x}</button>`;
+  place();
+  fb.querySelector('.main').onclick=e=>{ if(fb.dataset.moved){delete fb.dataset.moved;return} openSurface('form') };
+  fb.querySelector('.x').onclick=e=>{e.stopPropagation(); closeButton()};
+  const ab=fb.querySelector('.about'); if(ab) ab.onclick=()=>openSurface('welcome');
+  $('#notes').innerHTML='<p>'+NOTES[v]+(phone()?' <b>Phone:</b> fixed above the blob, no drag, no tooltips, 40px targets, the form is a full-width bottom sheet.':' <b>Desktop:</b> drag it anywhere; it stays clear of the blob and the rail. Hover for tooltips (after a short delay).')+'</p>';
+}
+function defaultPos(){
+  const r=box(), w=fb.offsetWidth, h=fb.offsetHeight;
+  if(phone()) return {x:r.width-w-16, y:r.height-h-84};
+  return {x:r.width-w-64, y:r.height-h-90};
+}
+function place(){
+  if(fb.hidden) return;
+  const key=S.v+S.device, p=(!phone()&&S.pos[key])||defaultPos();
+  fb.style.left=p.x+'px'; fb.style.top=p.y+'px';
+}
+function clamp(x,y){
+  const r=box(), w=fb.offsetWidth,h=fb.offsetHeight, m=10, rail=70;
+  x=Math.min(Math.max(m,x), r.width-w-(S.v==='c'?0:rail));
+  y=Math.min(Math.max(m,y), r.height-h-70);
+  return {x,y};
+}
+
+/* ---------- drag (desktop only) ---------- */
+fb.addEventListener('pointerdown',e=>{
+  if(phone()) return;
+  const onGrip=e.target.closest('.grip'), wholeDrags=S.v==='b' && !e.target.closest('.x');
+  if(!onGrip && !wholeDrags) return;
+  const r=box(), b=fb.getBoundingClientRect(), dx=e.clientX-b.left, dy=e.clientY-b.top, sx=e.clientX, sy=e.clientY;
+  let moving=false; fb.setPointerCapture(e.pointerId);
+  const move=ev=>{
+    if(!moving && Math.hypot(ev.clientX-sx,ev.clientY-sy)<4) return;
+    moving=true; fb.classList.add('dragging');
+    const p=clamp(ev.clientX-r.left-dx, ev.clientY-r.top-dy);
+    fb.style.left=p.x+'px'; fb.style.top=p.y+'px';
+  };
+  const up=ev=>{
+    fb.removeEventListener('pointermove',move); fb.removeEventListener('pointerup',up);
+    fb.classList.remove('dragging');
+    if(moving){ S.pos[S.v+S.device]={x:fb.offsetLeft,y:fb.offsetTop}; persist(); if(!onGrip) fb.dataset.moved='1'; }
+  };
+  fb.addEventListener('pointermove',move); fb.addEventListener('pointerup',up);
+});
+fb.addEventListener('keydown',e=>{
+  if(phone()||!e.target.closest('.grip')) return;
+  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(!d) return;
+  e.preventDefault(); const s=e.shiftKey?40:10, p=clamp(fb.offsetLeft+d[0]*s, fb.offsetTop+d[1]*s);
+  fb.style.left=p.x+'px'; fb.style.top=p.y+'px'; S.pos[S.v+S.device]=p; persist();
+});
+
+/* ---------- surfaces ---------- */
+function persist(){ localStorage.setItem('fb-lab-pos', JSON.stringify({pos:S.pos,panel:S.panel})) }
+function formHTML(){
+  const sc=(k)=>`<div class="scale" role="group">${[1,2,3,4,5].map(n=>`<button aria-pressed="${S.scores[k]===n}" data-k="${k}" data-n="${n}">${n}</button>`).join('')}</div>`;
+  return `<div class="bar ${phone()?'':'draggable'}" data-drag>
+    <h2 id="stitle">${t('title')}</h2>
+    ${phone()?'':`<span class="lang-l">${t('form')}</span>`}<span class="lang" aria-label="${t('form')}">${['en','pl'].map(l=>`<button data-lang="${l}" aria-pressed="${S.lang===l}">${l.toUpperCase()}</button>`).join('')}</span>
+    <button class="ib" data-act="about" aria-label="${t('about')}"${tip('about')}>${I.q}</button>
+    <button class="ib" data-act="fold" aria-label="${t('fold')}"${tip('fold')}>${I.fold}</button></div>
+   <div class="body view">
+    <div class="q"><h3>${t('q1')}</h3>${sc('a')}<div class="ends"><span>${t('q1a')}</span><span>${t('q1b')}</span></div></div>
+    <div class="q"><h3>${t('q2')}</h3>${sc('b')}<div class="ends"><span>${t('q2a')}</span><span>${t('q2b')}</span></div></div>
+    <div class="q"><h3>${t('words')}</h3><textarea placeholder="${t('ph')}"></textarea></div></div>
+   <div class="foot"><small>${t('signed')}</small><button class="primary" data-act="send">${t('send')}</button></div>`;
+}
+function welcomeHTML(fromForm){
+  return `<div class="bar ${phone()||!fromForm?'':'draggable'}" data-drag>
+     ${fromForm?`<button class="ib" data-act="back" aria-label="Back"${tip('title')}>${I.back}</button>`:''}
+     <h2 id="stitle">${t('wTitle')}</h2>
+     <span class="lang">${['en','pl'].map(l=>`<button data-lang="${l}" aria-pressed="${S.lang===l}">${l.toUpperCase()}</button>`).join('')}</span></div>
+   <div class="body view"><p>${t('w1')}</p><p>${t('w2')}</p><p class="quiet">${t('w3')}</p></div>
+   <div class="foot"><small></small><button class="primary" data-act="${fromForm?'back':'got'}">${fromForm?t('title')+' →':t('got')}</button></div>`;
+}
+function thanksHTML(){
+  return `<div class="bar"><h2 id="stitle">${t('title')}</h2><button class="ib" data-act="fold" aria-label="${t('fold')}"${tip('fold')}>${I.fold}</button></div>
+   <div class="thanks view"><strong>${t('thanks')}</strong><span style="color:var(--ink-mute)">${t('thanks2')}</span><button class="ghost" data-act="another">${t('another')}</button></div>`;
+}
+function targetRect(kind){
+  const r=box();
+  if(phone()){ const h= kind==='thanks'?230 : kind==='welcome'?340 : Math.min(560,r.height-90); return {x:0,y:r.height-h,w:r.width,h,sheet:true}; }
+  if(kind==='welcome'){ const w=440,h=300; return {x:(r.width-w)/2,y:(r.height-h)/2,w,h}; }
+  const w=380, h= kind==='thanks'?230:470, b=fb.hidden?null:fb.getBoundingClientRect();
+  const m=S.panel[S.v]; if(m && kind!=='welcome'){ return {x:Math.min(Math.max(8,m.x), r.width-w-8), y:Math.min(Math.max(8,m.y), r.height-h-8), w, h}; }
+  // anchor to the button: open towards the side with room
+  let x = b ? Math.min(Math.max(12,(b.right-r.left)-w), r.width-w-90) : r.width-w-90;
+  let y = b ? ((b.top-r.top) > r.height/2 ? (b.bottom-r.top)-h : (b.top-r.top)) : 80;
+  y=Math.min(Math.max(12,y), r.height-h-70);
+  return {x,y,w,h};
+}
+function setRect(R){ Object.assign(surface.style,{left:R.x+'px',top:R.y+'px',width:R.w+'px',height:R.h+'px',borderRadius:R.sheet?'17px 17px 0 0':'17px'}); }
+function fill(kind,fromForm){
+  content.innerHTML = kind==='form'?formHTML(): kind==='welcome'?welcomeHTML(fromForm): thanksHTML();
+  S.open=kind; wire();
+}
+/* the morph: the surface is clipped from the button's rect to its own; the words stay inside the shape and fade in once it lands */
+function morph(fromEl, opening){
+  const s=surface.getBoundingClientRect(), f=fromEl.getBoundingClientRect(), r=getComputedStyle(fromEl).borderRadius;
+  const inset=`inset(${f.top-s.top}px ${s.right-f.right}px ${s.bottom-f.bottom}px ${f.left-s.left}px round ${parseFloat(r)||26}px)`;
+  const full=`inset(0 0 0 0 round ${surface.style.borderRadius.split(' ')[0]})`;
+  const d=dur(opening?380:260), e=opening?'cubic-bezier(.2,.8,.2,1)':'cubic-bezier(.45,0,.15,1)';
+  const a=surface.animate({clipPath: opening?[inset,full]:[full,inset]},{duration:d,easing:e,fill:'both'});
+  content.animate({opacity: opening?[0,0,1]:[1,0,0], offset: opening?[0,.55,1]:[0,.35,1]},{duration:d,easing:'linear',fill:'both'});
+  return a.finished;
+}
+async function openSurface(kind, opts={}){
+  if(S.open && kind!==S.open){ return swap(kind) }
+  const from = opts.fromEl || (fb.hidden?null:fb);
+  setRect(targetRect(kind)); fill(kind); surface.hidden=false;
+  veil.classList.toggle('on', phone() || kind==='welcome');
+  if(from){ from.classList.add('gone'); await morph(from,true); }
+  fb.hidden=true; fb.classList.remove('gone');
+  surface.querySelector('.primary, .ghost, .scale button')?.focus({preventScroll:true});
+}
+async function closeSurface(){
+  if(!S.open) return;
+  S.open=null; renderButton(); fb.classList.add('gone');
+  veil.classList.remove('on');
+  await morph(fb,false);
+  surface.hidden=true; surface.getAnimations().forEach(a=>a.cancel()); content.getAnimations().forEach(a=>a.cancel());
+  fb.classList.remove('gone'); fb.querySelector('.main')?.focus({preventScroll:true});
+}
+function swap(kind, fromForm){
+  const R=targetRect(kind); surface.style.transition=reduced()?'none':`left var(--motion-move) var(--ease-out),top var(--motion-move) var(--ease-out),width var(--motion-move) var(--ease-out),height var(--motion-move) var(--ease-out)`;
+  setRect(R); fill(kind, fromForm); veil.classList.toggle('on', phone() || kind==='welcome');
+  setTimeout(()=>surface.style.transition='', dur(520));
+}
+function closeButton(){
+  fb.classList.add('gone'); setTimeout(()=>{fb.hidden=true; fb.classList.remove('gone'); S.closed=true; $('#restore').hidden=false;}, dur(200));
+  toast.textContent=t('hidden'); toast.classList.add('on'); clearTimeout(toast._t); toast._t=setTimeout(()=>toast.classList.remove('on'),4000);
+}
+let foldTimer;
+function wire(){
+  content.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{S.lang=b.dataset.lang; fill(S.open, S.open==='welcome' && !!content.querySelector('[data-act=back]')); renderButton(); fb.hidden=true;});
+  content.querySelectorAll('.scale button').forEach(b=>b.onclick=()=>{S.scores[b.dataset.k]=+b.dataset.n; b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+  content.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
+    const a=b.dataset.act; clearTimeout(foldTimer);
+    if(a==='fold') closeSurface();
+    if(a==='about') swap('welcome',true);
+    if(a==='back') swap('form');
+    if(a==='got') gotIt();
+    if(a==='send'){ swap('thanks'); foldTimer=setTimeout(()=>{ if(!surface.contains(document.activeElement)||document.activeElement===document.body) closeSurface(); else closeSurface(); },2600); }
+    if(a==='another'){ S.scores={}; swap('form'); }
+  });
+  const bar=content.querySelector('[data-drag].draggable'); if(bar) dragSurface(bar);
+}
+async function gotIt(){
+  // the welcome folds into the button: the button is placed first, then the surface shrinks onto it
+  S.open=null; renderButton(); fb.classList.add('gone');
+  veil.classList.remove('on');
+  await morph(fb,false);
+  surface.hidden=true; surface.getAnimations().forEach(a=>a.cancel()); content.getAnimations().forEach(a=>a.cancel());
+  fb.classList.remove('gone');
+  fb.animate({scale:[.92,1]},{duration:dur(220),easing:'cubic-bezier(.2,.8,.2,1)'});
+}
+function dragSurface(bar){
+  bar.addEventListener('pointerdown',e=>{
+    if(phone()||e.target.closest('button')) return;
+    const r=box(), s=surface.getBoundingClientRect(), dx=e.clientX-s.left, dy=e.clientY-s.top;
+    bar.setPointerCapture(e.pointerId); bar.style.cursor='grabbing';
+    const mv=ev=>{ const x=Math.min(Math.max(8,ev.clientX-r.left-dx), r.width-s.width-8), y=Math.min(Math.max(8,ev.clientY-r.top-dy), r.height-s.height-8); surface.style.left=x+'px'; surface.style.top=y+'px'; };
+    const up=()=>{bar.removeEventListener('pointermove',mv);bar.removeEventListener('pointerup',up);bar.style.cursor=''; if(S.open!=='welcome'){ S.panel[S.v]={x:surface.offsetLeft,y:surface.offsetTop}; persist(); }};
+    bar.addEventListener('pointermove',mv); bar.addEventListener('pointerup',up);
+  });
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && S.open && S.open!=='welcome') closeSurface(); });
+veil.onclick=()=>{ if(S.open==='welcome') gotIt(); else closeSurface(); };
+
+/* ---------- first visit: the welcome appears, then folds into the button ---------- */
+function firstVisit(){
+  S.closed=false; S.open=null; S.scores={}; $('#restore').hidden=true; surface.hidden=true;
+  renderButton(); fb.hidden=true;
+  setRect(targetRect('welcome')); fill('welcome'); surface.hidden=false; veil.classList.add('on');
+  surface.animate({opacity:[0,1],scale:[.96,1]},{duration:dur(300),easing:'cubic-bezier(.2,.8,.2,1)'});
+}
+$('#restore').onclick=()=>{ S.closed=false; $('#restore').hidden=true; renderButton(); fb.animate({opacity:[0,1],scale:[.9,1]},{duration:dur(220)}); };
+$('#first').onclick=()=>{S.pos={};S.panel={};persist();firstVisit()};
+
+/* ---------- lab controls ---------- */
+function segs(id,attr,fn){ document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset[attr]);}); }
+segs('variant','v',v=>{S.v=v; if(S.open){surface.hidden=true;S.open=null;veil.classList.remove('on')} S.closed=false;$('#restore').hidden=true; renderButton();});
+segs('device','d',d=>{S.device=d; document.body.className=d; if(S.open){surface.hidden=true;S.open=null;veil.classList.remove('on')} renderButton();});
+segs('theme','t',x=>document.documentElement.dataset.theme=x);
+segs('motion','m',x=>document.documentElement.dataset.motion=x);
+addEventListener('resize',()=>{ if(!fb.hidden) { const p=clamp(fb.offsetLeft,fb.offsetTop); fb.style.left=p.x+'px'; fb.style.top=p.y+'px'; } });
+firstVisit();
+</script>
+</body>
+</html>

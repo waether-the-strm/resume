@@ -75,6 +75,21 @@ experience, and strm-ui must make it the easy path:
   enter/exit utilities for overlays, with tokens), and components use them. A component that changes
   state with no transition needs a stated reason in its pull request.
 
+## Radii and nesting
+
+Jan, 11 Dec 2026 (the feedback button, `docs/design/testing-flow/`):
+
+- **Concentric radii are computed, never typed.** A container's corner is the radius of the child at
+  that edge plus the padding between them plus the border:
+  `--R: calc(var(--r-child) + var(--pad) + var(--bw))`. Change the padding or the child and the
+  corner follows. A child with a round background at an edge (an icon button) makes that end round;
+  a rectangle at an edge makes a soft corner. Keep these as component tokens, not numbers in rules.
+- **No pill inside a pill.** A control that sits in the middle of a bar is a soft rectangle (a small
+  radius such as 6–8px), not a fully rounded pill nested in a rounded container. Icon buttons in a
+  panel's title bar are soft squares, and the panel's corner is computed from them.
+- **Balance the space.** Equal insets where the eye compares them (an icon in a card: the same
+  distance from the top and from the side; align it to the top when the text runs several lines).
+
 ## Adding a primitive
 
 1. Check it is needed by a real page, in its finished state. Take the values from the prototype.
