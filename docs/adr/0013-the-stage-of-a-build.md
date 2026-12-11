@@ -1,7 +1,7 @@
 # 0013. The stage of a build: production, preview or local
 
-Status: proposed, 11 Dec 2026. Follows Jan's decisions of 11 Dec 2026 in #47. The first slice of the
-feature flags in #159.
+Status: accepted, 11 Dec 2026, by Jan. Follows Jan's decisions of 11 Dec 2026 in #47. The first
+slice of the feature flags in #159.
 
 ## Context
 

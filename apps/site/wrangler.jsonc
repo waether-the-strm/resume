@@ -2,13 +2,56 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "strm-dev",
   "compatibility_date": "2026-11-20",
-  // A static site: no Worker script, only the Astro build output (ADR 0002).
+  // Static assets, plus one route for the temporary testing endpoint (ADR 0002:
+  // no Astro adapter). Every other request is still the built site.
+  "main": "./worker/index.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"],
   },
-  // Required by `wrangler preview`; an empty block means previews use the settings above.
-  "previews": {},
+  // Temporary testing notes and reading events (#165, #173). The schema is
+  // migrations/0001_telemetry.sql, applied with `wrangler d1 migrations apply
+  // strm-telemetry --remote`. Previews share this database, accepted for the testing
+  // window. The data is used only to improve the site (the welcome note says so).
+  "d1_databases": [
+    {
+      "binding": "TELEMETRY_DB",
+      "database_name": "strm-telemetry",
+      "database_id": "294696e0-a515-4ae8-846c-80ab113457de",
+      "migrations_dir": "./migrations",
+    },
+  ],
+  // Per-address limit for POST /api/telemetry, counted by Cloudflare across
+  // isolates. The namespace id is any number unique to this account.
+  "ratelimits": [
+    {
+      "name": "TELEMETRY_LIMIT",
+      "namespace_id": "1650",
+      "simple": { "limit": 100, "period": 60 },
+    },
+  ],
+  // Required by `wrangler preview`. Previews do not inherit bindings, so the two
+  // above are repeated here: testers use preview addresses, and previews sharing
+  // the production database is accepted for the testing window (#165).
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "TELEMETRY_DB",
+        "database_name": "strm-telemetry",
+        "database_id": "294696e0-a515-4ae8-846c-80ab113457de",
+        "migrations_dir": "./migrations",
+      },
+    ],
+    "ratelimits": [
+      {
+        "name": "TELEMETRY_LIMIT",
+        "namespace_id": "1650",
+        "simple": { "limit": 100, "period": 60 },
+      },
+    ],
+  },
   // strm.dev, from the production deploy only (a `v*.*.*` tag, deploy.yml). `wrangler preview`
   // does not attach routes. www.strm.dev is attached so it has a certificate and a proxied
   // record; a zone Redirect Rule sends it to the apex before the Worker runs (issue #6).

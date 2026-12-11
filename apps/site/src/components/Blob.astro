@@ -133,8 +133,12 @@ const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? local
                   </a>
                 )
               }
-              {/* Temporary (#163): the copy-variant select. See scripts/copy-variant.ts. */}
-              <label data-blob="copy">
+              {
+                /* Temporary (#163): the copy-variant select. See scripts/copy-variant.ts.
+                  On a page, hidden until a `?copy=` or testing address asks for it
+                  (parts/blob.ts). The primitives page shows the unfolded strip whole. */
+              }
+              <label data-blob="copy" hidden={!settings}>
                 <span>{t(locale, "blob.copy")}</span>
                 <select>
                   {

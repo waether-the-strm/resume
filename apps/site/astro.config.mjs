@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process"
 import { rmSync, writeFileSync } from "node:fs"
 import sitemap from "@astrojs/sitemap"
 import { defineConfig } from "astro/config"
+import { telemetryPreview } from "./preview-telemetry.mjs"
 import { launched } from "./src/i18n/locales.ts"
 import { staysUnindexed } from "./src/lib/indexing.ts"
 import { buildStage } from "./src/lib/stage.ts"
@@ -60,6 +61,7 @@ export default defineConfig({
   vite: {
     build: { assetsInlineLimit: 16384 },
     define: { __STRM_STAGE__: JSON.stringify(stage) },
+    plugins: [telemetryPreview()],
   },
   // Internal links only: Astro skips anything on another origin. Hover also
   // prefetches on focus. Touch is the tap strategy, and a slow connection or

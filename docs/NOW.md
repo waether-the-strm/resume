@@ -55,8 +55,8 @@ queue is `who:Jan is:open`, each with a kind (Decide, Brief, Write, Verify) and 
   store what the page kept of its write (#155).
 - The page: home in English and Polish (v2 is released in English only), `/cv` with a real italic
   face, project pages for projects that have a body (none published), 404 pages, prefetch on intent,
-  a production-only indexing flag (not yet set in `deploy.yml`, #47). Stylesheets under 16 KB are
-  inlined on purpose (`astro.config.mjs`): the home page loads one stylesheet file.
+  a production-only indexing flag (the stage of the build, `STRM_STAGE`, ADR 0013). Stylesheets
+  under 16 KB are inlined on purpose (`astro.config.mjs`): the home page loads one stylesheet file.
 - **Search and sharing** (#154): JSON-LD `Person`, `WebSite` and `ProfilePage` from content, a share
   image per language (a start), the slash form everywhere, a sitemap of the four indexable pages.
   The desktop scroll hint hides once the page is more than 8 px down, the prototype's rule (#153).
@@ -94,8 +94,9 @@ watcher for new ones. Brief Jan before each batch.
 ## Next step
 
 1. Prepare the renders for the round with Jan (#157, #151, `/cv`, `/ui`), then hold it.
-2. The release path of milestone 2: take `pl` out of `launched` and decide what `/pl/` answers;
-   `STRM_PRODUCTION` on the production job (#47); #57 the 404 page on the host.
+2. The release path of milestone 2: the stage of a build (`STRM_STAGE`, ADR 0013) makes production
+   English only with `/pl/*` redirected home (#178, #47); #57 the 404 page on the host (#177); the
+   cutover runbook is on #6.
 3. Jan looks at the phone's swipe finger on his own phone (merged after he saw it under the blob;
    the place was measured on the preview, not on a device). #158 (G3 at 1280x820) when the engine is
    next opened. If Safari is not smooth enough during the exit, one octave of noise in the map

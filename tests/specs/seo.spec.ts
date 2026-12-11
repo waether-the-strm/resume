@@ -247,6 +247,8 @@ test.describe("what a crawler and a link preview get", () => {
       const home = readFileSync(join(out, "index.html"), "utf8")
       expect(home).not.toContain('hreflang="pl"')
       expect(home).not.toContain('data-blob="language"')
+      // The testing layer is a lazy chunk, loaded only for a testing address (#170).
+      expect(home).not.toContain("data-testing")
       const redirects = readFileSync(join(out, "_redirects"), "utf8")
       expect(redirects).toContain("/pl / 301")
       expect(redirects).toContain("/pl/* / 301")
