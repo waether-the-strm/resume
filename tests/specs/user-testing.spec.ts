@@ -393,6 +393,17 @@ test.describe("the testing layer", () => {
     const bar = page.locator("[data-testing='bar']")
     await expect(bar.getByRole("button", { name: "Shrink to an icon" })).toHaveCount(0)
     await expect(bar.locator(".ui-nest__mid")).toHaveCSS("white-space", "nowrap")
+    await expect(bar.locator(".ui-nest__mid")).toHaveCSS("border-top-left-radius", "7px")
+    const shape = await bar.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return {
+        pad: parseFloat(style.paddingTop),
+        radius: parseFloat(style.borderTopLeftRadius),
+        height: node.getBoundingClientRect().height,
+      }
+    })
+    expect(shape.pad).toBeGreaterThan(0)
+    expect(shape.radius).toBeGreaterThanOrEqual(shape.height / 2 - 0.6)
 
     const before = await bar.boundingBox()
     const grip = await bar.getByRole("button", { name: "Move" }).boundingBox()
@@ -422,7 +433,14 @@ test.describe("the testing layer", () => {
     await bar.getByRole("button", { name: "Leave feedback" }).click()
     const panel = page.locator("[data-testing='panel']")
     await expect(panel.locator(".testing-lang-name")).toHaveText("Form")
-    await expect(panel.getByRole("button", { name: "About this test" })).toBeVisible()
+    await expect(panel.getByRole("button", { name: "About this test" })).toHaveCount(0)
+    const pressed = panel.locator(".testing-segment button[aria-pressed='true']")
+    await expect(pressed).toHaveText("EN")
+    const pressedBox = await pressed.boundingBox()
+    if (!pressedBox) throw new Error("the segment has no box")
+    expect(pressedBox.width).toBeGreaterThanOrEqual(32)
+    const fill = await pressed.evaluate((node) => getComputedStyle(node).backgroundColor)
+    expect(fill).not.toBe("rgba(0, 0, 0, 0)")
     const title = await panel.getByRole("heading", { name: "Leave feedback" }).boundingBox()
     const open = await panel.boundingBox()
     if (!title || !open) throw new Error("the panel has no box")
@@ -461,6 +479,17 @@ test.describe("the testing layer", () => {
     await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
     const bar = page.locator("[data-testing='bar']")
     await expect(bar.locator(".ui-nest__mid")).toHaveCSS("white-space", "nowrap")
+    await expect(bar.locator(".ui-nest__mid")).toHaveCSS("border-top-left-radius", "7px")
+    const phoneShape = await bar.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return {
+        pad: parseFloat(style.paddingTop),
+        radius: parseFloat(style.borderTopLeftRadius),
+        height: node.getBoundingClientRect().height,
+      }
+    })
+    expect(phoneShape.pad).toBeGreaterThan(0)
+    expect(phoneShape.radius).toBeGreaterThanOrEqual(phoneShape.height / 2 - 0.6)
     await expect(bar.getByRole("button", { name: "Move" })).toHaveCSS("width", "44px")
     await expect(bar.getByRole("button", { name: "Hide until the next visit" })).toHaveCSS(
       "width",
@@ -490,6 +519,7 @@ test.describe("the testing layer", () => {
     await bar.getByRole("button", { name: "Leave feedback" }).click()
     const panel = page.locator("[data-testing='panel']")
     await expect(panel.locator("[data-testing='move']")).toHaveCount(0)
+    await expect(panel.locator("[data-testing='about']")).toHaveCount(0)
     await expect(panel.locator(".testing-lang-name")).toBeHidden()
     const cursor = await panel
       .locator(".testing-titlebar")
@@ -524,7 +554,7 @@ test.describe("the testing layer", () => {
     await bar.getByRole("button", { name: "Oceń stronę" }).click()
     const panel = page.locator("[data-testing='panel']")
     await expect(panel.getByRole("button", { name: "Zwiń do przycisku" })).toBeVisible()
-    await expect(panel.getByRole("button", { name: "O tym teście" })).toBeVisible()
+    await expect(panel.getByRole("button", { name: "O tym teście" })).toHaveCount(0)
     await expect(panel.getByRole("button", { name: "Zamknij" })).toHaveCount(0)
     await expect(panel).not.toContainText("Zamknij")
   })

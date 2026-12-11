@@ -18,7 +18,7 @@
   color: var(--ink);
 }
 
-.testing button:not(.ui-pill):not(.ui-nest__mid):not(.ui-nest__icon):not(.ui-panel__icon) {
+.testing :where(button:not(.ui-pill):not(.ui-nest__mid):not(.ui-nest__icon):not(.ui-panel__icon)) {
   background: transparent;
   border: 0;
   padding: 0;
@@ -172,6 +172,13 @@
   bottom: var(--testing-clear-bottom);
   width: max-content;
   max-width: calc(100vw - var(--testing-clear-right) - var(--space-base));
+  /* .testing-surface sets padding 0, which would cancel the nest inset.
+     The round classes lose to the bar's own radius rule in nest.css, so the
+     ends are stated again here: icon radius + pad + border. */
+  --ui-r-start: calc(var(--nest-icon-size) / 2);
+  --ui-r-end: calc(var(--nest-icon-size) / 2);
+  padding: var(--ui-pad);
+  border-radius: var(--ui-r-out-start) var(--ui-r-out-end) var(--ui-r-out-end) var(--ui-r-out-start);
 }
 
 .testing-surface[data-testing="bar"] .testing-content {
@@ -285,6 +292,15 @@
   color: var(--ink-mute);
 }
 
+/* The nest utility paints a hover fill on every pointer. A phone has no hover. */
+@media not (hover: hover) {
+  .testing .ui-nest__icon:hover,
+  .testing .ui-panel__icon:hover {
+    background: transparent;
+    color: var(--ink-mute);
+  }
+}
+
 .testing-icon[data-tip]::after,
 .testing-grip[data-tip]::after {
   content: attr(data-tip);
@@ -353,6 +369,7 @@
 }
 
 .testing .testing-segment button {
+  min-width: var(--space-block);
   padding: var(--space-hair) var(--space-tight);
   border-radius: var(--radius-pill);
   color: var(--ink-mute);
