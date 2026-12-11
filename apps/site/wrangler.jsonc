@@ -2,8 +2,9 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "strm-dev",
   "compatibility_date": "2026-11-20",
-  // Static assets, plus one route for the temporary testing endpoint (ADR 0002:
-  // no Astro adapter). Every other request is still the built site.
+  // Static assets (ADR 0002: no Astro adapter), served by the assets router. The script
+  // runs for /api/* (the temporary testing endpoint) and for misses, which get the 404
+  // page; previews ignore not_found_handling without it (issue #57, src/worker/not-found.ts).
   "main": "./worker/index.ts",
   "assets": {
     "directory": "./dist",

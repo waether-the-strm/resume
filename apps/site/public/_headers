@@ -1,0 +1,5 @@
+# Read by the Cloudflare assets router (issue #57). Not served as a file.
+# Astro's build output under /_astro/ is content-addressed: a changed file gets a new name.
+# HTML keeps the host's default, public, max-age=0, must-revalidate.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
