@@ -1,10 +1,75 @@
 import { expect, test, type Page } from "@playwright/test"
 
 // Real input: clicks, typing, and keys. The preview serves POST /api/telemetry.
+// The layer is on only for a testing address (`?test`, `?t=`, `?fl=`, …).
+
+test.describe("a visitor without a testing address", () => {
+  test("sees no layer, sends nothing, and has no copy select", async ({ page }) => {
+    const posts: string[] = []
+    page.on("request", (request) => {
+      if (request.url().includes("/api/telemetry")) posts.push(request.url())
+    })
+    await page.goto("/")
+    await expect(page.locator(".message .headline")).toContainText("clear at a glance")
+    await page.waitForLoadState("networkidle")
+    await expect(page.locator("[data-testing]")).toHaveCount(0)
+    await expect(page.locator("style[data-testing-styles]")).toHaveCount(0)
+    await expect(page.locator("[data-blob='copy']")).toBeHidden()
+    expect(posts).toEqual([])
+  })
+
+  test("a frozen tour moment is not a tester name", async ({ page }) => {
+    await page.goto("/?stage=2&t=0.5")
+    await page.waitForLoadState("networkidle")
+    await expect(page.locator("[data-testing]")).toHaveCount(0)
+  })
+
+  test("?copy= alone shows the copy select, and keeps it after a switch back to the default", async ({
+    page,
+  }) => {
+    await page.goto("/?copy=a")
+    await expect(page.locator("[data-testing]")).toHaveCount(0)
+    await expect(page.locator("[data-blob='copy']")).toBeAttached()
+    expect(await page.locator("[data-blob='copy']").getAttribute("hidden")).toBeNull()
+    await page.goto("/")
+    expect(await page.locator("[data-blob='copy']").getAttribute("hidden")).toBeNull()
+  })
+})
 
 test.describe("the testing layer", () => {
-  test("the first visit opens the modal, and dismiss leaves the bar", async ({ page }) => {
+  test("a testing address keeps the layer on for the session", async ({ page }) => {
+    await page.goto("/?test")
+    const modal = page.locator("[data-testing='modal']")
+    await expect(modal).toContainText(
+      "is kept only until one version of the text is chosen, then all of it is deleted."
+    )
+    await modal.getByRole("button", { name: "Got it" }).click()
     await page.goto("/")
+    await expect(page.locator("[data-testing='bar']")).toBeVisible()
+    expect(await page.locator("[data-blob='copy']").getAttribute("hidden")).toBeNull()
+  })
+
+  test("the bar moves from the keyboard, and closing it hands focus to the page", async ({
+    page,
+  }) => {
+    await page.goto("/?test")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    const bar = page.locator("[data-testing='bar']")
+    const before = await bar.boundingBox()
+    await bar.getByRole("button", { name: "Move" }).focus()
+    await page.keyboard.press("ArrowLeft")
+    await page.keyboard.press("ArrowDown")
+    const after = await bar.boundingBox()
+    if (!before || !after) throw new Error("the widget has no box")
+    expect(after.x).toBeLessThan(before.x - 10)
+    expect(after.y).toBeGreaterThan(before.y + 10)
+    await bar.getByRole("button", { name: "Close the bar" }).click()
+    await expect(bar).toHaveCount(0)
+    await expect(page.locator("main")).toBeFocused()
+  })
+
+  test("the first visit opens the modal, and dismiss leaves the bar", async ({ page }) => {
+    await page.goto("/?test")
     const modal = page.locator("[data-testing='modal']")
     await expect(modal).toBeVisible()
     await expect(modal).toContainText("This is a draft of the new site.")
@@ -22,7 +87,7 @@ test.describe("the testing layer", () => {
   })
 
   test("the feedback language does not change the page language", async ({ page }) => {
-    await page.goto("/")
+    await page.goto("/?test")
     await expect(page.locator("html")).toHaveAttribute("lang", "en")
     await expect(page.locator(".message .headline")).toContainText("clear at a glance")
     await page
@@ -141,7 +206,7 @@ test.describe("the testing layer", () => {
   })
 
   test("the widget can shrink, move, and close, and a reload brings it back", async ({ page }) => {
-    await page.goto("/")
+    await page.goto("/?test")
     const modal = page.locator("[data-testing='modal']")
     await expect(modal).toContainText(
       "You can shrink this feedback bar to an icon, move it, or close it. If you close it, refresh the page and it comes back."

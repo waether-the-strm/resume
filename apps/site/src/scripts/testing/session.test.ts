@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { activeKeys, copySwitchWanted, createMemory, testingActive } from "./active.ts"
 import {
   copyVariant,
-  createMemory,
   langFromSearch,
   readIdentity,
   readMinimized,
@@ -92,4 +92,25 @@ test("a name drops control characters and stays short", () => {
   const noisy = readIdentity(`?tester=${"A".repeat(90)}%0A`, memory, id)
   assert.equal(noisy.name.includes("\n"), false)
   assert.ok(noisy.name.length <= 80)
+})
+
+test("only a testing address turns the layer on, and the session keeps it on", () => {
+  const off = createMemory()
+  assert.equal(testingActive("", off), false)
+  assert.equal(testingActive("?copy=a", off), false)
+  assert.equal(testingActive("?stage=2&t=0.5", off), false)
+  assert.equal(off.getItem(activeKeys.active), null)
+  for (const search of ["?test", "?t=Ada", "?tester=Ada", "?fl=pl", "?feedbackLang=en"]) {
+    const memory = createMemory()
+    assert.equal(testingActive(search, memory), true, search)
+    assert.equal(testingActive("", memory), true, `${search}, then a plain address`)
+  }
+})
+
+test("the copy select shows after a ?copy= address or while testing", () => {
+  assert.equal(copySwitchWanted("", createMemory()), false)
+  const sent = createMemory()
+  assert.equal(copySwitchWanted("?copy=a", sent), true)
+  assert.equal(copySwitchWanted("", sent), true)
+  assert.equal(copySwitchWanted("?fl=pl", createMemory()), true)
 })

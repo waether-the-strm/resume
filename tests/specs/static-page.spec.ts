@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "../fixture.ts"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 
 const locales = [
   { path: "/", lang: "en" },

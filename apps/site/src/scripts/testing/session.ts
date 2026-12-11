@@ -4,6 +4,9 @@
 
 import type { CopyId, FeedbackLang } from "../../testing/schema.ts"
 import { cleanName } from "../../testing/text.ts"
+import type { Memory } from "./active.ts"
+
+export type { Memory }
 
 export const testingKeys = {
   id: "strm.testing.id",
@@ -17,66 +20,11 @@ export const testingKeys = {
   minimized: "strm.testing.minimized",
 } as const
 
-export interface Memory {
-  getItem(key: string): string | null
-  setItem(key: string, value: string): void
-  removeItem(key: string): void
-}
-
 export interface TestingIdentity {
   sessionId: string
   name: string
   lang: FeedbackLang
   welcomed: boolean
-}
-
-export function createMemory(initial: Record<string, string> = {}): Memory {
-  const store = new Map(Object.entries(initial))
-  return {
-    getItem: (key) => store.get(key) ?? null,
-    setItem: (key, value) => {
-      store.set(key, value)
-    },
-    removeItem: (key) => {
-      store.delete(key)
-    },
-  }
-}
-
-/** sessionStorage when it works, and an in-memory stand-in when it throws. */
-export function browserMemory(): Memory {
-  let storage: Storage | null = null
-  try {
-    storage = sessionStorage
-    storage.getItem(testingKeys.id)
-  } catch {
-    storage = null
-  }
-  if (!storage) return createMemory()
-  const live = storage
-  return {
-    getItem(key) {
-      try {
-        return live.getItem(key)
-      } catch {
-        return null
-      }
-    },
-    setItem(key, value) {
-      try {
-        live.setItem(key, value)
-      } catch {
-        // Storage can be blocked or full. The visit still works in memory.
-      }
-    },
-    removeItem(key) {
-      try {
-        live.removeItem(key)
-      } catch {
-        // Same as setItem.
-      }
-    },
-  }
 }
 
 export function readIdentity(
@@ -173,7 +121,10 @@ export function copyVariant(search: string): CopyId {
   return ""
 }
 
-/** True when `t` is the tour's progress, not a tester's name. */
+/**
+ * True when `t` is the tour's progress, not a tester's name. Also in active.ts: the layer
+ * chunk keeps its own copy, so loading it does not reach back into the page's script.
+ */
 export function tourOwnsProgress(params: URLSearchParams): boolean {
   const stage = params.get("stage")
   if (stage === null) return false

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "../fixture.ts"
+import { expect, test, type Page } from "@playwright/test"
 
 function tickScale(tick: Element): number {
   const raw = getComputedStyle(tick).scale

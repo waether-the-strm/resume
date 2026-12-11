@@ -12,7 +12,6 @@ import Message from "./Message.astro"
 import Rail from "./Rail.astro"
 import Work from "./Work.astro"
 import "../styles/tour.css"
-import "../styles/testing.css"
 
 interface Props {
   locale: Locale
@@ -140,8 +139,7 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
 
 <script>
   import "../scripts/tour.ts"
-</script>
-<script>
+  // Temporary (#165): loads the testing layer only for a testing address.
   import "../scripts/testing/boot.ts"
 </script>
 
