@@ -7,6 +7,7 @@ import {
   langFromSearch,
   readIdentity,
   readMinimized,
+  readPanelBox,
   readPanelPlace,
   readPlace,
   readSeen,
@@ -15,6 +16,7 @@ import {
   testingKeys,
   writeLang,
   writeMinimized,
+  writePanelBox,
   writePanelPlace,
   writePlace,
   writeWelcomed,
@@ -110,6 +112,11 @@ test("the panel place is stored apart from the bar", () => {
   writePlace(memory, 1, 2)
   assert.deepEqual(readPanelPlace(memory), { x: 20, y: 31 })
   assert.deepEqual(readPlace(memory), { x: 1, y: 2 })
+  assert.equal(readPanelBox(memory), null)
+  writePanelBox(memory, 320.4, 480.6)
+  assert.deepEqual(readPanelBox(memory), { w: 320, h: 481 })
+  memory.setItem("strm.testing.panel-box", "nope")
+  assert.equal(readPanelBox(memory), null)
 })
 
 test("a name drops control characters and stays short", () => {
