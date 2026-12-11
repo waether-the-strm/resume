@@ -2,9 +2,13 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "strm-dev",
   "compatibility_date": "2026-11-20",
-  // A static site: no Worker script, only the Astro build output (ADR 0002).
+  // A static site (ADR 0002): the Astro build output, served by the assets router.
+  // The script runs only when no asset matches, and answers with the 404 page.
+  // Previews ignore not_found_handling without it (issue #57, src/worker.ts).
+  "main": "./src/worker.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "404-page",
   },
   // Required by `wrangler preview`; an empty block means previews use the settings above.
