@@ -121,6 +121,7 @@ const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? local
                 </span>
                 <span class="ui-blob__next" lang={next}>{localeNames[next]}</span>
               </a>
+              {/* Temporary (#163): the copy-variant select. See scripts/copy-variant.ts. */}
               <label data-blob="copy">
                 <span>{t(locale, "blob.copy")}</span>
                 <select>

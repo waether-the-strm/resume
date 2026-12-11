@@ -5,6 +5,16 @@
 //
 // The site is static. This module swaps nodes in the browser, and the tour imports it
 // before it reads a word. Without JavaScript the parameter changes nothing.
+//
+// To remove the switch, delete this file and its test, then undo each place marked #163:
+// - apps/site/src/components/Blob.astro: the import and the `data-blob="copy"` label.
+// - apps/site/src/i18n/ui.ts: the `blob.copy` key in both languages.
+// - apps/site/src/scripts/tour.ts: the import and the `applyCopyVariant()` call.
+// - apps/site/src/scripts/parts/blob.ts: the import and the `watchCopySelect` call.
+// - packages/strm-ui/src/components/blob.css: the fourth strip delay, the select rules
+//   and the select in the markup comment.
+// - tests/specs/copy-variant.spec.ts: delete. tests/specs/blob.spec.ts: the strip has
+//   three items again. tests/perf-budget.ts: measure again and reset the budget.
 
 import { typeset } from "../i18n/typography.ts"
 import { runs, words, type Role } from "../lib/rich.ts"
