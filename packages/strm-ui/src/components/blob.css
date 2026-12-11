@@ -72,6 +72,7 @@
     box-shadow var(--motion-enter) var(--ease-out),
     border-radius var(--motion-move) var(--ease-out);
 }
+/* Open corner: named --radius-panel; no child meets that corner (settings strip is lower). */
 .ui-blob.is-open {
   border-radius: var(--blob-radius-open);
   box-shadow: var(--blob-shadow-open);
