@@ -19,12 +19,16 @@
  *     </div>
  *   </div>
  *
- * Open is the open attribute, or aria-expanded="true" on a descendant trigger.
+ * Open is the open attribute, or aria-expanded="true" on the trigger that is a
+ * direct child. A nested disclosure must not open its ancestor.
  * Height is grid-template-rows: the one layout property this pattern animates,
  * because a row has to push what is below it. The fade is opacity. The mark
  * rotates. Close is a little faster than open.
- * interpolate-size is not set. 0fr and 1fr already interpolate, and opting the
- * document in would retune heights outside this pattern.
+ * A button disclosure needs a script. CSS cannot toggle inert, and the closed
+ * panel stays inert so it is out of the tab order.
+ * interpolate-size is set on details.ui-expand only, so its height can run
+ * 0 → auto. It is not set on the document: 0fr and 1fr already interpolate,
+ * and a document-wide opt-in would retune heights outside this pattern.
  */
 
 .ui-expand__trigger {
@@ -66,7 +70,8 @@ summary.ui-expand__trigger::marker {
   transition: rotate var(--expand-close) var(--ease-out);
 }
 
-.ui-expand:is([open], :has([aria-expanded="true"])) > .ui-expand__trigger::before {
+.ui-expand:is([open], :has(> .ui-expand__trigger[aria-expanded="true"]))
+  > .ui-expand__trigger::before {
   rotate: 45deg;
   transition-duration: var(--expand-open);
 }
@@ -77,7 +82,7 @@ summary.ui-expand__trigger::marker {
   transition: grid-template-rows var(--expand-close) var(--ease-out);
 }
 
-.ui-expand:is([open], :has([aria-expanded="true"])) > .ui-expand__panel {
+.ui-expand:is([open], :has(> .ui-expand__trigger[aria-expanded="true"])) > .ui-expand__panel {
   grid-template-rows: 1fr;
   transition-duration: var(--expand-open);
 }
@@ -94,7 +99,9 @@ summary.ui-expand__trigger::marker {
   padding-top: var(--space-snug);
 }
 
-.ui-expand:is([open], :has([aria-expanded="true"])) > .ui-expand__panel > .ui-expand__content {
+.ui-expand:is([open], :has(> .ui-expand__trigger[aria-expanded="true"]))
+  > .ui-expand__panel
+  > .ui-expand__content {
   opacity: 1;
   transition-duration: var(--expand-open);
 }
@@ -131,5 +138,10 @@ details.ui-expand[open]::details-content {
 @starting-style {
   details.ui-expand[open]::details-content {
     height: 0;
+  }
+
+  /* The words are born at rest opacity, so without a first frame they appear open. */
+  details.ui-expand[open] > .ui-expand__panel > .ui-expand__content {
+    opacity: 0;
   }
 }
