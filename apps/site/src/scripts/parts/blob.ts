@@ -173,9 +173,9 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
   const more = root?.querySelector<HTMLButtonElement>("[data-blob='settings']")
   const strip = root?.querySelector<HTMLElement>(".ui-blob__settings")
   const start = root?.querySelector<HTMLButtonElement>("[data-blob='start']")
-  const work = root?.querySelector<HTMLAnchorElement>("[data-blob='work']")
+  const cv = root?.querySelector<HTMLAnchorElement>("[data-blob='cv']")
   const tldr = document.querySelector<HTMLAnchorElement>(".ui-blob__tldr")
-  if (!root || !title || !menu || !name || !sound || !start || !work || !tldr) return
+  if (!root || !title || !menu || !name || !sound || !start || !cv || !tldr) return
   if (!theme || !more || !strip) return
   // Whoever starts first binds; a second start, from the tour or the entry, does nothing.
   if (root.dataset.bound !== undefined) return
@@ -190,7 +190,7 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
   const moreEl: HTMLButtonElement = more
   const stripEl: HTMLElement = strip
   const startEl: HTMLButtonElement = start
-  const workEl: HTMLAnchorElement = work
+  const cvEl: HTMLAnchorElement = cv
   const tldrEl: HTMLAnchorElement = tldr
 
   // The title does nothing until this is running, so a page without script does not put a
@@ -287,7 +287,7 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
     if (store) settle?.goTo(0)
     else window.scrollTo({ top: 0, behavior: prefs.motionAllowed() ? "smooth" : "auto" })
   })
-  workEl.addEventListener("click", () => fold.close())
+  cvEl.addEventListener("click", () => fold.close())
 
   const onPointerDown = (event: PointerEvent): void => {
     const target = event.target

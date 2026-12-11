@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -223,17 +223,35 @@ test.describe("what a crawler and a link preview get", () => {
 
   test("a production build does not noindex a page the sitemap lists", async ({ request }) => {
     test.setTimeout(60_000)
-    const preview = (await sitemap(request)).map((entry) => entry.loc).sort()
+    // The suite runs on a local build (English and Polish). Production launches English
+    // only (ADR 0013), so its sitemap is the local one without the Polish addresses.
+    const preview = (await sitemap(request))
+      .map((entry) => entry.loc)
+      .filter((loc) => !new URL(loc).pathname.startsWith("/pl/"))
+      .sort()
     const out = mkdtempSync(join(tmpdir(), "strm-prod-"))
     try {
       execFileSync("pnpm", ["--filter", "@strm/site", "exec", "astro", "build", "--outDir", out], {
         cwd: root,
-        env: { ...process.env, STRM_PRODUCTION: "true" },
+        env: { ...process.env, STRM_STAGE: "production" },
         stdio: "pipe",
       })
       const xml = readFileSync(join(out, "sitemap-0.xml"), "utf8")
       const listed = sitemapUrls(xml)
       expect(listed.map((entry) => entry.loc).sort()).toEqual(preview)
+      expect(xml).not.toContain("hreflang")
+
+      // No Polish page, no Polish share image, no language control, and /pl goes home.
+      expect(existsSync(join(out, "pl"))).toBe(false)
+      expect(existsSync(join(out, "share/pl.png"))).toBe(false)
+      const home = readFileSync(join(out, "index.html"), "utf8")
+      expect(home).not.toContain('hreflang="pl"')
+      expect(home).not.toContain('data-blob="language"')
+      // The testing layer is a lazy chunk, loaded only for a testing address (#170).
+      expect(home).not.toContain("data-testing")
+      const redirects = readFileSync(join(out, "_redirects"), "utf8")
+      expect(redirects).toContain("/pl / 301")
+      expect(redirects).toContain("/pl/* / 301")
       for (const entry of listed) {
         const pathname = new URL(entry.loc).pathname
         expect(emitsNoindex(pathname, true), entry.loc).toBe(false)

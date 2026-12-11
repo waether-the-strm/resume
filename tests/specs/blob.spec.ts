@@ -306,7 +306,7 @@ test.describe("the blob on the tour", () => {
     const grid = menu.locator(".ui-blob__grid")
     await expect(grid.locator("button, a")).toHaveCount(3)
     await expect(grid.locator("[data-blob='start']")).toContainText("the start")
-    await expect(grid.locator("[data-blob='work']")).toHaveAttribute("href", "#work")
+    await expect(grid.locator("[data-blob='cv']")).toHaveAttribute("href", "/cv/")
     await expect(grid.locator("[data-blob='settings']")).toContainText("settings")
 
     await title.focus()

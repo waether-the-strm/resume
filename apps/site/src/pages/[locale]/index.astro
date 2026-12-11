@@ -1,0 +1,13 @@
+---
+// Home in each prefixed language this stage launches (lib/stage.ts). English is pages/index.astro.
+import Home from "../../components/Home.astro"
+import { prefixedLaunched, type Locale } from "../../i18n/locales"
+
+export function getStaticPaths() {
+  return prefixedLaunched.map((locale) => ({ params: { locale }, props: { locale } }))
+}
+
+const { locale } = Astro.props as { locale: Locale }
+---
+
+<Home locale={locale} />

@@ -32,7 +32,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The stage of the build (ADR 0013): English and Polish, noindex.
       - run: pnpm build
+        env:
+          STRM_STAGE: preview
       - name: Deploy the preview
         working-directory: apps/site
         # An explicit bash enables pipefail, so a wrangler error is not hidden by tee.

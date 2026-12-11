@@ -1,0 +1,12 @@
+---
+import NotFound from "../../components/NotFound.astro"
+import { prefixedLaunched, type Locale } from "../../i18n/locales"
+
+export function getStaticPaths() {
+  return prefixedLaunched.map((locale) => ({ params: { locale }, props: { locale } }))
+}
+
+const { locale } = Astro.props as { locale: Locale }
+---
+
+<NotFound locale={locale} />

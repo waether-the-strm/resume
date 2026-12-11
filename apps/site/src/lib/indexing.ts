@@ -1,9 +1,7 @@
 // Whether a built page tells crawlers not to index it.
 //
-// STRM_PRODUCTION is the build-time flag declared in astro.config.mjs. The production
-// deploy sets it to the string `true`. Astro accepts only `true` and `false` for a
-// boolean field. Any other value, including unset, keeps the noindex meta, so local
-// builds and previews stay out of the index. Previews also send X-Robots-Tag: noindex.
+// Only a production build may be indexed: `mayBeIndexed` in lib/stage.ts, from STRM_STAGE.
+// Local builds and previews keep the noindex meta. Previews also send X-Robots-Tag: noindex.
 //
 // /ui stays noindex even on a production build. Whether that catalogue is indexed is
 // the owner's call (ADR 0005). The sitemap leaves out every path `staysUnindexed`
@@ -11,9 +9,6 @@
 //
 // The 404 documents stay noindex. They are real URLs (/404, /pl/404) and are not results.
 // The sitemap integration already skips status pages; the filter skips them too.
-
-/** Must match the key in `env.schema` in astro.config.mjs. */
-export const PRODUCTION_ENV = "STRM_PRODUCTION"
 
 /** True when this page emits `<meta name="robots" content="noindex">`. */
 export function emitsNoindex(pathname: string, production: boolean): boolean {
