@@ -49,6 +49,32 @@ component reads from tier 2 directly.
 Time every transition with a `--motion-*` role and an `--ease-*` curve. Then the reduced profile
 stops it without the component knowing. Animate `translate`, `scale`, `opacity`; not layout.
 
+**Motion is a default, not a garnish** (Jan, 11 Dec 2026). Every element that changes state —
+disclosure, accordion, expandable row, panel, drawer, sheet, modal, menu, tooltip, toast — gets a
+transition that explains the change: it grows from where it was opened, fades, slides from its edge,
+folds back into what opened it. Jan is a user of his own site; good motion is part of the
+experience, and strm-ui must make it the easy path:
+
+- **Choose the motion by meaning.** Expanding content grows in place (height via
+  `grid-template-rows: 0fr → 1fr` or `interpolate-size: allow-keywords` where supported, plus a
+  short fade of the content). Overlays enter from their anchor or edge (`scale` from the origin, or
+  `translate` from the edge) and leave the way they came. A surface that turns into another (modal →
+  bar) uses a view transition or FLIP, so the reader sees one object.
+- **Durations:** `--motion-micro` for hover and press, `--motion-enter` for appear and expand,
+  `--motion-move` for things that travel. Exits a little faster than entrances. Subtle: small
+  distances (a few px of travel, `scale` from about 0.96), never bouncy on working UI.
+- **Reduced motion is respected by construction**: durations come from the tokens, so
+  `data-motion="reduced"` and `prefers-reduced-motion` turn them to `0ms`. Do not add separate
+  reduced code paths; never animate with JS timers that ignore the tokens.
+- **Smooth on a mid-range phone:** compositor properties only (`opacity`, `transform`, `translate`,
+  `scale`; `clip-path` with care); no layout thrash in JS; `@starting-style` and
+  `transition-behavior: allow-discrete` for `display`/`dialog`/`popover` entry and exit;
+  `will-change` only while animating. Check in DevTools' performance panel that nothing drops
+  frames.
+- **Reusable, not per component:** the patterns live in strm-ui (a disclosure/expand utility and
+  enter/exit utilities for overlays, with tokens), and components use them. A component that changes
+  state with no transition needs a stated reason in its pull request.
+
 ## Adding a primitive
 
 1. Check it is needed by a real page, in its finished state. Take the values from the prototype.
