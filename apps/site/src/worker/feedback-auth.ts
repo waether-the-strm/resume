@@ -1,0 +1,100 @@
+// The one gate in front of the feedback review (#174). For now it is HTTP Basic auth against
+// the Worker secret FEEDBACK_PASSWORD. Cloudflare Access can only gate a path on a hostname in
+// a Cloudflare zone, and until the release the Worker lives on workers.dev. After the release the
+// Access JWT check replaces or joins this function; the routes call nothing else.
+
+import { allow, type TelemetryLimiter } from "./telemetry.ts"
+
+export interface FeedbackAuthEnv {
+  FEEDBACK_PASSWORD?: string
+  /** "1" opens the panel on localhost only, for `astro dev` and `wrangler dev`. */
+  FEEDBACK_DEV?: string
+  /** Counts credentialed requests per address; falls back to TELEMETRY_LIMIT. */
+  FEEDBACK_LIMIT?: TelemetryLimiter
+  TELEMETRY_LIMIT?: TelemetryLimiter
+}
+
+export interface AuthOptions {
+  now?: () => number
+  hits?: Map<string, number[]>
+  /** Credentialed requests allowed per address and window when only the in-memory map exists. */
+  limit?: number
+  windowMs?: number
+}
+
+const sharedHits = new Map<string, number[]>()
+
+/** `null` lets the request through; a Response is the answer to send instead. */
+export async function authorize(
+  request: Request,
+  env: FeedbackAuthEnv,
+  options: AuthOptions = {}
+): Promise<Response | null> {
+  if (env.FEEDBACK_DEV === "1" && isLocalhost(new URL(request.url).hostname)) return null
+
+  const secret = env.FEEDBACK_PASSWORD
+  // Fail closed: with no secret nothing can match, so nobody gets in.
+  if (!secret) return challenge(401)
+
+  const presented = readPassword(request.headers.get("authorization"))
+  // A request with no credentials is the browser asking for them. It is not counted.
+  if (presented === null) return challenge(401)
+
+  // Counted before the comparison, so an address that is over the limit never learns
+  // whether a guess was right.
+  const ip = request.headers.get("cf-connecting-ip") ?? "local"
+  const limiter = env.FEEDBACK_LIMIT ?? env.TELEMETRY_LIMIT
+  const within = limiter
+    ? (await limiter.limit({ key: `feedback:${ip}` })).success
+    : allow(
+        options.hits ?? sharedHits,
+        `feedback:${ip}`,
+        options.limit ?? 30,
+        (options.now ?? Date.now)(),
+        options.windowMs ?? 60_000
+      )
+  if (!within) return new Response(null, { status: 429, headers: { "retry-after": "60" } })
+
+  if (await sameSecret(presented, secret)) return null
+  return challenge(401)
+}
+
+function challenge(status: number): Response {
+  return new Response(null, {
+    status,
+    headers: { "www-authenticate": 'Basic realm="feedback", charset="UTF-8"' },
+  })
+}
+
+function isLocalhost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]"
+}
+
+/** The password of a Basic header (the user name is ignored), or null when there is none. */
+function readPassword(header: string | null): string | null {
+  if (!header) return null
+  const match = /^Basic\s+([A-Za-z0-9+/=]+)\s*$/i.exec(header)
+  if (!match?.[1]) return ""
+  let decoded: string
+  try {
+    decoded = new TextDecoder().decode(Uint8Array.from(atob(match[1]), (c) => c.charCodeAt(0)))
+  } catch {
+    return ""
+  }
+  const colon = decoded.indexOf(":")
+  return colon === -1 ? decoded : decoded.slice(colon + 1)
+}
+
+/** Compares digests, not the strings, so the time taken does not depend on where they differ. */
+async function sameSecret(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder()
+  const [left, right] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(a)),
+    crypto.subtle.digest("SHA-256", encoder.encode(b)),
+  ])
+  const x = new Uint8Array(left)
+  const y = new Uint8Array(right)
+  let difference = 0
+  for (let i = 0; i < x.length; i += 1) difference |= (x[i] ?? 0) ^ (y[i] ?? 0)
+  return difference === 0
+}
