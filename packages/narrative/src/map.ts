@@ -46,32 +46,29 @@ export function place(track: Track, position: number): Place {
   const entering = next.t * weights[next.stage]
   // Nothing to finish and nothing to enter (a scene left at its end, an arrival next): the
   // minimum, so the new scene's title has most of the travel.
-  const ratio = leaving + entering === 0 ? 0 : leaving / (leaving + entering)
-  const share = Math.min(MAX_LEAVING_SHARE, Math.max(MIN_LEAVING_SHARE, ratio))
+  const share = Math.min(
+    MAX_LEAVING_SHARE,
+    Math.max(MIN_LEAVING_SHARE, leaving / (leaving + entering) || 0)
+  )
   return f < share
     ? { stage: prev.stage, t: prev.t + ((1 - prev.t) * f) / share }
     : { stage: next.stage, t: (next.t * (f - share)) / (1 - share) }
 }
 
 /**
- * How much of the scene's arrival is still on show at a position: 1 while its title stands alone
- * in the middle (the arrival hold and the lead-in to it), falling to 0 over the hand-over, and
- * 0 for the equation and for the rest of the scene. The easing is a quad in and out.
+ * How much of the scene's arrival is still on show at a position, in the scene `stage` that
+ * `place` gave: 1 while its title stands alone in the middle (the arrival hold and the lead-in to
+ * it), falling to 0 over the hand-over (a smoothstep), and 0 for the equation and for the rest of
+ * the scene.
  */
-export function arrive(track: Track, position: number): number {
-  const { stage } = place(track, position)
-  if (stage === 0) return 0
-  const { stops } = track
-  const at = stops.findIndex((stop) => stop.stage === stage && stop.arrival)
-  const start = stops[at]
-  const next = stops[at + 1]
-  if (!start || !next || next.stage !== stage) return 0
+export function arrive(track: Track, position: number, stage: Stage): number {
+  const at = track.stops.findIndex((stop) => stop.stage === stage && stop.arrival)
+  const start = track.stops[at]
+  const next = track.stops[at + 1]
+  if (!start || !next) return 0
   if (position <= start.to) return 1
-  const f = (position - start.to) / next.travel
-  if (f >= HANDOVER_SHARE) return 0
-  const k = f / HANDOVER_SHARE
-  const eased = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2
-  return 1 - eased
+  const k = (position - start.to) / next.travel / HANDOVER_SHARE
+  return k >= 1 ? 0 : 1 - k * k * (3 - 2 * k)
 }
 
 /** The stop whose hold contains the position, or -1 when the position is in a travel. */

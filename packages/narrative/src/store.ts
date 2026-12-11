@@ -60,7 +60,7 @@ function derive(track: Track, raw: number, landed: number): State {
     position: raw,
     stage,
     t,
-    arrive: arrive(track, position),
+    arrive: arrive(track, position, stage),
     stop,
     nearest: nearest(track, position),
     landed: landed === stop ? landed : -1,
@@ -125,7 +125,7 @@ export function createStore(track: Track): Store {
         stage: frozen.stage,
         t: frozen.t,
         // A moment at the very start of a scene is its arrival; any later one is read.
-        arrive: frozen.stage > 0 && frozen.t === 0 && at.arrival === true && exact ? 1 : 0,
+        arrive: at.arrival && exact ? 1 : 0,
         stop: exact ? index : -1,
         nearest: index,
         landed: -1,
