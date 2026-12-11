@@ -544,10 +544,22 @@ for (const viewport of viewports) {
             const box = element.getBoundingClientRect()
             return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
           })
-          // The guide may be gliding as `how` leaves it, so the spark is where `how` was seen in it
-          // in the last frames, not at one fixed corner.
+          // The guide may be gliding as `how` leaves it (the next scene's title was in the middle),
+          // so the spark is on the path `how` was seen on in the last frames, not at one corner.
+          const path = back[0]?.trail ?? []
+          const spark = back[0] as Seen
+          const between = (value: number, values: number[]) =>
+            value >= Math.min(...values) - 12 && value <= Math.max(...values) + 12
           expect(
-            back[0]?.trail.some((place) => near(back[0] as Seen, place)),
+            path.length > 0 &&
+              between(
+                spark.x,
+                path.map((place) => place.x)
+              ) &&
+              between(
+                spark.y,
+                path.map((place) => place.y)
+              ),
             "back, first: where how was seen in the guide"
           ).toBe(true)
           expect(near(back[1] as Seen, equationNow), "back, second: the equation").toBe(true)

@@ -137,6 +137,10 @@
   position: relative;
   display: block;
 }
+/* A title whose entrance is still being fetched is not shown as plain text first. */
+.guide .title[data-wait] {
+  visibility: hidden;
+}
 /* The title arrives with its entrance (scripts/tour.ts). Said again from the corner, it melts. */
 .guide[data-melt] .txt {
   animation: melt-in 0.55s var(--ease-out) both;

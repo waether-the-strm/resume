@@ -14,9 +14,10 @@ description: The motion doctrine of the page — one DOM, words as the unit of c
    Recursive `MONO`/`wght`, sizes, colour via `color-mix`, opacity, staggered entries) derives from `--t` in CSS.
    Reverse scroll must look right because it is the same function evaluated backwards.
 4. **Heading first.** On a scene change the guide title is given immediately (a split-flap entrance in the
-   middle, `strm-ui` `text-entrance`); the page changes ~120 ms later inside `document.startViewTransition`,
-   because the new scene is still hidden under its arrival (#207; it was 480 ms when the heading was a small
-   sentence in the corner). The title that leaves keeps its place for 400 ms.
+   middle, `strm-ui` `text-entrance`); the page changes ~340 ms later, once the scene being left has faded out
+   under the arrival, directly and not inside a view transition (nothing is visible to fly; #207; it was
+   480 ms, inside one, when the heading was a small sentence in the corner). The title that leaves keeps its
+   place for 400 ms.
    **Arrival and hand-over.** Each scene opens on an arrival stop: title alone, large, centred, a veil on the
    stage, rail/blob/tldr quiet, the content out. Scrolling on, `--arrive` (0 to 1, on `<html>`) falls over the
    first 40 % of the next travel and everything derives from it: the title scales down to its corner (rendered

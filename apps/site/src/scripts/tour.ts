@@ -18,7 +18,6 @@ import {
   type StopDef,
   type Track,
 } from "@strm/narrative"
-import { enter } from "@strm/ui/text-entrance.js"
 import { createPrefs } from "../lib/prefs"
 import { applyCopyVariant } from "./copy-variant.ts"
 import { createEquationView } from "./equation"
@@ -27,8 +26,11 @@ import { blobMenu } from "./parts/blob"
 
 const SKINS = ["none", "words", "structure", "look"] as const
 
-/** The page follows a new heading after this long. The scene being entered is still hidden. */
-const ARRIVAL_BEAT_MS = 120
+/**
+ * The page follows a new heading after this long: the scene being left has faded out under the
+ * arrival (`--motion-enter`, 300 ms), so its skin changes unseen.
+ */
+const ARRIVAL_BEAT_MS = 340
 
 function start(): void {
   // Temporary (#163). A known `?copy=` swaps the opening and the card before a word is
@@ -103,17 +105,36 @@ function start(): void {
   // A moment frozen by the URL lands with no entrance: it is a still, not an arrival.
   const animate = frozen.kind !== "moment"
 
+  // The entrance is a module of its own, fetched on the first scroll: the first title is several
+  // screens away, and the home page's script stays small (the performance budget counts it).
+  type Enter = typeof import("@strm/ui/text-entrance.js").enter
+  let entrance: Enter | null = null
+  const load = (): Promise<Enter> => {
+    return import("@strm/ui/text-entrance.js").then((module) => (entrance = module.enter))
+  }
+  addEventListener("scroll", () => void load(), { once: true, passive: true })
+
   // The text of each title, read once: while an entrance runs, the element holds it twice.
   const titles = new Map<HTMLElement, string>()
   function introduce(step: Stage): void {
     const title = sign.querySelector<HTMLElement>(`.step[data-for="${step}"] .title`)
     if (!title) return
     if (!titles.has(title)) titles.set(title, title.textContent ?? "")
+    const text = titles.get(title) ?? ""
     // The title arrives with an entrance when it arrives in the middle. Said again from the
     // corner (the reader came back up), it melts in as the sentences did.
     const arriving = animate && latest > 0
     sign.toggleAttribute("data-melt", !arriving)
-    enter(title, titles.get(title) ?? "", { kind: "split-flap", reduced: !arriving })
+    if (entrance) {
+      entrance(title, text, { kind: "split-flap", reduced: !arriving })
+    } else if (arriving) {
+      // A jump (a key, the rail) beat the first scroll to it: the title waits, hidden, for the module.
+      title.setAttribute("data-wait", "")
+      void load().then((enter) => {
+        title.removeAttribute("data-wait")
+        enter(title, text, { kind: "split-flap", reduced: !(animate && latest > 0) })
+      })
+    }
   }
 
   // A title of the guide leaves before the next one arrives (the prototype's 400 ms). While it
@@ -161,15 +182,16 @@ function start(): void {
       setTimeout: (callback, ms) => window.setTimeout(callback, ms),
       clearTimeout: (id) => window.clearTimeout(id as number),
     },
-    // The scene's content is hidden under the arrival, so the page may follow the heading
-    // almost at once: nobody sees the switch.
+    // The scene's content fades out under the arrival: the page follows when it is gone.
     beat: ARRIVAL_BEAT_MS,
     transition: createTransitions({
       startViewTransition:
         "startViewTransition" in document
           ? (change) => document.startViewTransition(change)
           : undefined,
-      motionAllowed: () => prefs.motionAllowed(),
+      // Under an arrival the scene is hidden: the words flying into their places would only
+      // ghost under the title, so the skin changes directly, unseen.
+      motionAllowed: () => prefs.motionAllowed() && latest === 0,
     }),
     heading(next) {
       current = next
