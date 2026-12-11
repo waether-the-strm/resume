@@ -595,7 +595,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     current.surface.style.maxHeight = ""
   }
 
-  function moves(): boolean {
+  function motionMoveMs(): number {
     const probe = doc.createElement("div")
     probe.style.position = "absolute"
     probe.style.visibility = "hidden"
@@ -603,7 +603,13 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     root.append(probe)
     const duration = getComputedStyle(probe).transitionDuration
     probe.remove()
-    return duration !== "0s" && duration !== "0ms"
+    const value = Number.parseFloat(duration)
+    if (!Number.isFinite(value)) return 0
+    return duration.trim().endsWith("ms") ? value : value * 1000
+  }
+
+  function moves(): boolean {
+    return motionMoveMs() > 0
   }
 
   function reveal(node: HTMLElement, first: DOMRect | null): void {
@@ -726,7 +732,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
           if (event.target !== node || event.propertyName !== "clip-path") return
           finish()
         })
-        viewWindow.setTimeout(finish, 900)
+        viewWindow.setTimeout(finish, motionMoveMs())
       })
     })
   }
@@ -974,11 +980,10 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const dialog = sheet("testing-panel-title")
     dialog.dataset.testing = "panel"
     const head = titleBar(phrases, phrases.feedback, "testing-panel-title", false)
-    // The about view is #204. The control is part of this title bar.
-    const about = iconButton(phrases.about, "about", questionIcon(doc))
+    // The about view is #204. The ? control waits until that view exists.
     const fold = iconButton(phrases.fold, "fold", lineIcon(doc, "M3.5 6.5l4.5 4 4.5-4"))
     fold.addEventListener("click", foldPanel)
-    head.append(about, fold)
+    head.append(fold)
     if (thanks) dialog.dataset.thanks = ""
     dialog.append(head)
     dialog.append(thanks ? thanksBody(phrases) : formBody(phrases))
@@ -1423,29 +1428,6 @@ function chatIcon(doc: Document): SVGSVGElement {
   path.setAttribute("stroke-width", "1.5")
   path.setAttribute("stroke-linejoin", "round")
   node.append(path)
-  return node
-}
-
-function questionIcon(doc: Document): SVGSVGElement {
-  const node = svgEl(doc)
-  node.setAttribute("fill", "none")
-  const ring = doc.createElementNS(SVG, "circle")
-  ring.setAttribute("cx", "8")
-  ring.setAttribute("cy", "8")
-  ring.setAttribute("r", "5.25")
-  ring.setAttribute("stroke", "currentColor")
-  ring.setAttribute("stroke-width", "1.5")
-  const hook = doc.createElementNS(SVG, "path")
-  hook.setAttribute("d", "M6.5 6.5a1.6 1.6 0 1 1 2.5 1.3c-.45.3-.7.6-.7 1.15V9.4")
-  hook.setAttribute("stroke", "currentColor")
-  hook.setAttribute("stroke-width", "1.5")
-  hook.setAttribute("stroke-linecap", "round")
-  const dot = doc.createElementNS(SVG, "circle")
-  dot.setAttribute("cx", "8")
-  dot.setAttribute("cy", "11.35")
-  dot.setAttribute("r", "0.7")
-  dot.setAttribute("fill", "currentColor")
-  node.append(ring, hook, dot)
   return node
 }
 
