@@ -53,21 +53,10 @@
   --message-call-space: 34px;
   --message-call-size: 16px;
 
-  /*
-   * Nest: concentric corners. Outer = child at the edge + pad + border (utilities/nest.css).
-   * Mid controls stay soft rectangles; edge icon buttons can be round or soft squares.
-   */
-  --nest-bw: 1px;
-  --nest-pad: var(--space-tight);
-  --nest-r-mid: 7px;
-  --nest-r-icon: var(--radius-control);
-  --nest-icon-size: 34px;
-
   /* panel: the one raised surface */
   --panel-fill: var(--paper-raised);
   --panel-pad: 36px 44px 48px;
   --panel-radius: var(--radius-control);
-  --panel-bar-pad: var(--space-snug);
 
   /* mark: the monogram */
   --mark-size: 36px;
@@ -133,13 +122,10 @@
    */
   --blob-size: var(--type-label-size);
   --blob-title-size: var(--type-micro-size);
-  --blob-bw: var(--nest-bw);
-  --blob-radius: calc(var(--blob-folded-span) / 2 + var(--blob-pad) + var(--blob-bw));
   --blob-radius-open: var(--radius-panel);
   --blob-pad: 6px;
   --blob-title-row: 32px;
   --blob-name-row: 29px;
-  --blob-folded-span: calc(var(--blob-title-row) + var(--blob-name-row));
   --blob-blur: 12px;
   --blob-bottom: 22px;
   --blob-gutter: var(--space-loose);

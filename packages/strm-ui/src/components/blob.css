@@ -52,14 +52,12 @@
  * `data-sound="off"` quiets the note. `data-after` on the tldr link hides it.
  */
 .ui-blob {
-  /* Folded: round ends from half the chrome span (title + name rows use these mins). */
-  --blob-r-edge: calc(var(--blob-folded-span) / 2);
-  --blob-radius: calc(var(--blob-r-edge) + var(--blob-pad) + var(--blob-bw));
+  --blob-radius: calc((var(--blob-title-row) + var(--blob-name-row)) / 2 + var(--blob-pad) + 1px);
   display: grid;
   width: max-content;
   max-width: 100%;
   padding-inline: var(--blob-pad);
-  border: var(--blob-bw) solid var(--line);
+  border: 1px solid var(--line);
   border-radius: var(--blob-radius);
   background: var(--paper-raised);
   box-shadow: var(--blob-shadow);
@@ -74,7 +72,6 @@
     box-shadow var(--motion-enter) var(--ease-out),
     border-radius var(--motion-move) var(--ease-out);
 }
-/* Open: no filled child meets the corner (settings strip sits lower; grid cells above are empty). */
 .ui-blob.is-open {
   border-radius: var(--blob-radius-open);
   box-shadow: var(--blob-shadow-open);
@@ -306,7 +303,6 @@
   min-height: var(--blob-title-row);
   padding: var(--blob-title-pad);
   font-size: var(--blob-title-size);
-  box-sizing: border-box;
 }
 .ui-blob.is-open .ui-blob__title {
   border-top: 1px solid var(--line);
@@ -376,7 +372,6 @@
   justify-content: space-between;
   gap: var(--space-snug);
   padding: var(--blob-name-pad);
-  box-sizing: border-box;
   border-top: 1px solid var(--line);
   transition:
     padding var(--motion-move) var(--ease-spring),
@@ -408,7 +403,7 @@
    collapse stays on screen and the unfold appears at once. pointer-events
    drop immediately. The script sets inert on the same frame. */
 .ui-blob.is-slim {
-  --blob-folded-span: var(--blob-title-row);
+  --blob-radius: calc(var(--blob-title-row) / 2 + var(--blob-pad) + 1px);
 }
 
 .ui-blob.is-slim .ui-blob__id {
