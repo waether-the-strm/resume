@@ -56,7 +56,7 @@
   width: max-content;
   max-width: 100%;
   padding-inline: var(--blob-pad);
-  border: 1px solid var(--line);
+  border: var(--blob-bw) solid var(--line);
   border-radius: var(--blob-radius);
   background: var(--paper-raised);
   box-shadow: var(--blob-shadow);
