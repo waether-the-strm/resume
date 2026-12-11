@@ -70,6 +70,11 @@ smooth, and off under reduced motion through the tokens.
   inside one. Check it at 390 and 1280, in both themes, with real copy in both languages.
 - Overlays never cover the site's own navigation (blob, rail) and never cover the content being
   rated more than they must: on a wide screen a side sheet beats a centred column.
+- **Exception: a modal sheet on a phone** may span the full width and cover the rail (Jan, 11 Dec
+  2026). While it is open the rail does not matter, the page behind is inert, and the sheet can
+  always be folded. The blob stays visible or the sheet sits above it.
+- Phones: nothing drags (a modal or sheet stays where it is), and tooltips are not the only place a
+  meaning lives: on touch there is no hover, so labels are visible or the icon is unambiguous.
 
 ## Review checklist (run it on a render, not on the code)
 
