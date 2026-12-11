@@ -899,11 +899,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   }
 
   function buildBar(phrases: TestingPhrases): HTMLElement {
-    const bar = el(
-      doc,
-      "aside",
-      "testing-surface ui-panel ui-nest-radii ui-nest--round-start ui-nest--round-end"
-    )
+    const bar = el(doc, "aside", "testing-surface ui-nest--round-start ui-nest--round-end")
     bar.dataset.testing = "bar"
     bar.dataset.testingSurface = ""
     bar.setAttribute(

@@ -62,14 +62,6 @@
   --nest-r-mid: 7px;
   --nest-r-icon: var(--radius-control);
   --nest-icon-size: 34px;
-  --ui-bw: var(--nest-bw);
-  --ui-pad: var(--nest-pad);
-  --ui-r-mid: var(--nest-r-mid);
-  --ui-r-start: var(--nest-r-mid);
-  --ui-r-end: var(--nest-r-mid);
-  --ui-r-out-start: calc(var(--ui-r-start) + var(--ui-pad) + var(--ui-bw));
-  --ui-r-out-end: calc(var(--ui-r-end) + var(--ui-pad) + var(--ui-bw));
-  --ui-r-out: var(--ui-r-out-start);
 
   /* panel: the one raised surface */
   --panel-fill: var(--paper-raised);
@@ -142,10 +134,8 @@
   --blob-size: var(--type-label-size);
   --blob-title-size: var(--type-micro-size);
   --blob-bw: var(--nest-bw);
-  --blob-r-edge: 15px;
-  --blob-r-edge-open: calc(var(--radius-panel) - var(--blob-pad) - var(--blob-bw));
-  --blob-radius: calc(var(--blob-r-edge) + var(--blob-pad) + var(--blob-bw));
-  --blob-radius-open: calc(var(--blob-r-edge-open) + var(--blob-pad) + var(--blob-bw));
+  /* Folded: round ends — half the chrome height at the edge (title + name rows). */
+  --blob-closed-chrome: 30px;
   --blob-pad: 6px;
   --blob-blur: 12px;
   --blob-bottom: 22px;
