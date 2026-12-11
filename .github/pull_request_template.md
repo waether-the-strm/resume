@@ -4,7 +4,9 @@ Closes #
 
 ## Evidence
 
-<!-- What the issue asks for: a render, a measurement, a test run. -->
+<!-- What the issue asks for: a render, a measurement, a test run.
+     Visible change: a table of captioned screenshots, inline from the `evidence` branch
+     (AGENTS.md, "Screenshots in the pull request"), with mid-transition frames for motion. -->
 
 ## Not verified
 

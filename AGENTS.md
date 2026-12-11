@@ -80,7 +80,26 @@ the label `blocked` to it (or to the pull request, if one exists).
 
 **Evidence** is something the reviewer can open: a preview address with a frozen moment
 (`https://pr-<n>-strm-dev.mirecki-janek.workers.dev/?stage=2&t=0.5`), a test run in CI, numbers in
-the job summary. Not an image on your disk.
+the job summary. Not an image on your disk, and not a link only you can open (an agent's own
+artifact viewer, a local path).
+
+**Screenshots in the pull request** (Jan, 12 Dec 2026): when the change is visible, finish the work
+with a short visual summary of its important parts, so review starts from pictures and then checks
+the live preview where they point. Rules:
+
+- **Inline and public.** Commit the images to the orphan branch `evidence`, folder `pr-<n>/`, and
+  embed them in the PR body or a comment with
+  `![caption](https://raw.githubusercontent.com/waether-the-strm/resume/evidence/pr-<n>/<file>.png)`.
+  They must render on GitHub and open for anyone without logging in to a tool. (Create the branch
+  with `git switch --orphan evidence` if it does not exist; never merge it.)
+- **Few and chosen, each with a one-line caption** saying what to look at. A table is best: rows are
+  the states, columns 390 and 1280 (light and dark only where the theme matters). Before/after for a
+  change to something that existed.
+- **Motion:** 2–3 frames from the middle of each transition, slowed (CDP `Animation.setPlaybackRate`
+  0.1), not only the end states. Problems hide mid-transition.
+- **Say what is not shown** (a device, a browser, reduced motion) in "Not verified".
+
+Screenshots speed review up; they do not replace it. The reviewer still opens the preview.
 
 **Never**, in addition to "Not yours to change": push to `rebuild` or `main` (the branch refuses
 it), merge, tag, run `wrangler deploy`, or edit `docs/NOW.md` or `docs/log`.
