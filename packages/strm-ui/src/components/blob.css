@@ -359,7 +359,8 @@
   opacity: 1;
   transition:
     grid-template-rows var(--motion-move) var(--ease-spring),
-    opacity var(--motion-enter) var(--ease-out);
+    opacity var(--motion-enter) var(--ease-out),
+    visibility var(--motion-move) linear;
 }
 .ui-blob__id-clip {
   overflow: hidden;
@@ -395,7 +396,10 @@
   opacity: 1;
   translate: 0;
 }
-/* Folded away: the name is on the page, or the tour is behind the reader. */
+/* Folded away: the name is on the page, or the tour is behind the reader.
+   visibility steps at the end of a hide and at the start of a show, so the
+   collapse stays on screen and the unfold appears at once. pointer-events
+   drop immediately. The script sets inert on the same frame. */
 .ui-blob.is-slim .ui-blob__id {
   grid-template-rows: 0fr;
   opacity: 0;
@@ -417,9 +421,14 @@
   font-variation-settings:
     "MONO" var(--voice-mono),
     "wght" 400;
-  transition: opacity var(--motion-move) var(--ease-out);
+  transition:
+    opacity var(--motion-move) var(--ease-out),
+    visibility var(--motion-move) linear;
 }
+/* The prototype fades this link (skip, line 114 and 218). visibility steps
+   at the end of that fade. Hiding it at once made the opacity transition a no-op. */
 .ui-blob__tldr[data-after] {
+  opacity: 0;
   visibility: hidden;
   pointer-events: none;
 }

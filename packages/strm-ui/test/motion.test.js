@@ -69,6 +69,22 @@ test("a disclosure grows with grid rows and fades its content", () => {
   assert.doesNotMatch(code("tokens/semantic.css"), /interpolate-size/)
 })
 
+test("the blob keeps the prototype spring, and a hide no longer skips its fade", () => {
+  const css = code("components/blob.css")
+  assert.match(
+    css,
+    /\.ui-blob__menu \{[^}]*grid-template-rows var\(--motion-move\) var\(--ease-spring\)/
+  )
+  assert.match(
+    css,
+    /\.ui-blob__settings \{[^}]*grid-template-rows var\(--motion-move\) var\(--ease-spring\)/
+  )
+  assert.match(css, /\.ui-blob__tldr \{[^}]*visibility var\(--motion-move\)/)
+  assert.match(css, /\.ui-blob__tldr\[data-after\] \{[^}]*opacity: 0/)
+  assert.match(css, /\.ui-blob__id \{[^}]*visibility var\(--motion-move\)/)
+  assert.match(css, /\.ui-blob\.is-slim \.ui-blob__id \{[^}]*visibility: hidden/)
+})
+
 test("expand and overlay durations are motion roles, and exit is the shorter one", () => {
   const tokens = code("tokens/component.css")
   assert.match(tokens, /--expand-open:\s*var\(--motion-enter\)/)
