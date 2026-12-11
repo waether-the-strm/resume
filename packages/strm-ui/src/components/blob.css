@@ -52,6 +52,8 @@
  * `data-sound="off"` quiets the note. `data-after` on the tldr link hides it.
  */
 .ui-blob {
+  --blob-r-edge: calc(var(--blob-closed-chrome) / 2);
+  --blob-radius: calc(var(--blob-r-edge) + var(--blob-pad) + var(--blob-bw));
   display: grid;
   width: max-content;
   max-width: 100%;
@@ -72,6 +74,7 @@
     border-radius var(--motion-move) var(--ease-out);
 }
 .ui-blob.is-open {
+  --blob-radius-open: calc(var(--radius-control) + var(--blob-pad) + var(--blob-bw));
   border-radius: var(--blob-radius-open);
   box-shadow: var(--blob-shadow-open);
   animation: ui-blob-pop var(--motion-move) var(--ease-spring);

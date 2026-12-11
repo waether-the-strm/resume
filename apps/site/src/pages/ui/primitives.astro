@@ -266,24 +266,13 @@ import Work from "../../components/Work.astro"
         and watch the ends move with it.
       </p>
       <div class="nest-controls">
-        <label class="type-label" for="nest-pad-range">
-          <span data-nest-label="en">Padding around the row</span>
-          <span data-nest-label="pl" hidden>Odstęp wokół rzędu</span>
-        </label>
+        <label class="type-label" for="nest-pad-range">Padding around the row</label>
         <input id="nest-pad-range" type="range" min="2" max="14" step="1" value="5" />
         <span class="nest-pad-readout type-micro" aria-live="polite">5px</span>
-        <fieldset data-switch="nest-lang">
-          <legend class="type-micro">Copy</legend>
-          <button type="button" data-value="en" aria-pressed="true">EN</button>
-          <button type="button" data-value="pl" aria-pressed="false">PL</button>
-        </fieldset>
       </div>
       <div class="nest-specimens" data-nest-specimens>
         <div>
-          <p class="state">
-            <span data-nest-label="en">Bar · round ends</span>
-            <span data-nest-label="pl" hidden>Pasek · zaokrąglone końce</span>
-          </p>
+          <p class="state">Bar · round ends</p>
           <div class="ui-nest ui-nest--round-start ui-nest--round-end" data-nest-demo>
             <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Move">
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -294,10 +283,7 @@ import Work from "../../components/Work.astro"
                   d="M2 5.5h12M2 8h12M2 10.5h12"></path>
               </svg>
             </button>
-            <button type="button" class="ui-nest__mid">
-              <span data-nest-label="en">Feedback</span>
-              <span data-nest-label="pl" hidden>Opinia</span>
-            </button>
+            <button type="button" class="ui-nest__mid">Feedback</button>
             <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Close">
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                 <path stroke="currentColor" stroke-width="1.5" d="M4 4l8 8M12 4l-8 8"></path>
@@ -306,15 +292,9 @@ import Work from "../../components/Work.astro"
           </div>
         </div>
         <div>
-          <p class="state">
-            <span data-nest-label="en">Bar · soft corner at the start</span>
-            <span data-nest-label="pl" hidden>Pasek · miękki róg na początku</span>
-          </p>
+          <p class="state">Bar · soft corner at the start</p>
           <div class="ui-nest ui-nest--round-end" data-nest-demo>
-            <button type="button" class="ui-nest__mid">
-              <span data-nest-label="en">Feedback</span>
-              <span data-nest-label="pl" hidden>Opinia</span>
-            </button>
+            <button type="button" class="ui-nest__mid">Feedback</button>
             <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Close">
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                 <path stroke="currentColor" stroke-width="1.5" d="M4 4l8 8M12 4l-8 8"></path>
@@ -323,10 +303,7 @@ import Work from "../../components/Work.astro"
           </div>
         </div>
         <div>
-          <p class="state">
-            <span data-nest-label="en">Panel · title bar</span>
-            <span data-nest-label="pl" hidden>Panel · pasek tytułu</span>
-          </p>
+          <p class="state">Panel · title bar</p>
           <div class="ui-panel nest-panel" data-nest-panel style="--panel-bar-pad: var(--nest-pad)">
             <header class="ui-panel__bar">
               <button type="button" class="ui-panel__icon" aria-label="Move">
@@ -338,10 +315,7 @@ import Work from "../../components/Work.astro"
                     d="M2 5.5h12M2 8h12M2 10.5h12"></path>
                 </svg>
               </button>
-              <h2 class="ui-panel__title type-body">
-                <span data-nest-label="en">Feedback</span>
-                <span data-nest-label="pl" hidden>Opinia</span>
-              </h2>
+              <h2 class="ui-panel__title type-body">Feedback</h2>
               <button type="button" class="ui-panel__icon" aria-label="Fold">
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                   <path stroke="currentColor" stroke-width="1.5" d="M3 8h10"></path>
@@ -349,12 +323,7 @@ import Work from "../../components/Work.astro"
               </button>
             </header>
             <p class="nest-panel__body type-body">
-              <span data-nest-label="en">
-                The panel corner is computed from these soft-square icons.
-              </span>
-              <span data-nest-label="pl" hidden>
-                Róg panelu wynika z tych miękkich kwadratowych ikon.
-              </span>
+              The panel corner is computed from these soft-square icons.
             </p>
           </div>
         </div>
@@ -381,19 +350,6 @@ import Work from "../../components/Work.astro"
   }
   padRange?.addEventListener("input", () => syncNestPad(padRange.value))
   syncNestPad(padRange?.value ?? "5")
-
-  const langField = document.querySelector<HTMLFieldSetElement>('[data-switch="nest-lang"]')
-  langField?.addEventListener("click", (event) => {
-    const target = event.target
-    if (!(target instanceof HTMLButtonElement) || !target.dataset.value) return
-    const locale = target.dataset.value
-    for (const button of langField.querySelectorAll("button")) {
-      button.setAttribute("aria-pressed", button.dataset.value === locale ? "true" : "false")
-    }
-    for (const label of document.querySelectorAll<HTMLElement>("[data-nest-label]")) {
-      label.hidden = label.dataset.nestLabel !== locale
-    }
-  })
 
   // One chapter current, one stop nearest and just landed, so the states are visible here.
   document

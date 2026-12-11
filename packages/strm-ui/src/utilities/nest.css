@@ -1,21 +1,57 @@
 /*
  * Concentric nesting: an outer corner is the radius of the child at that edge, plus padding,
- * plus border. Set `--nest-pad` (or `--ui-pad`) on the element and round ends with
- * `ui-nest--round-start` / `ui-nest--round-end`, or let `:has()` see round edge icons.
+ * plus border. The outer `calc()` must live on each element that uses it, not on `:root`.
  *
  *   <div class="ui-nest ui-nest--round-start ui-nest--round-end" style="--nest-pad: 5px">
  *     <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Move">…</button>
  *     <button type="button" class="ui-nest__mid">Feedback</button>
  *     <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Close">…</button>
  *   </div>
- *
- * A panel with a title bar reads the same tokens from `--panel-bar-pad` and soft-square
- * `ui-panel__icon` controls; see panel.css.
  */
+.ui-nest,
+.ui-panel:has(.ui-panel__bar),
+.testing-surface[data-testing="bar"] {
+  --ui-bw: var(--nest-bw);
+  --ui-r-mid: var(--nest-r-mid);
+  --ui-r-start: var(--nest-r-mid);
+  --ui-r-end: var(--nest-r-mid);
+  --ui-r-out-start: calc(var(--ui-r-start) + var(--ui-pad) + var(--ui-bw));
+  --ui-r-out-end: calc(var(--ui-r-end) + var(--ui-pad) + var(--ui-bw));
+}
+
 .ui-panel:has(.ui-panel__bar) {
   --ui-pad: var(--panel-bar-pad);
   --ui-r-start: var(--nest-r-icon);
   --ui-r-end: var(--nest-r-icon);
+  --panel-radius: var(--ui-r-out-start);
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--ui-r-out-start);
+}
+
+.ui-panel__bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-tight);
+  flex: none;
+  padding: var(--panel-bar-pad);
+  border-bottom: var(--nest-bw) solid var(--line);
+}
+
+/* Testing layer title bars also carry `testing-titlebar`; pad must match `--ui-pad`. */
+.testing-titlebar.ui-panel__bar {
+  padding: var(--panel-bar-pad);
+}
+
+.ui-panel__bar .ui-panel__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font-weight: var(--type-body-weight);
 }
 
 .ui-nest {
@@ -23,15 +59,15 @@
   display: flex;
   align-items: center;
   gap: var(--ui-pad);
+  width: max-content;
+  max-width: 100%;
   box-sizing: border-box;
   border: var(--ui-bw) solid var(--line);
   padding: var(--ui-pad);
   background: var(--paper-raised);
   box-shadow: var(--shadow-raised);
   border-radius: var(--ui-r-out-start) var(--ui-r-out-end) var(--ui-r-out-end) var(--ui-r-out-start);
-  transition:
-    border-radius var(--motion-enter) var(--ease-out),
-    padding var(--motion-enter) var(--ease-out);
+  transition: border-radius var(--motion-enter) var(--ease-out);
 }
 
 .ui-nest--round-start {
@@ -109,4 +145,8 @@
 
 .ui-nest .ui-pill {
   border-radius: var(--ui-r-mid);
+}
+
+.testing-surface[data-testing="bar"] {
+  --ui-pad: var(--nest-pad);
 }
