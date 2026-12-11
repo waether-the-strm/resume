@@ -117,7 +117,7 @@ test.describe("what a crawler and a link preview get", () => {
     expect(fromCv["@type"]).toBe("Person")
     expect(fromCv.name).toBe((await page.locator("h1").innerText()).trim())
     expect(fromCv.jobTitle).toBe(
-      (await page.locator("header.cv-head p.type-lead").innerText()).trim()
+      (await page.locator("header.cv-head .role strong").innerText()).trim()
     )
     expect(fromCv.address).toBe(
       (

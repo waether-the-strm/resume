@@ -206,6 +206,22 @@
   --hint-finger-ease: var(--ease-in-out);
 }
 
+/*
+ * cv: the page of the CV (/cv). Sizes are the page's own decisions: the label column, the
+ * term column of the two-column rows, the text sizes. Print sets them in points for A4.
+ */
+:root {
+  --cv-max: 960px;
+  --cv-label: 150px;
+  --cv-term: 150px;
+  --cv-text: 15px;
+  --cv-small: 13px;
+  --cv-leading: 1.5;
+  --cv-mark: 7px;
+  --cv-step: 24px;
+  --cv-icon: 1.1em;
+}
+
 @media (max-width: 760px) {
   :root {
     --tiles-indent: 34px;
@@ -261,5 +277,19 @@
     --message-who-size: 17px;
     --message-call-space: 4px;
     --message-call-size: 15px;
+  }
+}
+
+/* cv on paper: A4, the sizes of the printed CV */
+@media print {
+  :root {
+    --cv-max: none;
+    --cv-label: 34mm;
+    --cv-term: 36mm;
+    --cv-text: 9.1pt;
+    --cv-small: 8.2pt;
+    --cv-leading: 1.42;
+    --cv-mark: 1.6mm;
+    --cv-step: 6mm;
   }
 }
