@@ -207,6 +207,15 @@
   user-select: none;
 }
 
+/* ui-panel__bar: one pad on the panel drives nest’s outer corner and the title bar layout. */
+.testing-surface.ui-panel:has(> .testing-titlebar.ui-panel__bar) {
+  --panel-bar-pad: var(--space-base);
+}
+
+.testing-titlebar.ui-panel__bar {
+  padding: var(--panel-bar-pad);
+}
+
 .testing-surface[data-testing="bar"] .testing-titlebar {
   border-bottom: 0;
   padding: 0;

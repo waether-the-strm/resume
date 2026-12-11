@@ -79,3 +79,43 @@ test.describe("concentric radii on /ui/primitives", () => {
     expect(radius).toBe(`${outer(iconSquare, 5)}px`)
   })
 })
+
+test.describe("testing layer panel bar", () => {
+  async function barCornerMatchesGrip(page: import("@playwright/test").Page, selector: string) {
+    const surface = page.locator(selector)
+    await expect(surface).toBeVisible()
+    const metrics = await surface.evaluate((root) => {
+      const bar = root.querySelector(".testing-titlebar.ui-panel__bar") as HTMLElement | null
+      const grip = root.querySelector(".testing-grip.ui-panel__icon") as HTMLElement | null
+      if (!bar || !grip) throw new Error("panel bar or grip missing")
+      const rootStyle = getComputedStyle(root)
+      const barStyle = getComputedStyle(bar)
+      const gripStyle = getComputedStyle(grip)
+      const gripRadius = Number.parseFloat(gripStyle.borderTopLeftRadius)
+      const padStart = Number.parseFloat(barStyle.paddingLeft)
+      const border = Number.parseFloat(rootStyle.borderTopWidth)
+      const corner = Number.parseFloat(rootStyle.borderTopLeftRadius)
+      const gripBox = grip.getBoundingClientRect()
+      const rootBox = root.getBoundingClientRect()
+      const insetLeft = gripBox.left - rootBox.left
+      return { gripRadius, padStart, border, corner, insetLeft }
+    })
+    expect(metrics.padStart).toBeCloseTo(metrics.insetLeft - metrics.border, 1)
+    expect(metrics.corner).toBeCloseTo(metrics.gripRadius + metrics.padStart + metrics.border, 1)
+  }
+
+  test("first-visit modal corner follows grip and bar padding", async ({ page }) => {
+    await page.goto("/?test")
+    await barCornerMatchesGrip(page, ".testing-surface[data-testing='modal'].ui-panel")
+  })
+
+  test("feedback panel corner follows grip and bar padding", async ({ page }) => {
+    await page.goto("/?test")
+    await page.keyboard.press("Escape")
+    await page
+      .locator("[data-testing='bar']")
+      .getByRole("button", { name: "Leave feedback" })
+      .click()
+    await barCornerMatchesGrip(page, ".testing-surface[data-testing='panel'].ui-panel")
+  })
+})
