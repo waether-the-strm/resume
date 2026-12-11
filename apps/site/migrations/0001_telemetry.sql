@@ -1,5 +1,5 @@
--- Temporary testing notes and reading events. Applied once a real D1 database
--- is bound as TELEMETRY_DB. Until then the Worker logs the validated JSON.
+-- Temporary testing notes and reading events (#165). Applied to the D1 database
+-- bound as TELEMETRY_DB in wrangler.jsonc. Deleted with the layer.
 
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

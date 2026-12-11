@@ -11,18 +11,27 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*"],
   },
-  // D1 is not bound yet. A placeholder database_id fails `wrangler preview`
-  // (the API rejects an id that is not a real database). The schema is
-  // migrations/0001_telemetry.sql. Bind it as TELEMETRY_DB when the database
-  // exists. Until then the Worker logs the validated event and answers 200.
-  // "d1_databases": [
-  //   {
-  //     "binding": "TELEMETRY_DB",
-  //     "database_name": "strm-telemetry",
-  //     "database_id": "<real uuid>",
-  //     "migrations_dir": "./migrations"
-  //   }
-  // ],
+  // Temporary testing notes and reading events (#165, #173). The schema is
+  // migrations/0001_telemetry.sql, applied with `wrangler d1 migrations apply
+  // strm-telemetry --remote`. Previews share this database: accepted for the
+  // testing window, and all of it is deleted when one copy variant is chosen.
+  "d1_databases": [
+    {
+      "binding": "TELEMETRY_DB",
+      "database_name": "strm-telemetry",
+      "database_id": "294696e0-a515-4ae8-846c-80ab113457de",
+      "migrations_dir": "./migrations",
+    },
+  ],
+  // Per-address limit for POST /api/telemetry, counted by Cloudflare across
+  // isolates. The namespace id is any number unique to this account.
+  "ratelimits": [
+    {
+      "name": "TELEMETRY_LIMIT",
+      "namespace_id": "1650",
+      "simple": { "limit": 100, "period": 60 },
+    },
+  ],
   // Required by `wrangler preview`; an empty block means previews use the settings above.
   "previews": {},
 }

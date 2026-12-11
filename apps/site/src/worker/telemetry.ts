@@ -1,5 +1,5 @@
 // POST /api/telemetry. Validates, rate-limits, and writes to D1 when the binding
-// exists. A preview without the binding logs the validated event and still
+// exists. A local run without the binding logs the validated event and still
 // answers 200, so the tester's form is not punished for a missing database.
 
 import {
@@ -15,8 +15,14 @@ export interface TelemetryDb {
   }
 }
 
+/** Cloudflare's Workers rate-limiting binding (wrangler.jsonc, `ratelimits`). */
+export interface TelemetryLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>
+}
+
 export interface TelemetryEnv {
   TELEMETRY_DB?: TelemetryDb
+  TELEMETRY_LIMIT?: TelemetryLimiter
 }
 
 export interface TelemetryOptions {
@@ -57,7 +63,13 @@ export async function handleTelemetry(
   const log = options.log ?? ((line: string) => console.log(line))
   const ip = request.headers.get("cf-connecting-ip") ?? "local"
 
-  if (!allow(hits, `ip:${ip}`, ipLimit, now(), windowMs)) return text(429, "rate")
+  // The binding counts across every isolate at a location; the in-memory map only
+  // within one. Local runs and tests have no binding, so they keep the map.
+  const limiter = env.TELEMETRY_LIMIT
+  const ipAllowed = limiter
+    ? (await limiter.limit({ key: `ip:${ip}` })).success
+    : allow(hits, `ip:${ip}`, ipLimit, now(), windowMs)
+  if (!ipAllowed) return text(429, "rate")
 
   const raw = await request.text()
   if (!bodyWithinLimit(raw)) return text(400, "invalid")

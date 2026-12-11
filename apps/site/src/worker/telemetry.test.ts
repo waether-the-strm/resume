@@ -179,3 +179,29 @@ test("expired rate-limit keys are swept once the map is large", () => {
   assert.equal(allow(hits, "session:new", 10, 120_000, 60_000), true)
   assert.equal(hits.size, 1)
 })
+
+test("the rate-limiting binding decides for an address when it is bound", async () => {
+  const keys: string[] = []
+  let allowNext = true
+  const limiter = {
+    async limit({ key }: { key: string }) {
+      keys.push(key)
+      return { success: allowNext }
+    },
+  }
+  const options = { hits: new Map(), ipLimit: 0 }
+  const first = await handleTelemetry(
+    post(clickEvent("session-1", "cta_clicked")),
+    { TELEMETRY_LIMIT: limiter },
+    options
+  )
+  assert.equal(first.status, 200)
+  allowNext = false
+  const second = await handleTelemetry(
+    post(clickEvent("session-2", "cta_clicked")),
+    { TELEMETRY_LIMIT: limiter },
+    options
+  )
+  assert.equal(second.status, 429)
+  assert.deepEqual(keys, ["ip:203.0.113.8", "ip:203.0.113.8"])
+})
