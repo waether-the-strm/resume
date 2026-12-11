@@ -18,12 +18,18 @@
   color: var(--ink);
 }
 
-.testing button:not(.ui-pill) {
+.testing button:not(.ui-pill):not(.ui-nest__mid):not(.ui-nest__icon):not(.ui-panel__icon) {
   background: transparent;
   border: 0;
   padding: 0;
   color: inherit;
   font: inherit;
+  cursor: pointer;
+}
+
+.testing .ui-nest__icon,
+.testing .ui-panel__icon,
+.testing .ui-nest__mid {
   cursor: pointer;
 }
 
@@ -161,11 +167,28 @@
 }
 
 .testing-surface[data-testing="bar"] {
-  top: var(--space-base);
-  right: var(--space-base);
+  top: auto;
+  right: var(--testing-clear-right);
+  bottom: var(--testing-clear-bottom);
   width: max-content;
-  max-width: calc(100vw - (2 * var(--space-base)));
-  padding: var(--space-tight);
+  max-width: calc(100vw - var(--testing-clear-right) - var(--space-base));
+}
+
+.testing-surface[data-testing="bar"] .testing-content {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--ui-pad);
+  flex: none;
+}
+
+.testing-surface[data-testing="bar"].is-dragging {
+  scale: 1.02;
+  transition: none;
+}
+
+.ui-nest__mid .testing-sent {
+  color: inherit;
 }
 
 .testing-surface[data-testing="panel"] {
@@ -182,16 +205,42 @@
   height: auto;
 }
 
-.testing-surface[data-testing="hidden"] {
-  top: var(--space-base);
-  right: var(--space-base);
-  max-width: min(22rem, calc(100vw - (2 * var(--space-base))));
+.testing-toast {
+  top: auto;
+  right: auto;
+  bottom: var(--testing-clear-bottom);
+  left: 50%;
+  max-width: min(22rem, calc(100vw - var(--testing-clear-right) - var(--space-base)));
   padding: var(--space-snug) var(--space-base);
-  transition: opacity var(--motion-enter) var(--ease-out);
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--shadow-raised);
+  translate: -50% 0;
+  transition:
+    opacity var(--motion-enter) var(--ease-out),
+    translate var(--motion-enter) var(--ease-out);
 }
 
-.testing-surface[data-testing="hidden"].is-leaving {
+@starting-style {
+  .testing-toast {
+    opacity: 0;
+    translate: -50% var(--space-tight);
+  }
+}
+
+.testing-toast.is-leaving {
   opacity: 0;
+  translate: -50% var(--space-tight);
+}
+
+.testing-toast p {
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  font-weight: var(--type-body-weight);
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" var(--type-body-weight);
 }
 
 .testing-titlebar {
@@ -207,12 +256,6 @@
   user-select: none;
 }
 
-.testing-surface[data-testing="bar"] .testing-titlebar {
-  border-bottom: 0;
-  padding: 0;
-  background: transparent;
-}
-
 .testing-title {
   flex: 1;
   min-width: 0;
@@ -226,8 +269,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--space-block);
-  height: var(--space-block);
+  width: var(--nest-icon-size);
+  height: var(--nest-icon-size);
   color: var(--ink-mute);
   touch-action: none;
 }
@@ -237,8 +280,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--space-block);
-  height: var(--space-block);
+  width: var(--nest-icon-size);
+  height: var(--nest-icon-size);
   color: var(--ink-mute);
 }
 
@@ -271,11 +314,18 @@
   transition: opacity var(--motion-micro) var(--ease-out);
 }
 
-.testing-icon[data-tip]:hover::after,
-.testing-icon[data-tip]:focus-visible::after,
-.testing-grip[data-tip]:hover::after,
-.testing-grip[data-tip]:focus-visible::after {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .testing-icon[data-tip]:hover::after,
+  .testing-icon[data-tip]:focus-visible::after,
+  .testing-grip[data-tip]:hover::after,
+  .testing-grip[data-tip]:focus-visible::after {
+    opacity: 1;
+    transition-delay: var(--motion-enter);
+  }
+}
+
+.testing-surface.is-dragging [data-tip]::after {
+  display: none;
 }
 
 .testing-lang {
@@ -543,15 +593,17 @@
   }
 
   .testing-surface[data-testing="bar"] {
-    padding: var(--space-hair);
+    --nest-icon-size: 44px;
   }
 
-  .testing-surface[data-testing="bar"] .testing-titlebar {
-    gap: var(--space-hair);
+  .testing-surface[data-testing="panel"] .testing-titlebar,
+  .testing-surface[data-testing="modal"] .testing-titlebar {
+    cursor: default;
+    touch-action: auto;
   }
 
-  .testing-surface[data-testing="bar"] .ui-pill {
-    white-space: nowrap;
+  .testing-lang-name {
+    display: none;
   }
 
   .testing-surface[data-testing="modal"] {
