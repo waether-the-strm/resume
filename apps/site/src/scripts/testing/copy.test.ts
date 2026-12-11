@@ -44,4 +44,6 @@ test("the testing layer's Polish is not a copy of its English", () => {
     "Dzięki, Ada! Pasek zostaje w rogu – jeśli przełączysz wersję tekstu, możesz dorzucić kolejną opinię."
   )
   assert.notEqual(pl.widget, en.widget)
+  assert.match(en.stored, /deleted/)
+  assert.match(pl.stored, /usuwam/)
 })

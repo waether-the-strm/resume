@@ -195,10 +195,18 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const move = iconButton(phrases.move, "←→", "move")
     move.classList.add("testing-grip")
     move.addEventListener("pointerdown", startDrag)
+    move.addEventListener("keydown", nudge)
+    move.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight ArrowUp ArrowDown")
     const closeWidget = iconButton(phrases.closeWidget, "×", "close-widget")
     closeWidget.addEventListener("click", () => {
       widgetClosed = true
       paint(null)
+      // The bar is gone, so focus goes back to the page instead of falling to <body>.
+      const main = doc.querySelector<HTMLElement>("main")
+      if (main) {
+        if (!main.hasAttribute("tabindex")) main.tabIndex = -1
+        main.focus({ preventScroll: true })
+      }
     })
     group.append(toggle, move, closeWidget)
     return group
@@ -233,6 +241,30 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       x: Math.round(Math.min(maxX, Math.max(0, x))),
       y: Math.round(Math.min(maxY, Math.max(0, y))),
     }
+  }
+
+  /** The keyboard way to move the bar: arrow keys, a step at a time, kept like a drop. */
+  function nudge(event: KeyboardEvent): void {
+    const step = event.shiftKey ? 64 : 16
+    const offsets: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    }
+    const offset = offsets[event.key]
+    const handle = event.currentTarget
+    if (!offset || !(handle instanceof HTMLElement)) return
+    const bar = handle.closest<HTMLElement>("[data-testing='bar']")
+    if (!bar) return
+    // The tour steps on arrow keys too; this press belongs to the bar.
+    event.preventDefault()
+    event.stopPropagation()
+    const rect = bar.getBoundingClientRect()
+    const next = clamp(bar, rect.left + offset[0], rect.top + offset[1])
+    place = next
+    writePlace(session.memory, next.x, next.y)
+    pin(bar, next)
   }
 
   function startDrag(event: PointerEvent): void {
@@ -354,6 +386,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       phrases.comparative,
       phrases.respond,
       phrases.widget,
+      phrases.stored,
     ]) {
       body.append(el(doc, "p", undefined, text))
     }

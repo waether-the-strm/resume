@@ -34,6 +34,7 @@ export interface TestingPhrases {
   comparative: string
   respond: string
   widget: string
+  stored: string
   dismiss: string
   nameLabel: string
   namePlaceholder: string
@@ -90,6 +91,8 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
       "The “Leave feedback” button in the corner is there to make specific notes easy. A Messenger message, an email, or a voice note is equally welcome.",
     widget:
       "You can shrink this feedback bar to an icon, move it, or close it. If you close it, refresh the page and it comes back.",
+    stored:
+      "What you send here (your name, your notes, and how you move through the page) is kept only until one version of the text is chosen, then all of it is deleted.",
     dismiss: "Got it",
     nameLabel: "Your name or nickname",
     namePlaceholder: "Your name or nickname",
@@ -146,6 +149,9 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
       "Przycisk „Oceń stronę” w rogu ułatwi Ci szybkie zebranie uwag. Jeśli jednak wolisz napisać na Messengerze, wysłać maila albo nagrać głosówkę – śmiało, każda forma jest super.",
     widget:
       "Ten pasek z opinią możesz zwinąć do ikony, przesunąć albo zamknąć. Jeśli go zamkniesz, wystarczy odświeżyć stronę, żeby wrócił.",
+    // DRAFT for Jan (11 Dec 2026): the storage note, not yet read by him.
+    stored:
+      "To, co tu wyślesz – imię, uwagi i to, jak przeglądasz stronę – trzymam tylko do wyboru jednej wersji tekstu. Potem wszystko usuwam.",
     dismiss: "Jasne",
     nameLabel: "Twoje imię lub ksywka",
     namePlaceholder: "Twoje imię lub ksywka",
