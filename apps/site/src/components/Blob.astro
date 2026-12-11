@@ -5,11 +5,18 @@
 import { narrative } from "../i18n/content"
 import { launched, localeNames, localePath, type Locale } from "../i18n/locales"
 import { t } from "../i18n/ui"
+import { blobContents, type BlobContext } from "../lib/blob-contents"
 import { stopMark } from "../lib/stop-mark"
 import { copyOptions } from "../scripts/copy-variant"
 
 interface Props {
   locale: Locale
+  /** What kind of page this is. It decides what the blob holds (lib/blob-contents.ts). */
+  context?: BlobContext
+  /** Pages whose title is the section: the sections after the top, in the page's order. */
+  sections?: { id: string; label: string }[]
+  /** Pages that offer the printed CV: where the file is. */
+  pdf?: string
   /** Primitives page: sit in the flow instead of floating. */
   flow?: boolean
   /** Primitives page: rendered unfolded, so the two columns can be seen. */
@@ -28,6 +35,9 @@ interface Props {
 }
 const {
   locale,
+  context = "home",
+  sections = [],
+  pdf,
   flow = false,
   open = false,
   settings = false,
@@ -35,8 +45,18 @@ const {
   menuId = "blob-menu",
   labelledBy,
 } = Astro.props
+const contents = blobContents[context]
+const has = {
+  sound: contents.settings.includes("sound"),
+  theme: contents.settings.includes("theme"),
+  language: contents.settings.includes("language"),
+  copy: contents.settings.includes("copy"),
+}
 const story = await narrative(locale)
 const last = story.stops.length - 1
+// The title on a page without the tour: the top of the page, then each section.
+const pageStops = [{ id: "", label: t(locale, "blob.cv") }, ...sections]
+const home = localePath(locale, "/")
 
 // The name row's words live in ui.ts. The accessible name adds where the link goes,
 // from the stops' `after`, so it is not a new sentence.
@@ -57,8 +77,10 @@ const blobClass = [
 const settingsId = `${menuId}-settings`
 const settingsOpen = open && settings
 
-// Language changes the address, so it is a link (ADR 0012): to the next launched language.
+// Language changes the address, so it is a link (ADR 0012): to the next launched language,
+// on the same page.
 const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? locale
+const samePage = context === "cv" ? "/cv/" : "/"
 ---
 
 <!-- The landmark holds the blob and the tldr link beside it: both are the reader's controls. -->
@@ -67,21 +89,64 @@ const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? local
   aria-label={labelledBy ? undefined : t(locale, "blob.landmark")}
   aria-labelledby={labelledBy}
 >
-  <div class={blobClass} data-sound="on">
+  <div class={blobClass} data-sound={has.sound ? "on" : undefined}>
     <div class="ui-blob__menu" id={menuId} inert={!open}>
       <div class="ui-blob__menu-clip">
-        <div class="ui-blob__grid">
-          <button type="button" data-blob="start">
-            <span>{t(locale, "blob.start")}</span>
-            <span class="ui-blob__mark" aria-hidden="true">↑</span>
-          </button>
+        <div class:list={["ui-blob__grid", context !== "home" && "is-rows"]}>
+          {
+            contents.navigation.includes("start") && (
+              <button type="button" data-blob="start">
+                <span>{t(locale, "blob.start")}</span>
+                <span class="ui-blob__mark" aria-hidden="true">
+                  ↑
+                </span>
+              </button>
+            )
+          }
           {
             /* In the place of the work (#work, "the work", ↓) until case studies are published (#47). */
           }
-          <a href={localePath(locale, "/cv/")} data-blob="cv">
-            <span>{t(locale, "blob.cv")}</span>
-            <span class="ui-blob__mark" aria-hidden="true">→</span>
-          </a>
+          {
+            contents.navigation.includes("cv") && (
+              <a href={localePath(locale, "/cv/")} data-blob="cv">
+                <span>{t(locale, "blob.cv")}</span>
+                <span class="ui-blob__mark" aria-hidden="true">
+                  →
+                </span>
+              </a>
+            )
+          }
+          {
+            contents.navigation.includes("home") && (
+              <a href={home} data-blob="home">
+                <span>{t(locale, "blob.start")}</span>
+                <span class="ui-blob__mark" aria-hidden="true">
+                  ←
+                </span>
+              </a>
+            )
+          }
+          {
+            contents.navigation.includes("pdf") && pdf && (
+              <a href={pdf} download data-blob="pdf">
+                <span>{t(locale, "blob.pdf")}</span>
+                <span class="ui-blob__mark" aria-hidden="true">
+                  →
+                </span>
+              </a>
+            )
+          }
+          {
+            contents.navigation.includes("sections") &&
+              sections.map((section) => (
+                <a href={`#${section.id}`} data-blob="section">
+                  <span>{section.label}</span>
+                  <span class="ui-blob__mark" aria-hidden="true">
+                    ↓
+                  </span>
+                </a>
+              ))
+          }
           <button
             type="button"
             class="ui-blob__more"
@@ -102,25 +167,37 @@ const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? local
         <div class="ui-blob__settings" id={settingsId} inert={!settingsOpen}>
           <div class="ui-blob__settings-clip">
             <div class="ui-blob__strip">
-              <button type="button" data-blob="sound" aria-pressed="true">
-                <span>{t(locale, "blob.sound")}</span>
-                <span class="ui-blob__value">
-                  <span class="is-on" data-v="on">{t(locale, "blob.on")}</span>
-                  <span data-v="off">{t(locale, "blob.off")}</span>
-                </span>
-              </button>
-              <button type="button" data-blob="theme">
-                <span>{t(locale, "blob.theme")}</span>
-                <span class="ui-blob__value">
-                  <span class="is-on" data-v="system">{t(locale, "blob.theme.system")}</span>
-                  <span data-v="light">{t(locale, "blob.theme.light")}</span>
-                  <span data-v="dark">{t(locale, "blob.theme.dark")}</span>
-                </span>
-              </button>
+              {
+                has.sound && (
+                  <button type="button" data-blob="sound" aria-pressed="true">
+                    <span>{t(locale, "blob.sound")}</span>
+                    <span class="ui-blob__value">
+                      <span class="is-on" data-v="on">
+                        {t(locale, "blob.on")}
+                      </span>
+                      <span data-v="off">{t(locale, "blob.off")}</span>
+                    </span>
+                  </button>
+                )
+              }
+              {
+                has.theme && (
+                  <button type="button" data-blob="theme">
+                    <span>{t(locale, "blob.theme")}</span>
+                    <span class="ui-blob__value">
+                      <span class="is-on" data-v="system">
+                        {t(locale, "blob.theme.system")}
+                      </span>
+                      <span data-v="light">{t(locale, "blob.theme.light")}</span>
+                      <span data-v="dark">{t(locale, "blob.theme.dark")}</span>
+                    </span>
+                  </button>
+                )
+              }
               {
                 /* Only when another language is launched in this stage (lib/stage.ts). */
-                launched.length > 1 && (
-                  <a href={localePath(next)} hreflang={next} data-blob="language">
+                has.language && launched.length > 1 && (
+                  <a href={localePath(next, samePage)} hreflang={next} data-blob="language">
                     <span>{t(locale, "blob.language")}</span>
                     <span class="ui-blob__value">
                       <span class="is-on" lang={locale}>
@@ -138,16 +215,18 @@ const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? local
                   On a page, hidden until a `?copy=` or testing address asks for it
                   (parts/blob.ts). The primitives page shows the unfolded strip whole. */
               }
-              <label data-blob="copy" hidden={!settings}>
-                <span>{t(locale, "blob.copy")}</span>
-                <select>
-                  {
-                    copyOptions.map((option) => (
-                      <option value={option.value}>{option.label}</option>
-                    ))
-                  }
-                </select>
-              </label>
+              {
+                has.copy && (
+                  <label data-blob="copy" hidden={!settings}>
+                    <span>{t(locale, "blob.copy")}</span>
+                    <select>
+                      {copyOptions.map((option) => (
+                        <option value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                )
+              }
             </div>
           </div>
         </div>
@@ -162,45 +241,75 @@ const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? local
     >
       <span class="ui-blob__stops">
         {
-          story.stops.map((stop, index) => (
-            <span
-              class:list={["ui-blob__stop", index === last && "is-current"]}
-              data-stop={index}
-              data-first={index === 0 ? "true" : undefined}
-            >
-              <span
-                class="ui-blob__num ui-badge"
-                data-mark={stopMark(story.stops, index)}
-                aria-hidden="true"
-              />
-              <span class="ui-blob__label" lang={stop.notation ? "en" : undefined}>
-                {stop.name}
+          contents.title === "tour" ? (
+            <>
+              {story.stops.map((stop, index) => (
+                <span
+                  class:list={["ui-blob__stop", index === last && "is-current"]}
+                  data-stop={index}
+                  data-first={index === 0 ? "true" : undefined}
+                >
+                  <span
+                    class="ui-blob__num ui-badge"
+                    data-mark={stopMark(story.stops, index)}
+                    aria-hidden="true"
+                  />
+                  <span class="ui-blob__label" lang={stop.notation ? "en" : undefined}>
+                    {stop.name}
+                  </span>
+                </span>
+              ))}
+              <span class="ui-blob__stop" data-stop="after">
+                <span class="ui-blob__label">{story.after}</span>
               </span>
-            </span>
-          ))
+            </>
+          ) : (
+            pageStops.map((stop, index) => (
+              <span
+                class:list={["ui-blob__stop", index === 0 && "is-current"]}
+                data-stop={index}
+                data-section={stop.id || undefined}
+              >
+                <span class="ui-blob__label">{stop.label}</span>
+              </span>
+            ))
+          )
         }
-        <span class="ui-blob__stop" data-stop="after">
-          <span class="ui-blob__label">{story.after}</span>
-        </span>
       </span>
-      <span class="ui-blob__note" aria-hidden="true">
-        <svg viewBox="0 0 9 14">
-          <ellipse cx="2.9" cy="11.3" rx="2.9" ry="2.1" transform="rotate(-18 2.9 11.3)"></ellipse>
-          <path d="M4.7 0.4h1.1c.1 1.7 2.9 2.5 2.9 5.3 0 .8-.2 1.6-.6 2.2.1-2-1-3-2.3-3.5v6.9H4.7z"
-          ></path>
-        </svg>
-      </span>
+      {
+        has.sound && (
+          <span class="ui-blob__note" aria-hidden="true">
+            <svg viewBox="0 0 9 14">
+              <ellipse cx="2.9" cy="11.3" rx="2.9" ry="2.1" transform="rotate(-18 2.9 11.3)" />
+              <path d="M4.7 0.4h1.1c.1 1.7 2.9 2.5 2.9 5.3 0 .8-.2 1.6-.6 2.2.1-2-1-3-2.3-3.5v6.9H4.7z" />
+            </svg>
+          </span>
+        )
+      }
     </button>
-    <a class="ui-blob__id" href="#jan" aria-label={nameLabel} inert={slim}>
-      <span class="ui-blob__id-clip">
-        <span><b>{signatureName}</b>{signatureRest}</span>
-        <span class="ui-blob__go" aria-hidden="true">→</span>
-      </span>
-    </a>
+    {
+      contents.card && (
+        <a class="ui-blob__id" href="#jan" aria-label={nameLabel} inert={slim}>
+          <span class="ui-blob__id-clip">
+            <span>
+              <b>{signatureName}</b>
+              {signatureRest}
+            </span>
+            <span class="ui-blob__go" aria-hidden="true">
+              →
+            </span>
+          </span>
+        </a>
+      )
+    }
   </div>
-  <a class="ui-blob__tldr" href="#jan" aria-label={t(locale, "blob.tldr.long")}>
-    {t(locale, "blob.tldr")}
-  </a>
+  {
+    contents.card && (
+      <a class="ui-blob__tldr" href="#jan" aria-label={t(locale, "blob.tldr.long")}>
+        {t(locale, "blob.tldr")}
+      </a>
+    )
+  }
 </nav>
 
 <style>
@@ -233,6 +342,12 @@ const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? local
 </style>
 
 <style is:global>
+  /* The blob is the screen's navigation; a printed page has none. */
+  @media print {
+    .blob {
+      display: none;
+    }
+  }
   /*
     Until the script has marked a stop, the tour is at the start. The server's current
     stop is the last one, which is what the finished page (no tour) keeps.

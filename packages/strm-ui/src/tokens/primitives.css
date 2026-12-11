@@ -63,4 +63,7 @@
      Recursive Fallback is the size-adjusted local face used until the file swaps in. */
   --p-font-recursive:
     "Recursive Variable", "Recursive Fallback", ui-monospace, system-ui, sans-serif;
+  /* the document pair (fonts/document, used on /cv) */
+  --p-font-inter: "Inter Document", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --p-font-space-grotesk: "Space Grotesk Document", ui-sans-serif, system-ui, sans-serif;
 }

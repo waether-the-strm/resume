@@ -2,9 +2,11 @@
 // The CV, from the content collections. A locale without its own entry shows the English
 // CV: prose is typeset as English, and single/many print the fallback during the build.
 import Base from "../layouts/Base.astro"
+import Blob from "./Blob.astro"
 import Words from "./Words.astro"
 import { many, projectHrefs, singleWithLocale } from "../i18n/content"
-import { defaultLocale, localePath, type Locale } from "../i18n/locales"
+import "@strm/ui/fonts/document/document.css"
+import { launched, localeNames, localePath, type Locale } from "../i18n/locales"
 import { t } from "../i18n/ui"
 
 interface Props {
@@ -16,6 +18,15 @@ const cvEntry = await singleWithLocale("cv", locale)
 const cv = cvEntry.data
 const contentLocale = cvEntry.locale
 const pdf = "/Jan-Mirecki-CV-Design-Engineer.pdf"
+// What the blob's title names as the reader scrolls (the top of the page is "the CV"), and what
+// its grid jumps to. The ids are the sections' headings below.
+const sections = [
+  { id: "cv-experience", label: cv.headings.experience },
+  { id: "cv-work", label: cv.headings.work },
+  { id: "cv-skills", label: cv.headings.skills },
+  { id: "cv-education", label: cv.headings.education },
+]
+const otherLocales = launched.filter((other) => other !== locale)
 
 function byOrder<T extends { data: { order: number } }>(entries: T[]): T[] {
   return [...entries].sort((a, b) => a.data.order - b.data.order)
@@ -25,14 +36,43 @@ const jobs = byOrder(await many("experience", locale))
 const schools = byOrder(await many("education", locale))
 const skillRows = byOrder(await many("skills", locale))
 const hrefs = await projectHrefs(locale)
-const selected = [...(await many("projects", locale))].sort((a, b) => {
-  const af = a.data.featured
-  const bf = b.data.featured
-  if (af !== undefined && bf !== undefined) return af - bf
-  if (af !== undefined) return -1
-  if (bf !== undefined) return 1
-  return a.data.title.localeCompare(b.data.title, defaultLocale)
-})
+
+// Periods are written "Aug 2021 – Oct 2025". The left column of a job shows the whole span:
+// the start of its oldest role and the end of its newest. Nothing here is new content.
+function span(roles: { period: string }[]) {
+  const start = roles.at(-1)?.period.split(" – ")[0] ?? ""
+  const end = roles[0]?.period.split(" – ")[1]
+  return end ? { start: `${start} –`, end } : { start, end: undefined }
+}
+
+// "LetsReg (Deltager AS), Oslo" is a name, then what comes after it. Split for display only.
+function company(value: string) {
+  const paren = value.match(/^(.*?)\s*\((.*?)\)(.*)$/)
+  if (paren) return { name: paren[1] ?? value, rest: `${paren[2] ?? ""}${paren[3] ?? ""}` }
+  const comma = value.lastIndexOf(", ")
+  if (comma < 0) return { name: value, rest: "" }
+  return { name: value.slice(0, comma), rest: value.slice(comma + 2) }
+}
+
+// Lucide icons (ISC), the paths inlined. Decorative: the label beside each one says the same.
+const icons: Record<string, string> = {
+  place:
+    '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  phone:
+    '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  web: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  linkedin:
+    '<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect width="4" height="12" x="2" y="9"/><circle cx="4" cy="4" r="2"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  layers:
+    '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  code: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  out: '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+}
+// The process steps are ordered; their icons follow the order.
+const stepIcons = ["search", "layers", "code"]
 
 type Description = { text: string; label?: string | undefined; item?: boolean }
 function blocks(descriptions: Description[]) {
@@ -53,80 +93,134 @@ function blocks(descriptions: Description[]) {
 }
 ---
 
-<Base title={`${cv.name} – ${cv.role}`} description={cv.tagline} locale={locale} path="/cv">
+<Base
+  title={`${cv.name} – ${cv.role}`}
+  description={cv.tagline}
+  locale={locale}
+  path="/cv"
+  fonts="document"
+>
+  <Blob locale={locale} context="cv" sections={sections} pdf={pdf} />
   <main class="cv" lang={contentLocale !== locale ? contentLocale : undefined}>
-    <nav class="type-label cv-nav" aria-label={t(locale, "cv.nav")}>
-      <a href={localePath(locale)}>{t(locale, "cv.back")}</a>
-      <a href={pdf} download>{t(locale, "cv.download")}</a>
-    </nav>
+    <!--
+      The blob is the page's navigation and settings (lib/blob-contents.ts). Without JavaScript
+      its menu cannot open, so the same ways out are one link away, here.
+    -->
+    <noscript>
+      <nav class="cv-nav" aria-label={t(locale, "cv.nav")}>
+        <a href={localePath(locale)}>{t(locale, "cv.back")}</a>
+        <a href={pdf} download>{t(locale, "cv.download")}</a>
+        {
+          otherLocales.map((other) => (
+            <a href={localePath(other, "/cv/")} hreflang={other} lang={other}>
+              {localeNames[other]}
+            </a>
+          ))
+        }
+      </nav>
+    </noscript>
     <header class="cv-head">
       <div class="id">
         <h1 class="type-display">{cv.name}</h1>
-        <p class="type-lead">{cv.role}</p>
-      </div>
-      <div class="dek">
-        <p><strong>{cv.subtitle}</strong></p>
+        <p class="role">
+          <strong>{cv.role}</strong>
+          <span class="slash" aria-hidden="true">/</span>
+          <span class="sub">{cv.subtitle}</span>
+        </p>
         <p class="tagline">{cv.tagline}</p>
       </div>
       <address>
-        <ul class="contacts type-label">
+        <ul class="contacts">
           {
             cv.contacts.map((contact) => (
-              <li>{contact.href ? <a href={contact.href}>{contact.label}</a> : contact.label}</li>
+              <li>
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                  set:html={icons[contact.kind]}
+                />
+                {contact.href ? <a href={contact.href}>{contact.label}</a> : contact.label}
+              </li>
             ))
           }
         </ul>
       </address>
     </header>
-    <hr class="ui-rule" />
-    <div class="sections">
-      <section aria-labelledby="cv-profile">
-        <h2 id="cv-profile" class="type-micro">{cv.headings.profile}</h2>
+    <section class="row" aria-labelledby="cv-profile">
+      <h2 id="cv-profile" class="label">{cv.headings.profile}</h2>
+      <div class="body">
         <blockquote class="quote">
-          <p class="type-lead"><Words text={cv.profile.quote} locale={contentLocale} /></p>
-          <p class="type-label by">
+          <p class="quote-text">
+            <Words text={cv.profile.quote} locale={contentLocale} />
+          </p>
+          <p class="by">
             {cv.profile.author}, <em>{cv.profile.work}</em>, {cv.profile.source}
           </p>
         </blockquote>
         <div class="prose">
           {
-            cv.profile.paragraphs.map((paragraph) => (
-              <p>
+            cv.profile.paragraphs.map((paragraph, index) => (
+              <p class={index === 0 ? "lead" : undefined}>
                 <Words text={paragraph} locale={contentLocale} />
               </p>
             ))
           }
         </div>
-      </section>
-      <section aria-labelledby="cv-process">
-        <h2 id="cv-process" class="type-micro">{cv.headings.process}</h2>
-        <ol class="process">
-          {
-            cv.process.map((step) => (
-              <li>
-                <p>
-                  <strong>{step.title}</strong>
-                </p>
-                <p>
-                  <Words text={step.text} locale={contentLocale} />
-                </p>
-              </li>
-            ))
-          }
-        </ol>
-      </section>
-      <section aria-labelledby="cv-experience">
-        <h2 id="cv-experience" class="type-micro">{cv.headings.experience}</h2>
-        <div class="stack">
-          {
-            jobs.map((job) => (
-              <article class="job">
-                <h3 class="type-lead">{job.data.company}</h3>
+      </div>
+    </section>
+    <section class="row process-row" aria-labelledby="cv-process">
+      <h2 id="cv-process" class="visually-hidden">{cv.headings.process}</h2>
+      <ol class="process">
+        {
+          cv.process.map((step, index) => (
+            <li>
+              <h3>
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                  set:html={icons[stepIcons[index] ?? "arrow"]}
+                />
+                {step.title}
+              </h3>
+              <p>
+                <Words text={step.text} locale={contentLocale} />
+              </p>
+              {index < cv.process.length - 1 && (
+                <span class="step-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false" set:html={icons.arrow} />
+                </span>
+              )}
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+    <section class="row experience" aria-labelledby="cv-experience">
+      <h2 id="cv-experience" class="label">{cv.headings.experience}</h2>
+      {
+        jobs.map((job) => {
+          const when = span(job.data.roles)
+          const firm = company(job.data.company)
+          return (
+            <article class="job">
+              <p class="dates">
+                <strong>{when.start}</strong>
+                {when.end && <span>{when.end}</span>}
+              </p>
+              <div class="body">
+                <h3>
+                  {firm.name}
+                  {firm.rest && <span class="place">· {firm.rest}</span>}
+                </h3>
                 <div class="roles">
                   {job.data.roles.map((role) => (
                     <p>
                       <strong>{role.title}</strong>
-                      <span class="type-label when">{role.period}</span>
+                      {job.data.roles.length > 1 && <span class="period">{role.period}</span>}
                     </p>
                   ))}
                 </div>
@@ -147,241 +241,480 @@ function blocks(descriptions: Description[]) {
                     </ul>
                   )
                 )}
-                {job.data.tools.length > 0 && (
-                  <p class="type-label tools">{job.data.tools.join(" · ")}</p>
-                )}
-              </article>
-            ))
-          }
-        </div>
-      </section>
-      <section aria-labelledby="cv-work">
-        <h2 id="cv-work" class="type-micro">{cv.headings.work}</h2>
-        <ul class="stack selected">
-          {
-            selected.map((project) => {
-              const href = hrefs.get(project.slug)
-              return (
-                <li>
-                  <h3>{href ? <a href={href}>{project.data.title}</a> : project.data.title}</h3>
-                  <p>{project.data.summary}</p>
-                  {project.data.link && <a href={project.data.link}>{t(locale, "cv.live")}</a>}
-                </li>
-              )
-            })
-          }
-        </ul>
-      </section>
-      <section aria-labelledby="cv-skills">
-        <h2 id="cv-skills" class="type-micro">{cv.headings.skills}</h2>
-        <dl class="stack skills">
-          {
-            skillRows.map((row) => (
-              <div class="skill">
-                <dt class="type-label">{row.data.area}</dt>
-                <dd>{row.data.items.join(" · ")}</dd>
+                {job.data.tools.length > 0 && <p class="tools">{job.data.tools.join(" · ")}</p>}
               </div>
-            ))
-          }
-        </dl>
-      </section>
-      <section aria-labelledby="cv-education">
-        <h2 id="cv-education" class="type-micro">{cv.headings.education}</h2>
-        <ul class="stack schools">
-          {
-            schools.map((school) => (
-              <li>
+            </article>
+          )
+        })
+      }
+    </section>
+    <section class="row" aria-labelledby="cv-work">
+      <h2 id="cv-work" class="label">{cv.headings.work}</h2>
+      <dl class="rows">
+        {
+          cv.work.map((item) => {
+            const href = item.project ? hrefs.get(item.project) : undefined
+            return (
+              <div>
+                <dt>{href ? <a href={href}>{item.title}</a> : item.title}</dt>
+                <dd>
+                  <Words text={item.text} locale={contentLocale} />
+                  {item.link && (
+                    <a class="live" href={item.link}>
+                      {t(locale, "cv.live")}
+                      <svg
+                        class="icon"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                        focusable="false"
+                        set:html={icons.out}
+                      />
+                    </a>
+                  )}
+                </dd>
+              </div>
+            )
+          })
+        }
+      </dl>
+    </section>
+    <section class="row" aria-labelledby="cv-skills">
+      <h2 id="cv-skills" class="label">{cv.headings.skills}</h2>
+      <dl class="rows">
+        {
+          skillRows.map((row) => (
+            <div>
+              <dt>{row.data.area}</dt>
+              <dd>{row.data.items.join(" · ")}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+    <section class="row" aria-labelledby="cv-education">
+      <h2 id="cv-education" class="label">{cv.headings.education}</h2>
+      <ul class="schools">
+        {
+          schools.map((school) => (
+            <li>
+              <span>
                 <strong>{school.data.school}</strong>: {school.data.detail}
-                <span class="type-label when">{school.data.period}</span>
-              </li>
-            ))
-          }
-        </ul>
-      </section>
-    </div>
+              </span>
+              <span class="period">{school.data.period}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
   </main>
 </Base>
+
+<script>
+  import "../scripts/cv.ts"
+</script>
 
 <style>
   h1,
   h2,
   h3,
-  p {
+  p,
+  dl,
+  dd,
+  blockquote {
     margin: 0;
   }
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* The document pair (strm-ui, fonts/document): Inter for text, Space Grotesk for names,
+     headings and labels. The Recursive voices and weights of the type roles do not apply here. */
   .cv {
-    max-width: 800px;
+    max-width: var(--cv-max);
     margin: 0 auto;
     padding: 40px 40px 96px;
+    font-family: var(--cv-font-text);
+    font-weight: var(--cv-weight-text);
+    font-variation-settings: normal;
+    font-feature-settings: var(--cv-features);
+    font-size: var(--cv-text);
+    line-height: var(--cv-leading);
   }
+  h1,
+  h2,
+  h3,
+  dt,
+  .role,
+  .dates {
+    font-family: var(--cv-font-heading);
+    font-feature-settings: normal;
+  }
+  strong {
+    font-weight: var(--cv-weight-strong);
+  }
+  .cv a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.2em;
+  }
+  .cv a:hover {
+    text-decoration-color: var(--accent);
+  }
+  .icon {
+    width: var(--cv-icon);
+    height: var(--cv-icon);
+    flex: none;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .cv-nav {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--space-base);
     margin-bottom: var(--space-block);
+    font-size: var(--cv-small);
   }
-  .cv-nav a {
+  .cv .cv-nav a {
     color: var(--ink-mute);
     text-decoration: none;
     padding-block: var(--space-snug);
   }
-  .cv-nav a:hover {
+  .cv .cv-nav a:hover {
     color: var(--ink);
   }
+
+  /* header: who, on the left; how to reach, on the right */
   .cv-head {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(12rem, 1fr);
-    grid-template-areas:
-      "id contacts"
-      "dek dek";
-    gap: var(--space-snug) var(--space-block);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-block);
+    align-items: end;
+    padding-bottom: var(--space-loose);
+    border-bottom: 1px solid var(--ink-soft);
   }
   .id {
-    grid-area: id;
-  }
-  .dek {
-    grid-area: dek;
-  }
-  address {
-    grid-area: contacts;
-  }
-  .id,
-  .dek,
-  .quote,
-  .prose,
-  .process,
-  .process li,
-  .job,
-  .roles,
-  .selected li {
     display: grid;
+    gap: var(--space-tight);
   }
-  .id {
-    gap: var(--space-snug);
+  h1 {
+    color: var(--ink);
+    font-size: var(--cv-name);
+    font-weight: var(--cv-weight-heading);
+    line-height: 0.95;
+    letter-spacing: var(--cv-tracking-name);
+    margin-bottom: var(--space-tight);
   }
-  .dek,
-  .roles,
-  .quote {
-    gap: var(--space-hair);
+  .role {
+    font-size: var(--cv-role);
+    font-weight: var(--cv-weight-heading);
+    line-height: 1.2;
+    letter-spacing: -0.01em;
   }
+  .role strong {
+    color: var(--ink);
+    font-weight: inherit;
+  }
+  .slash {
+    color: var(--accent-text);
+    margin-inline: 0.2em;
+  }
+  .sub {
+    font-weight: var(--cv-weight-quote);
+  }
+  .sub,
   .tagline,
   .by,
-  .tools {
+  .tools,
+  .dates span,
+  .period,
+  .place {
     color: var(--ink-mute);
+  }
+  .tagline {
+    font-size: calc(var(--cv-text) * 1.15);
   }
   address {
     font-style: normal;
+    font-size: var(--cv-small);
   }
   .contacts {
-    list-style: none;
-    margin: 0;
-    padding: 0;
     display: grid;
     gap: var(--space-tight);
   }
-  .cv > .ui-rule {
-    margin-top: var(--space-section);
-  }
-  .sections {
-    display: grid;
-    gap: var(--space-section);
-    margin-top: var(--space-section);
-  }
-  section {
-    display: grid;
-    gap: var(--space-base);
-  }
-  h2 {
-    color: var(--ink-mute);
-    text-transform: uppercase;
-  }
-  blockquote {
-    margin: 0;
-    font-style: normal;
-  }
-  .quote,
-  .prose p,
-  .process li,
-  .prose-line,
-  .items,
-  .tools,
-  .selected p {
-    max-width: 68ch;
-  }
-  .prose,
-  .process {
-    gap: var(--space-loose);
-  }
-  .process,
-  .items,
-  .selected,
-  .schools {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  .process li,
-  .job,
-  .selected li {
+  .contacts li {
+    display: flex;
     gap: var(--space-tight);
-  }
-  .items {
-    list-style: disc;
-    padding-left: 1.15em;
-    gap: var(--space-snug);
-  }
-  strong {
-    font-weight: inherit;
-    font-variation-settings:
-      "MONO" var(--voice-sans),
-      "wght" var(--type-title-weight);
-  }
-  .job h3 {
-    font-variation-settings:
-      "MONO" var(--type-lead-voice),
-      "wght" var(--type-title-weight);
-  }
-  .when {
-    color: var(--ink-mute);
+    align-items: center;
     white-space: nowrap;
   }
-  .when::before {
-    content: "·";
-    color: var(--ink-soft);
-    margin-inline: 0.4em;
+  .contacts .icon {
+    color: var(--accent);
   }
-  .stack > * {
-    padding-block: var(--space-base);
-    border-top: 1px solid var(--line);
+
+  /* a section: its label in the left column, its content beside it */
+  .row {
+    display: grid;
+    grid-template-columns: var(--cv-label) minmax(0, 1fr);
+    column-gap: var(--space-block);
+    padding-block: var(--space-loose);
+    border-bottom: 1px solid var(--line);
+  }
+  .row:last-child {
+    border-bottom: 0;
+  }
+  .label {
+    color: var(--ink);
+    text-transform: uppercase;
+    font-size: calc(var(--cv-small) * 0.9);
+    font-weight: var(--cv-weight-label);
+    letter-spacing: var(--cv-tracking-label);
+    line-height: 1.3;
+    align-self: start;
+  }
+  .label::before {
+    content: "";
+    display: block;
+    width: 24px;
+    height: 2px;
+    margin-bottom: var(--space-tight);
+    background: var(--accent);
+  }
+  .body,
+  .rows,
+  .schools {
+    grid-column: 2;
+  }
+  .quote {
+    margin-bottom: var(--space-base);
+  }
+  .quote-text {
+    max-width: 34ch;
+    color: var(--ink);
+    font-family: var(--cv-font-heading);
+    font-feature-settings: normal;
+    font-size: var(--cv-quote);
+    font-weight: var(--cv-weight-quote);
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    text-indent: -0.45em;
+  }
+  .quote-text::before {
+    content: "\201C";
+    color: var(--accent);
+  }
+  .quote-text::after {
+    content: "\201D";
+    color: var(--accent);
+  }
+  .by {
+    margin-top: var(--space-tight);
+    font-size: var(--cv-small);
+  }
+  .prose {
+    display: grid;
+    gap: var(--space-snug);
+  }
+  .prose p {
+    text-wrap: pretty;
+  }
+  .lead {
+    color: var(--ink);
+    font-size: calc(var(--cv-text) * 1.1);
+  }
+
+  /* process: three steps, an arrow between. The icon hangs in the margin of its step. */
+  .process-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .process {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--space-block);
+  }
+  .process li {
+    position: relative;
+    display: grid;
+    gap: var(--space-tight);
+    align-content: start;
+    padding-left: calc(var(--cv-icon) + var(--space-snug));
+  }
+  .process h3 {
+    color: var(--ink);
+    font-size: calc(var(--cv-text) * 1.1);
+    font-weight: var(--cv-weight-heading);
+    line-height: 1.25;
+  }
+  .process h3 .icon {
+    position: absolute;
+    left: 0;
+    top: 0.15em;
+    width: calc(var(--cv-icon) * 1.05);
+    height: calc(var(--cv-icon) * 1.05);
+    color: var(--accent);
+  }
+  .process p {
+    font-size: var(--cv-small);
+    text-wrap: pretty;
+  }
+  .step-arrow {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + var(--space-block) / 2 - var(--cv-step) / 2);
+    display: grid;
+    place-items: center;
+    width: var(--cv-step);
+    height: var(--cv-step);
+    translate: 0 -50%;
+    border-radius: var(--radius-pill);
+    background: var(--line);
+    color: var(--paper-raised);
+  }
+  .step-arrow svg {
+    width: 70%;
+    height: 70%;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* experience: dates in the label column, the job beside them */
+  .experience > .label {
+    grid-column: 1 / -1;
+    margin-bottom: var(--space-base);
   }
   .job {
-    padding-block: var(--space-loose);
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    padding-bottom: var(--space-loose);
+  }
+  .job:last-child {
+    padding-bottom: 0;
+  }
+  .dates {
+    font-size: var(--cv-small);
+    font-weight: var(--cv-weight-quote);
+    font-variant-numeric: tabular-nums;
+    display: grid;
+    align-content: start;
+  }
+  .dates strong {
+    color: var(--ink);
+    font-weight: var(--cv-weight-heading);
+  }
+  .job h3 {
+    color: var(--ink);
+    font-size: calc(var(--cv-text) * 1.2);
+    font-weight: var(--cv-weight-heading);
+    line-height: 1.25;
+  }
+  .place {
+    margin-left: 0.4em;
+    font-weight: var(--cv-weight-quote);
+  }
+  .roles {
+    margin: 2px 0 var(--space-tight);
+  }
+  .roles strong {
+    color: var(--ink);
+  }
+  .roles .period {
+    margin-left: 0.5em;
+    font-size: var(--cv-small);
+  }
+  .prose-line {
+    margin-bottom: var(--space-tight);
+    text-wrap: pretty;
+  }
+  .items {
+    display: grid;
+    gap: var(--space-hair);
+    margin-bottom: var(--space-tight);
+  }
+  .items li {
+    position: relative;
+    padding-left: calc(var(--cv-mark) + var(--space-snug));
+    text-wrap: pretty;
+    break-inside: avoid;
+  }
+  .items li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.5em;
+    width: var(--cv-mark);
+    height: var(--cv-mark);
+    border: 1.5px solid var(--accent);
+    border-radius: var(--radius-pill);
+  }
+  .items strong {
+    color: var(--ink);
   }
   .tools {
-    font-style: italic;
+    font-size: var(--cv-small);
   }
-  .selected h3 {
-    font-size: var(--type-body-size);
-    line-height: var(--type-body-leading);
-    font-variation-settings:
-      "MONO" var(--voice-sans),
-      "wght" var(--type-title-weight);
-  }
-  .skills {
-    margin: 0;
-  }
-  .skill {
+
+  /* selected work and skills: a term and its description */
+  .rows {
     display: grid;
-    grid-template-columns: 9rem minmax(0, 1fr);
-    gap: var(--space-snug) var(--space-base);
-    align-items: baseline;
+    gap: var(--space-tight);
   }
-  .skill dd {
-    margin: 0;
+  .rows > div {
+    display: grid;
+    grid-template-columns: var(--cv-term) minmax(0, 1fr);
+    column-gap: var(--space-base);
   }
-  /* The quote's source title. The tools line above is the other italic. */
+  .rows dt {
+    color: var(--ink);
+    font-size: calc(var(--cv-text) * 0.99);
+    font-weight: var(--cv-weight-heading);
+  }
+  .live {
+    margin-left: 0.4em;
+    color: var(--ink-mute);
+    font-size: var(--cv-small);
+    white-space: nowrap;
+  }
+
+  /* education: the years on the right */
+  .schools {
+    display: grid;
+    gap: var(--space-tight);
+  }
+  .schools li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-base);
+  }
+  .schools strong {
+    color: var(--ink);
+  }
+  .schools .period {
+    font-family: var(--cv-font-heading);
+    font-size: var(--cv-small);
+    font-weight: var(--cv-weight-quote);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
   em {
     font-style: italic;
   }
@@ -392,13 +725,83 @@ function blocks(descriptions: Description[]) {
     }
     .cv-head {
       grid-template-columns: 1fr;
-      grid-template-areas:
-        "id"
-        "dek"
-        "contacts";
+      align-items: start;
     }
-    .skill {
-      grid-template-columns: 1fr;
+    .row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .label {
+      margin-bottom: var(--space-snug);
+    }
+    .body,
+    .rows,
+    .schools {
+      grid-column: 1;
+    }
+    .process {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--space-base);
+    }
+    .step-arrow {
+      display: none;
+    }
+    .job {
+      grid-column: 1;
+      gap: var(--space-hair);
+      padding-bottom: var(--space-block);
+    }
+    .dates {
+      display: flex;
+      gap: 0.4em;
+    }
+    .rows > div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* print: A4, the CV as a sheet. Light always; the page's own chrome is left out. */
+  @page {
+    size: A4;
+    margin: 10mm 15mm 9mm;
+  }
+  @media print {
+    :global(:root) {
+      color-scheme: light;
+    }
+    :global(html) {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    :global(body) {
+      background: var(--paper-raised);
+    }
+    .cv {
+      padding: 0;
+    }
+    .cv-nav {
+      display: none;
+    }
+    .row {
+      padding-block: 2.5mm;
+      break-inside: auto;
+    }
+    .job {
+      padding-bottom: 2.4mm;
+    }
+    .items {
+      gap: 0;
+    }
+    .process li,
+    .rows > div,
+    .schools li {
+      break-inside: avoid;
+    }
+    h2,
+    h3 {
+      break-after: avoid;
+    }
+    .cv a {
+      text-decoration: none;
     }
   }
 </style>

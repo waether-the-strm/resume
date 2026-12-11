@@ -216,9 +216,6 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
     )
     if (!reading.observed) sample.gaps.push(`${state} ${path} layout-shift observer did not run`)
     sample.notes.push(`${state} ${path} layout-shift entries observed: ${reading.shiftCount}`)
-    if (reading.faceStatus.includes("Recursive Variable/italic=loaded")) {
-      sample.notes.push(`${state} ${path} italic Recursive loaded`)
-    }
     if (state === "tour") sample.notes.push(`${state} ${path} ${reading.tourStatus}`)
     return sample
   } finally {
@@ -253,8 +250,6 @@ async function readPage(page: Page, state: PageState): Promise<BrowserReading> {
     const upright = faces.filter(
       (face) => face.family === "Recursive Variable" && face.style === "normal"
     )
-    // The home page uses the upright face. The italic face is declared for the CV and
-    // stays unloaded here, so waiting for every Recursive face never finishes.
     if (mode === "finished") await document.fonts.ready
     const loaded = upright.length > 0 && upright.every((face) => face.status === "loaded")
     await new Promise<void>((resolve) => {

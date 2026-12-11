@@ -120,7 +120,8 @@ Stop and ask on the issue instead:
   rendered with `<Words>`, never by hand. Styles select by role, never by word position.
 - Overlays, floating controls, forms and tools laid over the page (the testing layer first) follow
   `.claude/skills/interaction-coherence/SKILL.md`: one object in several states, close folds rather
-  than closes, copy that names a place is true, screenshots of every state in the PR.
+  than closes, copy that names a place is true, screenshots of every state in the PR; every change
+  of state has a subtle transition timed by `--motion-*` tokens (Motion in the strm-ui skill).
 - The server renders the finished page in every language. It must stay complete without JavaScript
   and under `prefers-reduced-motion`. Motion is a layer on top, timed by `--motion-*` tokens.
 

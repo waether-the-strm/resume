@@ -227,6 +227,18 @@ const cv = defineCollection({
         })
       )
       .min(1),
+    // The CV's own list of selected work, in the CV's own words (Jan, 11 Dec 2026: the printed
+    // CV is the source). `project` names a project page to link to, when that page is built.
+    work: z
+      .array(
+        z.strictObject({
+          title: z.string(),
+          text: rich,
+          project: z.string().optional(),
+          link: z.string().optional(),
+        })
+      )
+      .min(1),
   }),
 })
 
