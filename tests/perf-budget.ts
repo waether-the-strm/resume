@@ -236,6 +236,15 @@ export type BudgetMetric = FinishedMetric | TourMetric
  * Finished paint stayed with the ceiling: `/` 1987.7, 1981.8, 1982.6; `/pl/`
  * 1970.8, 1975.4, 1950.7. The round above was `/` 1954.1, 1947.1, 1956.2 and
  * `/pl/` 1933.1, 1918.1, 1950.7. About 2% apart.
+ *
+ * Measured again on 11 Dec 2026, with the temporary testing layer loaded only for a
+ * testing address (#165). Three cold loads. Script 17836 (+1127) on every load: the
+ * check for a testing address and the loader for the layer's chunk travel in the tour
+ * script; the layer itself (script and styles) is a separate chunk this page never
+ * requests. Document `/` 10130 (+2) and `/pl/` 10436 (+3), the hidden copy select,
+ * stayed inside the margin, so those baselines stay. CSS 6910 and font 49656 did not
+ * move. Finished layout shift stayed 0. Finished paint stayed with the ceiling: `/`
+ * 1976.3, 1968.9, 2003.2; `/pl/` 1968.9, 1969.6, 1966.2.
  */
 export const firstMeasurement: {
   finished: Record<PagePath, FinishedSample>
@@ -246,8 +255,8 @@ export const firstMeasurement: {
     "/pl/": { finishedPaintMs: 1904, cls: 0, document: 10433, css: 6910, font: 49656 },
   },
   tour: {
-    "/": { cls: 0, script: 16709 },
-    "/pl/": { cls: 0, script: 16709 },
+    "/": { cls: 0, script: 17836 },
+    "/pl/": { cls: 0, script: 17836 },
   },
 }
 

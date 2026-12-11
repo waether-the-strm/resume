@@ -7,6 +7,7 @@
 import type { Settle, Store } from "@strm/narrative"
 import type { Prefs, Theme } from "../../lib/prefs"
 import { watchCopySelect } from "../copy-variant.ts"
+import { browserMemory, copySwitchWanted } from "../testing/active.ts"
 import type { TourPart } from "./types"
 
 /** How long an open blob stays open without a further interaction. The prototype's 4500 ms. */
@@ -305,7 +306,13 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
 
   // Temporary (#163): the copy-variant select. See scripts/copy-variant.ts.
   const copy = blobEl.querySelector<HTMLSelectElement>("[data-blob='copy'] select")
-  if (copy) watchCopySelect(copy)
+  if (copy) {
+    // Shown only to a reader sent a `?copy=` or testing address (testing/session.ts).
+    if (copySwitchWanted(location.search, browserMemory())) {
+      copy.closest("label")?.removeAttribute("hidden")
+    }
+    watchCopySelect(copy)
+  }
 
   paintSound(prefs.sound())
   paintTheme(prefs.theme())
