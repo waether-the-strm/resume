@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { STAGE_ENV, launchedLocales, mayBeIndexed, parseStage } from "./stage.ts"
+import { STAGE_ENV, launchedLocales, mayBeIndexed, showsSelectedWork, parseStage } from "./stage.ts"
 import { redirectsFile, unlaunched, unlaunchedShareImages } from "./stage-files.ts"
 
 test("the stage is named by STRM_STAGE", () => {
@@ -42,4 +42,10 @@ test("a preview keeps Polish and redirects only what is not launched", () => {
   const built = launchedLocales("preview")
   assert.deepEqual(unlaunched(built), ["no"])
   assert.ok(!(redirectsFile(built) ?? "").includes("/pl"))
+})
+
+test("Selected work is built everywhere but production", () => {
+  assert.equal(showsSelectedWork("production"), false)
+  assert.equal(showsSelectedWork("preview"), true)
+  assert.equal(showsSelectedWork("local"), true)
 })

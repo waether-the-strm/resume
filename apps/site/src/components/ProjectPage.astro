@@ -7,6 +7,7 @@ import Base from "../layouts/Base.astro"
 import { projectPage } from "../i18n/content"
 import { localeNames, localePath, type Locale } from "../i18n/locales"
 import { t } from "../i18n/ui"
+import { buildStage, showsSelectedWork } from "../lib/stage.ts"
 import { projectPagePath } from "../lib/project-pages.ts"
 import { typesetHtml } from "../lib/typeset-html.ts"
 
@@ -31,7 +32,9 @@ const proseLang = page.bodyLocale !== page.dataLocale ? page.bodyLocale : undefi
 <Base title={project.title} description={project.summary} locale={locale} path={path}>
   <main class="project" lang={page.dataLocale !== locale ? page.dataLocale : undefined}>
     <nav class="type-label project-nav" aria-label={t(locale, "cv.nav")}>
-      <a href={localePath(locale, "/#work")}>{t(locale, "cv.back")}</a>
+      <a href={localePath(locale, showsSelectedWork(buildStage()) ? "/#work" : "/")}
+        >{t(locale, "cv.back")}</a
+      >
     </nav>
     <header>
       <h1 class="type-display">{project.title}</h1>

@@ -55,3 +55,12 @@ export function launchedLocales(stage: Stage): readonly Locale[] {
 export function mayBeIndexed(stage: Stage): boolean {
   return stage === "production"
 }
+
+/**
+ * The "Selected work" section at the foot of the home page (#182). Unfinished: production
+ * does not build it, previews and local builds do, so it can be designed there. Delete this
+ * function when the section is ready; the type checker lists the places that asked.
+ */
+export function showsSelectedWork(stage: Stage): boolean {
+  return stage !== "production"
+}

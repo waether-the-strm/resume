@@ -249,6 +249,12 @@ test.describe("what a crawler and a link preview get", () => {
       expect(home).not.toContain('data-blob="language"')
       // The testing layer is a lazy chunk, loaded only for a testing address (#170).
       expect(home).not.toContain("data-testing")
+      // Selected work is unfinished and not built in production (#182): no section, no
+      // heading, no cards, and nothing that points at it.
+      expect(home).not.toContain('id="work"')
+      expect(home).not.toContain('class="ui-work"')
+      expect(home).not.toContain('class="type-micro work-heading')
+      expect(home).not.toContain("#work")
       const redirects = readFileSync(join(out, "_redirects"), "utf8")
       expect(redirects).toContain("/pl / 301")
       expect(redirects).toContain("/pl/* / 301")
