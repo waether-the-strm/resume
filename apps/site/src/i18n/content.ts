@@ -9,6 +9,7 @@ import {
   type BodyRef,
   type ResolvedPage,
 } from "../lib/project-pages.ts"
+import { buildStage, showsWork } from "../lib/stage.ts"
 import { fallbackWarning } from "./fallback.ts"
 import { defaultLocale, launched, localePath, type Locale } from "./locales"
 
@@ -129,6 +130,8 @@ function includeDrafts(): boolean {
 
 /** Project pages for a locale. Missing bodies are absent. A missing translation falls back. */
 export async function projectPages(locale: Locale): Promise<ResolvedPage[]> {
+  // Production builds no project page (showsWork, #182), so nothing links to one either.
+  if (!showsWork(buildStage())) return []
   const projects = await many("projects", locale)
   const bodies = await getCollection("projectBodies")
   const refs: BodyRef[] = bodies.map((entry) => ({
