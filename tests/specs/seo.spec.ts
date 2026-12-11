@@ -228,6 +228,8 @@ test.describe("what a crawler and a link preview get", () => {
     const preview = (await sitemap(request))
       .map((entry) => entry.loc)
       .filter((loc) => !new URL(loc).pathname.startsWith("/pl/"))
+      // The project pages are not built in production either (#182).
+      .filter((loc) => !new URL(loc).pathname.startsWith("/work/"))
       .sort()
     const out = mkdtempSync(join(tmpdir(), "strm-prod-"))
     try {
@@ -249,6 +251,17 @@ test.describe("what a crawler and a link preview get", () => {
       expect(home).not.toContain('data-blob="language"')
       // The testing layer is a lazy chunk, loaded only for a testing address (#170).
       expect(home).not.toContain("data-testing")
+      // Selected work is unfinished and not built in production (#182): no section, no
+      // heading, no cards, and nothing that points at it.
+      expect(home).not.toContain('id="work"')
+      expect(home).not.toContain('class="ui-work"')
+      expect(home).not.toContain('class="type-micro work-heading')
+      expect(home).not.toContain("#work")
+      // Nor are the project pages: no directory, no sitemap entry, no link from the home page
+      // or the CV.
+      expect(existsSync(join(out, "work"))).toBe(false)
+      expect(xml).not.toContain("/work/")
+      expect(home).not.toContain('href="/work/')
       // The CV's blob in production: no language control (English only), the PDF and the
       // sections, and nothing that leads to the work (#183).
       const cvPage = readFileSync(join(out, "cv/index.html"), "utf8")

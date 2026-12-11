@@ -1,17 +1,17 @@
-// Misses: an address with no file gets the site's 404 page (issue #57).
+// Misses: an address with no file gets the site's 404 page (issue #57, #181).
 //
 // The site is still static (ADR 0002): every page is a file in `dist`, served by the
-// assets router before the Worker runs. The Worker (`worker/index.ts`) is invoked when
-// no asset matches, and passes the request here.
+// assets router before the Worker runs. Misses reach the Worker because
+// `assets.not_found_handling` is `"none"`; `"404-page"` would answer with the root
+// English `404.html` before this script runs. The Worker (`worker/index.ts`) passes
+// the request here.
 //
-// Why a script at all: `assets.not_found_handling: "404-page"` is honoured by
-// `wrangler deploy` but not by Worker Previews of an assets-only Worker. `wrangler preview`
-// then uploads Wrangler's no-op script, which answers every miss with a 9-byte `Not found`
+// Why a script at all: without one, Worker Previews of an assets-only Worker upload
+// Wrangler's no-op script, which answers every miss with a 9-byte `Not found`
 // (cloudflare/workers-sdk#16047, #16534). With a script of our own, a miss gets the
-// site's 404 page on a preview and in production alike.
-//
-// The page is the one in the language of the path: `/pl/nope` gets `/pl/404/` when that
-// page was built, everything else gets `/404`. Both keep status 404.
+// site's 404 page on a preview and in production alike, in the language of the path:
+// `/pl/nope` gets `/pl/404/` when that page was built, everything else gets `/404`.
+// Both keep status 404.
 
 import { defaultLocale, locales } from "../i18n/locales.ts"
 
