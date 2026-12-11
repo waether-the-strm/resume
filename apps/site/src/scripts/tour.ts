@@ -26,8 +26,8 @@ import { blobMenu } from "./parts/blob"
 const SKINS = ["none", "words", "structure", "look"] as const
 
 function start(): void {
-  // A known `?copy=` swaps the opening and the card before a word is read. No parameter,
-  // and an unknown value, leave the server's YAML.
+  // Temporary (#163). A known `?copy=` swaps the opening and the card before a word is
+  // read. No parameter, and an unknown value, leave the server's YAML.
   applyCopyVariant()
   const root = document.documentElement
   const track = document.querySelector<HTMLElement>(".track")

@@ -303,6 +303,7 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
   document.addEventListener("keydown", onKey)
   document.addEventListener("wheel", onWheel, { passive: true })
 
+  // Temporary (#163): the copy-variant select. See scripts/copy-variant.ts.
   const copy = blobEl.querySelector<HTMLSelectElement>("[data-blob='copy'] select")
   if (copy) watchCopySelect(copy)
 

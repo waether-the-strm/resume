@@ -219,6 +219,7 @@
 .ui-blob.is-settings .ui-blob__strip > :nth-child(3) {
   transition-delay: var(--motion-micro);
 }
+/* Temporary (#163): the copy-variant select. Goes with apps/site/src/scripts/copy-variant.ts. */
 .ui-blob.is-settings .ui-blob__strip > :nth-child(4) {
   transition-delay: calc(var(--motion-micro) * 1.3);
 }
