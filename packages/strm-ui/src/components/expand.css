@@ -29,6 +29,9 @@
  * interpolate-size is set on details.ui-expand only, so its height can run
  * 0 → auto. It is not set on the document: 0fr and 1fr already interpolate,
  * and a document-wide opt-in would retune heights outside this pattern.
+ * On <details> the words are inside ::details-content, which is not rendered
+ * until the element opens, so that box carries the fade. An inner starting
+ * opacity is declared too, for the frame the words are first shown.
  */
 
 .ui-expand__trigger {
@@ -124,20 +127,24 @@ details.ui-expand[open] > .ui-expand__panel {
 
 details.ui-expand::details-content {
   height: 0;
+  opacity: 0;
   overflow: clip;
   transition:
     height var(--expand-close) var(--ease-out),
+    opacity var(--expand-close) var(--ease-out),
     content-visibility var(--expand-close) allow-discrete;
 }
 
 details.ui-expand[open]::details-content {
   height: auto;
+  opacity: 1;
   transition-duration: var(--expand-open);
 }
 
 @starting-style {
   details.ui-expand[open]::details-content {
     height: 0;
+    opacity: 0;
   }
 
   /* The words are born at rest opacity, so without a first frame they appear open. */

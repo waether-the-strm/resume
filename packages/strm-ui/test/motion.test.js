@@ -56,6 +56,11 @@ test("a disclosure grows with grid rows and fades its content", () => {
     css,
     /@starting-style\s*\{[\s\S]*details\.ui-expand\[open\] > \.ui-expand__panel > \.ui-expand__content\s*\{[^}]*opacity:\s*0/
   )
+  assert.match(css, /details\.ui-expand::details-content\s*\{[^}]*opacity:\s*0/)
+  assert.match(
+    css,
+    /@starting-style\s*\{[^}]*details\.ui-expand\[open\]::details-content\s*\{[^}]*opacity:\s*0/
+  )
   const direct = css.match(/:has\(> \.ui-expand__trigger\[aria-expanded="true"\]\)/g)
   assert.equal(direct?.length, 3)
   assert.doesNotMatch(css, /:has\(\[aria-expanded="true"\]\)/)
