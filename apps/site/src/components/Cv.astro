@@ -2,10 +2,11 @@
 // The CV, from the content collections. A locale without its own entry shows the English
 // CV: prose is typeset as English, and single/many print the fallback during the build.
 import Base from "../layouts/Base.astro"
+import Blob from "./Blob.astro"
 import Words from "./Words.astro"
 import { many, projectHrefs, singleWithLocale } from "../i18n/content"
 import "@strm/ui/fonts/document/document.css"
-import { localePath, type Locale } from "../i18n/locales"
+import { launched, localeNames, localePath, type Locale } from "../i18n/locales"
 import { t } from "../i18n/ui"
 
 interface Props {
@@ -17,6 +18,15 @@ const cvEntry = await singleWithLocale("cv", locale)
 const cv = cvEntry.data
 const contentLocale = cvEntry.locale
 const pdf = "/Jan-Mirecki-CV-Design-Engineer.pdf"
+// What the blob's title names as the reader scrolls (the top of the page is "the CV"), and what
+// its grid jumps to. The ids are the sections' headings below.
+const sections = [
+  { id: "cv-experience", label: cv.headings.experience },
+  { id: "cv-work", label: cv.headings.work },
+  { id: "cv-skills", label: cv.headings.skills },
+  { id: "cv-education", label: cv.headings.education },
+]
+const otherLocales = launched.filter((other) => other !== locale)
 
 function byOrder<T extends { data: { order: number } }>(entries: T[]): T[] {
   return [...entries].sort((a, b) => a.data.order - b.data.order)
@@ -90,11 +100,25 @@ function blocks(descriptions: Description[]) {
   path="/cv"
   fonts="document"
 >
+  <Blob locale={locale} context="cv" sections={sections} pdf={pdf} />
   <main class="cv" lang={contentLocale !== locale ? contentLocale : undefined}>
-    <nav class="cv-nav" aria-label={t(locale, "cv.nav")}>
-      <a href={localePath(locale)}>{t(locale, "cv.back")}</a>
-      <a href={pdf} download>{t(locale, "cv.download")}</a>
-    </nav>
+    <!--
+      The blob is the page's navigation and settings (lib/blob-contents.ts). Without JavaScript
+      its menu cannot open, so the same ways out are one link away, here.
+    -->
+    <noscript>
+      <nav class="cv-nav" aria-label={t(locale, "cv.nav")}>
+        <a href={localePath(locale)}>{t(locale, "cv.back")}</a>
+        <a href={pdf} download>{t(locale, "cv.download")}</a>
+        {
+          otherLocales.map((other) => (
+            <a href={localePath(other, "/cv/")} hreflang={other} lang={other}>
+              {localeNames[other]}
+            </a>
+          ))
+        }
+      </nav>
+    </noscript>
     <header class="cv-head">
       <div class="id">
         <h1 class="type-display">{cv.name}</h1>
@@ -284,6 +308,10 @@ function blocks(descriptions: Description[]) {
     </section>
   </main>
 </Base>
+
+<script>
+  import "../scripts/cv.ts"
+</script>
 
 <style>
   h1,

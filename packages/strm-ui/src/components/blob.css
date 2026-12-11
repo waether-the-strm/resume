@@ -47,7 +47,7 @@
  *   <a class="ui-blob__tldr" href="#jan">tldr</a>
  *   </nav>
  *
- * Open is `is-open`. The strip is unfolded with `is-settings`. The name row folds with
+ * A grid with more cells than two rows takes `is-rows`. Open is `is-open`. The strip is unfolded with `is-settings`. The name row folds with
  * `is-slim`. The current stop is `is-current`. A value shows the option marked `is-on`.
  * `data-sound="off"` quiets the note. `data-after` on the tldr link hides it.
  */
@@ -149,6 +149,15 @@
 }
 .ui-blob__mark {
   color: var(--accent-text);
+}
+
+/* A grid of more than two rows (a page with sections to jump to, /cv): a rule above every row
+   after the first, drawn by the cells, because the grid's own rule is for two rows. */
+.ui-blob__grid.is-rows {
+  background: none;
+}
+.ui-blob .ui-blob__grid.is-rows > :nth-child(n + 3) {
+  box-shadow: inset 0 1px 0 var(--line);
 }
 
 /* Settings: the last row of the grid, across both columns. It leads nowhere; it unfolds

@@ -249,6 +249,14 @@ test.describe("what a crawler and a link preview get", () => {
       expect(home).not.toContain('data-blob="language"')
       // The testing layer is a lazy chunk, loaded only for a testing address (#170).
       expect(home).not.toContain("data-testing")
+      // The CV's blob in production: no language control (English only), the PDF and the
+      // sections, and nothing that leads to the work (#183).
+      const cvPage = readFileSync(join(out, "cv/index.html"), "utf8")
+      expect(cvPage).not.toContain('data-blob="language"')
+      expect(cvPage).not.toContain('href="/work/')
+      expect(cvPage).not.toContain("#work")
+      expect(cvPage).toContain('data-blob="pdf"')
+      expect(cvPage).toContain('data-blob="home"')
       const redirects = readFileSync(join(out, "_redirects"), "utf8")
       expect(redirects).toContain("/pl / 301")
       expect(redirects).toContain("/pl/* / 301")
