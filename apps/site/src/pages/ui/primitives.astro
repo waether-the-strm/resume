@@ -26,6 +26,12 @@ import Work from "../../components/Work.astro"
           <button type="button" data-value="light" aria-pressed="false">light</button>
           <button type="button" data-value="dark" aria-pressed="false">dark</button>
         </fieldset>
+        <fieldset data-switch="motion">
+          <legend class="type-micro">Motion</legend>
+          <button type="button" data-value="" aria-pressed="true">auto</button>
+          <button type="button" data-value="full" aria-pressed="false">full</button>
+          <button type="button" data-value="reduced" aria-pressed="false">reduced</button>
+        </fieldset>
       </div>
     </header>
 
@@ -89,6 +95,110 @@ import Work from "../../components/Work.astro"
             menuId="blob-menu-settings-open"
             labelledBy="blob-settings"
           />
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-motion">
+      <h2 id="h-motion" class="type-micro part">A change of state · ui-expand · ui-overlay</h2>
+      <p class="type-lead intro">
+        A disclosure grows where it was opened, and the words fade in with it. An overlay scales
+        from its origin, or nudges in from the edge it belongs to, and leaves a little faster. The
+        Motion switch above sets the same profile the site uses. Reduced shows the end state at
+        once.
+      </p>
+      <div class="motion">
+        <details class="ui-expand">
+          <summary class="ui-expand__trigger">Without a script</summary>
+          <div class="ui-expand__panel">
+            <div class="ui-expand__content">
+              <p>
+                This one is a details element. It opens and closes with no JavaScript. The row
+                pushes what is below it, and the sentence fades.
+              </p>
+            </div>
+          </div>
+        </details>
+        <div class="ui-expand">
+          <button
+            type="button"
+            class="ui-expand__trigger"
+            data-expand
+            aria-expanded="false"
+            aria-controls="motion-note"
+          >
+            With a button
+          </button>
+          <div class="ui-expand__panel" id="motion-note" inert>
+            <div class="ui-expand__content">
+              <p>
+                The button sets aria-expanded. Same row, same fade. Closing is a little faster than
+                opening.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="motion-actions">
+          <button type="button" class="motion-open" data-overlay-open="motion-dialog">Dialog</button
+          >
+          <button type="button" class="motion-open" data-overlay-open="motion-sheet">
+            Bottom sheet
+          </button>
+          <button type="button" class="motion-open" data-overlay-open="motion-side"
+            >Side sheet</button
+          >
+          <button type="button" class="motion-open motion-anchor" popovertarget="motion-menu">
+            Menu
+          </button>
+        </div>
+      </div>
+
+      <dialog class="ui-overlay" id="motion-dialog" aria-labelledby="motion-dialog-title">
+        <div class="ui-panel motion-card">
+          <h3 id="motion-dialog-title" class="type-lead">From the centre</h3>
+          <p>The dialog scales up a little and the veil fades. It leaves faster than it arrived.</p>
+          <button type="button" class="motion-open" data-overlay-close>Close</button>
+        </div>
+      </dialog>
+      <dialog
+        class="ui-overlay ui-overlay--from-bottom motion-sheet"
+        id="motion-sheet"
+        aria-labelledby="motion-sheet-title"
+      >
+        <div class="ui-panel motion-card">
+          <h3 id="motion-sheet-title" class="type-lead">From the bottom edge</h3>
+          <p>A sheet nudges up from the edge it sits on, then nudges back down.</p>
+          <button type="button" class="motion-open" data-overlay-close>Close</button>
+        </div>
+      </dialog>
+      <dialog
+        class="ui-overlay ui-overlay--from-end motion-side"
+        id="motion-side"
+        aria-labelledby="motion-side-title"
+      >
+        <div class="ui-panel motion-card">
+          <h3 id="motion-side-title" class="type-lead">From the side</h3>
+          <p>The same nudge, from the inline end. A few pixels, not a flight across the page.</p>
+          <button type="button" class="motion-open" data-overlay-close>Close</button>
+        </div>
+      </dialog>
+      <div
+        id="motion-menu"
+        class="ui-overlay motion-menu"
+        popover
+        aria-labelledby="motion-menu-title"
+      >
+        <div class="ui-panel motion-card">
+          <h3 id="motion-menu-title" class="type-lead">From the control</h3>
+          <p>The menu scales from the button that opened it.</p>
+          <button
+            type="button"
+            class="motion-open"
+            popovertarget="motion-menu"
+            popovertargetaction="hide"
+          >
+            Close
+          </button>
         </div>
       </div>
     </section>
@@ -162,6 +272,35 @@ import Work from "../../components/Work.astro"
     ?.setAttribute("aria-current", "true")
   document.querySelector(".specimen [data-id='tokens']")?.classList.add("is-nearest", "is-landed")
 
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-expand]")) {
+    button.addEventListener("click", () => {
+      const open = button.getAttribute("aria-expanded") !== "true"
+      button.setAttribute("aria-expanded", String(open))
+      const panel = document.getElementById(button.getAttribute("aria-controls") ?? "")
+      if (!panel) return
+      if (open) panel.removeAttribute("inert")
+      else panel.setAttribute("inert", "")
+    })
+  }
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-overlay-open]")) {
+    button.addEventListener("click", () => {
+      const dialog = document.getElementById(button.getAttribute("data-overlay-open") ?? "")
+      if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal()
+    })
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-overlay-close]")) {
+    button.addEventListener("click", () => {
+      const dialog = button.closest("dialog")
+      if (dialog instanceof HTMLDialogElement) dialog.close()
+    })
+  }
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog.ui-overlay")) {
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close()
+    })
+  }
+
   // Fire a pair the way the home page does: one at the button, one a beat later to its right.
   document.querySelector<HTMLElement>("[data-spark-again]")?.addEventListener("click", (event) => {
     if (!(event.currentTarget instanceof HTMLElement)) return
@@ -207,6 +346,9 @@ import Work from "../../components/Work.astro"
     color: var(--ink-mute);
   }
   .switches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-loose);
     margin-top: var(--space-block);
   }
   fieldset {
@@ -237,6 +379,9 @@ import Work from "../../components/Work.astro"
     padding: var(--space-tight) var(--space-hair);
     min-height: 44px;
     cursor: pointer;
+    transition:
+      color var(--motion-micro) var(--ease-out),
+      border-color var(--motion-micro) var(--ease-out);
   }
   fieldset button[aria-pressed="true"] {
     color: var(--ink);
@@ -307,6 +452,67 @@ import Work from "../../components/Work.astro"
     display: grid;
     justify-items: start;
     gap: var(--space-block);
+  }
+  .motion {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-base);
+    max-width: 46ch;
+    margin-top: var(--space-block);
+  }
+  .motion p {
+    color: var(--ink-mute);
+  }
+  .motion-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-snug);
+  }
+  .motion-open {
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 1px solid var(--line);
+    padding: var(--space-tight) var(--space-snug);
+    border-radius: var(--radius-pill);
+    min-height: 44px;
+    cursor: pointer;
+  }
+  .motion-anchor {
+    anchor-name: --motion-menu;
+  }
+  .motion-card {
+    display: grid;
+    gap: var(--space-snug);
+    justify-items: start;
+  }
+  .motion-card p {
+    margin: 0;
+    max-width: 36ch;
+  }
+  dialog.ui-overlay.motion-sheet {
+    inset: auto 0 var(--space-base) 0;
+    width: min(28rem, calc(100% - var(--space-block)));
+    height: fit-content;
+    margin: 0 auto;
+  }
+  dialog.ui-overlay.motion-side {
+    inset: var(--space-base) var(--space-base) var(--space-base) auto;
+    width: min(20rem, 72vw);
+    height: fit-content;
+    max-height: calc(100dvh - var(--space-block));
+    margin: auto 0;
+  }
+  [popover].ui-overlay.motion-menu {
+    position-anchor: --motion-menu;
+    position-area: block-start center;
+    position-try-fallbacks: flip-block;
+    inset: auto;
+    width: max-content;
+    height: fit-content;
+    max-width: min(24rem, calc(100vw - var(--space-block)));
+    margin: 0 0 var(--space-tight);
+    --overlay-origin: bottom center;
   }
   .state {
     color: var(--ink-mute);

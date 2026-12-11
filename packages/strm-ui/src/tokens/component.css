@@ -204,6 +204,21 @@
   );
   --hint-finger-time: calc(var(--motion-scene) * 2.75);
   --hint-finger-ease: var(--ease-in-out);
+
+  /*
+   * A change of state. Open and enter take the enter role; close and exit take
+   * the micro role, so leaving is a little faster. The scale starts just under
+   * one. The edge travel is a few pixels, not a flight across the screen.
+   * Working UI uses --ease-out, never the spring.
+   */
+  --expand-open: var(--motion-enter);
+  --expand-close: var(--motion-micro);
+  --expand-hit: 44px;
+  --overlay-enter: var(--motion-enter);
+  --overlay-exit: var(--motion-micro);
+  --overlay-from-scale: 0.96;
+  --overlay-from-travel: var(--space-tight);
+  --overlay-origin: center;
 }
 
 /*
