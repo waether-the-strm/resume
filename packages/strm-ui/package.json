@@ -7,6 +7,7 @@
     "./index.css": "./src/index.css",
     "./tokens/*": "./src/tokens/*",
     "./theme-init.js": "./src/theme-init.js",
+    "./text-entrance.js": "./src/text-entrance.js",
     "./components/*": "./src/components/*",
     "./fonts/*": "./src/fonts/*"
   },

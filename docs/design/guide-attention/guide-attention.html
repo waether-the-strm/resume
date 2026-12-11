@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab · the guide leads the eye</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --paper: light-dark(#f6f4ef,#161513); --paper-raised: light-dark(#ffffff,#1f1d1a);
+  --ink: light-dark(#161513,#efece4); --ink-mute: light-dark(#6b675f,#a39e94); --ink-soft: light-dark(#a39e94,#6b675f);
+  --line: light-dark(#d8d3c8,#34312c);
+  --accent: light-dark(#e4482c,#f0603f); --accent-text: light-dark(#c2371d,#f0603f);
+  --mono: ui-monospace, "SF Mono", Menlo, monospace; --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+:root[data-theme=dark]{color-scheme:dark} :root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 var(--sans);color:var(--ink);background:light-dark(#e9e6df,#0d0c0b)}
+button{font:inherit;color:inherit}
+.lab{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;padding:14px 20px;font:12px/1.4 var(--mono);color:var(--ink-mute)}
+.lab b{color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--paper-raised)}
+.seg button{border:0;background:none;padding:4px 10px;border-radius:999px;cursor:pointer;font:12px var(--mono);color:var(--ink-mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.notes{padding:0 20px 10px;font:12px/1.55 var(--mono);color:var(--ink-mute);max-width:1200px}
+.notes b{color:var(--ink)}
+
+.wrap{display:flex;justify-content:center;padding:0 20px 30px}
+.frame{position:relative;width:100%;max-width:1280px;height:760px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--paper)}
+.phone .frame{width:390px;height:780px;border-radius:34px;border:8px solid light-dark(#1a1917,#3a3732)}
+.scroller{position:absolute;inset:0;overflow-y:auto;scrollbar-width:thin}
+.track{height:calc(var(--scenes) * 220%)}
+.stage{position:sticky;top:0;height:var(--vh,700px);overflow:hidden}
+
+/* the content of a scene */
+.content{position:absolute;left:50%;top:50%;translate:-50% -46%;width:min(900px,82%);transition:none}
+.phone .content{width:86%}
+.content .scene{position:absolute;inset:0 auto auto 0;width:100%;opacity:0}
+.words p{font:500 clamp(15px,1.75vw,23px)/1.95 var(--mono);margin:0}
+.structure .blk{display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
+.structure .blk:first-child{border-top:0}
+.structure .tag{font:11px var(--mono);color:var(--accent-text);text-transform:uppercase;letter-spacing:.08em}
+.structure .blk span:last-child{font:500 clamp(14px,1.5vw,19px)/1.6 var(--mono)}
+.phone .structure .blk{grid-template-columns:1fr;gap:2px}
+.look h2{font:700 clamp(30px,4.6vw,62px)/1.05 var(--sans);letter-spacing:-.02em;margin:0 0 18px}
+.look h2 em{font-style:normal;color:var(--accent)}
+.look .lead{font-size:clamp(16px,1.6vw,21px);color:var(--ink-mute);margin:0 0 18px;max-width:40ch}
+.look ul{margin:0 0 18px;padding:0;list-style:none;display:grid;gap:6px;font-size:17px}
+.look li::before{content:"— ";color:var(--accent)}
+.look .who{font-size:15px;color:var(--ink-mute)}.look .who b{color:var(--ink)}
+
+/* chrome that competes for attention */
+.rail{position:absolute;right:22px;top:50%;translate:0 -50%;display:grid;gap:16px;justify-items:end;font:12px var(--mono);color:var(--ink-soft)}
+.rail i{display:block;width:5px;height:5px;border-radius:50%;background:var(--ink-soft)}
+.rail .cur{display:flex;gap:10px;align-items:center;color:var(--accent)}
+.rail .cur::after{content:"";width:28px;height:2px;background:var(--accent)}
+.phone .rail{right:8px}.phone .rail .lbl{display:none}
+.blob{position:absolute;left:50%;bottom:22px;translate:-50% 0;width:min(720px,70%);background:var(--paper-raised);border:1px solid var(--line);border-radius:18px;font:13px var(--mono);overflow:hidden}
+.blob .t{padding:9px 18px;color:var(--accent);border-bottom:1px solid var(--line)}
+.blob .n{padding:9px 18px;color:var(--ink-mute)}.blob .n b{color:var(--ink)}
+.phone .blob{width:88%}
+.tldr{position:absolute;right:26px;bottom:30px;font:13px var(--mono);color:var(--ink-mute);text-decoration:underline}
+.chrome{transition:opacity 260ms ease}
+
+/* the guide: rendered at its big size, scaled down to the corner (uniform scale keeps it crisp) */
+.guide{position:absolute;left:0;top:0;transform-origin:0 0;white-space:nowrap;font:500 40px/1.25 var(--mono);color:var(--ink);will-change:transform}
+.guide .how{color:var(--accent)}
+.guide .num{display:inline-block;min-width:1.1em;text-align:center;color:var(--accent);font-weight:700}
+.guide .sub{display:block;font:400 15px/1.4 var(--sans);color:var(--ink-mute);margin-top:10px;white-space:normal;max-width:30ch}
+.phone .guide{font-size:28px;white-space:normal;width:300px}
+.veil{position:absolute;inset:0;background:var(--paper);pointer-events:none;opacity:0}
+.guide .ch{display:inline-block;white-space:pre}
+.guide .w{display:inline-block;white-space:pre}
+.scrubber{position:absolute;left:14px;bottom:14px;font:11px var(--mono);color:var(--ink-soft)}
+</style>
+</head>
+<body>
+<div class="lab">
+  <span><b>Lab</b> · the guide leads the eye</span>
+  <span>variant <span class="seg" id="variant">
+    <button data-v="a" aria-pressed="true">A chapter card</button><button data-v="b">B lead-in above</button><button data-v="c">C spotlight in the corner</button><button data-v="now">today</button></span></span>
+  <span>entrance <span class="seg" id="entr"><button data-e="flap" aria-pressed="true">split-flap</button><button data-e="rise">rise</button><button data-e="none">none</button></span></span>
+  <span>chrome <span class="seg" id="chrome"><button data-c="quiet" aria-pressed="true">quiet while the guide speaks</button><button data-c="as-is">as today</button></span></span>
+  <span>device <span class="seg" id="device"><button data-d="desk" aria-pressed="true">desktop</button><button data-d="phone">phone</button></span></span>
+  <span>theme <span class="seg" id="theme"><button data-t="dark" aria-pressed="true">dark</button><button data-t="light">light</button></span></span>
+</div>
+<div class="notes" id="notes"></div>
+
+<div class="wrap"><div class="frame" id="frame">
+  <div class="scroller" id="scroller"><div class="track" id="track" style="--scenes:3">
+    <div class="stage" id="stage">
+      <div class="veil" id="veil"></div>
+      <div class="content" id="content">
+        <div class="scene words"><p>Your product, clear at a glance. Visitors decide quickly whether a product is for them. I shape the page so they can. One idea per sentence. One clear place to look. Colour only where it means something. I'm Jan Mirecki, a design engineer: fifteen years designing for the web, eleven building it. If you want your product to work like this write to me.</p></div>
+        <div class="scene structure">
+          <div class="blk"><span class="tag">headline</span><span>Your product, clear at a glance.</span></div>
+          <div class="blk"><span class="tag">lead</span><span>Visitors decide quickly whether a product is for them. I shape the page so they can.</span></div>
+          <div class="blk"><span class="tag">list</span><span>One idea per sentence. · One clear place to look. · Colour only where it means something.</span></div>
+          <div class="blk"><span class="tag">who</span><span>I'm Jan Mirecki, a design engineer: fifteen years designing for the web, eleven building it.</span></div>
+          <div class="blk"><span class="tag">call</span><span>If you want your product to work like this write to me.</span></div>
+        </div>
+        <div class="scene look">
+          <h2>Your product, <em>clear at a glance.</em></h2>
+          <p class="lead">Visitors decide quickly whether a product is for them. I shape the page so they can.</p>
+          <ul><li>One idea per sentence.</li><li>One clear place to look.</li><li>Colour only where it means something.</li></ul>
+          <p class="who"><b>I'm Jan Mirecki,</b> a design engineer: fifteen years designing for the web, eleven building it.</p>
+        </div>
+      </div>
+      <div class="rail chrome" id="rail"></div>
+      <div class="blob chrome"><div class="t" id="blobT">1 the words</div><div class="n"><b>Jan Mirecki</b> · design engineer · Oslo</div></div>
+      <a class="tldr chrome">tldr</a>
+      <div class="guide" id="guide"><span class="how">how</span> <span class="num" id="gnum">1</span> <span id="gtxt"></span><span class="sub" id="gsub"></span></div>
+      <div class="scrubber" id="scrub"></div>
+    </div>
+  </div></div>
+</div></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const S={v:'a',chrome:'quiet',device:'desk',entr:'flap',scene:-1};
+const SC=[
+ {n:1,txt:'First, only words.',sub:'Read them. Then scroll on.',rail:'words'},
+ {n:2,txt:'Same words, given places.',sub:'Each gets a name and a rule.',rail:'structure'},
+ {n:3,txt:'Now the look.',sub:'Read it again. Notice the effort.',rail:'look'}];
+const NOTES={
+ a:'<b>A · chapter card.</b> Each scene opens with the guide alone, big, in the middle, the stage dimmed: the eye has nowhere else to go. Scrolling on, the guide shrinks and travels to its corner while the content rises. The corner then reads as "the title of what you are looking at". Strongest hierarchy; costs one extra beat of scroll per scene.',
+ b:'<b>B · lead-in above.</b> The guide sits where the eye already goes: directly above the content, large, as its heading. Once the content is in, it compacts into the corner. Keeps the reading line, less theatrical than A.',
+ c:'<b>C · spotlight in the corner.</b> The guide stays in its corner but arrives big, and everything else waits dimmed until it has been read. Smallest change to today; the corner still asks the eye to travel.',
+ now:'<b>Today.</b> Small guide in the corner, content and chrome compete at the same time. This is what testers skipped.'};
+
+/* one scene = 2.2 screens of scroll: arrive (guide alone) → hand-over → read */
+const ease=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+function phase(p){ // p 0..1 within a scene
+  return { arrive: clamp(1-(p-.12)/.26), content: clamp((p-.22)/.28) };
+}
+function render(){
+  $('#stage').style.setProperty('--vh',$('#scroller').clientHeight+'px');
+  const sc=$('#scroller'), st=$('#stage'), total=sc.scrollHeight-sc.clientHeight, raw=total?sc.scrollTop/total:0;
+  const f=raw*SC.length, i=Math.min(SC.length-1,Math.floor(f)), p=f-i;
+  const s=SC[i], ph=phase(p), v=S.v;
+  // content
+  document.querySelectorAll('.content .scene').forEach((el,k)=>{ el.style.opacity = k===i ? (v==='now'?1:ease(ph.content)) : 0; el.style.translate = k===i&&v!=='now' ? `0 ${(1-ph.content)*18}px` : '0 0'; });
+  // guide text
+  if(S.scene!==i){ S.scene=i; $('#gnum').textContent=s.n; $('#gsub').textContent=s.sub; enter(s.txt); }
+  $('#blobT').textContent=`${s.n} the ${s.rail}`;
+  $('#rail').innerHTML=['w+w+w','what?','why?','who?','equation','','words','structure','','look'].map(l=>l===s.rail?`<span class="cur"><span class="lbl">${l}</span></span>`:(l?'<i></i>':'<i style="width:12px;height:2px;border-radius:1px"></i>')).join('');
+  // geometry: final = corner, small; start depends on the variant
+  const g=$('#guide'), W=st.clientWidth, H=st.clientHeight, phone=S.device==='phone';
+  g.style.transform='none'; const gw=g.offsetWidth, gh=g.offsetHeight;
+  const small=phone?.5:.42, cornerX=phone?18:44, cornerY=phone?18:34;
+  const c=$('#content'), cr=c.getBoundingClientRect(), sr=st.getBoundingClientRect();
+  let sx,sy,ss;
+  if(v==='a'){ ss=1; sx=(W-gw)/2; sy=(H-gh)/2-20; }
+  else if(v==='b'){ ss=phone?.8:.75; sx=cr.left-sr.left; sy=Math.max(20,cr.top-sr.top-gh*ss-28); }
+  else if(v==='c'){ ss=phone?.85:.8; sx=cornerX; sy=cornerY; }
+  else { ss=small; sx=cornerX; sy=cornerY; }
+  const k=v==='now'?0:ease(ph.arrive);
+  const x=cornerX+(sx-cornerX)*k, y=cornerY+(sy-cornerY)*k, sc2=small+(ss-small)*k;
+  g.style.transform=`translate(${x}px,${y}px) scale(${sc2})`;
+  $('#gsub').style.opacity = v==='now'?0:k; // the second line only while the guide speaks
+  // the rest waits while the guide speaks
+  const quiet=S.chrome==='quiet'&&v!=='now';
+  document.querySelectorAll('.chrome').forEach(el=>el.style.opacity = quiet ? (0.15+0.85*(1-k)) : 1);
+  $('#veil').style.opacity = v==='a' ? .55*k : (v==='c' ? .35*k : 0);
+  $('#scrub').textContent=`scene ${i+1} · ${(p*100|0)}%`;
+  $('#notes').innerHTML=NOTES[v]+' <span style="opacity:.7">Scroll inside the frame.</span>';
+}
+/* the entrance of a title, played once when a scene arrives (time-based, not scrubbed) */
+const GLYPHS='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+let flapTimers=[];
+function enter(txt){
+  const el=$('#gtxt'); flapTimers.forEach(clearTimeout); flapTimers=[];
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(S.entr==='none'||reduced||S.v==='now'){ el.textContent=txt; return; }
+  if(S.entr==='flap'){
+    // airport board: each letter flips through a few glyphs, left to right, and lands
+    el.innerHTML=[...txt].map(c=>`<span class="ch">${c===' '?' ':'·'}</span>`).join('');
+    [...el.children].forEach((sp,k)=>{
+      const c=txt[k]; if(c===' ') return;
+      const flips=4+Math.floor(Math.random()*5), start=k*28;
+      for(let f=0;f<=flips;f++) flapTimers.push(setTimeout(()=>{
+        sp.textContent = f===flips ? c : GLYPHS[Math.random()*GLYPHS.length|0];
+        sp.animate({transform:['scaleY(.35) translateY(-.12em)','scaleY(1) translateY(0)'],opacity:[.55,1]},{duration:70,easing:'cubic-bezier(.2,.8,.2,1)'});
+      }, start+f*55));
+    });
+  } else {
+    // rise: words come up out of a slight blur, one after another
+    el.innerHTML=txt.split(' ').map(w=>`<span class="w">${w}</span>`).join(' ');
+    [...el.children].forEach((w,k)=>w.animate({opacity:[0,1],transform:['translateY(.45em)','translateY(0)'],filter:['blur(6px)','blur(0)']},{duration:520,delay:90+k*85,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'}));
+  }
+  $('#gnum').animate({opacity:[0,1],transform:['translateY(-.3em)','translateY(0)']},{duration:380,easing:'cubic-bezier(.3,1.35,.5,1)'});
+}
+$('#scroller').addEventListener('scroll',()=>requestAnimationFrame(render),{passive:true});
+addEventListener('resize',render);
+function segs(id,attr,fn){ document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#'+id+' button').forEach(x=>x.setAttribute('aria-pressed',x===b)); fn(b.dataset[attr]); render();}); }
+segs('variant','v',v=>{S.v=v;S.scene=-1;}); segs('entr','e',e=>{S.entr=e;S.scene=-1;}); segs('chrome','c',c=>S.chrome=c);
+segs('device','d',d=>{S.device=d; document.body.className=d==='phone'?'phone':'';});
+segs('theme','t',t=>document.documentElement.dataset.theme=t);
+render();
+</script>
+</body>
+</html>
