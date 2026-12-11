@@ -53,10 +53,29 @@
   --message-call-space: 34px;
   --message-call-size: 16px;
 
+  /*
+   * Nest: concentric corners. Outer = child at the edge + pad + border (utilities/nest.css).
+   * Mid controls stay soft rectangles; edge icon buttons can be round or soft squares.
+   */
+  --nest-bw: 1px;
+  --nest-pad: var(--space-tight);
+  --nest-r-mid: 7px;
+  --nest-r-icon: var(--radius-control);
+  --nest-icon-size: 34px;
+  --ui-bw: var(--nest-bw);
+  --ui-pad: var(--nest-pad);
+  --ui-r-mid: var(--nest-r-mid);
+  --ui-r-start: var(--nest-r-mid);
+  --ui-r-end: var(--nest-r-mid);
+  --ui-r-out-start: calc(var(--ui-r-start) + var(--ui-pad) + var(--ui-bw));
+  --ui-r-out-end: calc(var(--ui-r-end) + var(--ui-pad) + var(--ui-bw));
+  --ui-r-out: var(--ui-r-out-start);
+
   /* panel: the one raised surface */
   --panel-fill: var(--paper-raised);
   --panel-pad: 36px 44px 48px;
   --panel-radius: var(--radius-control);
+  --panel-bar-pad: var(--space-snug);
 
   /* mark: the monogram */
   --mark-size: 36px;
@@ -122,8 +141,11 @@
    */
   --blob-size: var(--type-label-size);
   --blob-title-size: var(--type-micro-size);
-  --blob-radius: 22px;
-  --blob-radius-open: var(--radius-panel);
+  --blob-bw: var(--nest-bw);
+  --blob-r-edge: 15px;
+  --blob-r-edge-open: calc(var(--radius-panel) - var(--blob-pad) - var(--blob-bw));
+  --blob-radius: calc(var(--blob-r-edge) + var(--blob-pad) + var(--blob-bw));
+  --blob-radius-open: calc(var(--blob-r-edge-open) + var(--blob-pad) + var(--blob-bw));
   --blob-pad: 6px;
   --blob-blur: 12px;
   --blob-bottom: 22px;

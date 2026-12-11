@@ -844,10 +844,11 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   function titleBar(
     phrases: TestingPhrases,
     title: string | null,
-    titleId: string | null
+    titleId: string | null,
+    framed = false
   ): HTMLElement {
-    const bar = el(doc, "div", "testing-titlebar")
-    bar.append(grip(phrases))
+    const bar = el(doc, "div", framed ? "testing-titlebar ui-panel__bar" : "testing-titlebar")
+    bar.append(grip(phrases, !framed))
     if (title && titleId) {
       const heading = el(doc, "h2", "testing-title type-body", title)
       heading.id = titleId
@@ -863,8 +864,12 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     return bar
   }
 
-  function grip(phrases: TestingPhrases): HTMLButtonElement {
-    const button = el(doc, "button", "testing-grip")
+  function grip(phrases: TestingPhrases, round = false): HTMLButtonElement {
+    const button = el(
+      doc,
+      "button",
+      round ? "testing-grip ui-nest__icon ui-nest__icon--round" : "testing-grip ui-panel__icon"
+    )
     button.type = "button"
     button.dataset.testing = "move"
     button.setAttribute("aria-label", phrases.move)
@@ -875,8 +880,16 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     return button
   }
 
-  function iconButton(label: string, testing: string, icon: SVGSVGElement): HTMLButtonElement {
-    const button = el(doc, "button", "testing-icon")
+  function iconButton(
+    label: string,
+    testing: string,
+    icon: SVGSVGElement,
+    round = false,
+    nest = false
+  ): HTMLButtonElement {
+    const part = nest ? "ui-nest__icon" : "ui-panel__icon"
+    const roundClass = nest ? " ui-nest__icon--round" : " ui-panel__icon--round"
+    const button = el(doc, "button", `testing-icon ${part}${round ? roundClass : ""}`)
     button.type = "button"
     button.dataset.testing = testing
     button.dataset.tip = label
@@ -886,14 +899,18 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   }
 
   function buildBar(phrases: TestingPhrases): HTMLElement {
-    const bar = el(doc, "aside", "testing-surface ui-panel")
+    const bar = el(
+      doc,
+      "aside",
+      "testing-surface ui-panel ui-nest-radii ui-nest--round-start ui-nest--round-end"
+    )
     bar.dataset.testing = "bar"
     bar.dataset.testingSurface = ""
     bar.setAttribute(
       "aria-label",
       sentMark ? `${phrases.barLabel}, ${phrases.sentMark}` : phrases.barLabel
     )
-    const row = titleBar(phrases, null, null)
+    const row = titleBar(phrases, null, null, false)
     if (!minimized) {
       const feedback = el(doc, "button", "ui-pill", phrases.feedback)
       feedback.type = "button"
@@ -903,14 +920,14 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       if (handle) handle.after(feedback)
       const shrink = iconButton(phrases.shrink, "shrink", lineIcon(doc, "M3 8h10"))
       shrink.addEventListener("click", () => setMinimized(true))
-      const hide = iconButton(phrases.hide, "hide", crossIcon(doc))
+      const hide = iconButton(phrases.hide, "hide", crossIcon(doc), true, true)
       hide.addEventListener("click", hideBar)
       row.append(shrink, hide)
     } else {
       row.querySelector(".testing-lang")?.remove()
-      const expand = iconButton(phrases.expand, "expand", squareIcon(doc))
+      const expand = iconButton(phrases.expand, "expand", squareIcon(doc), false, true)
       expand.addEventListener("click", () => setMinimized(false))
-      const hide = iconButton(phrases.hide, "hide", crossIcon(doc))
+      const hide = iconButton(phrases.hide, "hide", crossIcon(doc), true, true)
       hide.addEventListener("click", hideBar)
       row.append(expand, hide)
     }
@@ -933,7 +950,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   function buildModal(phrases: TestingPhrases): HTMLElement {
     const dialog = sheet("testing-modal-title")
     dialog.dataset.testing = "modal"
-    const head = titleBar(phrases, phrases.barLabel, "testing-modal-title")
+    const head = titleBar(phrases, phrases.barLabel, "testing-modal-title", true)
     const body = el(doc, "div", "testing-body")
     const greeting = el(
       doc,
@@ -966,7 +983,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   function buildPanel(phrases: TestingPhrases): HTMLElement {
     const dialog = sheet("testing-panel-title")
     dialog.dataset.testing = "panel"
-    const head = titleBar(phrases, phrases.feedback, "testing-panel-title")
+    const head = titleBar(phrases, phrases.feedback, "testing-panel-title", true)
     const fold = iconButton(phrases.fold, "fold", lineIcon(doc, "M3.5 6.5l4.5 4 4.5-4"))
     fold.addEventListener("click", foldPanel)
     head.append(fold)

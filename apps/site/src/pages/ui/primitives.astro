@@ -258,6 +258,100 @@ import Work from "../../components/Work.astro"
         <hr class="ui-rule is-strong" />
       </div>
     </section>
+
+    <section aria-labelledby="h-nest" class="nest-lab">
+      <h2 id="h-nest" class="type-micro part">Concentric radii · ui-nest · ui-panel__bar</h2>
+      <p class="type-lead intro">
+        An outer corner follows the child at that edge, plus padding and border. Change the padding
+        and watch the ends move with it.
+      </p>
+      <div class="nest-controls">
+        <label class="type-label" for="nest-pad-range">
+          <span data-nest-label="en">Padding around the row</span>
+          <span data-nest-label="pl" hidden>Odstęp wokół rzędu</span>
+        </label>
+        <input id="nest-pad-range" type="range" min="2" max="14" step="1" value="5" />
+        <span class="nest-pad-readout type-micro" aria-live="polite">5px</span>
+        <fieldset data-switch="nest-lang">
+          <legend class="type-micro">Copy</legend>
+          <button type="button" data-value="en" aria-pressed="true">EN</button>
+          <button type="button" data-value="pl" aria-pressed="false">PL</button>
+        </fieldset>
+      </div>
+      <div class="nest-specimens" data-nest-specimens>
+        <div>
+          <p class="state">
+            <span data-nest-label="en">Bar · round ends</span>
+            <span data-nest-label="pl" hidden>Pasek · zaokrąglone końce</span>
+          </p>
+          <div class="ui-nest ui-nest--round-start ui-nest--round-end" data-nest-demo>
+            <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Move">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path fill="currentColor" d="M2 5.5h12M2 8h12M2 10.5h12"></path>
+              </svg>
+            </button>
+            <button type="button" class="ui-nest__mid">
+              <span data-nest-label="en">Feedback</span>
+              <span data-nest-label="pl" hidden>Opinia</span>
+            </button>
+            <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Close">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path stroke="currentColor" stroke-width="1.5" d="M4 4l8 8M12 4l-8 8"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div>
+          <p class="state">
+            <span data-nest-label="en">Bar · soft corner at the start</span>
+            <span data-nest-label="pl" hidden>Pasek · miękki róg na początku</span>
+          </p>
+          <div class="ui-nest ui-nest--round-end" data-nest-demo>
+            <button type="button" class="ui-nest__mid">
+              <span data-nest-label="en">Feedback</span>
+              <span data-nest-label="pl" hidden>Opinia</span>
+            </button>
+            <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Close">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path stroke="currentColor" stroke-width="1.5" d="M4 4l8 8M12 4l-8 8"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div>
+          <p class="state">
+            <span data-nest-label="en">Panel · title bar</span>
+            <span data-nest-label="pl" hidden>Panel · pasek tytułu</span>
+          </p>
+          <div class="ui-panel nest-panel" data-nest-panel style="--panel-bar-pad: var(--nest-pad)">
+            <header class="ui-panel__bar">
+              <button type="button" class="ui-panel__icon" aria-label="Move">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path fill="currentColor" d="M2 5.5h12M2 8h12M2 10.5h12"></path>
+                </svg>
+              </button>
+              <h2 class="ui-panel__title type-body">
+                <span data-nest-label="en">Feedback</span>
+                <span data-nest-label="pl" hidden>Opinia</span>
+              </h2>
+              <button type="button" class="ui-panel__icon" aria-label="Fold">
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path stroke="currentColor" stroke-width="1.5" d="M3 8h10"></path>
+                </svg>
+              </button>
+            </header>
+            <p class="nest-panel__body type-body">
+              <span data-nest-label="en">
+                The panel corner is computed from these soft-square icons.
+              </span>
+              <span data-nest-label="pl" hidden>
+                Róg panelu wynika z tych miękkich kwadratowych ikon.
+              </span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 </Base>
 
@@ -265,6 +359,33 @@ import Work from "../../components/Work.astro"
   import { bindSwitches, createPrefs } from "../../lib/prefs"
 
   bindSwitches(createPrefs())
+
+  const padRange = document.querySelector<HTMLInputElement>("#nest-pad-range")
+  const padReadout = document.querySelector(".nest-pad-readout")
+  const syncNestPad = (px: string) => {
+    const value = `${px}px`
+    padReadout && (padReadout.textContent = value)
+    for (const node of document.querySelectorAll<HTMLElement>("[data-nest-demo]")) {
+      node.style.setProperty("--nest-pad", value)
+    }
+    const panel = document.querySelector<HTMLElement>("[data-nest-panel]")
+    panel?.style.setProperty("--panel-bar-pad", value)
+  }
+  padRange?.addEventListener("input", () => syncNestPad(padRange.value))
+  syncNestPad(padRange?.value ?? "5")
+
+  const langField = document.querySelector<HTMLFieldSetElement>('[data-switch="nest-lang"]')
+  langField?.addEventListener("click", (event) => {
+    const target = event.target
+    if (!(target instanceof HTMLButtonElement) || !target.dataset.value) return
+    const locale = target.dataset.value
+    for (const button of langField.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", button.dataset.value === locale ? "true" : "false")
+    }
+    for (const label of document.querySelectorAll<HTMLElement>("[data-nest-label]")) {
+      label.hidden = label.dataset.nestLabel !== locale
+    }
+  })
 
   // One chapter current, one stop nearest and just landed, so the states are visible here.
   document
@@ -518,6 +639,44 @@ import Work from "../../components/Work.astro"
     color: var(--ink-mute);
     text-transform: uppercase;
     margin-bottom: var(--space-snug);
+  }
+
+  .nest-lab .intro {
+    margin-bottom: var(--space-block);
+  }
+  .nest-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-snug) var(--space-base);
+    margin-bottom: var(--space-section);
+  }
+  .nest-controls label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-tight);
+  }
+  .nest-controls input[type="range"] {
+    width: min(220px, 100%);
+  }
+  .nest-pad-readout {
+    color: var(--ink-mute);
+    font-variation-settings:
+      "MONO" var(--voice-mono),
+      "wght" 400;
+  }
+  .nest-specimens {
+    display: grid;
+    gap: var(--space-page);
+    justify-items: start;
+  }
+  .nest-panel {
+    width: min(24rem, 100%);
+  }
+  .nest-panel__body {
+    margin: 0;
+    padding: var(--space-base) var(--space-loose) var(--space-block);
+    color: var(--ink-mute);
   }
 
   @media (max-width: 760px) {

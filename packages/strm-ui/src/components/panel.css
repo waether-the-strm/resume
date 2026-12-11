@@ -9,10 +9,37 @@
  */
 .ui-panel {
   padding: var(--panel-pad);
-  border: 1px solid var(--line);
+  border: var(--nest-bw) solid var(--line);
   border-radius: var(--panel-radius);
   background: var(--panel-fill);
   box-shadow: var(--shadow-raised);
+}
+
+.ui-panel:has(.ui-panel__bar) {
+  --panel-radius: var(--ui-r-out-start);
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--ui-r-out-start);
+}
+
+.ui-panel__bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-tight);
+  flex: none;
+  padding: var(--panel-bar-pad) var(--panel-bar-pad) var(--panel-bar-pad) var(--space-base);
+  border-bottom: var(--nest-bw) solid var(--line);
+}
+
+.ui-panel__bar .ui-panel__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font-weight: var(--type-body-weight);
 }
 
 .ui-kicker {
