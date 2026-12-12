@@ -15,6 +15,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -34,6 +35,7 @@ jobs:
 
   playwright:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -48,6 +50,14 @@ jobs:
         run: pnpm --filter @strm/tests exec playwright install --with-deps chromium
       - name: Playwright
         run: pnpm --filter @strm/tests e2e
+      - name: Upload Playwright diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-diagnostics
+          path: tests/test-results
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Performance budget summary
         if: always()
         run: |
