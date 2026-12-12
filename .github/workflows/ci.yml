@@ -32,16 +32,8 @@ jobs:
         run: pnpm test
       - name: Build
         run: pnpm build
-      - name: Upload site build
-        uses: actions/upload-artifact@v4
-        with:
-          name: site-dist
-          path: apps/site/dist
-          if-no-files-found: error
-          retention-days: 1
 
   playwright:
-    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -52,11 +44,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Download site build
-        uses: actions/download-artifact@v4
-        with:
-          name: site-dist
-          path: apps/site/dist
+      - name: Build
+        run: pnpm build
       - name: Install Chromium
         run: pnpm --filter @strm/tests exec playwright install --with-deps chromium
       - name: Playwright
@@ -66,9 +55,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: playwright-diagnostics
-          path: |
-            tests/test-results
-            tests/playwright-report
+          path: tests/test-results
           if-no-files-found: ignore
           retention-days: 7
       - name: Performance budget summary
