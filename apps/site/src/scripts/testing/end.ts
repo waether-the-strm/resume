@@ -101,9 +101,13 @@ export function achievementOrigin(
   }
 }
 
+/** The lab leaves the arrowhead this far above the button's top edge, so it stays visible. */
+export const ARROW_TIP_GAP = 10
+
 /**
- * The curve's ends. The tip is the button's top edge, in from the left corner.
- * The start leaves the card's right side, or its bottom on a phone.
+ * The curve's ends. The tip sits just above the button's top edge, in from the
+ * left corner. The start leaves the card's right side, or its bottom on a phone.
+ * `button.top` is the layout edge, not a frame of the arrival spring.
  */
 export function arrowEnds(
   card: { left: number; top: number; width: number; height: number; right: number; bottom: number },
@@ -116,7 +120,7 @@ export function arrowEnds(
     : { x: card.right + gap, y: card.top + card.height * 0.55 }
   const tip = {
     x: button.left + button.width * (phone ? 0.36 : 0.2),
-    y: button.top,
+    y: button.top - ARROW_TIP_GAP,
   }
   return { start, tip, bend: phone ? -0.22 : -0.3 }
 }
