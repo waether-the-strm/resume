@@ -740,7 +740,7 @@
     scale var(--motion-enter) var(--ease-out);
 }
 
-.testing-achievement.is-on {
+.testing button.testing-achievement.is-on {
   opacity: 1;
   translate: 0 0;
   scale: 1;
