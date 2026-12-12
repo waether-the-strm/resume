@@ -651,3 +651,210 @@
     padding-inline: var(--space-base);
   }
 }
+
+/* The welcome's lock, the same keyhole the achievement opens. */
+.testing-end {
+  display: flex;
+  gap: var(--space-snug);
+  align-items: flex-start;
+}
+
+.testing-end .testing-lock {
+  flex: none;
+  width: var(--space-loose);
+  height: var(--space-loose);
+  margin-top: var(--space-hair);
+  color: var(--accent-text);
+}
+
+.testing-end .type-label {
+  margin: 0;
+  color: var(--ink-mute);
+  text-transform: uppercase;
+}
+
+.testing-end .type-body {
+  margin: 0;
+}
+
+/* The button's arrival: a spring, then two soft pings. Durations are motion tokens,
+   so reduced motion drops both. */
+.testing-surface[data-testing="bar"].is-unlock {
+  animation: testing-spring var(--motion-move) var(--ease-spring);
+}
+
+@keyframes testing-spring {
+  from {
+    opacity: 0;
+    scale: 0.6;
+    translate: 0 var(--space-snug);
+  }
+}
+
+.testing-surface[data-testing="bar"].is-unlock::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent);
+  animation: testing-ping var(--motion-scene) var(--ease-out) 2;
+  animation-delay: var(--motion-micro);
+}
+
+@keyframes testing-ping {
+  to {
+    box-shadow: 0 0 0 var(--space-snug) transparent;
+  }
+}
+
+/* Beats `.testing button`, which would otherwise clear the fill, the ink and the padding. */
+.testing button.testing-achievement {
+  position: fixed;
+  z-index: 34;
+  box-sizing: border-box;
+  display: flex;
+  gap: var(--space-snug);
+  align-items: flex-start;
+  width: min(20rem, calc(100vw - var(--space-loose) * 2));
+  max-width: calc(100vw - var(--space-loose) * 2);
+  margin: 0;
+  padding: var(--space-base) var(--space-loose) var(--space-base) var(--space-base);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--shadow-raised);
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  opacity: 0;
+  translate: 0 var(--space-snug);
+  scale: 0.98;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-enter) var(--ease-out),
+    translate var(--motion-enter) var(--ease-out),
+    scale var(--motion-enter) var(--ease-out);
+}
+
+.testing-achievement.is-on {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  pointer-events: auto;
+}
+
+.testing-achievement__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--space-block) + var(--space-hair));
+  height: calc(var(--space-block) + var(--space-hair));
+  border-radius: var(--radius-control);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.testing-achievement .testing-lock {
+  width: var(--space-loose);
+  height: var(--space-loose);
+  overflow: visible;
+}
+
+.testing-lock__body,
+.testing-lock__shackle {
+  transform-box: view-box;
+}
+
+.testing-lock__body {
+  transform-origin: 10px 11px;
+}
+
+.testing-lock__shackle {
+  transform-origin: 13px 6.5px;
+}
+
+.testing-achievement.is-open .testing-lock__shackle {
+  translate: 0 -2.2px;
+  rotate: 38deg;
+}
+
+.testing-achievement__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-hair);
+  min-width: 0;
+}
+
+.testing-achievement__kicker {
+  font-size: var(--type-micro-size);
+  font-weight: var(--type-micro-weight);
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  font-variation-settings: "MONO" var(--voice-mono);
+  color: color-mix(in oklab, var(--paper) 68%, transparent);
+}
+
+.testing-achievement strong {
+  font-size: var(--type-label-size);
+  font-weight: var(--type-title-weight);
+  line-height: 1.25;
+  font-variation-settings: "MONO" var(--voice-sans);
+}
+
+.testing-achievement__copy > span:last-child {
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  color: color-mix(in oklab, var(--paper) 78%, transparent);
+}
+
+.testing-arrow {
+  position: fixed;
+  z-index: 33;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--accent);
+}
+
+.testing-arrow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: var(--arrow-length);
+  stroke-dashoffset: var(--arrow-length);
+  transition: stroke-dashoffset var(--motion-scene) var(--ease-out);
+  transition-delay: var(--motion-micro);
+}
+
+.testing-arrow.is-drawn path {
+  stroke-dashoffset: 0;
+}
+
+.testing-confetti {
+  position: fixed;
+  z-index: 35;
+  width: 7px;
+  height: 7px;
+  border-radius: 1.5px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.testing-confetti--dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+}
+
+.testing-confetti--bar {
+  width: 3px;
+  height: 10px;
+}

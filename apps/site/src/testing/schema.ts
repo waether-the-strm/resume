@@ -10,6 +10,7 @@ export const eventNames = [
   "scroll_milestone",
   "skip_to_card_clicked",
   "cta_clicked",
+  "feedback_unlocked",
   "feedback_submitted",
 ] as const
 
@@ -77,6 +78,13 @@ export interface ClickEvent {
   sessionId: string
 }
 
+/** The end of one full pass. `elapsedMs` is the time since the testing session started. */
+export interface FeedbackUnlocked {
+  type: "feedback_unlocked"
+  sessionId: string
+  elapsedMs: number
+}
+
 export interface FeedbackScores {
   visuals: number
   clarity: number
@@ -105,11 +113,14 @@ export type TelemetryEvent =
   | VariantSwitched
   | ScrollMilestone
   | ClickEvent
+  | FeedbackUnlocked
   | FeedbackSubmitted
 
 export const MAX_BODY = 8_000
 const MAX_COMMENT = 2_000
 const MAX_OPEN_MS = 86_400_000
+/** A testing session can sit open; a month is the longest elapsed time we store. */
+const MAX_ELAPSED_MS = 30 * MAX_OPEN_MS
 
 export function parseTelemetry(input: unknown): TelemetryEvent | null {
   if (!isRecord(input)) return null
@@ -119,6 +130,7 @@ export function parseTelemetry(input: unknown): TelemetryEvent | null {
   if (type === "variant_switched") return variantSwitched(input)
   if (type === "scroll_milestone") return scrollMilestone(input)
   if (type === "skip_to_card_clicked" || type === "cta_clicked") return clickEvent(input, type)
+  if (type === "feedback_unlocked") return feedbackUnlocked(input)
   if (type === "feedback_submitted") return feedback(input)
   return null
 }
@@ -160,6 +172,13 @@ function clickEvent(input: Record<string, unknown>, type: ClickEvent["type"]): C
   const sessionId = readId(input.sessionId)
   if (!sessionId) return null
   return { type, sessionId }
+}
+
+function feedbackUnlocked(input: Record<string, unknown>): FeedbackUnlocked | null {
+  const sessionId = readId(input.sessionId)
+  const elapsedMs = readInt(input.elapsedMs, 0, MAX_ELAPSED_MS)
+  if (!sessionId || elapsedMs === null) return null
+  return { type: "feedback_unlocked", sessionId, elapsedMs }
 }
 
 function feedback(input: Record<string, unknown>): FeedbackSubmitted | null {
