@@ -27,12 +27,6 @@ import { blobMenu } from "./parts/blob"
 
 const SKINS = ["none", "words", "structure", "look"] as const
 
-/**
- * The page follows a new heading after this long: the scene being left has faded out under the
- * arrival (`--motion-enter`, 300 ms), so its skin changes unseen.
- */
-const ARRIVAL_BEAT_MS = 340
-
 function start(): void {
   // Temporary (#163). A known `?copy=` swaps the opening and the card before a word is
   // read. No parameter, and an unknown value, leave the server's YAML.
@@ -121,8 +115,9 @@ function start(): void {
       setTimeout: (callback, ms) => window.setTimeout(callback, ms),
       clearTimeout: (id) => window.clearTimeout(id as number),
     },
-    // The scene's content fades out under the arrival: the page follows when it is gone.
-    beat: ARRIVAL_BEAT_MS,
+    // The page follows a heading after 340 ms (it was 480): the scene being left has faded out
+    // under the arrival (`--motion-enter`, 300 ms), so its skin changes unseen.
+    beat: 340,
     transition: createTransitions({
       startViewTransition:
         "startViewTransition" in document

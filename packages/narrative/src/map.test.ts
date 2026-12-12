@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { oracle, prototypeStops } from "./fixtures/prototype-v016.ts"
-import { arrive, HANDOVER_SHARE, holdAt, nearest, place, reached, stopFor } from "./map.ts"
+import { HANDOVER_SHARE, holdAt, nearest, place, reached, stopFor } from "./map.ts"
 import { defaultStops, layout, type Stage, type Track } from "./stops.ts"
 
 const track = layout(defaultStops)
@@ -37,7 +37,11 @@ test("a frozen state resolves to the stop the prototype picks", () => {
 test("inside a hold nothing changes: the stop's own state at both edges and the middle", () => {
   track.stops.forEach((stop, index) => {
     for (const position of [stop.from, (stop.from + stop.to) / 2, stop.to]) {
-      assert.deepEqual(place(track, position), { stage: stop.stage, t: stop.t })
+      assert.deepEqual(place(track, position), {
+        stage: stop.stage,
+        t: stop.t,
+        arrive: stop.arrival ? 1 : 0,
+      })
       assert.equal(holdAt(track, position), index)
     }
   })
@@ -64,8 +68,8 @@ test("the story never runs backwards as the position grows", () => {
 })
 
 test("positions outside the track clamp to its ends", () => {
-  assert.deepEqual(place(track, -1), { stage: 0, t: 0 })
-  assert.deepEqual(place(track, track.length + 3), { stage: 3, t: 1 })
+  assert.deepEqual(place(track, -1), { stage: 0, t: 0, arrive: 0 })
+  assert.deepEqual(place(track, track.length + 3), { stage: 3, t: 1, arrive: 0 })
   assert.equal(nearest(track, track.length + 3), track.stops.length - 1)
 })
 
@@ -78,8 +82,7 @@ test("the table is data: another table gives another track", () => {
   assert.ok(close(place(short, 0.3).t, 0.5))
 })
 
-// `arrive` takes the scene `place` gave, as the store passes it.
-const arriveAt = (of: Track, position: number) => arrive(of, position, place(of, position).stage)
+const arriveAt = (of: Track, position: number) => place(of, position).arrive
 const at = (id: string) => track.stops.find((stop) => stop.id === id)!
 
 test("each scene opens with an arrival, at t 0, before any other stop of the scene", () => {
