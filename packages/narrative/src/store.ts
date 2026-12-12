@@ -1,7 +1,7 @@
 // The engine's state. One store; the scroll position is the single input and everything else is
 // derived from it. Parts of the interface subscribe. Nothing reads the DOM to learn the state,
 // and nothing keeps its own copy.
-import { arrive, holdAt, nearest, place, stopFor } from "./map.ts"
+import { holdAt, nearest, place, stopFor } from "./map.ts"
 import type { Stage, Track } from "./stops.ts"
 import type { Frozen } from "./url.ts"
 
@@ -53,14 +53,14 @@ const NAMED = 0.9
 
 function derive(track: Track, raw: number, landed: number): State {
   const position = Math.min(track.length, Math.max(0, raw))
-  const { stage, t } = place(track, position)
+  const { stage, t, arrive } = place(track, position)
   const stop = holdAt(track, position)
   return {
     mode: "live",
     position: raw,
     stage,
     t,
-    arrive: arrive(track, position, stage),
+    arrive,
     stop,
     nearest: nearest(track, position),
     landed: landed === stop ? landed : -1,

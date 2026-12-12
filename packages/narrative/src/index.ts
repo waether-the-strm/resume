@@ -2,7 +2,7 @@
 // no knowledge of Astro, no DOM in the core.
 export { defaultStops, layout } from "./stops.ts"
 export type { PlacedStop, Stage, StopDef, Track } from "./stops.ts"
-export { arrive, HANDOVER_SHARE, holdAt, nearest, place, reached, stopFor } from "./map.ts"
+export { HANDOVER_SHARE, holdAt, nearest, place, reached, stopFor } from "./map.ts"
 export type { Place } from "./map.ts"
 export { parseFrozen } from "./url.ts"
 export type { Frozen } from "./url.ts"
