@@ -172,13 +172,8 @@
   bottom: var(--testing-clear-bottom);
   width: max-content;
   max-width: calc(100vw - var(--testing-clear-right) - var(--space-base));
-  /* .testing-surface sets padding 0, which would cancel the nest inset.
-     The round classes lose to the bar's own radius rule in nest.css, so the
-     ends are stated again here: icon radius + pad + border. */
-  --ui-r-start: calc(var(--nest-icon-size) / 2);
-  --ui-r-end: calc(var(--nest-icon-size) / 2);
+  /* .testing-surface sets padding 0, which would cancel the nest inset. */
   padding: var(--ui-pad);
-  border-radius: var(--ui-r-out-start) var(--ui-r-out-end) var(--ui-r-out-end) var(--ui-r-out-start);
 }
 
 .testing-surface[data-testing="bar"] .testing-content {

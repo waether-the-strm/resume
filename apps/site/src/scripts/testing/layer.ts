@@ -3,7 +3,7 @@
 // inside the shape and the border keeps its radius. Closing the panel folds it
 // into the button. Only the button can be hidden, and that note is a toast.
 // Button and panel positions live in localStorage. Telemetry and URL activation
-// are unchanged. `.ui-overlay` is not on this branch, so the clip stays.
+// are unchanged. The clip stays: `.ui-overlay` only moves opacity, scale and translate.
 
 import type { CopyId, FavoriteId } from "../../testing/schema.ts"
 import { cleanName } from "../../testing/text.ts"
@@ -107,6 +107,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     clearToast()
     const previous = root.querySelector<HTMLElement>("[data-testing-surface]")
     const first = previous?.getBoundingClientRect() ?? null
+    const fromRadius = previous ? cornerRadius(previous) : 0
     const fromBar = previous?.dataset.testing === "bar"
     syncClearance()
     const phrases = testingCopy[session.lang]
@@ -129,7 +130,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       } else {
         settle(surface)
       }
-      if (moves() && view !== "hidden") reveal(surface, first)
+      if (moves() && view !== "hidden") reveal(surface, first, fromRadius)
     }
     setInert(blocking())
     if (view === "hidden") armToast()
@@ -595,6 +596,11 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     current.surface.style.maxHeight = ""
   }
 
+  function cornerRadius(node: HTMLElement): number {
+    const value = Number.parseFloat(getComputedStyle(node).borderTopLeftRadius)
+    return Number.isFinite(value) ? value : 0
+  }
+
   function motionMoveMs(): number {
     const probe = doc.createElement("div")
     probe.style.position = "absolute"
@@ -612,7 +618,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     return motionMoveMs() > 0
   }
 
-  function reveal(node: HTMLElement, first: DOMRect | null): void {
+  function reveal(node: HTMLElement, first: DOMRect | null, fromRadius: number): void {
     const shell = node.querySelector<HTMLElement>(".testing-shell")
     const content = node.querySelector<HTMLElement>(".testing-content")
     if (!shell || !content) return
@@ -627,6 +633,8 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     }
     const last = node.getBoundingClientRect()
     if (last.width < 1 || last.height < 1) return
+    const toRadius = cornerRadius(node)
+    const startRadius = fromRadius > 0 ? fromRadius : toRadius
     const same =
       Math.abs(first.left - last.left) < 0.5 &&
       Math.abs(first.top - last.top) < 0.5 &&
@@ -651,8 +659,10 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       width: node.style.width,
       height: node.style.height,
       maxHeight: node.style.maxHeight,
+      maxWidth: node.style.maxWidth,
       border: node.style.border,
       boxShadow: node.style.boxShadow,
+      padding: node.style.padding,
     }
     // The surface covers both rectangles. The clip and the shell travel from the
     // old one to the new one. Nothing in that pair is scaled, so a border stays
@@ -665,19 +675,21 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     node.style.width = `${union.right - union.left}px`
     node.style.height = `${union.bottom - union.top}px`
     node.style.maxHeight = "none"
+    node.style.maxWidth = "none"
     node.style.border = "0"
     node.style.boxShadow = "none"
+    node.style.padding = "0"
     content.style.position = "absolute"
     content.style.left = `${contentBox.left - union.left}px`
     content.style.top = `${contentBox.top - union.top}px`
     content.style.width = `${contentBox.width}px`
     content.style.height = `${contentBox.height}px`
-    const clipOf = (rect: DOMRect) => {
+    const clipOf = (rect: DOMRect, radius: number) => {
       const top = Math.max(0, rect.top - union.top)
       const left = Math.max(0, rect.left - union.left)
       const right = Math.max(0, union.right - rect.right)
       const bottom = Math.max(0, union.bottom - rect.bottom)
-      return `inset(${top}px ${right}px ${bottom}px ${left}px round var(--panel-radius))`
+      return `inset(${top}px ${right}px ${bottom}px ${left}px round ${radius}px)`
     }
     const placeShell = (rect: DOMRect) => {
       shell.style.left = `${rect.left - union.left}px`
@@ -688,9 +700,10 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     shell.style.transition = "none"
     shell.style.right = "auto"
     shell.style.bottom = "auto"
+    shell.style.borderRadius = `${startRadius}px`
     placeShell(first)
     node.style.transition = "none"
-    node.style.clipPath = clipOf(first)
+    node.style.clipPath = clipOf(first, startRadius)
     let settled = false
     const finish = () => {
       if (settled || !node.isConnected) return
@@ -705,8 +718,10 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       node.style.width = held.width
       node.style.height = held.height
       node.style.maxHeight = held.maxHeight
+      node.style.maxWidth = held.maxWidth
       node.style.border = held.border
       node.style.boxShadow = held.boxShadow
+      node.style.padding = held.padding
       content.style.position = ""
       content.style.left = ""
       content.style.top = ""
@@ -719,20 +734,24 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       shell.style.bottom = ""
       shell.style.width = ""
       shell.style.height = ""
+      shell.style.borderRadius = ""
     }
     viewWindow.requestAnimationFrame(() => {
       viewWindow.requestAnimationFrame(() => {
         if (!node.isConnected) return
         const travel = "var(--motion-move) var(--ease-out)"
-        shell.style.transition = `left ${travel}, top ${travel}, width ${travel}, height ${travel}`
+        shell.style.transition = `left ${travel}, top ${travel}, width ${travel}, height ${travel}, border-radius ${travel}`
+        shell.style.borderRadius = `${toRadius}px`
         placeShell(last)
         node.style.transition = `clip-path ${travel}`
-        node.style.clipPath = clipOf(last)
+        node.style.clipPath = clipOf(last, toRadius)
         node.addEventListener("transitionend", (event) => {
           if (event.target !== node || event.propertyName !== "clip-path") return
           finish()
         })
-        viewWindow.setTimeout(finish, motionMoveMs())
+        // setTimeout is wall time. Slowed playback stretches the transition and
+        // does not stretch this timer, so the fallback waits out a 0.1 rate.
+        viewWindow.setTimeout(finish, motionMoveMs() * 10 + 100)
       })
     })
   }

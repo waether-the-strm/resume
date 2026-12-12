@@ -6,7 +6,6 @@ import {
   copyVariant,
   langFromSearch,
   readIdentity,
-  readMinimized,
   readPanelBox,
   readPanelPlace,
   readPlace,
@@ -15,7 +14,6 @@ import {
   testerFromSearch,
   testingKeys,
   writeLang,
-  writeMinimized,
   writePanelBox,
   writePanelPlace,
   writePlace,
@@ -76,19 +74,14 @@ test("an empty tester clears a stored name, and an unknown copy is the default",
   assert.equal(again.welcomed, true)
 })
 
-test("the widget remembers where it was dropped, and whether it was minimized", () => {
+test("the widget remembers where it was dropped", () => {
   const memory = createMemory()
   assert.equal(readPlace(memory), null)
-  assert.equal(readMinimized(memory), false)
   writePlace(memory, 12.4, 40.6)
-  writeMinimized(memory, true)
   assert.deepEqual(readPlace(memory), { x: 12, y: 41 })
-  assert.equal(readMinimized(memory), true)
   assert.equal(memory.getItem("strm.testing.closed"), null)
   memory.setItem(testingKeys.place, "nope")
   assert.equal(readPlace(memory), null)
-  writeMinimized(memory, false)
-  assert.equal(readMinimized(memory), false)
 })
 
 test("seen variants accumulate, and the favourite question waits for a second one", () => {
@@ -115,7 +108,7 @@ test("the panel place is stored apart from the bar", () => {
   assert.equal(readPanelBox(memory), null)
   writePanelBox(memory, 320.4, 480.6)
   assert.deepEqual(readPanelBox(memory), { w: 320, h: 481 })
-  memory.setItem("strm.testing.panel-box", "nope")
+  memory.setItem(testingKeys.panelBox, "nope")
   assert.equal(readPanelBox(memory), null)
 })
 
