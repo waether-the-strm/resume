@@ -122,9 +122,10 @@
    */
   --blob-size: var(--type-label-size);
   --blob-title-size: var(--type-micro-size);
-  --blob-radius: 22px;
   --blob-radius-open: var(--radius-panel);
   --blob-pad: 6px;
+  --blob-title-row: 32px;
+  --blob-name-row: 29px;
   --blob-blur: 12px;
   --blob-bottom: 22px;
   --blob-gutter: var(--space-loose);

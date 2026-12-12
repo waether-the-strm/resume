@@ -52,6 +52,7 @@
  * `data-sound="off"` quiets the note. `data-after` on the tldr link hides it.
  */
 .ui-blob {
+  --blob-radius: calc((var(--blob-title-row) + var(--blob-name-row)) / 2 + var(--blob-pad) + 1px);
   display: grid;
   width: max-content;
   max-width: 100%;
@@ -71,6 +72,7 @@
     box-shadow var(--motion-enter) var(--ease-out),
     border-radius var(--motion-move) var(--ease-out);
 }
+/* Open corner: named --radius-panel; no child meets that corner (settings strip is lower). */
 .ui-blob.is-open {
   border-radius: var(--blob-radius-open);
   box-shadow: var(--blob-shadow-open);
@@ -299,6 +301,7 @@
   justify-content: space-between;
   gap: var(--blob-title-gap);
   width: 100%;
+  min-height: var(--blob-title-row);
   padding: var(--blob-title-pad);
   font-size: var(--blob-title-size);
 }
@@ -364,7 +367,7 @@
 }
 .ui-blob__id-clip {
   overflow: hidden;
-  min-height: 0;
+  min-height: var(--blob-name-row);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -400,6 +403,10 @@
    visibility steps at the end of a hide and at the start of a show, so the
    collapse stays on screen and the unfold appears at once. pointer-events
    drop immediately. The script sets inert on the same frame. */
+.ui-blob.is-slim {
+  --blob-radius: calc(var(--blob-title-row) / 2 + var(--blob-pad) + 1px);
+}
+
 .ui-blob.is-slim .ui-blob__id {
   grid-template-rows: 0fr;
   opacity: 0;

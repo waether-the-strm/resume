@@ -846,8 +846,9 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     title: string | null,
     titleId: string | null
   ): HTMLElement {
-    const bar = el(doc, "div", "testing-titlebar")
-    bar.append(grip(phrases))
+    const panelBar = Boolean(title && titleId)
+    const bar = el(doc, "div", panelBar ? "testing-titlebar ui-panel__bar" : "testing-titlebar")
+    bar.append(grip(phrases, panelBar))
     if (title && titleId) {
       const heading = el(doc, "h2", "testing-title type-body", title)
       heading.id = titleId
@@ -863,8 +864,8 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     return bar
   }
 
-  function grip(phrases: TestingPhrases): HTMLButtonElement {
-    const button = el(doc, "button", "testing-grip")
+  function grip(phrases: TestingPhrases, panel = false): HTMLButtonElement {
+    const button = el(doc, "button", panel ? "testing-grip ui-panel__icon" : "testing-grip")
     button.type = "button"
     button.dataset.testing = "move"
     button.setAttribute("aria-label", phrases.move)
@@ -875,8 +876,13 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     return button
   }
 
-  function iconButton(label: string, testing: string, icon: SVGSVGElement): HTMLButtonElement {
-    const button = el(doc, "button", "testing-icon")
+  function iconButton(
+    label: string,
+    testing: string,
+    icon: SVGSVGElement,
+    panel = false
+  ): HTMLButtonElement {
+    const button = el(doc, "button", panel ? "testing-icon ui-panel__icon" : "testing-icon")
     button.type = "button"
     button.dataset.testing = testing
     button.dataset.tip = label
@@ -967,7 +973,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     const dialog = sheet("testing-panel-title")
     dialog.dataset.testing = "panel"
     const head = titleBar(phrases, phrases.feedback, "testing-panel-title")
-    const fold = iconButton(phrases.fold, "fold", lineIcon(doc, "M3.5 6.5l4.5 4 4.5-4"))
+    const fold = iconButton(phrases.fold, "fold", lineIcon(doc, "M3.5 6.5l4.5 4 4.5-4"), true)
     fold.addEventListener("click", foldPanel)
     head.append(fold)
     if (thanks) dialog.dataset.thanks = ""

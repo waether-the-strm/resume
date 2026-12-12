@@ -16,7 +16,7 @@ const used = (css) => new Set([...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) =
 
 const tiers = ["tokens/primitives.css", "tokens/semantic.css", "tokens/component.css"]
 const everyToken = new Set(tiers.flatMap((file) => [...defined(read(file))]))
-const consumers = ["base.css", ...cssFiles("components")]
+const consumers = ["base.css", ...cssFiles("components"), ...cssFiles("utilities")]
 
 test("every var() that is used is defined", () => {
   for (const file of [...tiers, ...consumers]) {
