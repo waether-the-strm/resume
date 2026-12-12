@@ -36,6 +36,13 @@ export interface TestingPhrases {
   hide: string
   /** The toast once the button is hidden for this visit. */
   hiddenNote: string
+  /** Welcome: the lock, and when feedback appears. */
+  endLabel: string
+  endNote: string
+  /** The achievement card. English is fixed; Polish is a draft for Jan. */
+  achieved: string
+  achievedTitle: string
+  achievedNote: string
   sentMark: string
   variantSentence: (id: CopyId) => string
   versionName: (id: CopyId) => string
@@ -103,6 +110,11 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     move: "Move",
     hide: "Hide until the next visit",
     hiddenNote: "Hidden until the next visit. Reload the page to bring it back.",
+    endLabel: "When you reach the end",
+    endNote: "Feedback unlocks at the end. Until then nothing gets in your way.",
+    achieved: "Achievement unlocked",
+    achievedTitle: "You made it to the very end!",
+    achievedNote: "Feedback is open. Tell me everything.",
     sentMark: "Sent",
     variantSentence: (id) =>
       id === ""
@@ -171,6 +183,16 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     hide: "Ukryj do następnej wizyty",
     // Draft for Jan.
     hiddenNote: "Ukryte do następnej wizyty. Odśwież stronę, żeby wróciło.",
+    // Draft for Jan.
+    endLabel: "Kiedy dojdziesz do końca",
+    // Draft for Jan.
+    endNote: "Formularz odblokuje się na końcu. Do tego czasu nic nie będzie przeszkadzać.",
+    // Draft for Jan.
+    achieved: "Osiągnięcie odblokowane",
+    // Draft for Jan.
+    achievedTitle: "Udało się, cała strona przeczytana!",
+    // Draft for Jan.
+    achievedNote: "Formularz otwarty. Mów śmiało.",
     // Draft for Jan.
     sentMark: "Wysłane",
     // Draft for Jan.

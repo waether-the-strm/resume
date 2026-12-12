@@ -1,34 +1,49 @@
 // The testing layer is one object: a welcome card, a feedback button, and a panel.
-// The window between those rectangles is a clip, never a scale, so the words stay
-// inside the shape and the border keeps its radius. Closing the panel folds it
-// into the button. Only the button can be hidden, and that note is a toast.
-// Button and panel positions live in localStorage. Telemetry and URL activation
-// are unchanged. The clip stays: `.ui-overlay` only moves opacity, scale and translate.
+// The first visit is the welcome, then nothing until the end of the page. Reaching
+// it plays the unlock once. A later visit, remembered in localStorage, shows the
+// button straight away. The window between those rectangles is a clip, never a scale,
+// so the words stay inside the shape and the border keeps its radius. Closing the
+// panel folds it into the button. Only the button can be hidden, and that note is a
+// toast for this visit. Button and panel positions live in localStorage. Telemetry
+// and URL activation are unchanged. The clip stays: `.ui-overlay` only moves opacity,
+// scale and translate.
 
 import type { CopyId, FavoriteId } from "../../testing/schema.ts"
 import { cleanName } from "../../testing/text.ts"
+import { lockIcon, mountUnlockMoment, type UnlockMoment } from "./celebrate.ts"
 import { testingCopy, type TestingLang, type TestingPhrases } from "./copy.ts"
-import { feedbackSubmitted, modalDismissed, postTelemetry, postTelemetryAwait } from "./events.ts"
+import type { EndSignal } from "./end.ts"
+import { reachedEnd, sessionElapsed } from "./end.ts"
+import {
+  feedbackSubmitted,
+  feedbackUnlocked,
+  modalDismissed,
+  postTelemetry,
+  postTelemetryAwait,
+} from "./events.ts"
 import {
   asksFavorite,
   copyVariant,
   readPanelBox,
   readPanelPlace,
   readPlace,
+  readUnlocked,
   rememberSeen,
   replaceQuery,
+  testingKeys,
   writeLang,
   writeName,
   writePanelBox,
   writePanelPlace,
   writePlace,
+  writeUnlocked,
   writeWelcomed,
   type WidgetPlace,
 } from "./session.ts"
 import type { Memory } from "./active.ts"
 import { pageContext, type WatchedSession } from "./watch.ts"
 
-type View = "modal" | "bar" | "panel" | "hidden" | "gone"
+type View = "modal" | "bar" | "panel" | "hidden" | "reading" | "gone"
 
 interface Scores {
   visuals?: number
@@ -63,10 +78,14 @@ interface Drag {
 const SVG = "http://www.w3.org/2000/svg"
 const versionOrder: readonly CopyId[] = ["", "a", "b", "c", "d"]
 
-export function mountTesting(doc: Document, session: WatchedSession): void {
-  if (doc.querySelector("[data-testing-root]")) return
+export function mountTesting(
+  doc: Document,
+  session: WatchedSession,
+  durable?: Memory
+): (signal: EndSignal) => void {
+  if (doc.querySelector("[data-testing-root]")) return () => {}
   const candidate = doc.defaultView
-  if (candidate === null) return
+  if (candidate === null) return () => {}
   const viewWindow: Window = candidate
 
   const root = doc.createElement("div")
@@ -74,7 +93,16 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   root.className = "testing"
   doc.body.append(root)
 
-  let view: View = session.memory.getItem("strm.testing.welcomed") === "1" ? "bar" : "modal"
+  const places = durable ?? placeMemory(viewWindow, session.memory)
+  const welcomed =
+    places.getItem(testingKeys.welcomed) === "1" ||
+    session.memory.getItem(testingKeys.welcomed) === "1"
+  let unlocked = readUnlocked(places)
+  let view: View = !welcomed ? "modal" : unlocked ? "bar" : "reading"
+  const seenEnd = { lookStop: false, card: false, bottom: false }
+  let moment: UnlockMoment | null = null
+  let momentPlayed = false
+  let spring = false
   let editing = false
   let editingSignature = false
   let greet = session.name.length > 0
@@ -87,7 +115,6 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   let thanksName = ""
   let sending = false
   let sentMark = false
-  const places = placeMemory(viewWindow, session.memory)
   let place = readPlace(places)
   let panelPlace = readPanelPlace(places)
   let panelBox: Box | null = readPanelBox(places)
@@ -105,6 +132,8 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     endDrag(false)
     clearThanksTimer()
     clearToast()
+    moment?.hide()
+    moment = null
     const previous = root.querySelector<HTMLElement>("[data-testing-surface]")
     const first = previous?.getBoundingClientRect() ?? null
     const fromRadius = previous ? cornerRadius(previous) : 0
@@ -211,9 +240,10 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     })
   }
   paint(view === "modal" ? "[data-testing-dialog]" : null)
+  return noteEnd
 
   function render(phrases: TestingPhrases): HTMLElement | null {
-    if (view === "gone") return null
+    if (view === "gone" || view === "reading") return null
     if (view === "hidden") return dress(buildHidden(phrases))
     if (view === "bar") return dress(buildBar(phrases))
     if (blocking()) root.append(backdropOf(view === "modal" ? "modal" : "panel"))
@@ -240,10 +270,89 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   function dismissModal(): void {
     const elapsed = viewWindow.performance.now() - openedAt
     postTelemetry(modalDismissed(session.sessionId, elapsed))
+    writeWelcomed(places, true)
     writeWelcomed(session.memory, true)
-    view = "bar"
+    view = unlocked ? "bar" : "reading"
     editing = false
-    paint("[data-testing='feedback']")
+    const leaving = root.querySelector<HTMLElement>("[data-testing='modal']")
+    if (leaving && moves()) {
+      const ms = motionMs()
+      leaving.style.transition = `opacity ${ms}ms var(--ease-out), scale ${ms}ms var(--ease-out)`
+      leaving.style.opacity = "0"
+      leaving.style.scale = "0.98"
+      viewWindow.setTimeout(() => {
+        if (view !== "reading" && view !== "bar") return
+        paint(null)
+        focusPage()
+        maybeUnlock()
+      }, ms)
+      return
+    }
+    paint(null)
+    focusPage()
+    maybeUnlock()
+  }
+
+  function focusPage(): void {
+    const main = doc.querySelector("main")
+    if (!(main instanceof HTMLElement)) return
+    if (!main.hasAttribute("tabindex")) main.tabIndex = -1
+    main.focus({ preventScroll: true })
+  }
+
+  function tourLive(): boolean {
+    return doc.documentElement.getAttribute("data-tour") === "on"
+  }
+
+  function motionOn(): boolean {
+    return motionMs() > 0
+  }
+
+  function motionMs(): number {
+    const probe = doc.createElement("div")
+    probe.style.transitionDuration = "var(--motion-enter)"
+    root.append(probe)
+    const value = getComputedStyle(probe).transitionDuration
+    probe.remove()
+    const amount = Number.parseFloat(value)
+    if (!Number.isFinite(amount)) return 0
+    return value.endsWith("ms") ? amount : amount * 1000
+  }
+
+  function noteEnd(signal: EndSignal): void {
+    if (signal === "look-stop") seenEnd.lookStop = true
+    if (signal === "card") seenEnd.card = true
+    if (signal === "bottom") seenEnd.bottom = true
+    maybeUnlock()
+  }
+
+  function maybeUnlock(): void {
+    if (unlocked || view === "modal" || view === "hidden" || view === "panel") return
+    if (!reachedEnd({ tour: tourLive(), ...seenEnd })) return
+    beginUnlock()
+  }
+
+  function beginUnlock(): void {
+    if (unlocked) return
+    unlocked = true
+    writeUnlocked(places, true)
+    postTelemetry(
+      feedbackUnlocked(
+        session.sessionId,
+        sessionElapsed(session.memory.getItem(testingKeys.startedAt), Date.now())
+      )
+    )
+    // Measure the bar before the arrival spring. The spring scales it down on
+    // the first frame, and a tip taken from that box lands inside the pill.
+    const motion = motionOn()
+    spring = false
+    view = "bar"
+    paint(null)
+    const button = root.querySelector<HTMLElement>("[data-testing='bar']")
+    if (!button || momentPlayed) return
+    momentPlayed = true
+    moment = mountUnlockMoment(doc, root, button, testingCopy[session.lang], motion, !wideSheet())
+    if (motion) button.classList.add("is-unlock")
   }
 
   function foldPanel(): void {
@@ -255,6 +364,8 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   }
 
   function openPanel(): void {
+    moment?.hide()
+    moment = null
     view = "panel"
     thanks = false
     error = ""
@@ -927,6 +1038,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
 
   function buildBar(phrases: TestingPhrases): HTMLElement {
     const bar = el(doc, "aside", "testing-surface ui-nest ui-nest--round-start ui-nest--round-end")
+    if (spring) bar.classList.add("is-unlock")
     bar.dataset.testing = "bar"
     bar.dataset.testingSurface = ""
     bar.setAttribute(
@@ -962,6 +1074,17 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
     return note
   }
 
+  function endNote(phrases: TestingPhrases): HTMLElement {
+    const row = el(doc, "div", "testing-end")
+    const text = el(doc, "div", "testing-end__text")
+    text.append(
+      el(doc, "p", "type-label", phrases.endLabel),
+      el(doc, "p", "type-body", phrases.endNote)
+    )
+    row.append(lockIcon(doc), text)
+    return row
+  }
+
   function buildModal(phrases: TestingPhrases): HTMLElement {
     const dialog = sheet("testing-modal-title")
     dialog.dataset.testing = "modal"
@@ -973,7 +1096,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
       "type-lead",
       greet && session.name ? phrases.titleNamed(session.name) : phrases.title
     )
-    body.append(greeting)
+    body.append(greeting, endNote(phrases))
     for (const text of [
       phrases.honest,
       phrases.language,
