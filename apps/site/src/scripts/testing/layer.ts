@@ -231,7 +231,7 @@ export function mountTesting(
       attributeFilter: ["class", "aria-current"],
     })
   }
-  paint(view === "modal" ? "[data-testing-dialog]" : null)
+  paint(view === "modal" ? "#testing-modal-title" : null)
   return noteEnd
 
   function render(phrases: TestingPhrases): HTMLElement | null {
@@ -991,6 +991,7 @@ export function mountTesting(
     if (title && titleId) {
       const heading = el(doc, "h2", "testing-title type-body", title)
       heading.id = titleId
+      heading.tabIndex = -1
       bar.append(heading)
     }
     bar.append(langSwitch(phrases))
