@@ -94,6 +94,8 @@ const track = defineCollection({
           travel: z.number().min(0),
           hold: z.number().positive(),
           chapter: stage.optional(),
+          // The first stop of a scene: its title arrives alone (#207).
+          arrival: z.literal(true).optional(),
         })
       )
       .min(1)
@@ -109,6 +111,21 @@ const track = defineCollection({
             (s) => list.filter((stop) => stop.chapter === s && stop.stage === s).length === 1
           ) && list.every((stop) => stop.chapter === undefined || stop.chapter === stop.stage),
         { error: "Each of the four stages has exactly one chapter stop, inside that stage." }
+      )
+      .refine(
+        (list) =>
+          [1, 2, 3].every((s) => {
+            const first = list.find((stop) => stop.stage === s)
+            return (
+              first?.arrival === true &&
+              first.t === 0 &&
+              list.filter((stop) => stop.stage === s && stop.arrival).length === 1
+            )
+          }) && list.every((stop) => stop.arrival === undefined || stop.stage > 0),
+        {
+          error:
+            "Scenes 1 to 3 each open with exactly one arrival stop: the first stop of the scene, at t 0.",
+        }
       ),
   }),
 })

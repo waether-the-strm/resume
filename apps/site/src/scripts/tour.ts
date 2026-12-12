@@ -1,8 +1,9 @@
 // The tour: the adapter between the engine and the page. It reads the scroll position,
-// asks the engine where that is in the story, and writes three things to the page the
-// server rendered: which scene (`data-scene`, `data-skin`), how far through it (`--t`), and
-// what the guide says. All the looks are CSS (styles/tour.css). The engine knows no DOM;
-// this file knows nothing about the story.
+// asks the engine where that is in the story, and writes four things to the page the
+// server rendered: which scene (`data-scene`, `data-skin`), how far through it (`--t`),
+// what the guide says, and how much of the scene's arrival is on show (`--arrive` on <html>:
+// 1 while the title stands alone in the middle, 0 once it is in its corner). All the looks
+// are CSS (styles/tour.css). The engine knows no DOM; this file knows nothing about the story.
 //
 // It does not run under reduced motion: that reader keeps the finished page, with the blob's
 // menu started on its own (blobMenu), so language and theme are one press away there too.
@@ -20,6 +21,7 @@ import {
 import { createPrefs } from "../lib/prefs"
 import { applyCopyVariant } from "./copy-variant.ts"
 import { createEquationView } from "./equation"
+import type { Guide } from "./guide.ts"
 import { parts } from "./parts"
 import { blobMenu } from "./parts/blob"
 
@@ -91,38 +93,43 @@ function start(): void {
       )
     : null
 
-  // A sentence of the guide leaves before the next one arrives (the prototype's 400 ms).
-  let leaving = 0
-  function say(step: Stage): void {
-    window.clearTimeout(leaving)
-    const from = sign.dataset.step ?? "0"
-    if (from === "0" || step === 0 || from === String(step)) {
-      sign.removeAttribute("data-leaving")
-      sign.dataset.step = String(step)
-      return
-    }
-    sign.setAttribute("data-leaving", "")
-    leaving = window.setTimeout(() => {
-      sign.removeAttribute("data-leaving")
-      sign.dataset.step = String(step)
-    }, 400)
-  }
+  // A moment frozen by the URL lands with no entrance and no glide: it is a still.
+  const animate = frozen.kind !== "moment"
+
+  // The guide's titles and the arrival (`--arrive`) are a module of their own, fetched on the first
+  // scroll: the first title is several screens away, and the home page's script stays small (the
+  // performance budget counts it). Until it is there the guide has said nothing and `--arrive` is
+  // 0; a page that starts scrolled (restored, or a frozen moment) asks for it at once.
+  let titles: Guide | null = null
+  const loadTitles = () =>
+    import("./guide.ts").then((module) => {
+      titles = module.createGuide(sign, root, animate)
+      const state = store.get()
+      titles.paint(state, state)
+      titles.say(current)
+    })
+  addEventListener("scroll", () => void loadTitles(), { once: true, passive: true })
 
   const scenes = createScenes({
     clock: {
       setTimeout: (callback, ms) => window.setTimeout(callback, ms),
       clearTimeout: (id) => window.clearTimeout(id as number),
     },
+    // The page follows a heading after 340 ms (it was 480): the scene being left has faded out
+    // under the arrival (`--motion-enter`, 300 ms), so its skin changes unseen.
+    beat: 340,
     transition: createTransitions({
       startViewTransition:
         "startViewTransition" in document
           ? (change) => document.startViewTransition(change)
           : undefined,
-      motionAllowed: () => prefs.motionAllowed(),
+      // Under an arrival the scene is hidden: the words flying into their places would only
+      // ghost under the title, so the skin changes directly, unseen.
+      motionAllowed: () => prefs.motionAllowed() && !store.get().arrive,
     }),
     heading(next) {
       current = next
-      say(next)
+      titles?.say(next)
       guide.toggleAttribute("data-how", next > 0 || (equation?.corner() ?? false))
     },
     show(scene) {
@@ -141,7 +148,8 @@ function start(): void {
     },
   })
 
-  store.subscribe((state) => {
+  store.subscribe((state, previous) => {
+    titles?.paint(state, previous)
     scenes.update(state.stage, state.t)
     guide.toggleAttribute("data-pay", state.named)
     guide.toggleAttribute("data-after", state.after)
@@ -152,6 +160,7 @@ function start(): void {
     store.freeze(frozen)
     const state = store.get()
     scenes.jump(state.stage as Stage, state.t)
+    void loadTitles()
     guide.toggleAttribute("data-pay", state.named)
     for (const part of parts) part({ store, track: laid, settle: null, prefs, onHowMoves })
     return
@@ -206,6 +215,7 @@ function start(): void {
   store.setPosition(read())
   const state = store.get()
   scenes.jump(state.stage, state.t)
+  if (state.position > 0) void loadTitles()
   for (const part of parts) part({ store, track: laid, settle, prefs, onHowMoves })
 }
 

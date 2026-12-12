@@ -11,7 +11,10 @@ export interface StopWords {
 }
 
 /** A stop as the content schema gives it: an absent chapter may be present as undefined. */
-export type StopEntry = Omit<StopDef, "chapter"> & { chapter?: Stage | undefined }
+export type StopEntry = Omit<StopDef, "chapter" | "arrival"> & {
+  chapter?: Stage | undefined
+  arrival?: boolean | undefined
+}
 
 export interface NamedStop extends StopDef {
   name: string
@@ -43,9 +46,10 @@ export function nameStops(
   if (problems.length > 0) throw new Error(`${where}: ${problems.join("; ")}.`)
 
   return stops.map((stop) => {
-    const { chapter, ...rest } = stop
+    const { chapter, arrival, ...rest } = stop
     const named: NamedStop = { ...rest, name: words.names[stop.id]! }
     if (chapter !== undefined) named.chapter = chapter
+    if (arrival !== undefined) named.arrival = arrival
     const label = words.rail[stop.id]
     if (label !== undefined) named.label = label
     return named

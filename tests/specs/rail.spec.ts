@@ -5,7 +5,23 @@ function tickScale(tick: Element): number {
   return raw === "none" ? 1 : Number(raw.split(" ")[0])
 }
 
-const marks = ["0", "+", "+", "+", "=", "=", "1", "2.1", "2.2", "2.3", "3.1", "3.2"]
+const marks = [
+  "0",
+  "+",
+  "+",
+  "+",
+  "=",
+  "=",
+  "1.1",
+  "1.2",
+  "2.1",
+  "2.2",
+  "2.3",
+  "2.4",
+  "3.1",
+  "3.2",
+  "3.3",
+]
 const ids = [
   "start",
   "what",
@@ -13,16 +29,19 @@ const ids = [
   "who",
   "equation",
   "answer",
+  "words-title",
   "words",
+  "structure-title",
   "structure",
   "components",
   "tokens",
+  "look-title",
   "tiles",
   "look",
 ]
 
 async function expectMarks(page: Page) {
-  await expect(page.locator(".ui-rail__stop")).toHaveCount(12)
+  await expect(page.locator(".ui-rail__stop")).toHaveCount(15)
   for (const [index, id] of ids.entries()) {
     const stop = page.locator(`.ui-rail__stop[data-id="${id}"]`)
     await expect(stop).toHaveAttribute("data-index", String(index))
@@ -35,7 +54,19 @@ async function expectMarks(page: Page) {
   // Nothing is painted on the tick or the dot, and no chapter number is left.
   await expect(page.locator(".ui-rail__num")).toHaveCount(0)
   await expect(page.locator(".ui-rail__tick")).toHaveText(["", "", "", ""])
-  await expect(page.locator(".ui-rail__dot")).toHaveText(["", "", "", "", "", "", "", ""])
+  await expect(page.locator(".ui-rail__dot")).toHaveText([
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+  ])
   const painted = await page
     .locator(".ui-rail__tick, .ui-rail__dot")
     .evaluateAll((nodes) =>
@@ -55,9 +86,9 @@ test.describe("the rail on the finished page", () => {
     await page.goto("/")
     await expect(page.locator("html")).not.toHaveAttribute("data-tour", /.+/)
     await expect(page.locator(".ui-rail")).toBeHidden()
-    await expect(page.locator(".ui-rail__stop")).toHaveCount(12)
+    await expect(page.locator(".ui-rail__stop")).toHaveCount(15)
     await expect(page.locator(".ui-rail__stop.is-chapter")).toHaveCount(4)
-    await expect(page.locator(".ui-rail__stop.is-dot")).toHaveCount(8)
+    await expect(page.locator(".ui-rail__stop.is-dot")).toHaveCount(11)
     await expectMarks(page)
     await expect(
       page.locator(".ui-rail__stop.is-chapter .ui-rail__label > span:not(.ui-badge)")
@@ -175,9 +206,10 @@ test.describe("the rail in the tour", () => {
       const track = document.querySelector<HTMLElement>(".track")
       if (!stage || !track) return null
       const top = track.getBoundingClientRect().top + window.scrollY
-      // Inside the hold of "the words" (stage 1). The scene beat is 480ms, so the
-      // page is still showing the equation when the rail has already moved.
-      window.scrollTo(0, top + 2.2 * stage.offsetHeight)
+      // Inside the hold of the words' arrival (stage 1, 1.87 to 2.12 screens). The page
+      // follows the heading a beat later, so it is still showing the equation when the rail
+      // has already moved.
+      window.scrollTo(0, top + 2.0 * stage.offsetHeight)
       await new Promise((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)))
       })
@@ -189,7 +221,7 @@ test.describe("the rail in the tour", () => {
         skin: document.querySelector(".message")?.getAttribute("data-skin"),
       }
     })
-    expect(sample).toEqual({ chapter: "6", nearest: "6", skin: "none" })
+    expect(sample).toEqual({ chapter: "7", nearest: "6", skin: "none" })
   })
 
   test("G5: ticks, dots and arrows go to a stop, and the landed marker animates once", async ({
