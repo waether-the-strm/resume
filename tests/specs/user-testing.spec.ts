@@ -790,16 +790,30 @@ test.describe("with motion", () => {
     await page.getByRole("button", { name: "Leave feedback" }).click()
     const panel = page.locator("[data-testing='panel']")
     await expect(panel).toBeVisible()
+    // The open morph clips the sheet down to the button. Sampling during that
+    // clip lands on the title, or on the page showing through. The claim here
+    // is the arrived sheet, once the page underneath changes.
+    await expect(panel).not.toHaveClass(/is-moving/)
     const spot = await page.evaluate(() => {
       const node = document.querySelector("[data-testing='panel']")
       if (!(node instanceof HTMLElement)) return null
       const box = node.getBoundingClientRect()
       const bg = getComputedStyle(node).backgroundColor
       const y = box.top + Math.min(36, box.height / 2)
-      for (let x = box.left + 12; x < box.right - 12; x += 4) {
+      const ink = "p, span, legend, label, button, h2, h3, h4, a, input, textarea"
+      // The 3×3 sample has to sit in the fill, clear of the title's ink and of the
+      // border. The first gap the scan finds is one pixel from the heading.
+      for (let x = box.left + 8; x < box.right - 12; x += 4) {
         const hit = document.elementFromPoint(x, y)
         if (!(hit instanceof HTMLElement) || !node.contains(hit)) continue
-        if (hit.matches("p, span, legend, label, button, h2, a, input, textarea")) continue
+        if (hit.matches(ink)) continue
+        const clear = [-2, 0, 2].every((dx) =>
+          [-2, 0, 2].every((dy) => {
+            const near = document.elementFromPoint(x + dx, y + dy)
+            return near instanceof HTMLElement && node.contains(near) && !near.matches(ink)
+          })
+        )
+        if (!clear) continue
         return { x, y, bg }
       }
       return { x: box.left + 24, y: box.top + 24, bg }
