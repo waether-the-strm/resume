@@ -22,9 +22,12 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(en.feedback, "Leave feedback")
   assert.equal(pl.nameLabel, "Twoje imię lub ksywka")
   assert.equal(en.namePlaceholder, "Your name or nickname")
-  assert.equal(pl.title, "To szkic mojej nowej strony.")
-  assert.equal(pl.titleNamed("Ada"), "Hej Ada! Dzięki, że tu jesteś.")
-  assert.equal(en.titleNamed("Ada"), "Hi Ada! Thanks for being here.")
+  assert.equal(pl.title, "Dzięki za testowanie.")
+  assert.equal(en.title, "Thanks for testing.")
+  assert.equal(pl.eyebrow, "Szkic strm.dev")
+  assert.equal(en.eyebrow, "A draft of strm.dev")
+  assert.equal(pl.titleNamed("Ada"), "Cześć Ada, dzięki za testowanie.")
+  assert.equal(en.titleNamed("Ada"), "Hi Ada, thanks for testing.")
   assert.equal(pl.move, "Przesuń")
   assert.equal(en.move, "Move")
   assert.equal(en.fold, "Fold into the button")
@@ -50,7 +53,28 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(en.another, "Leave another note")
   assert.equal(pl.another, "Zostaw kolejną opinię")
   assert.equal(en.endLabel, "When you reach the end")
-  assert.equal(en.endNote, "Feedback unlocks at the end. Until then nothing gets in your way.")
+  assert.equal(
+    en.endNote,
+    "Feedback unlocks at the bottom of the page. Until then nothing gets in your way."
+  )
+  assert.equal(en.start, "Start reading")
+  assert.equal(pl.start, "Zaczynam czytać")
+  assert.equal(en.back, "Back to the form")
+  assert.equal(pl.back, "Wróć do formularza")
+  assert.equal(en.privacy, "Your notes are used only to improve this site.")
+  assert.match(en.beforeNote, /honest first impression is what helps/)
+  assert.match(en.beforeNote, /\{EN\}/)
+  assert.equal(en.quickTitle, "Quick")
+  assert.equal(en.quickTime, "1 min")
+  assert.equal(en.comparativeTitle, "Comparative")
+  assert.equal(en.comparativeTime, "3 min")
+  assert.deepEqual(en.reach, [
+    "A message on Messenger",
+    "An email to jan@strm.dev",
+    "A voice note, if that is easier",
+  ])
+  assert.equal(pl.reach.length, 3)
+  assert.notEqual(pl.reach[0], en.reach[0])
   assert.equal(en.achieved, "Achievement unlocked")
   assert.equal(en.achievedTitle, "You made it to the very end!")
   assert.equal(en.achievedNote, "Feedback is open. Tell me everything.")
@@ -62,15 +86,16 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.notEqual(pl.another, en.another)
   assert.match(en.stored, /used only to improve this site/)
   assert.match(pl.stored, /wyłącznie do ulepszania tej strony/)
-  assert.match(en.comparative, /menu at the bottom/)
-  assert.match(pl.comparative, /menu na dole/)
-  assert.doesNotMatch(en.respond, /corner/)
+  assert.match(en.comparativeBody, /menu at the bottom/)
+  assert.match(pl.comparativeBody, /menu na dole/)
+  assert.doesNotMatch(en.reach.join(" "), /corner/)
   assert.doesNotMatch(pl.favorite, /\//)
   assert.equal(pl.favorite, "Która wersja najbardziej Ci leży?")
   const internal = /Tekst ·|Copy ·|Oglądałem\/am|Zamknij/
   for (const phrases of [en, pl]) {
     for (const value of Object.values(phrases)) {
-      if (typeof value === "string") assert.doesNotMatch(value, internal)
+      const lines = typeof value === "string" ? [value] : Array.isArray(value) ? value : []
+      for (const line of lines) assert.doesNotMatch(line, internal)
     }
   }
 })
