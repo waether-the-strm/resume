@@ -1,12 +1,12 @@
 // The testing layer is one object: a welcome card, a feedback button, and a panel.
 // The first visit is the welcome, then nothing until the end of the page. Reaching
 // it plays the unlock once. A later visit, remembered in localStorage, shows the
-// button straight away. The window between those rectangles is a clip, never a scale,
-// so the words stay inside the shape and the border keeps its radius. Closing the
-// panel folds it into the button. Only the button can be hidden, and that note is a
-// toast for this visit. Button and panel positions live in localStorage. Telemetry
-// and URL activation are unchanged. The clip stays: `.ui-overlay` only moves opacity,
-// scale and translate.
+// button straight away. About this test is the same panel with another view.
+// The window between those rectangles is a clip, never a scale, so the words stay
+// inside the shape and the border keeps its radius. Closing the panel folds it into
+// the button. Only the button can be hidden, and that note is a toast for this visit.
+// Button and panel positions live in localStorage. Telemetry and URL activation are
+// unchanged. The clip stays: `.ui-overlay` only moves opacity, scale and translate.
 
 import type { CopyId, FavoriteId } from "../../testing/schema.ts"
 import { cleanName } from "../../testing/text.ts"
@@ -103,8 +103,8 @@ export function mountTesting(
   let moment: UnlockMoment | null = null
   let momentPlayed = false
   let spring = false
-  let editing = false
   let editingSignature = false
+  let panelMode: "form" | "about" = "form"
   let greet = session.name.length > 0
   let openedAt = viewWindow.performance.now()
   let scores: Scores = {}
@@ -180,13 +180,6 @@ export function mountTesting(
       return
     }
     if (event.key !== "Escape") return
-    if (editing) {
-      event.preventDefault()
-      event.stopPropagation()
-      editing = false
-      paint("[data-testing='change-name']")
-      return
-    }
     if (editingSignature) {
       event.preventDefault()
       event.stopPropagation()
@@ -263,8 +256,9 @@ export function mountTesting(
 
   function placeable(node: HTMLElement): boolean {
     const kind = node.dataset.testing
-    if (!wideSheet() && (kind === "panel" || kind === "modal")) return false
-    return kind === "bar" || kind === "panel" || kind === "modal"
+    if (kind === "modal") return false
+    if (!wideSheet() && kind === "panel") return false
+    return kind === "bar" || kind === "panel"
   }
 
   function dismissModal(): void {
@@ -273,7 +267,6 @@ export function mountTesting(
     writeWelcomed(places, true)
     writeWelcomed(session.memory, true)
     view = unlocked ? "bar" : "reading"
-    editing = false
     const leaving = root.querySelector<HTMLElement>("[data-testing='modal']")
     if (leaving && moves()) {
       const ms = motionMs()
@@ -357,6 +350,7 @@ export function mountTesting(
 
   function foldPanel(): void {
     view = "bar"
+    panelMode = "form"
     error = ""
     sending = false
     editingSignature = false
@@ -367,11 +361,24 @@ export function mountTesting(
     moment?.hide()
     moment = null
     view = "panel"
+    panelMode = "form"
     thanks = false
     error = ""
     sending = false
     seen = rememberSeen(session.memory, copyVariant(viewWindow.location.search))
     paint("[data-testing-dialog]")
+  }
+
+  function openAbout(): void {
+    if (view !== "panel" || thanks) return
+    panelMode = "about"
+    paint("[data-testing='back']")
+  }
+
+  function backToForm(): void {
+    if (view !== "panel") return
+    panelMode = "form"
+    paint("[data-testing='about']")
   }
 
   function hideBar(): void {
@@ -980,24 +987,21 @@ export function mountTesting(
     phrases: TestingPhrases,
     title: string | null,
     titleId: string | null,
-    withGrip: boolean
+    movable: boolean
   ): HTMLElement {
     const bar = el(doc, "div", "testing-titlebar ui-panel__bar")
-    if (withGrip) bar.append(grip(phrases, false))
     if (title && titleId) {
       const heading = el(doc, "h2", "testing-title type-body", title)
       heading.id = titleId
       bar.append(heading)
     }
     bar.append(langSwitch(phrases))
-    if (!wideSheet()) return bar
+    if (!movable || !wideSheet()) return bar
     bar.addEventListener("pointerdown", startDrag)
-    if (!withGrip) {
-      bar.tabIndex = 0
-      bar.setAttribute("aria-label", phrases.move)
-      bar.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight ArrowUp ArrowDown")
-      bar.addEventListener("keydown", nudge)
-    }
+    bar.tabIndex = 0
+    bar.setAttribute("aria-label", phrases.move)
+    bar.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight ArrowUp ArrowDown")
+    bar.addEventListener("keydown", nudge)
     return bar
   }
 
@@ -1074,63 +1078,122 @@ export function mountTesting(
     return note
   }
 
-  function endNote(phrases: TestingPhrases): HTMLElement {
+  function section(label: string, body: Node): HTMLElement {
+    const block = el(doc, "section", "testing-section")
+    block.append(el(doc, "h3", "testing-label", label), body)
+    return block
+  }
+
+  function marked(className: string, text: string): HTMLElement {
+    const paragraph = el(doc, "p", className)
+    const [lead, tail] = text.split("{EN}")
+    paragraph.append(lead ?? "")
+    if (tail !== undefined) {
+      paragraph.append(el(doc, "span", "testing-badge", "EN"), tail)
+    }
+    return paragraph
+  }
+
+  function tiles(phrases: TestingPhrases): HTMLElement {
+    const grid = el(doc, "div", "testing-tiles")
+    for (const tile of [
+      [phrases.quickTitle, phrases.quickTime, phrases.quickBody],
+      [phrases.comparativeTitle, phrases.comparativeTime, phrases.comparativeBody],
+    ] as const) {
+      const card = el(doc, "article", "testing-tile")
+      const heading = el(doc, "h4", "testing-tile__title")
+      heading.append(el(doc, "span", undefined, tile[0]), el(doc, "span", undefined, tile[1]))
+      card.append(heading, el(doc, "p", undefined, tile[2]))
+      grid.append(card)
+    }
+    return grid
+  }
+
+  function endSection(phrases: TestingPhrases): HTMLElement {
     const row = el(doc, "div", "testing-end")
-    const text = el(doc, "div", "testing-end__text")
-    text.append(
-      el(doc, "p", "type-label", phrases.endLabel),
-      el(doc, "p", "type-body", phrases.endNote)
-    )
-    row.append(lockIcon(doc), text)
-    return row
+    row.append(lockIcon(doc), el(doc, "p", "type-body", phrases.endNote))
+    return section(phrases.endLabel, row)
   }
 
   function buildModal(phrases: TestingPhrases): HTMLElement {
     const dialog = sheet("testing-modal-title")
     dialog.dataset.testing = "modal"
-    const head = titleBar(phrases, phrases.barLabel, "testing-modal-title", wideSheet())
-    const body = el(doc, "div", "testing-body")
+    const head = titleBar(phrases, phrases.eyebrow, "testing-modal-title", false)
+    const body = el(doc, "div", "testing-body testing-view")
     const greeting = el(
       doc,
       "p",
-      "type-lead",
+      "testing-greet",
       greet && session.name ? phrases.titleNamed(session.name) : phrases.title
     )
-    body.append(greeting, endNote(phrases))
-    for (const text of [
-      phrases.honest,
-      phrases.language,
-      phrases.quick,
-      phrases.comparative,
-      phrases.respond,
-      phrases.stored,
-    ]) {
-      body.append(el(doc, "p", "type-body", text))
-    }
-    body.append(nameControl(phrases))
-    const foot = el(doc, "div", "testing-foot")
-    const dismiss = el(doc, "button", "ui-pill", phrases.dismiss)
-    dismiss.type = "button"
-    dismiss.addEventListener("click", dismissModal)
-    foot.append(dismiss)
+    body.append(
+      greeting,
+      section(phrases.beforeLabel, marked("type-body", phrases.beforeNote)),
+      section(phrases.waysLabel, tiles(phrases)),
+      endSection(phrases)
+    )
+    const foot = el(doc, "div", "testing-foot testing-foot--split")
+    const start = el(doc, "button", "ui-pill", phrases.start)
+    start.type = "button"
+    start.dataset.testing = "start"
+    start.addEventListener("click", dismissModal)
+    foot.append(el(doc, "p", "testing-privacy", phrases.privacy), start)
     dialog.append(head, body, foot)
     root.append(dialog)
     return dialog
   }
 
   function buildPanel(phrases: TestingPhrases): HTMLElement {
-    const dialog = sheet("testing-panel-title")
+    const about = panelMode === "about" && !thanks
+    const dialog = sheet(about ? "testing-about-title" : "testing-panel-title")
     dialog.dataset.testing = "panel"
-    const head = titleBar(phrases, phrases.feedback, "testing-panel-title", false)
-    // The about view is #204. The ? control waits until that view exists.
+    if (about) dialog.dataset.panel = "about"
+    const head = titleBar(
+      phrases,
+      about ? phrases.about : phrases.feedback,
+      about ? "testing-about-title" : "testing-panel-title",
+      true
+    )
+    if (about) {
+      const back = iconButton(phrases.back, "back", lineIcon(doc, "M10 4.2 6 8l4 3.8"))
+      back.addEventListener("click", backToForm)
+      head.prepend(back)
+    } else if (!thanks) {
+      const help = iconButton(phrases.about, "about", questionIcon(doc))
+      help.addEventListener("click", openAbout)
+      head.append(help)
+    }
     const fold = iconButton(phrases.fold, "fold", lineIcon(doc, "M3.5 6.5l4.5 4 4.5-4"))
     fold.addEventListener("click", foldPanel)
     head.append(fold)
     if (thanks) dialog.dataset.thanks = ""
     dialog.append(head)
-    dialog.append(thanks ? thanksBody(phrases) : formBody(phrases))
+    dialog.append(thanks ? thanksBody(phrases) : about ? aboutBody(phrases) : formBody(phrases))
     root.append(dialog)
     return dialog
+  }
+
+  function aboutBody(phrases: TestingPhrases): HTMLElement {
+    const body = el(doc, "div", "testing-body testing-view")
+    const ways = el(doc, "div", "testing-ways")
+    ways.append(tiles(phrases))
+    const notes = marked("type-body testing-quiet", phrases.stored)
+    const list = el(doc, "ul", "testing-list")
+    for (const item of phrases.reach) list.append(el(doc, "li", undefined, item))
+    body.append(
+      section(phrases.howLabel, ways),
+      section(phrases.notesLabel, notes),
+      section(phrases.reachLabel, list)
+    )
+    const foot = el(doc, "div", "testing-foot testing-foot--end")
+    const back = el(doc, "button", "testing-ghost", phrases.back)
+    back.type = "button"
+    back.dataset.testing = "back-form"
+    back.addEventListener("click", backToForm)
+    foot.append(back)
+    const wrap = el(doc, "div", "testing-sheet")
+    wrap.append(body, foot)
+    return wrap
   }
 
   function thanksBody(phrases: TestingPhrases): HTMLElement {
@@ -1306,52 +1369,6 @@ export function mountTesting(
     }
     wrap.append(label, input)
     return wrap
-  }
-
-  function nameControl(phrases: TestingPhrases): HTMLElement {
-    if (!greet || editing) {
-      const wrap = el(doc, "div", "testing-question")
-      const label = el(doc, "label", "type-body", phrases.nameLabel)
-      label.htmlFor = "testing-modal-name"
-      const input = doc.createElement("input")
-      input.id = "testing-modal-name"
-      input.className = "testing-field"
-      input.dataset.testing = "name"
-      input.maxLength = 80
-      input.setAttribute("autocomplete", "nickname")
-      input.placeholder = phrases.namePlaceholder
-      input.value = session.name
-      if (editing) {
-        input.addEventListener("input", () => applyName(input.value))
-        input.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter") return
-          event.preventDefault()
-          editing = false
-          greet = session.name.length > 0
-          paint(greet ? "[data-testing='change-name']" : "[data-testing='name']")
-        })
-        input.addEventListener("blur", () => {
-          viewWindow.setTimeout(() => {
-            if (view !== "modal" || !editing) return
-            editing = false
-            greet = session.name.length > 0
-            paint(greet ? "[data-testing='change-name']" : "[data-testing='name']")
-          }, 0)
-        })
-      } else {
-        input.addEventListener("input", () => applyName(input.value))
-      }
-      wrap.append(label, input)
-      return wrap
-    }
-    const button = el(doc, "button", "testing-signed", phrases.changeName)
-    button.type = "button"
-    button.dataset.testing = "change-name"
-    button.addEventListener("click", () => {
-      editing = true
-      paint("[data-testing='name']")
-    })
-    return button
   }
 
   function choice(name: string, value: string, label: string, checked: boolean): HTMLLabelElement {
@@ -1607,4 +1624,28 @@ function lineIcon(doc: Document, d: string): SVGSVGElement {
 
 function crossIcon(doc: Document): SVGSVGElement {
   return lineIcon(doc, "M4.5 4.5l7 7M11.5 4.5l-7 7")
+}
+
+function questionIcon(doc: Document): SVGSVGElement {
+  const node = svgEl(doc)
+  node.setAttribute("fill", "none")
+  const circle = doc.createElementNS(SVG, "circle")
+  circle.setAttribute("cx", "8")
+  circle.setAttribute("cy", "8")
+  circle.setAttribute("r", "6.15")
+  const path = doc.createElementNS(SVG, "path")
+  path.setAttribute("d", "M6.35 6.45a1.75 1.75 0 1 1 2.45 1.65c-.55.25-.8.65-.8 1.15V10")
+  const dot = doc.createElementNS(SVG, "circle")
+  dot.setAttribute("cx", "8")
+  dot.setAttribute("cy", "12.05")
+  dot.setAttribute("r", "0.7")
+  dot.setAttribute("fill", "currentColor")
+  for (const part of [circle, path]) {
+    part.setAttribute("fill", "none")
+    part.setAttribute("stroke", "currentColor")
+    part.setAttribute("stroke-width", "1.5")
+    part.setAttribute("stroke-linecap", "round")
+  }
+  node.append(circle, path, dot)
+  return node
 }
