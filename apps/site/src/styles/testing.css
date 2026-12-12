@@ -48,14 +48,30 @@
   cursor: grabbing;
 }
 
+.testing button {
+  font: inherit;
+}
+
 .testing button.ui-pill {
   border: 0;
   cursor: pointer;
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" 600;
 }
 
 .testing button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* The welcome focuses its heading, and the panel focuses the dialog, so a
+   keyboard ring does not draw around the whole sheet. Controls keep theirs. */
+.testing-surface:focus,
+.testing-surface:focus-visible,
+.testing-title:focus,
+.testing-title:focus-visible {
+  outline: none;
 }
 
 .testing p,
@@ -560,6 +576,12 @@
   color: var(--accent);
 }
 
+/* About: the privacy sentence and the channels are one body size. */
+.testing-surface[data-panel="about"] .testing-quiet {
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+}
+
 .testing-view {
   animation: testing-view var(--motion-enter) var(--ease-out);
 }
@@ -813,24 +835,25 @@
     top: auto;
     left: 0;
     right: 0;
-    bottom: var(--testing-clear-bottom);
+    bottom: 0;
     width: auto;
-    /* A definite height, so the body scrolls and the footer stays in view.
-       max-height alone does not shrink the flex children. The sheet uses the
-       room above the blob, with a margin at the top. */
-    height: calc(100svh - var(--testing-clear-bottom) - var(--space-loose));
-    max-height: calc(100svh - var(--testing-clear-bottom) - var(--space-loose));
+    /* The sheet hugs its content and sits on the bottom edge. A cap, not a
+       fixed height: min-height 0 lets the body scroll once the cap is hit. */
+    height: auto;
+    max-height: calc(100svh - var(--space-loose));
     translate: none;
+  }
+
+  .testing-surface[data-testing="modal"] .testing-content,
+  .testing-surface[data-testing="modal"] .testing-body,
+  .testing-surface[data-testing="modal"] .testing-sheet {
+    min-height: 0;
   }
 
   .testing-surface[data-testing="modal"],
   .testing-surface[data-testing="modal"] .testing-shell,
   .testing-surface[data-testing="modal"] .testing-content {
     border-radius: var(--panel-radius) var(--panel-radius) 0 0;
-  }
-
-  .testing-tiles {
-    grid-template-columns: 1fr;
   }
 
   .testing-surface[data-testing="panel"] {
@@ -858,6 +881,12 @@
   .testing-scroll,
   .testing-foot {
     padding-inline: var(--space-base);
+  }
+}
+
+@media (max-width: 360px) {
+  .testing-tiles {
+    grid-template-columns: 1fr;
   }
 }
 

@@ -121,6 +121,14 @@ test.describe("the testing layer", () => {
     })
     expect(tiles).toBe(2)
     await expect(modal.locator(".testing-lock")).toBeVisible()
+    await expect(page.locator("#testing-modal-title")).toBeFocused()
+    const ring = await modal.evaluate((node) => getComputedStyle(node).outlineStyle)
+    expect(ring).toBe("none")
+    const face = await modal
+      .getByRole("button", { name: "Start reading" })
+      .evaluate((node) => getComputedStyle(node).fontFamily)
+    expect(face).toContain("Recursive")
+    expect(face).not.toContain("Arial")
     await modal.getByRole("button", { name: "Start reading" }).click()
     await expect(modal).toHaveCount(0)
     await expect(page.locator("[data-testing='bar']")).toHaveCount(0)
@@ -242,6 +250,21 @@ test.describe("the testing layer", () => {
     await expect(panel).toContainText("A message on Messenger")
     await expect(panel).toContainText("jan@strm.dev")
     await expect(panel).toContainText("A voice note, if that is easier")
+    const sizes = await panel.evaluate(() => {
+      const sentence = document.querySelector("[data-panel='about'] .testing-quiet")
+      const item = document.querySelector("[data-panel='about'] .testing-list li")
+      if (!(sentence instanceof HTMLElement) || !(item instanceof HTMLElement)) return null
+      return {
+        sentence: getComputedStyle(sentence).fontSize,
+        item: getComputedStyle(item).fontSize,
+      }
+    })
+    expect(sizes?.sentence).toBe(sizes?.item)
+    const backFace = await panel
+      .locator("[data-testing='back-form']")
+      .evaluate((node) => getComputedStyle(node).fontFamily)
+    expect(backFace).toContain("Recursive")
+    expect(backFace).not.toContain("Arial")
     await expect(panel.locator(".testing-lock")).toHaveCount(0)
     await panel.locator("[data-testing='back-form']").click()
     await expect(panel).not.toHaveAttribute("data-panel", "about")
@@ -249,7 +272,7 @@ test.describe("the testing layer", () => {
     await expect(panel.getByRole("button", { name: "About this test" })).toBeFocused()
   })
 
-  test("a phone welcome is a bottom sheet with stacked tiles", async ({ page }) => {
+  test("a phone welcome is a bottom sheet with tiles side by side", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto("/?test")
     const modal = page.locator("[data-testing='modal']")
@@ -257,7 +280,7 @@ test.describe("the testing layer", () => {
     const columns = await modal.locator(".testing-tiles").evaluate((node) => {
       return getComputedStyle(node).gridTemplateColumns.split(" ").length
     })
-    expect(columns).toBe(1)
+    expect(columns).toBe(2)
     await expect(modal).toContainText("nothing gets in your way")
     const overlap = await page.evaluate(() => {
       const note = document.querySelector(".testing-end")
@@ -284,10 +307,9 @@ test.describe("the testing layer", () => {
     expect(before.x).toBeLessThan(2)
     expect(before.width).toBeGreaterThan(view.width - 4)
     const gapBelow = view.height - (before.y + before.height)
-    expect(gapBelow).toBeGreaterThan(24)
-    expect(gapBelow).toBeLessThan(180)
-    expect(before.y).toBeGreaterThan(12)
-    expect(before.y).toBeLessThan(view.height * 0.4)
+    expect(gapBelow).toBeLessThan(2)
+    expect(before.y).toBeGreaterThan(80)
+    expect(before.height).toBeLessThan(view.height - 80)
     const title = await modal.locator(".testing-titlebar").boundingBox()
     if (!title) throw new Error("the welcome has no title")
     const x = title.x + 40
@@ -300,6 +322,11 @@ test.describe("the testing layer", () => {
     if (!after) throw new Error("the welcome has no box")
     expect(Math.abs(after.x - before.x)).toBeLessThan(2)
     expect(Math.abs(after.y - before.y)).toBeLessThan(2)
+    await page.setViewportSize({ width: 340, height: 700 })
+    const stacked = await modal.locator(".testing-tiles").evaluate((node) => {
+      return getComputedStyle(node).gridTemplateColumns.split(" ").length
+    })
+    expect(stacked).toBe(1)
   })
 
   test("submitting a note shows thanks, then the bar carries a sent mark", async ({ page }) => {
