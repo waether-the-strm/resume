@@ -24,12 +24,13 @@ export const testingKeys = {
   variant: "strm.testing.variant",
   milestones: "strm.testing.milestones",
   place: "strm.testing.place",
-  minimized: "strm.testing.minimized",
   // Which copy variants this session has actually shown. The single `variant` key
   // stays the last one (watch.ts); this set is only for the "which version" question.
   seen: "strm.testing.seen",
   // Where the feedback panel was dropped. The bar keeps `place`.
   panel: "strm.testing.panel",
+  // The size of that panel, so a later visit clamps the same rectangle.
+  panelBox: "strm.testing.panel-box",
 } as const
 
 export interface TestingIdentity {
@@ -89,7 +90,10 @@ export interface WidgetPlace {
   y: number
 }
 
-/** The last place the bar was dropped, or null when it still sits in the corner. */
+/**
+ * The last place the feedback button was dropped, or null when it still sits clear of
+ * the blob and the rail. The layer stores this in localStorage so a later visit keeps it.
+ */
 export function readPlace(memory: Memory): WidgetPlace | null {
   return parsePlace(memory.getItem(testingKeys.place))
 }
@@ -98,13 +102,27 @@ export function writePlace(memory: Memory, x: number, y: number): void {
   memory.setItem(testingKeys.place, `${Math.round(x)},${Math.round(y)}`)
 }
 
-/** The last place the feedback panel was dropped, or null when it still uses the sheet. */
+/**
+ * The last place the feedback panel was dropped, or null when it still opens beside the
+ * button. The layer stores this in localStorage, apart from the button.
+ */
 export function readPanelPlace(memory: Memory): WidgetPlace | null {
   return parsePlace(memory.getItem(testingKeys.panel))
 }
 
 export function writePanelPlace(memory: Memory, x: number, y: number): void {
   memory.setItem(testingKeys.panel, `${Math.round(x)},${Math.round(y)}`)
+}
+
+/** The size of the panel when it was dropped, so a later visit clamps the same rectangle. */
+export function readPanelBox(memory: Memory): { w: number; h: number } | null {
+  const match = /^(\d{1,5}),(\d{1,5})$/.exec(memory.getItem(testingKeys.panelBox) ?? "")
+  if (!match || match[1] === undefined || match[2] === undefined) return null
+  return { w: Number(match[1]), h: Number(match[2]) }
+}
+
+export function writePanelBox(memory: Memory, w: number, h: number): void {
+  memory.setItem(testingKeys.panelBox, `${Math.round(w)},${Math.round(h)}`)
 }
 
 /**
@@ -137,14 +155,6 @@ export function rememberSeen(memory: Memory, id: CopyId): CopyId[] {
 /** The "which version" question applies only after a second variant was on screen. */
 export function asksFavorite(seen: readonly CopyId[]): boolean {
   return seen.length > 1
-}
-
-export function readMinimized(memory: Memory): boolean {
-  return memory.getItem(testingKeys.minimized) === "1"
-}
-
-export function writeMinimized(memory: Memory, minimized: boolean): void {
-  memory.setItem(testingKeys.minimized, minimized ? "1" : "0")
 }
 
 /**

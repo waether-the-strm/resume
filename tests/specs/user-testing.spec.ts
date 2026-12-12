@@ -55,18 +55,18 @@ test.describe("the testing layer", () => {
     const before = await bar.boundingBox()
     await bar.getByRole("button", { name: "Move" }).focus()
     await page.keyboard.press("ArrowLeft")
-    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("ArrowUp")
     const after = await bar.boundingBox()
     if (!before || !after) throw new Error("the widget has no box")
     expect(after.x).toBeLessThan(before.x - 10)
-    expect(after.y).toBeGreaterThan(before.y + 10)
-    await bar.getByRole("button", { name: "Hide the bar" }).click()
+    expect(after.y).toBeLessThan(before.y - 10)
+    await bar.getByRole("button", { name: "Hide until the next visit" }).click()
     await expect(bar).toHaveCount(0)
     const note = page.locator("[data-testing='hidden']")
     await expect(note).toBeVisible()
     await expect(note).toBeFocused()
     await expect(note).toContainText("Reload the page")
-    await expect(note).toContainText("testing link")
+    await expect(note).toContainText("next visit")
   })
 
   test("the first visit opens the modal, and dismiss leaves the bar", async ({ page }) => {
@@ -102,11 +102,9 @@ test.describe("the testing layer", () => {
     await expect(bar.getByRole("button", { name: "Leave feedback" })).toBeFocused()
 
     await page.keyboard.press("Escape")
-    await expect(bar.getByRole("button", { name: "Expand" })).toBeFocused()
-    await expect(bar.getByRole("button", { name: "Leave feedback" })).toHaveCount(0)
-    await page.keyboard.press("Escape")
+    await expect(bar.getByRole("button", { name: "Leave feedback" })).toBeVisible()
     await expect(page.locator("[data-testing='hidden']")).toHaveCount(0)
-    await expect(bar.getByRole("button", { name: "Expand" })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Hide until the next visit" })).toBeVisible()
   })
 
   test("the feedback language does not change the page language", async ({ page }) => {
@@ -219,7 +217,7 @@ test.describe("the testing layer", () => {
     await expect(panel.locator("[data-testing='thanks']")).toContainText("Thanks, Ada.")
     await expect(panel.locator("[data-testing='thanks']")).toContainText("another note")
     await expect(panel.getByRole("button", { name: "Leave another note" })).toBeVisible()
-    await panel.getByRole("button", { name: "Fold into the bar" }).click()
+    await panel.getByRole("button", { name: "Fold into the button" }).click()
     const bar = page.locator("[data-testing='bar']")
     await expect(bar).toBeVisible()
     await expect(bar.locator("[data-testing='sent-mark']")).toHaveText("Sent")
@@ -345,7 +343,7 @@ test.describe("the testing layer", () => {
   test("the hidden note fades, on a click or after a moment", async ({ page }) => {
     await page.goto("/?test")
     await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
-    await page.getByRole("button", { name: "Hide the bar" }).click()
+    await page.getByRole("button", { name: "Hide until the next visit" }).click()
     const note = page.locator("[data-testing='hidden']")
     await expect(note).toBeVisible()
     await page.locator(".message .headline").click()
@@ -353,7 +351,7 @@ test.describe("the testing layer", () => {
     await expect(page.locator("[data-testing='bar']")).toHaveCount(0)
 
     await page.reload()
-    await page.getByRole("button", { name: "Hide the bar" }).click()
+    await page.getByRole("button", { name: "Hide until the next visit" }).click()
     await expect(page.locator("[data-testing='hidden']")).toBeVisible()
     await expect(page.locator("[data-testing='hidden']")).toHaveCount(0, { timeout: 6000 })
     await expect(page.locator("[data-testing]")).toHaveCount(0)
@@ -386,25 +384,26 @@ test.describe("the testing layer", () => {
     await expect(page.locator("[data-testing='bar']")).toBeVisible()
   })
 
-  test("the widget can shrink, move, and hide, and a reload brings the bar back", async ({
-    page,
-  }) => {
+  test("the button and the panel remember where they were dropped", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 820 })
     await page.goto("/?test")
     const modal = page.locator("[data-testing='modal']")
     await expect(modal).not.toContainText("shrink this feedback bar")
     await modal.getByRole("button", { name: "Got it" }).click()
     const bar = page.locator("[data-testing='bar']")
-
-    await bar.getByRole("button", { name: "Leave feedback" }).click()
-    await page
-      .locator("[data-testing='panel']")
-      .getByRole("button", { name: "Fold into the bar" })
-      .click()
-    await expect(bar.getByRole("button", { name: "Shrink to an icon" })).toBeVisible()
-
-    await bar.getByRole("button", { name: "Shrink to an icon" }).click()
-    await expect(bar.getByRole("button", { name: "Expand" })).toBeVisible()
-    await expect(bar.getByRole("button", { name: "Leave feedback" })).toHaveCount(0)
+    await expect(bar.getByRole("button", { name: "Shrink to an icon" })).toHaveCount(0)
+    await expect(bar.locator(".ui-nest__mid")).toHaveCSS("white-space", "nowrap")
+    await expect(bar.locator(".ui-nest__mid")).toHaveCSS("border-top-left-radius", "7px")
+    const shape = await bar.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return {
+        pad: parseFloat(style.paddingTop),
+        radius: parseFloat(style.borderTopLeftRadius),
+        height: node.getBoundingClientRect().height,
+      }
+    })
+    expect(shape.pad).toBeGreaterThan(0)
+    expect(shape.radius).toBeGreaterThanOrEqual(shape.height / 2 - 0.6)
 
     const before = await bar.boundingBox()
     const grip = await bar.getByRole("button", { name: "Move" }).boundingBox()
@@ -413,39 +412,134 @@ test.describe("the testing layer", () => {
     const startY = grip.y + grip.height / 2
     await page.mouse.move(startX, startY)
     await page.mouse.down()
-    await page.mouse.move(startX - 180, startY + 160, { steps: 12 })
+    await page.mouse.move(startX - 180, startY - 80, { steps: 12 })
     await page.mouse.up()
 
     const moved = await bar.boundingBox()
     if (!moved) throw new Error("the widget has no box")
     expect(moved.x).toBeLessThan(before.x - 100)
-    expect(moved.y).toBeGreaterThan(before.y + 100)
+    expect(moved.y).toBeLessThan(before.y - 40)
+    const stored = await page.evaluate(() => localStorage.getItem("strm.testing.place"))
+    expect(stored).toMatch(/^\d+,\d+$/)
+    expect(await page.evaluate(() => sessionStorage.getItem("strm.testing.place"))).toBeNull()
 
     await page.reload()
-    await expect(bar.getByRole("button", { name: "Expand" })).toBeVisible()
+    const restored = await bar.boundingBox()
+    if (!restored) throw new Error("the widget has no box")
+    expect(Math.abs(restored.x - moved.x)).toBeLessThan(2)
+    expect(Math.abs(restored.y - moved.y)).toBeLessThan(2)
+    await expect(bar.getByRole("button", { name: "Leave feedback" })).toBeVisible()
+
+    await bar.getByRole("button", { name: "Leave feedback" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    await expect(panel.locator(".testing-lang-name")).toHaveText("Form")
+    await expect(panel.getByRole("button", { name: "About this test" })).toHaveCount(0)
+    const pressed = panel.locator(".testing-segment button[aria-pressed='true']")
+    await expect(pressed).toHaveText("EN")
+    const pressedBox = await pressed.boundingBox()
+    if (!pressedBox) throw new Error("the segment has no box")
+    expect(pressedBox.width).toBeGreaterThanOrEqual(32)
+    const fill = await pressed.evaluate((node) => getComputedStyle(node).backgroundColor)
+    expect(fill).not.toBe("rgba(0, 0, 0, 0)")
+    const title = await panel.getByRole("heading", { name: "Leave feedback" }).boundingBox()
+    const open = await panel.boundingBox()
+    if (!title || !open) throw new Error("the panel has no box")
+    const titleX = title.x + title.width / 2
+    const titleY = title.y + title.height / 2
+    await page.mouse.move(titleX, titleY)
+    await page.mouse.down()
+    await page.mouse.move(titleX - 140, titleY + 80, { steps: 10 })
+    await page.mouse.up()
+    const dropped = await panel.boundingBox()
+    if (!dropped) throw new Error("the panel has no box")
+    expect(dropped.x).toBeLessThan(open.x - 80)
+    const panelStored = await page.evaluate(() => localStorage.getItem("strm.testing.panel"))
+    expect(panelStored).toMatch(/^\d+,\d+$/)
+
+    await page.reload()
+    await bar.getByRole("button", { name: "Leave feedback" }).click()
+    const again = await panel.boundingBox()
+    if (!again) throw new Error("the panel has no box")
+    expect(Math.abs(again.x - dropped.x)).toBeLessThan(2)
+    expect(Math.abs(again.y - dropped.y)).toBeLessThan(2)
+
+    await page.keyboard.press("Escape")
+    await bar.getByRole("button", { name: "Hide until the next visit" }).click()
+    await expect(bar).toHaveCount(0)
+    await expect(page.locator("[data-testing='hidden']")).toContainText("next visit")
+    await page.reload()
+    await expect(bar).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Leave feedback" })).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem("strm.testing.place"))).toBe(stored)
+  })
+
+  test("a phone drags the button by the grip and does not drag the sheet", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto("/?test")
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    const bar = page.locator("[data-testing='bar']")
+    await expect(bar.locator(".ui-nest__mid")).toHaveCSS("white-space", "nowrap")
+    await expect(bar.locator(".ui-nest__mid")).toHaveCSS("border-top-left-radius", "7px")
+    const phoneShape = await bar.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return {
+        pad: parseFloat(style.paddingTop),
+        radius: parseFloat(style.borderTopLeftRadius),
+        height: node.getBoundingClientRect().height,
+      }
+    })
+    expect(phoneShape.pad).toBeGreaterThan(0)
+    expect(phoneShape.radius).toBeGreaterThanOrEqual(phoneShape.height / 2 - 0.6)
+    await expect(bar.getByRole("button", { name: "Move" })).toHaveCSS("width", "44px")
+    await expect(bar.getByRole("button", { name: "Hide until the next visit" })).toHaveCSS(
+      "width",
+      "44px"
+    )
+
+    const before = await bar.boundingBox()
+    const grip = await bar.getByRole("button", { name: "Move" }).boundingBox()
+    if (!before || !grip) throw new Error("the widget has no box")
+    const startX = grip.x + grip.width / 2
+    const startY = grip.y + grip.height / 2
+    await page.mouse.move(startX, startY)
+    await page.mouse.down()
+    await page.mouse.move(startX - 30, startY - 140, { steps: 8 })
+    await page.mouse.up()
+    const moved = await bar.boundingBox()
+    if (!moved) throw new Error("the widget has no box")
+    expect(moved.x).toBeLessThan(before.x - 16)
+    expect(moved.y).toBeLessThan(before.y - 80)
+
+    await page.reload()
     const restored = await bar.boundingBox()
     if (!restored) throw new Error("the widget has no box")
     expect(Math.abs(restored.x - moved.x)).toBeLessThan(2)
     expect(Math.abs(restored.y - moved.y)).toBeLessThan(2)
 
-    await bar.getByRole("button", { name: "Expand" }).click()
-    await expect(bar.getByRole("button", { name: "Leave feedback" })).toBeVisible()
-    const expanded = await bar.boundingBox()
-    await page.reload()
-    await expect(bar.getByRole("button", { name: "Shrink to an icon" })).toBeVisible()
-    const expandedAgain = await bar.boundingBox()
-    if (!expanded || !expandedAgain) throw new Error("the widget has no box")
-    expect(Math.abs(expandedAgain.x - expanded.x)).toBeLessThan(2)
-    expect(Math.abs(expandedAgain.y - expanded.y)).toBeLessThan(2)
-
-    await bar.getByRole("button", { name: "Hide the bar" }).click()
-    await expect(bar).toHaveCount(0)
-    await expect(page.locator("[data-testing='hidden']")).toContainText("testing link")
-    const stored = await page.evaluate(() => sessionStorage.getItem("strm.testing.place"))
-    await page.reload()
-    await expect(bar).toBeVisible()
-    await expect(bar.getByRole("button", { name: "Leave feedback" })).toBeVisible()
-    expect(await page.evaluate(() => sessionStorage.getItem("strm.testing.place"))).toBe(stored)
+    await bar.getByRole("button", { name: "Leave feedback" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    await expect(panel.locator("[data-testing='move']")).toHaveCount(0)
+    await expect(panel.locator("[data-testing='about']")).toHaveCount(0)
+    await expect(panel.locator(".testing-lang-name")).toBeHidden()
+    const cursor = await panel
+      .locator(".testing-titlebar")
+      .evaluate((node) => getComputedStyle(node).cursor)
+    expect(cursor === "default" || cursor === "auto").toBe(true)
+    expect(cursor).not.toBe("grab")
+    const sheet = await panel.boundingBox()
+    const title = await panel.getByRole("heading", { name: "Leave feedback" }).boundingBox()
+    if (!sheet || !title) throw new Error("the sheet has no box")
+    const titleX = title.x + 24
+    const titleY = title.y + title.height / 2
+    await page.mouse.move(titleX, titleY)
+    await page.mouse.down()
+    await page.mouse.move(titleX - 80, titleY - 120, { steps: 8 })
+    await page.mouse.up()
+    const after = await panel.boundingBox()
+    if (!after) throw new Error("the sheet has no box")
+    expect(Math.abs(after.x - sheet.x)).toBeLessThan(2)
+    expect(Math.abs(after.y - sheet.y)).toBeLessThan(2)
+    expect(Math.abs(after.width - sheet.width)).toBeLessThan(2)
   })
 
   test("Polish names the fold, and the panel has no Zamknij", async ({ page }) => {
@@ -454,12 +548,13 @@ test.describe("the testing layer", () => {
     await expect(modal).not.toContainText("zwinąć do ikony, przesunąć albo zamknąć")
     await modal.getByRole("button", { name: "Jasne" }).click()
     const bar = page.locator("[data-testing='bar']")
-    await expect(bar.getByRole("button", { name: "Zwiń do ikony" })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Zwiń do ikony" })).toHaveCount(0)
     await expect(bar.getByRole("button", { name: "Przesuń" })).toBeVisible()
-    await expect(bar.getByRole("button", { name: "Ukryj pasek" })).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Ukryj do następnej wizyty" })).toBeVisible()
     await bar.getByRole("button", { name: "Oceń stronę" }).click()
     const panel = page.locator("[data-testing='panel']")
-    await expect(panel.getByRole("button", { name: "Zwiń do paska" })).toBeVisible()
+    await expect(panel.getByRole("button", { name: "Zwiń do przycisku" })).toBeVisible()
+    await expect(panel.getByRole("button", { name: "O tym teście" })).toHaveCount(0)
     await expect(panel.getByRole("button", { name: "Zamknij" })).toHaveCount(0)
     await expect(panel).not.toContainText("Zamknij")
   })
