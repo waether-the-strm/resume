@@ -85,7 +85,8 @@ const label =
     border-radius: var(--key-r);
     background: var(--key-fill);
     color: var(--key-ink);
-    box-shadow: 0 1.5px 0 var(--key-edge);
+    --edge-y: 1.5px;
+    box-shadow: 0 var(--edge-y) 0 var(--key-edge);
     transition:
       background var(--motion-micro) var(--ease-out),
       color var(--motion-micro) var(--ease-out),
@@ -140,7 +141,8 @@ const label =
     box-shadow: none;
   }
   .island[data-at="centre"] .island__key {
-    box-shadow: 0 2.5px 0 var(--key-edge);
+    --edge-y: 2.5px;
+    box-shadow: 0 var(--edge-y) 0 var(--key-edge);
   }
   .island[data-at="centre"] :is(.island__key--left, .island__key--right) {
     box-shadow: none;
@@ -220,6 +222,7 @@ const label =
       translate: 0 2px;
       color: var(--accent-text);
       border-color: var(--accent);
+      box-shadow: 0 var(--edge-y) 0 color-mix(in oklab, var(--accent) 55%, var(--key-edge));
     }
   }
   button.island__key:focus-visible {
@@ -254,6 +257,7 @@ const label =
       animation: none;
       color: var(--accent-text);
       border-color: var(--accent);
+      box-shadow: 0 var(--edge-y) 0 color-mix(in oklab, var(--accent) 55%, var(--key-edge));
     }
   }
 </style>
