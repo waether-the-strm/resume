@@ -1,0 +1,56 @@
+---
+// The arrow keys in the corner (#235): the `ui-keys` column, up over down, bottoms level with the
+// blob's. The server renders it hidden; scripts/parts/keycaps.ts shows it where the tour runs,
+// steps the tour with it, lights a key when the reader presses one, and fades it while the blob
+// is folded to one row. Where the column stands is the page's decision, so it is here.
+import type { Locale } from "../i18n/locales"
+import { t } from "../i18n/ui"
+
+interface Props {
+  locale: Locale
+}
+const { locale } = Astro.props
+---
+
+<nav class="ui-keys keys-dock" aria-label={t(locale, "keys.label")} hidden>
+  <button
+    type="button"
+    class="ui-keys__key ui-keys__key--up"
+    data-step="-1"
+    aria-label={t(locale, "keys.up")}
+  >
+    <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+  </button>
+  <button
+    type="button"
+    class="ui-keys__key ui-keys__key--down"
+    data-step="1"
+    aria-label={t(locale, "keys.down")}
+  >
+    <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+  </button>
+</nav>
+
+<style is:global>
+  .keys-dock {
+    position: fixed;
+    z-index: 4;
+    right: var(--keys-right);
+    bottom: var(--keys-bottom);
+  }
+  .keys-dock[hidden] {
+    display: none;
+  }
+  @media print {
+    .keys-dock {
+      display: none;
+    }
+  }
+  /* Room for the keys on a phone: the blob keeps its left edge and gives up its right. */
+  @media (max-width: 760px) {
+    html[data-keys] .blob .ui-blob {
+      max-width: calc(100vw - var(--blob-gutter) - var(--keys-room));
+      translate: calc(var(--keys-room) / -2) 0;
+    }
+  }
+</style>

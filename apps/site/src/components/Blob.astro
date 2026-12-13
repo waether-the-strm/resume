@@ -83,7 +83,7 @@ const next = launched[(launched.indexOf(locale) + 1) % launched.length] ?? local
 const samePage = context === "cv" ? "/cv/" : "/"
 ---
 
-<!-- The landmark holds the blob and the tldr link beside it: both are the reader's controls. -->
+<!-- The landmark holds the blob: the reader's controls. -->
 <nav
   class={rootClass}
   aria-label={labelledBy ? undefined : t(locale, "blob.landmark")}
@@ -303,13 +303,6 @@ const samePage = context === "cv" ? "/cv/" : "/"
       )
     }
   </div>
-  {
-    contents.card && (
-      <a class="ui-blob__tldr" href="#jan" aria-label={t(locale, "blob.tldr.long")}>
-        {t(locale, "blob.tldr")}
-      </a>
-    )
-  }
 </nav>
 
 <style>
@@ -323,20 +316,13 @@ const samePage = context === "cv" ? "/cv/" : "/"
     max-width: calc(100vw - var(--blob-gutter));
     margin-inline: auto;
   }
-  .blob .ui-blob__tldr {
-    position: fixed;
-    z-index: 4;
-    right: var(--blob-tldr-right);
-    bottom: var(--blob-tldr-bottom);
-  }
   .blob.is-flow {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
     gap: var(--space-loose);
   }
-  .blob.is-flow .ui-blob,
-  .blob.is-flow .ui-blob__tldr {
+  .blob.is-flow .ui-blob {
     position: static;
   }
 </style>

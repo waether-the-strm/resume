@@ -2,7 +2,6 @@
 // strm-ui primitives, assembled by the same components the home page uses, with its real
 // content. The layout around the primitives belongs to those components.
 import Base from "../../layouts/Base.astro"
-import { t } from "../../i18n/ui"
 import Blob from "../../components/Blob.astro"
 import Card from "../../components/Card.astro"
 import Message from "../../components/Message.astro"
@@ -204,21 +203,239 @@ import "@strm/ui/utilities/nest.css"
       </div>
     </section>
 
-    <section aria-labelledby="h-hint">
-      <h2 id="h-hint" class="type-micro part">The scroll hint · ui-hint</h2>
+    <section aria-labelledby="h-keys">
+      <h2 id="h-keys" class="type-micro part">The arrow keys · ui-keys</h2>
       <p class="type-lead intro">
-        The hint on the first frame. A fine pointer on a wide screen gets the mouse, its wheel, and
-        the word under it. A coarse pointer, or a screen under 760px, gets the swipe finger instead:
-        the same element, the other form. The home page keeps it hidden until the tour is on and a
-        short pause has passed. This section sets the tour and the shown state, so it sits where the
-        home page puts it.
+        The keys that step the page, painted on it as keycaps, with no tray. A key has a fixed size
+        and never takes it from what is beside it. The column is up over down, as on the home page;
+        the podium is the keyboard's inverted T, with left and right drawn dashed because nothing
+        answers them. A pressed key lights in the accent. The calling down key breathes, and its
+        lower edge takes the accent at the peak. Light and dark side by side.
       </p>
-      <div class="specimen" data-tour="on">
-        <div class="ui-hint is-shown" aria-hidden="true">
-          <i class="ui-hint__mouse"></i>
-          <span class="ui-hint__word">{t("en", "hint.scroll")}</span>
-          <i class="ui-hint__finger"></i>
-          <span class="ui-hint__swipe">{t("en", "hint.swipe")}</span>
+      <div class="keys-stages">
+        <div class="keys-stage" style="color-scheme: light">
+          <p class="type-micro keys-theme">light</p>
+          <div class="keys-row">
+            <div>
+              <p class="state">Column</p>
+              <nav class="ui-keys" aria-label="Steps, light column">
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--up"
+                  aria-label="Previous step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+                </button>
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--down"
+                  aria-label="Next step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+                </button>
+              </nav>
+            </div>
+            <div>
+              <p class="state">Pressed</p>
+              <nav class="ui-keys" aria-label="Steps, light column pressed">
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--up"
+                  aria-label="Previous step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+                </button>
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--down is-pressed"
+                  aria-label="Next step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+                </button>
+              </nav>
+            </div>
+            <div>
+              <p class="state">Calling</p>
+              <nav class="ui-keys is-calling" aria-label="Steps, light column calling">
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--up"
+                  aria-label="Previous step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+                </button>
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--down"
+                  aria-label="Next step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+                </button>
+              </nav>
+            </div>
+            <div>
+              <p class="state">Podium</p>
+              <nav class="ui-keys is-podium" aria-label="Steps, light podium">
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--up"
+                  aria-label="Previous step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+                </button>
+                <span class="ui-keys__key ui-keys__key--left" aria-hidden="true"
+                  ><svg viewBox="0 0 6 10"><path d="M5 1 1 5l4 4"></path></svg></span
+                >
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--down"
+                  aria-label="Next step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+                </button>
+                <span class="ui-keys__key ui-keys__key--right" aria-hidden="true"
+                  ><svg viewBox="0 0 6 10"><path d="M1 1l4 4-4 4"></path></svg></span
+                >
+              </nav>
+            </div>
+            <div>
+              <p class="state">Podium, pressed</p>
+              <nav class="ui-keys is-podium" aria-label="Steps, light podium pressed">
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--up"
+                  aria-label="Previous step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+                </button>
+                <span class="ui-keys__key ui-keys__key--left" aria-hidden="true"
+                  ><svg viewBox="0 0 6 10"><path d="M5 1 1 5l4 4"></path></svg></span
+                >
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--down is-pressed"
+                  aria-label="Next step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+                </button>
+                <span class="ui-keys__key ui-keys__key--right" aria-hidden="true"
+                  ><svg viewBox="0 0 6 10"><path d="M1 1l4 4-4 4"></path></svg></span
+                >
+              </nav>
+            </div>
+          </div>
+        </div>
+        <div class="keys-stage" style="color-scheme: dark">
+          <p class="type-micro keys-theme">dark</p>
+          <div class="keys-row">
+            <div>
+              <p class="state">Column</p>
+              <nav class="ui-keys" aria-label="Steps, dark column">
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--up"
+                  aria-label="Previous step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+                </button>
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--down"
+                  aria-label="Next step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+                </button>
+              </nav>
+            </div>
+            <div>
+              <p class="state">Pressed</p>
+              <nav class="ui-keys" aria-label="Steps, dark column pressed">
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--up"
+                  aria-label="Previous step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+                </button>
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--down is-pressed"
+                  aria-label="Next step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+                </button>
+              </nav>
+            </div>
+            <div>
+              <p class="state">Calling</p>
+              <nav class="ui-keys is-calling" aria-label="Steps, dark column calling">
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--up"
+                  aria-label="Previous step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+                </button>
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--down"
+                  aria-label="Next step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+                </button>
+              </nav>
+            </div>
+            <div>
+              <p class="state">Podium</p>
+              <nav class="ui-keys is-podium" aria-label="Steps, dark podium">
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--up"
+                  aria-label="Previous step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+                </button>
+                <span class="ui-keys__key ui-keys__key--left" aria-hidden="true"
+                  ><svg viewBox="0 0 6 10"><path d="M5 1 1 5l4 4"></path></svg></span
+                >
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--down"
+                  aria-label="Next step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+                </button>
+                <span class="ui-keys__key ui-keys__key--right" aria-hidden="true"
+                  ><svg viewBox="0 0 6 10"><path d="M1 1l4 4-4 4"></path></svg></span
+                >
+              </nav>
+            </div>
+            <div>
+              <p class="state">Podium, pressed</p>
+              <nav class="ui-keys is-podium" aria-label="Steps, dark podium pressed">
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--up"
+                  aria-label="Previous step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+                </button>
+                <span class="ui-keys__key ui-keys__key--left" aria-hidden="true"
+                  ><svg viewBox="0 0 6 10"><path d="M5 1 1 5l4 4"></path></svg></span
+                >
+                <button
+                  type="button"
+                  class="ui-keys__key ui-keys__key--down is-pressed"
+                  aria-label="Next step"
+                >
+                  <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+                </button>
+                <span class="ui-keys__key ui-keys__key--right" aria-hidden="true"
+                  ><svg viewBox="0 0 6 10"><path d="M1 1l4 4-4 4"></path></svg></span
+                >
+              </nav>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -443,6 +660,32 @@ import "@strm/ui/utilities/nest.css"
 </script>
 
 <style>
+  .keys-stages {
+    display: grid;
+    gap: var(--space-base);
+    margin-top: var(--space-block);
+  }
+  .keys-stage {
+    padding: var(--space-loose);
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+  }
+  .keys-theme {
+    margin-bottom: var(--space-base);
+    color: var(--ink-mute);
+    text-transform: uppercase;
+  }
+  .keys-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-block);
+  }
+  .keys-row .state {
+    margin-bottom: var(--space-snug);
+  }
   main {
     max-width: 1040px;
     margin: 0 auto;

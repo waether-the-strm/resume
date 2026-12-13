@@ -101,7 +101,7 @@ test.describe("the rail on the finished page", () => {
       "aria-label",
       "tokens"
     )
-    await expect(page.locator(".ui-rail__arrow")).toHaveCount(2)
+    await expect(page.locator("button.ui-rail__arrow")).toHaveCount(2)
     await expect(page.locator(".ui-rail")).toHaveAttribute("aria-label", "Tour steps")
     await expect(page.locator('.ui-rail__arrow[data-dir="-1"]')).toHaveAttribute(
       "aria-label",

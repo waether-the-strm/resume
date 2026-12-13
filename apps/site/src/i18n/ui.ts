@@ -25,6 +25,12 @@ const en = {
   "rail.label": "Tour steps",
   "rail.previous": "previous stop",
   "rail.next": "next stop",
+  // The tldr link under the rail's arrows (#235): the words of its hover label.
+  "rail.tldr": "tldr · about me & contact",
+  // The arrow keys beside the blob (#235).
+  "keys.label": "Steps",
+  "keys.up": "Previous step",
+  "keys.down": "Next step",
   // The blob (#35). `tldr` is the word Jan chose. The accessible name contains it and
   // says where the link goes.
   "blob.landmark": "Where you are, and a few controls",
@@ -45,16 +51,11 @@ const en = {
   "blob.language": "language",
   // Temporary (#163): the copy-variant switch. It goes away when one version is chosen.
   "blob.copy": "copy",
-  "blob.tldr": "tldr",
   "blob.tldr.long": "tldr, go to the card",
   // The name row. The name is a fact; the role and the city are the words the card
   // already keeps in English.
   "blob.name": "Jan Mirecki",
   "blob.signature": " · design engineer · Oslo",
-  // The desktop scroll hint (#145). The prototype's word, under the mouse.
-  "hint.scroll": "scroll",
-  // The phone scroll hint (#146). The lab's words, under the finger.
-  "hint.swipe": "swipe up",
 }
 
 export type UiKey = keyof typeof en
@@ -82,6 +83,11 @@ const pl: Record<UiKey, string> = {
   "rail.label": "Tour steps",
   "rail.previous": "previous stop",
   "rail.next": "next stop",
+  // DRAFT for Jan: the tldr hover label and the names of the arrow keys (#235).
+  "rail.tldr": "tldr · o mnie i kontakt",
+  "keys.label": "Kroki",
+  "keys.up": "Poprzedni krok",
+  "keys.down": "Następny krok",
   // The blob. Visible words stay the prototype's English until Jan writes them.
   "blob.landmark": "Where you are, and a few controls",
   "blob.sound": "sound",
@@ -99,7 +105,6 @@ const pl: Record<UiKey, string> = {
   "blob.language": "language",
   // DRAFT for Jan: English repeated until the Polish is written.
   "blob.copy": "copy",
-  "blob.tldr": "tldr",
   // DRAFT for Jan: the accessible name. The visible text stays "tldr". The rest reuses
   // `nav.skip` ("Przejdź do wizytówki"), so the name says where the link goes.
   "blob.tldr.long": "tldr, przejdź do wizytówki",
@@ -107,10 +112,6 @@ const pl: Record<UiKey, string> = {
   // them if he wants them in Polish.
   "blob.name": "Jan Mirecki",
   "blob.signature": " · design engineer · Oslo",
-  // DRAFT for Jan: English repeated until the Polish is written.
-  "hint.scroll": "scroll",
-  // DRAFT for Jan: English repeated until the Polish is written.
-  "hint.swipe": "swipe up",
 }
 
 // Not launched: Norwegian reuses English until its copy is written. Listed here on purpose,

@@ -109,9 +109,11 @@
   --rail-dot-hit: 18px;
   --rail-dot-display: flex;
   --rail-arrow-hit: 30px;
-  --rail-arrow-pad: 5px;
+  /* The arrow's point on the dots' axis: the dot's centre, less half the arrow. */
+  --rail-arrow-pad: calc(var(--rail-dot-inset) + var(--rail-dot) / 2 - var(--rail-arrow) / 2);
   --rail-arrow: 7px;
   --rail-arrow-weight: 1.5px;
+  --rail-skip-nudge: 1.5px;
   --rail-off: 0.25;
   --rail-tick: 12px;
   --rail-tick-wide: 20px;
@@ -142,8 +144,6 @@
   --blob-blur: 12px;
   --blob-bottom: 22px;
   --blob-gutter: var(--space-loose);
-  --blob-tldr-right: 40px;
-  --blob-tldr-bottom: 28px;
   --blob-row: 44px;
   --blob-row-pad: 10px;
   --blob-title-pad: 8px 10px 6px;
@@ -163,61 +163,35 @@
   --blob-shadow-open: var(--shadow-raised);
 
   /*
-   * Hint: the desktop scroll hint on the first frame. Lengths are the prototype's
-   * (v0.16.0, lines 189 to 194). The word is 11px on purpose: micro is 12px, and the
-   * prototype is not that role. Times are shares of a motion role, so the reduced
-   * profile makes them 0. 1.75 × scene is the prototype's 1400ms pause (line 660);
-   * 1.25 × micro is the 250ms leave (line 190); 2.25 × scene is the 1800ms wheel
-   * (line 193). The fade in is --motion-move, the prototype's 0.5s (line 189).
+   * Keys: the arrow keys as keycaps, painted on the page with no tray. Both themes come from
+   * the semantic roles. A key has a fixed size and never takes it from the blob. The column is
+   * two keys, up over down (59px, the height of the blob's two rows); the podium is the keyboard's
+   * inverted T, larger. The lower edge is the key's thickness; a pressed key sinks into it.
    */
-  --hint-bottom: 104px;
-  --hint-gap: 6px;
-  --hint-size: 11px;
-  --hint-tracking: 0.14em;
-  --hint-mouse-width: 18px;
-  --hint-mouse-height: 28px;
-  --hint-mouse-weight: 1.5px;
-  --hint-mouse-radius: 10px;
-  --hint-wheel-width: 2px;
-  --hint-wheel-height: 6px;
-  --hint-wheel-top: 5px;
-  --hint-wheel-radius: 2px;
-  --hint-wheel-travel: 9px;
-  --hint-layer: 2;
-  --hint-wait: calc(var(--motion-scene) * 1.75);
-  --hint-leave: calc(var(--motion-micro) * 1.25);
-  --hint-wheel-time: calc(var(--motion-scene) * 2.25);
-  --hint-wheel-ease: var(--ease-in-out);
-  /*
-   * The phone form: the lab's swipe finger (docs/spec/lab/scroll-affordances.html,
-   * lines 57 to 60). The box sits 34px above the foot, 100 by 90. The dot is 26px
-   * with the same 1.5px stroke as the mouse, a faint accent fill (the lab's 18%),
-   * and it travels 70px up. The word hangs 26px below the box. 2.75 × scene is the
-   * lab's 2.2s loop. The lab's curve is cubic-bezier(.5, 0, .2, 1); the product
-   * uses --ease-in-out, the nearest role. The press is the lab's scale .85.
-   */
-  --hint-finger-bottom: 34px;
-  --hint-finger-box: 100px;
-  --hint-finger-height: 90px;
-  --hint-finger-size: 26px;
-  --hint-finger-weight: 1.5px;
-  --hint-finger-fill: color-mix(in srgb, var(--accent) 18%, transparent);
-  --hint-finger-travel: 70px;
-  --hint-finger-press: 0.85;
-  --hint-finger-word: -26px;
-  /*
-   * The gap under the words, matching the desktop hint at 1280×700 (#145):
-   * the mouse's box ended 12.5px above the blob. `--hint-blob-clear` is the
-   * distance from the viewport bottom to the blob's top. Its initial value
-   * keeps the lab's 34px. The part replaces it when the hint is shown, because
-   * the blob is one row or two and the phone tokens are not that painted height.
-   */
-  --hint-over-blob: 12.5px;
-  --hint-blob-clear: calc(
-    var(--hint-finger-bottom) - var(--hint-over-blob) + var(--hint-finger-word)
-  );
-  --hint-finger-time: calc(var(--motion-scene) * 2.75);
-  --hint-finger-ease: var(--ease-in-out);
+  --key-fill: var(--paper-raised);
+  --key-line: color-mix(in oklab, var(--ink) 16%, transparent);
+  --key-edge: color-mix(in oklab, var(--ink) 22%, transparent);
+  --key-ink: var(--ink);
+  --key-radius: var(--radius-control);
+  --key-w: 38px;
+  --key-h: 27px;
+  --key-gap: 5px;
+  --key-edge-y: 1.5px;
+  --key-icon: 10px;
+  --key-podium-w: 50px;
+  --key-podium-h: 45px;
+  --key-podium-gap: 6px;
+  --key-podium-edge-y: 2.5px;
+  --key-podium-icon: 12px;
+  --key-hover-fill: color-mix(in oklab, var(--paper) 70%, var(--accent) 8%);
+  /* The call: the down key breathes, and at the peak its lower edge takes the accent. */
+  --key-call-time: calc(var(--motion-scene) * 2.25);
+  --key-call-edge: color-mix(in oklab, var(--accent) 55%, var(--key-edge));
+  /* How long a still page waits before the down key calls. A share of a motion role: 0 when reduced. */
+  --key-call-wait: calc(var(--motion-scene) * 1.75);
+  /* Where the column stands on the home page: the corner, bottoms level with the blob. */
+  --keys-right: 40px;
+  --keys-bottom: var(--blob-bottom);
 
   /*
    * A change of state. Open and enter take the enter role; close and exit take
@@ -274,6 +248,11 @@
     --work-visual: 150px;
     --blob-size: 12.5px;
     --blob-bottom: 12px;
+    --keys-right: 14px;
+    /* The blob's right edge moves left by this much: the column, its margin and a gap, less the blob's own. */
+    --keys-room: calc(
+      var(--key-w) + var(--keys-right) + var(--space-snug) - var(--blob-gutter) / 2
+    );
     --blob-strip-row: 44px;
     --blob-strip-gap: 14px;
     --message-gap: 18px;

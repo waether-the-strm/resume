@@ -2,8 +2,8 @@
 // hide items with CSS: the markup is rendered from this list, and what is not listed is not in the
 // page. A new kind of page (a project page, the 404) is a new entry here.
 //
-// Home keeps the whole blob: the tour's stops in the title, the name row and the tldr link that
-// point at the card, the start of the story, the CV, and every setting. The CV is a page of its
+// Home keeps the whole blob: the tour's stops in the title, the name row that
+// points at the card, the start of the story, the CV, and every setting. The CV is a page of its
 // own: its title is the section the reader is in, the grid leads to the start of the site, the
 // PDF and the sections, and sound has nothing to play.
 
@@ -28,7 +28,7 @@ export type BlobSetting = "sound" | "theme" | "language" | "copy"
 export interface BlobContents {
   /** What the folded title shows: the tour's stop, or the section of the page. */
   title: "tour" | "sections"
-  /** The name row under the title and the tldr link beside the blob. Both lead to the card. */
+  /** The name row under the title. It leads to the card. */
   card: boolean
   navigation: readonly BlobCell[]
   settings: readonly BlobSetting[]

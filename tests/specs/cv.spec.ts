@@ -106,7 +106,7 @@ test.describe("the CV page", () => {
         .locator("a, button, label")
         .evaluateAll((items) => items.map((i) => i.getAttribute("data-blob")))
       expect(strip).toEqual(["theme", "language"])
-      for (const gone of [".ui-blob__id", ".ui-blob__tldr", ".ui-blob__note", ".ui-rail"]) {
+      for (const gone of [".ui-blob__id", ".ui-rail__skip", ".ui-blob__note", ".ui-rail"]) {
         await expect(page.locator(gone), gone).toHaveCount(0)
       }
       await expect(blob.locator("[data-blob='start'], [data-blob='cv']")).toHaveCount(0)
@@ -187,7 +187,7 @@ test.describe("the CV page", () => {
         .evaluateAll((items) => items.map((i) => i.getAttribute("data-blob")))
       expect(strip).toEqual(["sound", "theme", "language", "copy"])
       await expect(page.locator(".ui-blob__id")).toHaveCount(1)
-      await expect(page.locator(".ui-blob__tldr")).toHaveCount(1)
+      await expect(page.locator(".ui-rail__skip")).toHaveCount(1)
     })
   })
 })
