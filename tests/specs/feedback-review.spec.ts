@@ -455,8 +455,167 @@ test.describe("one by one", () => {
     await expect(page).toHaveURL(/#note-session-cy$/)
   })
 
-  test("a deep note brings its top into view without a jump", async ({ page }) => {
+  async function showOne(page: Page, motion: "no-preference" | "reduce") {
     await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: motion })
+    const href = await stylesheet(page)
+    await page.route("**/_feedback-review", fulfill(renderPage(report, { stylesheet: href })))
+    await page.goto("/_feedback-review")
+    await page.getByRole("button", { name: "One by one" }).click()
+    await page.waitForFunction(
+      () =>
+        [...document.querySelectorAll(".fr-notes > .fr-card")].filter(
+          (card) => getComputedStyle(card).display !== "none"
+        ).length === 1
+    )
+  }
+
+  /** The reader is inside the open note, `where` of the way from its top to the page end. */
+  async function readNote(page: Page, where: "deep" | "bottom") {
+    await page.evaluate((place) => {
+      const notes = document.querySelector(".fr-notes")
+      if (!notes) return
+      const top = notes.getBoundingClientRect().top + window.scrollY
+      const end = document.documentElement.scrollHeight - window.innerHeight
+      window.scrollTo(0, place === "bottom" ? end : top + 700)
+    }, where)
+  }
+
+  async function noteTop(page: Page): Promise<number> {
+    return page.evaluate(
+      () => document.querySelector(".fr-notes")?.getBoundingClientRect().top ?? -1
+    )
+  }
+
+  function untilLanded(page: Page) {
+    return page.waitForFunction(
+      () => {
+        const notes = document.querySelector(".fr-notes")
+        const card = document.querySelector(".fr-card.is-current")
+        if (!notes || !card || !(notes instanceof HTMLElement)) return false
+        const top = card.getBoundingClientRect().top
+        const spacer = document.getElementById("fr-scroll-hold")
+        const spacerH = spacer ? spacer.getBoundingClientRect().height : 0
+        return top >= -2 && top < window.innerHeight && notes.style.height === "" && spacerH < 1
+      },
+      undefined,
+      { timeout: 3000 }
+    )
+  }
+
+  /** After the step has landed, scrollY is sampled for 3s and must not drift. */
+  async function staysStill(page: Page) {
+    await untilLanded(page)
+    const landed = await page.evaluate(() => window.scrollY)
+    const started = Date.now()
+    while (Date.now() - started < 3000) {
+      await page.waitForTimeout(200)
+      const y = await page.evaluate(() => window.scrollY)
+      expect(Math.abs(y - landed), "the page moved after the step").toBeLessThan(1.5)
+    }
+  }
+
+  test("the bottom of a long note eases to the next note's top, then stays still", async ({
+    page,
+  }) => {
+    await showOne(page, "no-preference")
+    await readNote(page, "bottom")
+    const before = await page.evaluate(() => ({
+      y: window.scrollY,
+      notes: document.querySelector(".fr-notes")?.getBoundingClientRect().top ?? 0,
+      max: document.documentElement.scrollHeight - window.innerHeight,
+    }))
+    expect(before.notes).toBeLessThan(-200)
+    expect(before.y).toBeGreaterThan(100)
+    expect(before.max - before.y).toBeLessThan(2)
+    const motion = await page.evaluate(() => {
+      const time = getComputedStyle(document.documentElement)
+        .getPropertyValue("--motion-move")
+        .trim()
+      const amount = Number.parseFloat(time)
+      return time.endsWith("ms") ? amount : amount * 1000
+    })
+    expect(motion).toBeGreaterThan(400)
+    await press(page, "Next")
+    await page.waitForTimeout(120)
+    const mid = await page.evaluate(() => window.scrollY)
+    await staysStill(page)
+    const end = await page.evaluate(() => ({
+      y: window.scrollY,
+      top: document.querySelector(".fr-notes")?.getBoundingClientRect().top ?? -1,
+      max: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+      view: window.innerHeight,
+    }))
+    expect(end.top).toBeGreaterThanOrEqual(-2)
+    expect(end.top).toBeLessThan(end.view)
+    expect(
+      end.top <= 2 || Math.abs(end.max - end.y) <= 2,
+      `top ${end.top} scroll ${end.y} of ${end.max}`
+    ).toBe(true)
+    expect(mid).toBeLessThan(before.y - 15)
+    expect(mid).toBeGreaterThan(end.y + 15)
+    await expect(page).toHaveURL(/#note-session-cy$/)
+  })
+
+  test("reduced motion puts the next note's top in view at once", async ({ page }) => {
+    await showOne(page, "reduce")
+    await readNote(page, "bottom")
+    const before = await noteTop(page)
+    expect(before).toBeLessThan(-200)
+    const started = Date.now()
+    await press(page, "Next")
+    await untilLanded(page)
+    expect(Date.now() - started).toBeLessThan(800)
+    const top = await noteTop(page)
+    expect(top).toBeGreaterThanOrEqual(-2)
+    expect(top).toBeLessThan(page.viewportSize()?.height ?? 844)
+    await staysStill(page)
+  })
+
+  test("wheel, touch or a key cancels the scroll and the page then stays", async ({ page }) => {
+    await showOne(page, "no-preference")
+    for (const input of ["wheel", "touch", "key"] as const) {
+      await readNote(page, "bottom")
+      const before = await noteTop(page)
+      expect(before).toBeLessThan(-200)
+      await press(page, "Next")
+      await page.evaluate((kind) => {
+        if (kind === "wheel") {
+          window.dispatchEvent(
+            new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 4 })
+          )
+          return
+        }
+        if (kind === "touch") {
+          window.dispatchEvent(new Event("touchmove", { bubbles: true }))
+          return
+        }
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "PageDown", bubbles: true }))
+      }, input)
+      await page.waitForTimeout(80)
+      const parked = await page.evaluate(() => ({
+        y: window.scrollY,
+        top: document.querySelector(".fr-notes")?.getBoundingClientRect().top ?? 0,
+      }))
+      expect(parked.top, input).toBeLessThan(-80)
+      await page.waitForTimeout(700)
+      const later = await page.evaluate(() => window.scrollY)
+      expect(Math.abs(later - parked.y), input).toBeLessThan(2)
+      await press(page, "Previous")
+      await page.waitForFunction(() => location.hash === "#note-session-ada")
+      await page.waitForFunction(
+        () => {
+          const notes = document.querySelector(".fr-notes")
+          return notes instanceof HTMLElement && notes.style.height === ""
+        },
+        undefined,
+        { timeout: 2000 }
+      )
+    }
+  })
+
+  test("the context disclosure stays open or closed across the pager", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.emulateMedia({ reducedMotion: "no-preference" })
     const href = await stylesheet(page)
     await page.route("**/_feedback-review", fulfill(renderPage(report, { stylesheet: href })))
@@ -468,37 +627,20 @@ test.describe("one by one", () => {
           (card) => getComputedStyle(card).display !== "none"
         ).length === 1
     )
-    await page.evaluate(() => {
-      const notes = document.querySelector(".fr-notes")
-      if (!notes) return
-      const top = notes.getBoundingClientRect().top + window.scrollY
-      window.scrollTo(0, top + 700)
-    })
-    const before = await page.evaluate(() => ({
-      y: window.scrollY,
-      notes: document.querySelector(".fr-notes")?.getBoundingClientRect().top ?? 0,
-    }))
-    expect(before.notes).toBeLessThan(-200)
-    expect(before.y).toBeGreaterThan(100)
-    const { samples } = await watchStep(page, "Next", 1800)
-    expect(samples.length).toBeGreaterThan(8)
-    const ys = samples.map((frame) => frame.y)
-    const yTravel = Math.max(...ys) - Math.min(...ys)
-    const yJump = maxStep(ys)
-    expect(yJump, `scroll frame ${yJump} of ${yTravel}`).toBeLessThan(16)
-    const stray = strayPager(samples)
-    expect(stray, `pager moved ${stray}px beyond the height glide`).toBeLessThan(16)
-    const rounded = new Set(samples.map((frame) => Math.round(frame.y / 8)))
-    expect(rounded.size).toBeGreaterThan(3)
-    const end = samples[samples.length - 1]
-    expect(end).toBeDefined()
-    expect(end?.y).toBeLessThan(before.y - 40)
-    await expect(page).toHaveURL(/#note-session-cy$/)
-    await page.waitForFunction(() => {
-      const card = document.querySelector(".fr-card.is-current")
-      if (!card) return false
-      const top = card.getBoundingClientRect().top
-      return top >= -2 && top < window.innerHeight
-    })
+    const context = page.locator(".fr-card.is-current details.fr-context")
+    await context.locator("summary").click()
+    await expect(context).toHaveJSProperty("open", true)
+    await expect(context.locator(".fr-ctx")).toBeVisible()
+    await press(page, "Next")
+    const next = page.locator(".fr-card.is-current details.fr-context")
+    await expect(next).toHaveJSProperty("open", true)
+    await expect(next.locator("dt").filter({ hasText: "Page language" })).toBeVisible()
+    await next.locator("summary").click()
+    await expect(next).toHaveJSProperty("open", false)
+    await press(page, "Previous")
+    await expect(page.locator(".fr-card.is-current details.fr-context")).toHaveJSProperty(
+      "open",
+      false
+    )
   })
 })

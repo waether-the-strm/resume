@@ -330,8 +330,11 @@ if (notes) {
   let mode = "list"
   let current = 0
   let open = -1
-  let scrollFrame = 0
-  let scrollSettled = true
+  let contextOpen = false
+  let motionFrame = 0
+  let motionGeneration = 0
+  let detachInput = () => {}
+  let probeNode = null
   const saved = () => { try { return localStorage.getItem("fr-mode") } catch { return null } }
   const keep = (value) => { try { localStorage.setItem("fr-mode", value) } catch {} }
   const fromHash = () => cards.findIndex((card) => "#" + card.id === location.hash)
@@ -365,11 +368,33 @@ if (notes) {
     history.replaceState(null, "", location.pathname + location.search + (id ? "#" + id : ""))
     if (card && id) card.id = id
   }
+  function noteContext(card) {
+    return card.querySelector("details.fr-context")
+  }
+  function applyContext() {
+    for (const card of cards) {
+      const details = noteContext(card)
+      if (!details) continue
+      if (!card.classList.contains("is-current")) details.classList.add("is-kept")
+      if (details.open !== contextOpen) details.open = contextOpen
+    }
+  }
+  function stopMotion() {
+    motionGeneration += 1
+    detachInput()
+    detachInput = () => {}
+    if (motionFrame) cancelAnimationFrame(motionFrame)
+    motionFrame = 0
+    if (probeNode) {
+      for (const anim of probeNode.getAnimations()) anim.cancel()
+      probeNode.remove()
+      probeNode = null
+    }
+  }
   function clearHeight(event) {
     if (event.target !== notes || event.propertyName !== "height") return
     notes.style.height = ""
     notes.removeEventListener("transitionend", clearHeight)
-    releaseSpace()
   }
   function glide(to) {
     const from = notes.getBoundingClientRect().height
@@ -377,7 +402,6 @@ if (notes) {
     notes.style.height = to + "px"
     if (Math.abs(to - from) < 1) {
       notes.style.height = ""
-      releaseSpace()
       return
     }
     notes.addEventListener("transitionend", clearHeight)
@@ -388,12 +412,12 @@ if (notes) {
     if (!amount) return 0
     return time.endsWith("ms") ? amount : amount * 1000
   }
-  function holdSpace(extra) {
+  function dropSpacer() {
+    const spacer = document.getElementById("fr-scroll-hold")
+    if (spacer) spacer.remove()
+  }
+  function ensureSpacer() {
     let spacer = document.getElementById("fr-scroll-hold")
-    if (extra < 1) {
-      if (spacer) spacer.remove()
-      return
-    }
     if (!spacer) {
       spacer = document.createElement("div")
       spacer.id = "fr-scroll-hold"
@@ -401,60 +425,120 @@ if (notes) {
       ;(pager || notes).after(spacer)
     }
     spacer.style.transition = "none"
-    spacer.style.height = "0px"
-    void spacer.offsetHeight
-    spacer.style.transition = "height var(--motion-move) var(--ease-out)"
-    spacer.style.height = extra + "px"
+    return spacer
   }
-  function releaseSpace() {
-    const spacer = document.getElementById("fr-scroll-hold")
-    if (!spacer || !scrollSettled || notes.style.height) return
-    spacer.style.transition = "none"
-    const tick = () => {
-      if (!spacer.isConnected) return
-      const height = spacer.getBoundingClientRect().height
-      if (height <= 8) {
-        spacer.remove()
-        return
-      }
-      spacer.style.height = height - 8 + "px"
-      requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-  }
-  function bringNotesUp() {
-    const delta = notes.getBoundingClientRect().top
-    if (delta >= 0) return
-    const target = window.scrollY + delta
-    if (scrollFrame) cancelAnimationFrame(scrollFrame)
-    scrollSettled = false
-    if (!(motionMs() > 0 && motionOn())) {
-      window.scrollTo({ top: target, behavior: "instant" })
-      scrollFrame = 0
-      scrollSettled = true
+  function setSpacer(spacer, gap, keep) {
+    if (!spacer || !spacer.isConnected) return
+    const height = Math.max(0, gap) + Math.max(0, keep)
+    if (height < 0.5) {
+      spacer.remove()
       return
     }
-    const finish = () => {
-      scrollFrame = 0
-      scrollSettled = true
-      releaseSpace()
+    spacer.style.height = height + "px"
+  }
+  function pinScroll(top) {
+    window.scrollTo({ top: Math.max(0, top), behavior: "instant" })
+  }
+  // Where the page may sit once the notes are at the new height and the spacer is gone.
+  function scrollTarget(locked, to) {
+    const rect = notes.getBoundingClientRect()
+    const startY = window.scrollY
+    const spacer = document.getElementById("fr-scroll-hold")
+    const spacerNow = spacer ? spacer.getBoundingClientRect().height : 0
+    const finalHeight = document.documentElement.scrollHeight - locked + to - spacerNow
+    const max = Math.max(0, finalHeight - window.innerHeight)
+    const docTop = Math.max(0, rect.top + startY)
+    if (rect.top >= -1) return { startY, target: Math.min(startY, max) }
+    return { startY, target: Math.min(docTop, max) }
+  }
+  function settleNow() {
+    notes.style.transition = "none"
+    notes.style.height = ""
+    dropSpacer()
+    void notes.offsetHeight
+    notes.style.transition = ""
+    const rect = notes.getBoundingClientRect()
+    const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+    const docTop = Math.max(0, rect.top + window.scrollY)
+    if (rect.top < -1) pinScroll(Math.min(docTop, max))
+    else pinScroll(Math.min(window.scrollY, max))
+  }
+  // One eased scroll on --motion-move / --ease-out, the same interval as the height glide.
+  // The spacer tracks the notes' height so it is gone when the glide ends. Wheel, touch or
+  // a key cancels the scroll and leaves the reader where they are.
+  function easeScroll(plan, to) {
+    const generation = motionGeneration
+    const duration = motionMs()
+    const spacer = document.getElementById("fr-scroll-hold")
+    const distance = Math.abs(plan.target - plan.startY)
+    if (!(duration > 0) || (distance < 1 && !spacer)) return
+    const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim() || "ease-out"
+    const probe = document.createElement("div")
+    probe.setAttribute("aria-hidden", "true")
+    probe.style.cssText = "position:fixed;inline-size:0;block-size:0;overflow:hidden;opacity:0;pointer-events:none"
+    document.body.append(probe)
+    probeNode = probe
+    let anim
+    try {
+      anim = probe.animate([{ transform: "translateY(0px)" }, { transform: "translateY(1px)" }], { duration, easing })
+    } catch {
+      anim = probe.animate([{ transform: "translateY(0px)" }, { transform: "translateY(1px)" }], { duration, easing: "ease-out" })
     }
-    const run = () => {
-      const before = window.scrollY
-      const remaining = target - before
-      if (Math.abs(remaining) <= 8) {
-        window.scrollTo({ top: target, behavior: "instant" })
-        finish()
+    let cancelled = false
+    let keep = 0
+    const onCancel = () => {
+      if (cancelled || generation !== motionGeneration) return
+      cancelled = true
+      anim.cancel()
+      const spacerNow = spacer && spacer.isConnected ? spacer.getBoundingClientRect().height : 0
+      const notesNow = notes.getBoundingClientRect().height
+      const base = document.documentElement.scrollHeight - spacerNow - notesNow + to
+      keep = Math.max(0, window.scrollY + window.innerHeight - base)
+    }
+    const passive = { capture: true, passive: true }
+    const keys = { capture: true }
+    window.addEventListener("wheel", onCancel, passive)
+    window.addEventListener("touchmove", onCancel, passive)
+    window.addEventListener("keydown", onCancel, keys)
+    detachInput = () => {
+      window.removeEventListener("wheel", onCancel, passive)
+      window.removeEventListener("touchmove", onCancel, passive)
+      window.removeEventListener("keydown", onCancel, keys)
+    }
+    const frame = () => {
+      if (generation !== motionGeneration) return
+      const timing = anim.effect ? anim.effect.getComputedTiming() : null
+      const progress = timing && typeof timing.progress === "number" ? timing.progress : 0
+      const done = cancelled || anim.playState === "finished" || progress >= 1
+      if (!cancelled && distance >= 1) pinScroll(plan.startY + (plan.target - plan.startY) * progress)
+      const visual = notes.getBoundingClientRect().height
+      if (done && Math.abs(visual - to) < 1) {
+        notes.style.height = ""
+        notes.removeEventListener("transitionend", clearHeight)
+      }
+      const gap = notes.style.height ? Math.max(0, notes.getBoundingClientRect().height - to) : 0
+      if (spacer) setSpacer(spacer, gap, cancelled ? keep : 0)
+      if (done && !notes.style.height) {
+        if (!cancelled && distance >= 1) {
+          const rect = notes.getBoundingClientRect()
+          const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+          const docTop = Math.max(0, rect.top + window.scrollY)
+          if (rect.top < -1) pinScroll(Math.min(docTop, max))
+          else if (window.scrollY > max) pinScroll(max)
+        }
+        if (spacer) setSpacer(spacer, 0, cancelled ? keep : 0)
+        if (probeNode === probe) {
+          probe.remove()
+          probeNode = null
+        }
+        detachInput()
+        detachInput = () => {}
+        motionFrame = 0
         return
       }
-      window.scrollTo({ top: before + Math.sign(remaining) * 8, behavior: "instant" })
-      if (Math.abs(window.scrollY - before) < 1) {
-        finish()
-        return
-      }
-      scrollFrame = requestAnimationFrame(run)
+      motionFrame = requestAnimationFrame(frame)
     }
-    scrollFrame = requestAnimationFrame(run)
+    motionFrame = requestAnimationFrame(frame)
   }
   function setMode(next) {
     if (next === mode) return
@@ -474,12 +558,11 @@ if (notes) {
     if (next === current) return
     const prev = cards[current]
     const from = notes.getBoundingClientRect().height
+    stopMotion()
     notes.style.transition = "none"
     notes.style.height = from + "px"
     void notes.offsetHeight
     notes.style.transition = ""
-    // Only when the reader is already inside a long note. Same moment as the fade.
-    bringNotesUp()
     for (const card of cards) card.classList.remove("is-leaving")
     if (prev) prev.classList.add("is-leaving")
     notes.dataset.dir = step < 0 ? "-1" : "1"
@@ -488,17 +571,34 @@ if (notes) {
     paint()
     const arrived = cards[current]
     let to = from
+    if (prev) {
+      const leaving = noteContext(prev)
+      if (leaving) contextOpen = leaving.open
+    }
     if (arrived) {
+      const details = noteContext(arrived)
+      if (details) {
+        details.classList.add("is-kept")
+        if (details.open !== contextOpen) details.open = contextOpen
+      }
       arrived.style.alignSelf = "start"
       arrived.style.height = "max-content"
       to = arrived.getBoundingClientRect().height
       arrived.style.height = ""
       arrived.style.alignSelf = ""
     }
-    if (to > 1) {
-      if (from > to + 1) holdSpace(from - to)
-      glide(to)
-    } else notes.style.height = ""
+    const plan = scrollTarget(from, to)
+    if (!(motionMs() > 0 && motionOn())) {
+      settleNow()
+      return
+    }
+    if (from > to + 1) {
+      const spacer = ensureSpacer()
+      spacer.style.height = (from - to) + "px"
+    }
+    if (to > 1) glide(to)
+    else notes.style.height = ""
+    easeScroll(plan, to)
   }
 
   const start = fromHash()
@@ -508,6 +608,9 @@ if (notes) {
   if (start >= 0 && mode === "list") scroll(cards[start], "center")
 
   notes.addEventListener("click", (event) => {
+    const summary = event.target instanceof Element ? event.target.closest("summary") : null
+    const details = summary ? summary.closest("details.fr-context") : null
+    if (details) details.classList.remove("is-kept")
     const row = event.target instanceof Element ? event.target.closest(".fr-row") : null
     if (!row || mode !== "list") return
     const index = cards.indexOf(row.closest(".fr-card"))
@@ -515,6 +618,13 @@ if (notes) {
     mark(open)
     paint()
   })
+  notes.addEventListener("toggle", (event) => {
+    const details = event.target
+    if (!(details instanceof HTMLDetailsElement) || !details.classList.contains("fr-context")) return
+    if (details.open === contextOpen) return
+    contextOpen = details.open
+    applyContext()
+  }, true)
   segs.forEach((seg) => seg.addEventListener("click", () => setMode(seg.dataset.mode)))
   if (pager) pager.addEventListener("click", (event) => {
     const button = event.target instanceof Element ? event.target.closest("[data-step]") : null
@@ -629,6 +739,9 @@ html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-facts strong{color:var(--ink);font-variation-settings:"MONO" var(--voice-mono),"wght" 650}
 .fr-comment{white-space:pre-wrap;overflow-wrap:anywhere;max-inline-size:62ch}
 .fr-context summary,.fr-silent summary{cursor:pointer;min-block-size:2.75rem;display:flex;align-items:center;color:var(--ink-mute)}
+/* A step keeps the context open or closed. is-kept shows that choice at full size, so the next note does not grow it again. */
+.fr-notes[data-mode="one"] details.fr-context.is-kept[open]::details-content{transition:none;height:auto;opacity:1;content-visibility:visible}
+.fr-notes[data-mode="one"] details.fr-context.is-kept:not([open])::details-content{transition:none;height:0;opacity:0}
 .fr-ctx{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:var(--space-snug) var(--space-base);padding-block-start:var(--space-tight)}
 .fr-card-foot{display:flex;justify-content:flex-end}
 .fr-button{font:inherit;font-variation-settings:inherit;display:inline-flex;align-items:center;justify-content:center;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--ink);border-radius:var(--radius-pill);background:var(--paper);color:var(--ink);cursor:pointer;text-decoration:none}
