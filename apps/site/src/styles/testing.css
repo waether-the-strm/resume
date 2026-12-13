@@ -10,6 +10,7 @@
  * cannot punch a hole through the sheet. Clearances keep it off the blob, the
  * rail, and the rail's labels.
  */
+@import "@strm/ui/utilities/nest.css";
 
 .testing {
   --testing-clear-bottom: calc(var(--blob-bottom) + var(--space-stage));
@@ -204,6 +205,11 @@
   cursor: grab;
   touch-action: none;
   user-select: none;
+}
+
+/* ui-panel__bar: use nest’s --panel-bar-pad; title bar is inside .testing-content, not a direct child. */
+.testing-titlebar.ui-panel__bar {
+  padding: var(--panel-bar-pad);
 }
 
 .testing-surface[data-testing="bar"] .testing-titlebar {

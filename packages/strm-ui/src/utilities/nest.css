@@ -1,0 +1,157 @@
+/*
+ * Concentric nesting: an outer corner is the radius of the child at that edge, plus padding,
+ * plus border. The outer `calc()` must live on each element that uses it, not on `:root`.
+ *
+ *   <div class="ui-nest ui-nest--round-start ui-nest--round-end" style="--nest-pad: 5px">
+ *     <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Move">…</button>
+ *     <button type="button" class="ui-nest__mid">Feedback</button>
+ *     <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Close">…</button>
+ *   </div>
+ */
+.ui-nest {
+  --nest-bw: 1px;
+  --nest-pad: var(--space-tight);
+  --nest-r-mid: 7px;
+  --nest-r-icon: var(--radius-control);
+  --nest-icon-size: 34px;
+  --ui-bw: var(--nest-bw);
+  --ui-pad: var(--nest-pad);
+  --ui-r-mid: var(--nest-r-mid);
+  --ui-r-start: var(--nest-r-mid);
+  --ui-r-end: var(--nest-r-mid);
+  --ui-r-out-start: calc(var(--ui-r-start) + var(--ui-pad) + var(--ui-bw));
+  --ui-r-out-end: calc(var(--ui-r-end) + var(--ui-pad) + var(--ui-bw));
+  display: flex;
+  align-items: center;
+  gap: var(--ui-pad);
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: var(--ui-bw) solid var(--line);
+  padding: var(--ui-pad);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-raised);
+  border-radius: var(--ui-r-out-start) var(--ui-r-out-end) var(--ui-r-out-end) var(--ui-r-out-start);
+  transition: border-radius var(--motion-enter) var(--ease-out);
+}
+
+.ui-panel:has(.ui-panel__bar) {
+  --nest-bw: 1px;
+  --nest-r-mid: 7px;
+  --nest-r-icon: var(--radius-control);
+  --panel-bar-pad: var(--space-snug);
+  --ui-bw: var(--nest-bw);
+  --ui-pad: var(--panel-bar-pad);
+  --ui-r-mid: var(--nest-r-mid);
+  --ui-r-start: var(--nest-r-icon);
+  --ui-r-end: var(--nest-r-icon);
+  --ui-r-out-start: calc(var(--ui-r-start) + var(--ui-pad) + var(--ui-bw));
+  --ui-r-out-end: calc(var(--ui-r-end) + var(--ui-pad) + var(--ui-bw));
+  --panel-radius: var(--ui-r-out-start);
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--ui-r-out-start);
+}
+
+.ui-panel__bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-tight);
+  flex: none;
+  padding: var(--panel-bar-pad);
+  border-bottom: var(--nest-bw) solid var(--line);
+}
+
+.ui-panel__bar .ui-panel__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font-weight: var(--type-body-weight);
+}
+
+.ui-nest--round-start {
+  --ui-r-start: calc(var(--nest-icon-size) / 2);
+}
+
+.ui-nest--round-end {
+  --ui-r-end: calc(var(--nest-icon-size) / 2);
+}
+
+.ui-nest:has(> .ui-nest__icon--round:first-child),
+.ui-nest:has(> .ui-panel__icon--round:first-child) {
+  --ui-r-start: calc(var(--nest-icon-size) / 2);
+}
+
+.ui-nest:has(> .ui-nest__icon--round:last-child),
+.ui-nest:has(> .ui-panel__icon--round:last-child) {
+  --ui-r-end: calc(var(--nest-icon-size) / 2);
+}
+
+.ui-nest__icon,
+.ui-panel__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--nest-icon-size);
+  height: var(--nest-icon-size);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink-mute);
+  border-radius: var(--nest-r-icon);
+  transition:
+    background var(--motion-micro) var(--ease-out),
+    color var(--motion-micro) var(--ease-out);
+}
+
+.ui-nest__icon--round,
+.ui-panel__icon--round {
+  border-radius: calc(var(--nest-icon-size) / 2);
+}
+
+@media (hover: hover) {
+  .ui-nest__icon:hover,
+  .ui-panel__icon:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    color: var(--ink);
+  }
+}
+
+.ui-nest__icon:focus-visible,
+.ui-panel__icon:focus-visible {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+.ui-nest__mid {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  flex: none;
+  min-height: var(--nest-icon-size);
+  margin: 0;
+  border: 0;
+  padding: 0 var(--space-snug) 0 var(--space-tight);
+  border-radius: var(--ui-r-mid);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font: inherit;
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter var(--motion-micro) var(--ease-out);
+}
+
+.ui-nest__mid:hover {
+  filter: brightness(1.07);
+}
+
+.ui-nest .ui-pill {
+  border-radius: var(--ui-r-mid);
+}
