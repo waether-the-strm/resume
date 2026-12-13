@@ -39,6 +39,11 @@ const label =
    * (strm-ui "Radii and nesting"), computed, never typed.
    */
   .island {
+    /* Keycaps, in both themes: raised fill, a hairline, and a darker lower edge. */
+    --key-fill: var(--paper-raised);
+    --key-line: color-mix(in oklab, var(--ink) 16%, transparent);
+    --key-edge: color-mix(in oklab, var(--ink) 22%, transparent);
+    --key-ink: var(--ink);
     --key-r: var(--radius-control);
     --island-pad: 5px;
     --island-gap: 4px;
@@ -65,16 +70,22 @@ const label =
   .island[hidden] {
     display: none;
   }
+  /* The keys guide the path. When the blob folds to one row at the look, they go. */
+  .island.is-done {
+    opacity: 0;
+    translate: 0 8px;
+    pointer-events: none;
+  }
   .island__key {
     display: grid;
     place-items: center;
     margin: 0;
     padding: 0;
-    border: 1px solid var(--line);
+    border: 1px solid var(--key-line);
     border-radius: var(--key-r);
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 0 1.5px 0 var(--line);
+    background: var(--key-fill);
+    color: var(--key-ink);
+    box-shadow: 0 1.5px 0 var(--key-edge);
     transition:
       background var(--motion-micro) var(--ease-out),
       color var(--motion-micro) var(--ease-out),
@@ -107,8 +118,8 @@ const label =
     color: var(--ink-soft);
     background: transparent;
     box-shadow: none;
-    border-style: dashed;
-    opacity: 0.55;
+    border: 1px dashed var(--key-line);
+    opacity: 0.7;
   }
 
   /*
@@ -117,11 +128,26 @@ const label =
    * so it keeps the column.
    */
   .island[data-at="centre"] {
-    --island-h: 84px;
-    --key-w: 44px;
+    --island-h: 96px;
+    --key-w: 50px;
+    --island-gap: 6px;
     left: 50%;
     bottom: max(9vh, 96px);
     translate: -50% 0;
+    /* Painted straight on the page: no tray, only the keys. */
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .island[data-at="centre"] .island__key {
+    box-shadow: 0 2.5px 0 var(--key-edge);
+  }
+  .island[data-at="centre"] :is(.island__key--left, .island__key--right) {
+    box-shadow: none;
+  }
+  .island[data-at="centre"] svg {
+    width: 12px;
+    height: 12px;
   }
   @media (pointer: fine) and (min-width: 761px) {
     .island[data-at="centre"] {

@@ -20,16 +20,17 @@ export const island: TourPart = ({ store, settle, track }) => {
   const down = el.querySelector<HTMLButtonElement>("[data-step='1']")!
   const blob = document.querySelector<HTMLElement>(".blob .ui-blob")
 
-  // Docked: beside the blob, as tall as the folded blob. The open blob grows; the keys do not.
-  let closedHeight = 0
+  // Docked: beside the blob, bottoms aligned. A fixed size (the blob's two rows, from the
+  // stylesheet): the blob grows when open and folds at the look; the keys do neither.
   const place = () => {
     if (!blob) return
     const r = blob.getBoundingClientRect()
-    if (!blob.classList.contains("is-open") && r.height > 0) closedHeight = Math.round(r.height)
-    if (closedHeight) el.style.setProperty("--island-h", `${closedHeight}px`)
     el.style.setProperty("--dock-left", `${Math.round(r.right + 8)}px`)
     el.style.setProperty("--dock-bottom", `${Math.round(innerHeight - r.bottom)}px`)
+    // The blob folded to one row: the path is walked, the keys have done their job.
+    el.classList.toggle("is-done", blob.classList.contains("is-slim") && introPhase() === "gone")
   }
+  if (blob) new MutationObserver(place).observe(blob, { attributes: true, attributeFilter: ["class"] })
   if (blob) new ResizeObserver(place).observe(blob)
   addEventListener("resize", place)
   place()
@@ -93,6 +94,7 @@ export const island: TourPart = ({ store, settle, track }) => {
     ends()
   }
   onIntro(follow)
+  onIntro(() => place())
   follow(introPhase())
   if (introPhase() === "gone") window.setTimeout(call, 1800)
   store.subscribe(() => {
