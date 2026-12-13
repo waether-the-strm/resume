@@ -10,6 +10,21 @@ interface Props {
   locale: Locale
 }
 const { equation } = await narrative(Astro.props.locale)
+// LAB (lab/intro): the questions as sentences first, then folded into the notation (?eq=0: today).
+const en = Astro.props.locale !== "pl"
+const lab = {
+  title: en
+    ? "Before I start, I like to ask myself a few questions:"
+    : "Na początku lubię zadać sobie kilka pytań:",
+  rest: { what: " do I want to make", why: " do I want to make it", who: " is it for" } as Record<string, string>,
+  answers: en
+    ? ({
+        what: "Maybe a page that assembles itself as you scroll.",
+        why: "To show what layout does when it does its job.",
+        who: "Founders and teams wondering whether we should build together.",
+      } as Record<string, string>)
+    : null,
+}
 // The questions share one column, as wide as the longest of them.
 const widest = Math.max(
   ...[...equation.questions, equation.how].map((row) => [...row.question].length)
@@ -30,6 +45,7 @@ const widest = Math.max(
   </filter>
 </svg>
 <div class="equation" style={`--q:${widest}ch`}>
+  <p class="eq-title" data-text={lab.title}>{lab.title}</p>
   <div class="above">
     <span class="plus" aria-hidden="true">+</span>
     {
@@ -38,9 +54,19 @@ const widest = Math.max(
           <p>
             <span class="op" />
             <b class="q" lang="en">
-              {row.question}
+              {row.question.replace("?", "")}
+              <span class="rest">{lab.rest[row.id]}</span>?
             </b>
-            <span class="a">{row.answer}</span>
+            <span class="a">
+              {lab.answers ? (
+                <>
+                  <span class="a-lab">{lab.answers[row.id]}</span>
+                  <span class="a-now">{row.answer}</span>
+                </>
+              ) : (
+                row.answer
+              )}
+            </span>
           </p>
         </div>
       ))
@@ -57,3 +83,106 @@ const widest = Math.max(
     <span class="a">{equation.how.answer}</span>
   </p>
 </div>
+
+<style is:global>
+  /* LAB (lab/intro): sentence first, then the notation. Off with ?eq=0. */
+  html:not([data-eq="sentence"]) .equation .eq-title,
+  html:not([data-eq="sentence"]) .equation .rest,
+  html:not([data-eq="sentence"]) .equation .a-lab,
+  html[data-eq="sentence"] .equation .a-now {
+    display: none;
+  }
+  html[data-eq="sentence"] .equation .eq-title {
+    margin: 0 0 0.9em;
+    color: var(--ink-mute);
+    font-size: 0.82em;
+    line-height: 1.4;
+    font-variation-settings:
+      "MONO" 1,
+      "wght" 420;
+    opacity: 0;
+    transition:
+      opacity 0.45s var(--ease-out),
+      font-size 0.6s var(--ease-out),
+      margin 0.6s var(--ease-out),
+      translate 0.6s var(--ease-out);
+  }
+  /* The title stop: the title alone, large, in the middle of the scene. */
+  html[data-eq="sentence"] .equation[data-title="big"] .eq-title {
+    opacity: 1;
+    font-size: clamp(26px, 3.4vw, 44px);
+    line-height: 1.15;
+    color: var(--ink);
+    text-align: center;
+    text-wrap: balance;
+    font-variation-settings:
+      "MONO" 1,
+      "wght" 700;
+    translate: 0 -0.6em;
+  }
+  html[data-eq="sentence"] .equation[data-title="head"] .eq-title {
+    opacity: 1;
+  }
+  html[data-eq="sentence"] .equation[data-title="big"] :is(.rule, .plus) {
+    opacity: 0;
+  }
+  /* Sentence: the question across the row, the answer under it. */
+  html[data-eq="sentence"] .equation:not([data-symbols]) .row > p {
+    grid-template-columns: 2ch 1fr;
+    grid-template-rows: auto auto;
+    padding-bottom: 0.35em;
+  }
+  html[data-eq="sentence"] .equation:not([data-symbols]) .row .q {
+    grid-column: 2;
+  }
+  html[data-eq="sentence"] .equation:not([data-symbols]) .row .a {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  html[data-eq="sentence"] .equation[data-symbols] .rest {
+    display: none;
+  }
+  html[data-eq="sentence"] .equation .row:nth-child(2) .q { view-transition-name: eq-q-0; }
+  html[data-eq="sentence"] .equation .row:nth-child(3) .q { view-transition-name: eq-q-1; }
+  html[data-eq="sentence"] .equation .row:nth-child(4) .q { view-transition-name: eq-q-2; }
+  html[data-eq="sentence"] .equation .eq-title { view-transition-name: eq-title; }
+  /* Text is not stretched: each part keeps its size and slides, cropped from the left. */
+  ::view-transition-old(eq-q-0), ::view-transition-new(eq-q-0),
+  ::view-transition-old(eq-q-1), ::view-transition-new(eq-q-1),
+  ::view-transition-old(eq-q-2), ::view-transition-new(eq-q-2) {
+    height: 100%;
+    width: auto;
+    object-fit: none;
+    object-position: left top;
+  }
+  ::view-transition-old(eq-q-0), ::view-transition-old(eq-q-1), ::view-transition-old(eq-q-2) {
+    animation-duration: 260ms;
+  }
+  /* The rest of the page does not cross-fade: it is already the new state, and the answers
+     melt in again beside their symbols. */
+  html[data-eq="sentence"]::view-transition-old(root) {
+    animation: none;
+    opacity: 0;
+  }
+  html[data-eq="sentence"]::view-transition-new(root) {
+    animation: none;
+  }
+  html[data-eq="sentence"] .equation[data-symbols] .row .a[data-melt="in"] {
+    animation: eq-melt-again 0.55s var(--ease-out) 0.3s both;
+  }
+  @keyframes eq-melt-again {
+    from {
+      opacity: 0;
+      filter: blur(4px);
+    }
+    to {
+      opacity: 1;
+      filter: none;
+    }
+  }
+  ::view-transition-group(eq-q-0), ::view-transition-group(eq-q-1), ::view-transition-group(eq-q-2) {
+    animation-duration: 650ms;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+    overflow: clip;
+  }
+</style>

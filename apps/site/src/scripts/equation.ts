@@ -95,8 +95,36 @@ export function createEquationView(
     }
   }
 
+  // LAB (lab/intro): the title of scene 0, and the questions folding into the notation.
+  const sentence = document.documentElement.getAttribute("data-eq") === "sentence"
+  const title = root.querySelector<HTMLElement>(".eq-title")
+  let flapped = false
+  function lab(phase: number, direction: PhaseDirection): void {
+    if (!sentence) return
+    const mode = phase >= 1 && phase <= 2 ? "big" : phase >= 3 && phase < 9 ? "head" : "none"
+    const symbols = phase >= 9
+    const apply = () => {
+      root.dataset.title = mode
+      root.toggleAttribute("data-symbols", symbols)
+    }
+    const changed =
+      root.dataset.title !== mode || root.hasAttribute("data-symbols") !== symbols
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (changed && direction !== 0 && doc.startViewTransition && !reduced) doc.startViewTransition(apply)
+    else apply()
+    if (mode === "big" && !flapped && direction !== 0 && title) {
+      flapped = true
+      void import("@strm/ui/text-entrance.js").then(({ enter }) =>
+        enter(title, title.dataset.text ?? "", { kind: "split-flap" })
+      )
+    }
+    if (phase === 0) flapped = false
+  }
+
   const tracker = createPhaseTracker(defaultThresholds, ({ phase, direction }) => {
     const state = equationAt(phase)
+    lab(phase, direction)
     root.toggleAttribute("data-line", state.line)
     // The seed's first appearance (a glint, then the seed) is for the reader who has not
     // scrolled yet. Once the line has been drawn, coming back to the top is quiet.

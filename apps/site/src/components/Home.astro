@@ -51,6 +51,7 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
         (motion !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches)
       // LAB (lab/intro): the question covers the first frame before it paints.
       const lab = new URLSearchParams(location.search)
+      if (lab.get("eq") !== "0") root.setAttribute("data-eq", "sentence")
       if (lab.get("intro") !== "0" && !lab.has("stage") && scrollY < 4) {
         root.setAttribute("data-intro", "playing")
         setTimeout(() => {
