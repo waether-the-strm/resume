@@ -45,15 +45,16 @@ const label =
     --key-edge: color-mix(in oklab, var(--ink) 22%, transparent);
     --key-ink: var(--ink);
     --key-r: var(--radius-control);
-    --island-pad: 5px;
-    --island-gap: 4px;
-    --island-h: 63px;
-    --key-h: calc((var(--island-h) - 2 * var(--island-pad) - 2px - var(--island-gap)) / 2);
+    --island-pad: 0px;
+    --island-gap: 5px;
+    --island-h: 59px;
+    --key-h: calc((var(--island-h) - 2 * var(--island-pad) - var(--island-gap)) / 2);
     --key-w: 38px;
     position: fixed;
     z-index: 4;
-    left: var(--dock-left, 50%);
-    bottom: var(--dock-bottom, 22px);
+    /* Docked: the bottom right corner, where the tldr link was, bottoms level with the blob. */
+    right: var(--blob-tldr-right);
+    bottom: var(--dock-bottom, var(--blob-bottom));
     display: grid;
     grid-template-columns: var(--key-w);
     grid-template-rows: repeat(2, var(--key-h));
@@ -61,10 +62,9 @@ const label =
     height: var(--island-h);
     box-sizing: border-box;
     padding: var(--island-pad);
-    border: 1px solid var(--line);
-    border-radius: calc(var(--key-r) + var(--island-pad) + 1px);
-    background: var(--paper-raised);
-    box-shadow: var(--blob-shadow);
+    /* No tray: the keys are clear enough on the page itself. */
+    border: 0;
+    background: none;
     view-transition-name: island;
   }
   .island[hidden] {
@@ -132,13 +132,10 @@ const label =
     --island-h: 96px;
     --key-w: 50px;
     --island-gap: 6px;
+    right: auto;
     left: 50%;
     bottom: max(9vh, 96px);
     translate: -50% 0;
-    /* Painted straight on the page: no tray, only the keys. */
-    background: transparent;
-    border-color: transparent;
-    box-shadow: none;
   }
   .island[data-at="centre"] .island__key {
     --edge-y: 2.5px;
@@ -247,6 +244,13 @@ const label =
       max-width: calc(100vw - var(--blob-gutter) - 58px);
       translate: -29px 0;
     }
+    .island {
+      right: 14px;
+    }
+  }
+  /* The tldr link moved under the rail (Rail.astro, lab). */
+  html[data-island] .ui-blob__tldr {
+    display: none;
   }
   /* The mouse hint is replaced by the keys. */
   html[data-island] .ui-hint {

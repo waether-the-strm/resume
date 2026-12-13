@@ -25,7 +25,6 @@ export const island: TourPart = ({ store, settle, track }) => {
   const place = () => {
     if (!blob) return
     const r = blob.getBoundingClientRect()
-    el.style.setProperty("--dock-left", `${Math.round(r.right + 8)}px`)
     el.style.setProperty("--dock-bottom", `${Math.round(innerHeight - r.bottom)}px`)
     // The blob folded to one row: the path is walked, the keys have done their job.
     el.classList.toggle("is-done", blob.classList.contains("is-slim") && introPhase() === "gone")

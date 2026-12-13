@@ -49,4 +49,60 @@ const nextStop = t(locale, "rail.next")
     })
   }
   <button type="button" class="ui-rail__arrow" data-dir="1" aria-label={nextStop}></button>
+  {/* LAB (lab/intro): the tldr link, as a double arrow under the rail. */}
+  <a class="ui-rail__arrow ui-rail__skip" href="#jan" aria-label={t(locale, "blob.tldr.long")}>
+    <span class="ui-rail__label">
+      <span>{locale === "pl" ? "tldr · wizytówka" : "tldr · the card"}</span>
+    </span>
+  </a>
 </nav>
+
+<style is:global>
+  .ui-rail__skip {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    text-decoration: none;
+  }
+  .ui-rail__skip::before,
+  .ui-rail__skip::after {
+    content: "";
+    position: absolute;
+    right: calc(var(--rail-arrow-pad) + 1px);
+    width: var(--rail-arrow);
+    height: var(--rail-arrow);
+    border: solid var(--ink-mute);
+    border-width: 0 var(--rail-arrow-weight) var(--rail-arrow-weight) 0;
+    rotate: 45deg;
+    transition: border-color var(--motion-micro) var(--ease-out), translate var(--motion-micro) var(--ease-out);
+  }
+  .ui-rail__skip::before {
+    top: calc(50% - var(--rail-arrow) * 0.95);
+  }
+  .ui-rail__skip::after {
+    top: calc(50% - var(--rail-arrow) * 0.2);
+  }
+  .ui-rail__skip:hover::before,
+  .ui-rail__skip:hover::after,
+  .ui-rail__skip:focus-visible::before,
+  .ui-rail__skip:focus-visible::after {
+    border-color: var(--ink);
+  }
+  .ui-rail__skip:hover::after,
+  .ui-rail__skip:focus-visible::after {
+    translate: 0 1.5px;
+  }
+  .ui-rail__skip:hover .ui-rail__label,
+  .ui-rail__skip:focus-visible .ui-rail__label {
+    opacity: 1;
+    translate: 0 0;
+  }
+  @media (max-width: 760px) {
+    .ui-rail__skip {
+      display: none;
+    }
+  }
+  .ui-rail.is-after .ui-rail__skip {
+    pointer-events: none;
+  }
+</style>
