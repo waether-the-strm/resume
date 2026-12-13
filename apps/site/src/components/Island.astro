@@ -70,10 +70,6 @@ const label =
   .island[hidden] {
     display: none;
   }
-  /* Quiet with the rest of the chrome while a scene's title stands alone. */
-  [data-tour] .island[data-at="dock"]:not(.is-done) {
-    opacity: calc(1 - var(--arrive, 0) * var(--guide-quiet, 0.85));
-  }
   /* The keys guide the path. When the blob folds to one row at the look, they go. */
   .island.is-done {
     opacity: 0;
