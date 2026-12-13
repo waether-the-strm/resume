@@ -486,14 +486,33 @@ if (notes) {
     }
     let cancelled = false
     let keep = 0
+    const startedAt = performance.now()
+    // The wheel's own smoothing arrives after the event. Each frame after a cancel
+    // raises the spacer to the highest scrollY the reader has actually reached.
+    const holdForReader = () => {
+      const node = document.getElementById("fr-scroll-hold")
+      const spacerNow = node ? node.getBoundingClientRect().height : 0
+      const notesNow = notes.getBoundingClientRect().height
+      const base = document.documentElement.scrollHeight - spacerNow - notesNow + to
+      const needed = Math.max(0, Math.ceil(window.scrollY + window.innerHeight - base))
+      if (needed > keep) keep = needed
+    }
+    const placeHold = (gap) => {
+      const extra = cancelled ? keep : 0
+      const height = Math.max(0, gap) + extra
+      let node = document.getElementById("fr-scroll-hold")
+      if (height < 0.5) {
+        if (node) node.remove()
+        return
+      }
+      if (!node) node = ensureSpacer()
+      node.style.height = height + "px"
+    }
     const onCancel = () => {
       if (cancelled || generation !== motionGeneration) return
       cancelled = true
       anim.cancel()
-      const spacerNow = spacer && spacer.isConnected ? spacer.getBoundingClientRect().height : 0
-      const notesNow = notes.getBoundingClientRect().height
-      const base = document.documentElement.scrollHeight - spacerNow - notesNow + to
-      keep = Math.max(0, window.scrollY + window.innerHeight - base)
+      holdForReader()
     }
     const passive = { capture: true, passive: true }
     const keys = { capture: true }
@@ -505,20 +524,24 @@ if (notes) {
       window.removeEventListener("touchmove", onCancel, passive)
       window.removeEventListener("keydown", onCancel, keys)
     }
+    let stillFrames = 0
+    let lastHeld = -1
     const frame = () => {
       if (generation !== motionGeneration) return
+      if (cancelled) holdForReader()
       const timing = anim.effect ? anim.effect.getComputedTiming() : null
       const progress = timing && typeof timing.progress === "number" ? timing.progress : 0
-      const done = cancelled || anim.playState === "finished" || progress >= 1
+      const glideDone = cancelled || anim.playState === "finished" || progress >= 1
       if (!cancelled && distance >= 1) pinScroll(plan.startY + (plan.target - plan.startY) * progress)
       const visual = notes.getBoundingClientRect().height
-      if (done && Math.abs(visual - to) < 1) {
+      if (glideDone && Math.abs(visual - to) < 1) {
         notes.style.height = ""
         notes.removeEventListener("transitionend", clearHeight)
       }
+      if (cancelled) holdForReader()
       const gap = notes.style.height ? Math.max(0, notes.getBoundingClientRect().height - to) : 0
-      if (spacer) setSpacer(spacer, gap, cancelled ? keep : 0)
-      if (done && !notes.style.height) {
+      if (cancelled || spacer) placeHold(gap)
+      if (glideDone && !notes.style.height) {
         if (!cancelled && distance >= 1) {
           const rect = notes.getBoundingClientRect()
           const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
@@ -526,7 +549,21 @@ if (notes) {
           if (rect.top < -1) pinScroll(Math.min(docTop, max))
           else if (window.scrollY > max) pinScroll(max)
         }
-        if (spacer) setSpacer(spacer, 0, cancelled ? keep : 0)
+        if (cancelled) {
+          holdForReader()
+          placeHold(0)
+          const y = window.scrollY
+          if (y > lastHeld + 0.5) {
+            lastHeld = y
+            stillFrames = 0
+          } else stillFrames += 1
+          // The browser's wheel smoothing can still be moving after the glide.
+          if (stillFrames < 4 && performance.now() - startedAt < duration + 700) {
+            motionFrame = requestAnimationFrame(frame)
+            return
+          }
+        }
+        if (cancelled || spacer) placeHold(0)
         if (probeNode === probe) {
           probe.remove()
           probeNode = null

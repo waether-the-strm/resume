@@ -487,26 +487,42 @@ test.describe("one by one", () => {
     )
   }
 
-  function untilLanded(page: Page) {
-    return page.waitForFunction(
-      () => {
-        const notes = document.querySelector(".fr-notes")
-        const card = document.querySelector(".fr-card.is-current")
-        if (!notes || !card || !(notes instanceof HTMLElement)) return false
-        const top = card.getBoundingClientRect().top
-        const spacer = document.getElementById("fr-scroll-hold")
-        const spacerH = spacer ? spacer.getBoundingClientRect().height : 0
-        return top >= -2 && top < window.innerHeight && notes.style.height === "" && spacerH < 1
-      },
-      undefined,
-      { timeout: 3000 }
-    )
+  async function motionMs(page: Page): Promise<number> {
+    return page.evaluate(() => {
+      const time = getComputedStyle(document.documentElement)
+        .getPropertyValue("--motion-move")
+        .trim()
+      const amount = Number.parseFloat(time)
+      if (!amount) return 0
+      return time.endsWith("ms") ? amount : amount * 1000
+    })
+  }
+
+  /** The step has to have landed by --motion-move plus a short margin, not whenever it likes. */
+  async function expectLanded(page: Page) {
+    const place = await page.evaluate(() => {
+      const notes = document.querySelector(".fr-notes")
+      const card = document.querySelector(".fr-card.is-current")
+      const top = card?.getBoundingClientRect().top ?? -1
+      const spacer = document.getElementById("fr-scroll-hold")
+      return {
+        top,
+        y: window.scrollY,
+        view: window.innerHeight,
+        max: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
+        spacer: spacer ? spacer.getBoundingClientRect().height : 0,
+        height: notes instanceof HTMLElement ? notes.style.height : "missing",
+      }
+    })
+    expect(place.top).toBeGreaterThanOrEqual(-2)
+    expect(place.top).toBeLessThan(place.view)
+    expect(place.height).toBe("")
+    expect(place.spacer).toBeLessThan(1)
+    return place
   }
 
   /** After the step has landed, scrollY is sampled for 3s and must not drift. */
-  async function staysStill(page: Page) {
-    await untilLanded(page)
-    const landed = await page.evaluate(() => window.scrollY)
+  async function staysStill(page: Page, landed: number) {
     const started = Date.now()
     while (Date.now() - started < 3000) {
       await page.waitForTimeout(200)
@@ -528,32 +544,20 @@ test.describe("one by one", () => {
     expect(before.notes).toBeLessThan(-200)
     expect(before.y).toBeGreaterThan(100)
     expect(before.max - before.y).toBeLessThan(2)
-    const motion = await page.evaluate(() => {
-      const time = getComputedStyle(document.documentElement)
-        .getPropertyValue("--motion-move")
-        .trim()
-      const amount = Number.parseFloat(time)
-      return time.endsWith("ms") ? amount : amount * 1000
-    })
+    const motion = await motionMs(page)
     expect(motion).toBeGreaterThan(400)
     await press(page, "Next")
     await page.waitForTimeout(120)
     const mid = await page.evaluate(() => window.scrollY)
-    await staysStill(page)
-    const end = await page.evaluate(() => ({
-      y: window.scrollY,
-      top: document.querySelector(".fr-notes")?.getBoundingClientRect().top ?? -1,
-      max: Math.max(0, document.documentElement.scrollHeight - window.innerHeight),
-      view: window.innerHeight,
-    }))
-    expect(end.top).toBeGreaterThanOrEqual(-2)
-    expect(end.top).toBeLessThan(end.view)
+    await page.waitForTimeout(motion + 100 - 120)
+    const end = await expectLanded(page)
     expect(
       end.top <= 2 || Math.abs(end.max - end.y) <= 2,
       `top ${end.top} scroll ${end.y} of ${end.max}`
     ).toBe(true)
     expect(mid).toBeLessThan(before.y - 15)
     expect(mid).toBeGreaterThan(end.y + 15)
+    await staysStill(page, end.y)
     await expect(page).toHaveURL(/#note-session-cy$/)
   })
 
@@ -562,30 +566,76 @@ test.describe("one by one", () => {
     await readNote(page, "bottom")
     const before = await noteTop(page)
     expect(before).toBeLessThan(-200)
-    const started = Date.now()
+    const motion = await motionMs(page)
+    expect(motion).toBe(0)
     await press(page, "Next")
-    await untilLanded(page)
-    expect(Date.now() - started).toBeLessThan(800)
-    const top = await noteTop(page)
-    expect(top).toBeGreaterThanOrEqual(-2)
-    expect(top).toBeLessThan(page.viewportSize()?.height ?? 844)
-    await staysStill(page)
+    await page.waitForTimeout(motion + 100)
+    const end = await expectLanded(page)
+    await staysStill(page, end.y)
   })
 
-  test("wheel, touch or a key cancels the scroll and the page then stays", async ({ page }) => {
+  test("a real wheel during the scroll is not pulled back", async ({ page }) => {
     await showOne(page, "no-preference")
-    for (const input of ["wheel", "touch", "key"] as const) {
+    for (const size of [
+      { width: 1280, height: 800 },
+      { width: 390, height: 844 },
+    ] as const) {
+      await page.setViewportSize(size)
+      await readNote(page, "bottom")
+      const before = await noteTop(page)
+      expect(before, String(size.width)).toBeLessThan(-200)
+      await page.mouse.move(size.width / 2, size.height / 2)
+      await page.evaluate(() => {
+        const samples: number[] = []
+        const tick = () => {
+          samples.push(window.scrollY)
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+        ;(window as unknown as { __wheelSamples: number[] }).__wheelSamples = samples
+      })
+      await page.keyboard.press("ArrowRight")
+      await page.waitForTimeout(150)
+      await page.mouse.wheel(0, 300)
+      const mark = await page.evaluate(
+        () => (window as unknown as { __wheelSamples: number[] }).__wheelSamples.length
+      )
+      await page.waitForTimeout(800)
+      const frames = await page.evaluate((start) => {
+        const samples = (window as unknown as { __wheelSamples: number[] }).__wheelSamples
+        return samples.slice(start).map((y) => Math.round(y * 10) / 10)
+      }, mark)
+      expect(frames.length, String(size.width)).toBeGreaterThan(8)
+      for (let i = 1; i < frames.length; i++) {
+        const previous = frames[i - 1]
+        const current = frames[i]
+        if (previous === undefined || current === undefined) continue
+        expect(
+          current,
+          `${size.width} frame ${i}: ${current} after ${previous}`
+        ).toBeGreaterThanOrEqual(previous - 1)
+      }
+      await press(page, "Previous")
+      await page.waitForFunction(() => location.hash === "#note-session-ada")
+      await page.waitForFunction(
+        () => {
+          const notes = document.querySelector(".fr-notes")
+          return notes instanceof HTMLElement && notes.style.height === ""
+        },
+        undefined,
+        { timeout: 2000 }
+      )
+    }
+  })
+
+  test("a touch or a key cancels the scroll", async ({ page }) => {
+    await showOne(page, "no-preference")
+    for (const input of ["touch", "key"] as const) {
       await readNote(page, "bottom")
       const before = await noteTop(page)
       expect(before).toBeLessThan(-200)
       await press(page, "Next")
       await page.evaluate((kind) => {
-        if (kind === "wheel") {
-          window.dispatchEvent(
-            new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 4 })
-          )
-          return
-        }
         if (kind === "touch") {
           window.dispatchEvent(new Event("touchmove", { bubbles: true }))
           return
