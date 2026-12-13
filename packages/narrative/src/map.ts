@@ -19,6 +19,8 @@ const HOLD_SLACK = 0.004
 const REACH_SLACK = 0.01
 /** In a travel that crosses a seam, the leaving scene gets at least this share. */
 const MIN_LEAVING_SHARE = 0.35
+/** ...and at most this share. */
+const MAX_LEAVING_SHARE = 0.6
 /**
  * In the travel that follows an arrival, this first share hands the title over to its corner.
  * The scene's own progress waits at 0 meanwhile, so the colour, the words and the notes start
@@ -55,10 +57,13 @@ export function place(track: Track, position: number): Place {
   // follows how much of each scene is still to be covered.
   const leaving = (1 - prev.t) * weights[prev.stage]
   const entering = next.t * weights[next.stage]
-  // At least 35 % and at most 60 %, so a travel into an arrival (which has nothing of its own to
+  // At least MIN_LEAVING_SHARE and at most MAX_LEAVING_SHARE, so a travel into an arrival (which has nothing of its own to
   // enter yet, `t` is 0) still leaves the end of it to the new scene's title. With nothing to
   // finish and nothing to enter (a scene left at its end, an arrival next) it is the minimum.
-  const share = Math.min(0.6, Math.max(MIN_LEAVING_SHARE, leaving / (leaving + entering) || 0))
+  const share = Math.min(
+    MAX_LEAVING_SHARE,
+    Math.max(MIN_LEAVING_SHARE, leaving / (leaving + entering) || 0)
+  )
   return f < share
     ? { stage: prev.stage, t: prev.t + ((1 - prev.t) * f) / share, arrive: 0 }
     : { stage: next.stage, t: (next.t * (f - share)) / (1 - share), arrive: next.arrival ? 1 : 0 }

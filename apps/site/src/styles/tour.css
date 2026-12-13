@@ -65,6 +65,7 @@
   --guide-pay-room: 60px; /* what the payoff adds to the band under the guide */
   --guide-veil: 0.55; /* how much of the paper covers the stage while the title is alone */
   --guide-quiet: 0.85; /* how much of rail, blob and tldr is taken away meanwhile */
+  --guide-content-gone: 0.6; /* the scene's content is hidden while --arrive is above this */
 }
 
 .guide {
@@ -172,8 +173,9 @@
 /*
  * While the title stands alone: the stage is veiled, the scene's content waits, and the rail, the
  * blob and tldr go quiet. As the title leaves, the content rises (a fade and a few pixels), the veil
- * lifts and the chrome returns. A change of scene glides once (`data-jump`, set by the script);
- * between changes all of it follows the scroll.
+ * lifts and the chrome returns. A change of scene glides once, and so does a cut in the
+ * hand-over (a wheel notch, a key, the settle: `data-jump`, set by the script); between those
+ * all of it follows the scroll one to one.
  */
 [data-tour] .stage::after {
   content: "";
@@ -185,7 +187,7 @@
   opacity: calc(var(--arrive) * var(--guide-veil));
 }
 [data-tour] .message {
-  --content: clamp(0, calc(1 - var(--arrive) / 0.6), 1);
+  --content: clamp(0, calc(1 - var(--arrive) / var(--guide-content-gone)), 1);
   opacity: var(--content);
   translate: 0 calc((1 - var(--content)) * 18px);
 }

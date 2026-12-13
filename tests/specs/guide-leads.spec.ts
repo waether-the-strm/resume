@@ -196,6 +196,182 @@ for (const viewport of viewports) {
   })
 }
 
+/** Records, once a frame, which title the guide says and where it stands, until `stop()` is called. */
+async function record(page: Page) {
+  await page.evaluate(() => {
+    const frames: {
+      t: number
+      step: string
+      leaving: boolean
+      scroll: number
+      visuals: number
+      x: number
+      y: number
+      width: number
+    }[] = []
+    let on = true
+    const guide = document.querySelector<HTMLElement>(".guide")!
+    const tick = () => {
+      const box = guide.getBoundingClientRect()
+      frames.push({
+        t: performance.now(),
+        step: guide.dataset["step"] ?? "",
+        leaving: guide.hasAttribute("data-leaving"),
+        scroll: window.scrollY,
+        visuals: document.querySelectorAll(".ui-entrance__visual").length,
+        x: box.left + box.width / 2,
+        y: box.top + box.height / 2,
+        width: box.width,
+      })
+      if (on) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    Object.assign(window, {
+      stopRecording: () => {
+        on = false
+        return frames
+      },
+    })
+  })
+  return async () =>
+    page.evaluate(() =>
+      (window as unknown as { stopRecording(): unknown[] }).stopRecording()
+    ) as Promise<
+      {
+        t: number
+        step: string
+        leaving: boolean
+        scroll: number
+        visuals: number
+        x: number
+        y: number
+        width: number
+      }[]
+    >
+}
+
+/** Waits until the page has stopped scrolling. */
+async function rested(page: Page) {
+  let last = -1
+  let same = 0
+  while (same < 8) {
+    await page.waitForTimeout(50)
+    const now = await page.evaluate(() => window.scrollY)
+    same = now === last ? same + 1 : 0
+    last = now
+  }
+}
+
+test.describe("1280×820, the hand-over in time and the titles on a jump", () => {
+  test.use({ viewport: { width: 1280, height: 820 } })
+
+  test("H5: a wheel notch moves the title over several frames, not in one", async ({ page }) => {
+    await page.goto("/")
+    await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+    // At the end of the structure title's hold: the next 100 px of wheel are the hand-over.
+    await at(page, (await stops(page))["structure-title"]!.to)
+    await expect.poll(async () => (await look(page)).arrive).toBe(1)
+    await page.mouse.move(640, 400)
+    const stop = await record(page)
+    const start = await look(page)
+    await page.mouse.wheel(0, 100)
+    await page.waitForTimeout(1500)
+    const frames = await stop()
+    const end = await look(page)
+    expect(end.arrive, "the notch is most of the hand-over").toBeLessThan(0.2)
+    const total = Math.hypot(end.guide.x - start.guide.x, end.guide.y - start.guide.y)
+    expect(total, "the title left the middle").toBeGreaterThan(150)
+    const at0 = frames.findIndex((frame) => frame.scroll !== frames[0]!.scroll)
+    const steps = frames
+      .slice(at0)
+      .map((frame, index, all) =>
+        index === 0 ? 0 : Math.hypot(frame.x - all[index - 1]!.x, frame.y - all[index - 1]!.y)
+      )
+    expect(
+      steps.filter((step) => step > 1).length,
+      `the title moves in several frames (${steps.map((step) => Math.round(step))})`
+    ).toBeGreaterThanOrEqual(8)
+    expect(Math.max(...steps), "no frame carries a quarter of the way").toBeLessThan(total * 0.25)
+  })
+
+  test("H5: a finger or a trackpad stays scroll-linked, with no glide on top", async ({ page }) => {
+    await page.goto("/")
+    await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+    await at(page, (await stops(page))["structure-title"]!.to)
+    await expect.poll(async () => (await look(page)).arrive).toBe(1)
+    await page.mouse.move(640, 400)
+    for (let step = 0; step < 5; step++) {
+      await page.mouse.wheel(0, 12)
+      await page.waitForTimeout(40)
+      await expect(page.locator("html")).not.toHaveAttribute("data-jump")
+    }
+    expect((await look(page)).arrive).toBeLessThan(1)
+  })
+
+  for (const to of [
+    { id: "look-title", step: "3", title: "Now the look." },
+    { id: "structure-title", step: "2", title: "Same words, given places." },
+  ]) {
+    test(`H6: a rail jump from the equation to ${to.id} says only its title`, async ({ page }) => {
+      await page.goto("/")
+      await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+      await page.locator('.ui-rail__stop[data-id="equation"]').click()
+      await rested(page)
+      const stop = await record(page)
+      await page.locator(`.ui-rail__stop[data-id="${to.id}"]`).click()
+      await rested(page)
+      await page.waitForTimeout(200)
+      const frames = await stop()
+      const said = new Set(frames.map((frame) => frame.step))
+      expect([...said].sort(), "no title of a scene on the way").toEqual(["0", to.step])
+      // Where the page comes to rest, the title is already there: said, not leaving, not empty.
+      const final = frames.at(-1)!.scroll
+      const landed = frames.findIndex((frame, index) =>
+        frames.slice(index, index + 8).every((next) => next.scroll === final)
+      )
+      expect(landed).toBeGreaterThan(0)
+      expect(frames[landed]!.step, "the title is said when the page lands").toBe(to.step)
+      expect(frames[landed]!.leaving).toBe(false)
+      const title = page.locator(`.guide .step[data-for="${to.step}"] .title`)
+      await expect(title).toContainText(to.title)
+      await expect(title).toBeVisible()
+    })
+  }
+
+  test("H6: from a title in the corner, the jump says the destination's alone", async ({
+    page,
+  }) => {
+    await page.goto("/")
+    await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+    await page.locator('.ui-rail__stop[data-id="words-title"]').click()
+    await rested(page)
+    await expect(page.locator(".guide")).toHaveAttribute("data-step", "1")
+    const stop = await record(page)
+    await page.locator('.ui-rail__stop[data-id="look-title"]').click()
+    await rested(page)
+    await page.waitForTimeout(200)
+    const frames = await stop()
+    const said = new Set(frames.map((frame) => frame.step))
+    expect(said.has("2"), "no title of a scene on the way").toBe(false)
+    expect(frames.at(-1)!.step).toBe("3")
+  })
+
+  test("H7: reduced motion chosen during the tour does not flap", async ({ page }) => {
+    await page.goto("/")
+    await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+    await page.evaluate(() => document.documentElement.setAttribute("data-motion", "reduced"))
+    const stop = await record(page)
+    await page.locator('.ui-rail__stop[data-id="structure-title"]').click()
+    await expect(page.locator(".guide")).toHaveAttribute("data-step", "2")
+    await rested(page)
+    const frames = await stop()
+    expect(Math.max(...frames.map((frame) => frame.visuals)), "nothing flipped").toBe(0)
+    await expect(page.locator('.guide .step[data-for="2"] .title')).toHaveText(
+      "Same words, given places."
+    )
+  })
+})
+
 test("H4: reduced motion keeps the still page: no guide, no veil, no flap", async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: "reduce" })
   const page = await context.newPage()

@@ -121,6 +121,8 @@ export interface Settle {
   step(direction: number): boolean
   /** Rail click: glide to the centre of that stop. An unknown index does nothing. */
   goTo(stopIndex: number): void
+  /** The stop a glide is on its way to, or -1 when none is running (or it goes to the card). */
+  to(): number
   dispose(): void
 }
 
@@ -382,6 +384,7 @@ export function createSettle(deps: SettleDeps): Settle {
     cancel,
     step,
     goTo,
+    to: () => target,
     dispose,
   }
 }

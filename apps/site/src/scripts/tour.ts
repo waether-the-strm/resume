@@ -101,13 +101,14 @@ function start(): void {
   // performance budget counts it). Until it is there the guide has said nothing and `--arrive` is
   // 0; a page that starts scrolled (restored, or a frozen moment) asks for it at once.
   let titles: Guide | null = null
+  let loading: Promise<void> | undefined
   const loadTitles = () =>
-    import("./guide.ts").then((module) => {
-      titles = module.createGuide(sign, root, animate)
+    (loading ??= import("./guide.ts").then((module) => {
+      titles = module.createGuide(sign, root, animate, () => laid.stops[settle.to()]?.stage ?? -1)
       const state = store.get()
       titles.paint(state, state)
       titles.say(current)
-    })
+    }))
   addEventListener("scroll", () => void loadTitles(), { once: true, passive: true })
 
   const scenes = createScenes({
