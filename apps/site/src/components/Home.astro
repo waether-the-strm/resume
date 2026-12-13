@@ -71,7 +71,7 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
     <span class="how" lang="en">{story.guide.label}</span>
     {/* LAB (lab/intro): the title of scene 0. */}
     <span class="step step-zero" data-for="0">
-      <span class="n">0</span>
+      <span class="n">0.</span>
       <span class="txt">
         <span class="title">
           {locale === "pl"
@@ -83,7 +83,7 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
     {
       scenes.map((text, index) => (
         <span class="step" data-for={index + 1}>
-          <span class="n">{index + 1}</span>
+          <span class="n">{index + 1}.</span>
           <span class="txt">
             <span class="title">{text}</span>
             {index === 2 && <span class="pay">{story.guide.payoff}</span>}
