@@ -23,15 +23,15 @@ Milestone 1, the prototype recreated, was closed on 22 Nov.
 
 ## The roadmap
 
-| #   | Milestone                   | What                                                                  | Due                  |
-| --- | --------------------------- | --------------------------------------------------------------------- | -------------------- |
-| 1   | Prototype recreated         | done: the narrative works; a template for project pages               | 22 Nov, done         |
-| 2   | Quiet launch v2.0.0         | strm.dev serves v2 without announcement; tag, device check, runbook   | 28 Dec (target)      |
+| #   | Milestone                    | What                                                                 | Due                  |
+| --- | ---------------------------- | -------------------------------------------------------------------- | -------------------- |
+| 1   | Prototype recreated          | done: the narrative works; a template for project pages              | 22 Nov, done         |
+| 2   | Quiet launch v2.0.0          | strm.dev serves v2 without announcement; tag, device check, runbook  | 28 Dec (target)      |
 | 3   | First impression and testing | the guide, the new start of the page, the testing layer, analytics   | 31 Dec; the goal now |
-| 4   | Premiere v2.1.0             | the campaign with the CV mailing; share image, role, CV variants, PL  | January, Jan's date  |
-| 5   | Warmth                      | interactions and decorations; case studies (#42) moved here           | Feb                  |
-| 6   | AI and tokens              | the browser's built-in AI restyles the page through design tokens     | Mar                  |
-| 7   | Later                       | Norwegian, experiments, the insight loop                              | Mar                  |
+| 4   | Premiere v2.1.0              | the campaign with the CV mailing; share image, role, CV variants, PL | January, Jan's date  |
+| 5   | Warmth                       | interactions and decorations; case studies (#42) moved here          | Feb                  |
+| 6   | AI and tokens                | the browser's built-in AI restyles the page through design tokens    | Mar                  |
+| 7   | Later                        | Norwegian, experiments, the insight loop                             | Mar                  |
 
 Selected Work stays hidden in production. Testers and `v2.0.x` fixes run between the quiet launch
 and the premiere.
@@ -124,5 +124,5 @@ Everything is on the board under `who:Jan`:
 
 1. Review and merge the testing-layer PRs and the three page-start PRs (#235 to #237) on the render.
 2. Land the guide (#212), then analytics (#49, #152).
-3. Prepare the quiet launch for 28 Dec: the runbook on #6, the device check (#46), the release
-   issue (#47), the tag `v2.0.0`.
+3. Prepare the quiet launch for 28 Dec: the runbook on #6, the device check (#46), the release issue
+   (#47), the tag `v2.0.0`.
