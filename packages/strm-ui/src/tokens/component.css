@@ -32,6 +32,8 @@
   /*
    * entrance: how a title arrives (text-entrance.js). The rise's delays are shares of a role, so
    * the reduced profile removes them with the rest. The split-flap's rhythm lives in the script.
+   * Intended at --motion-micro 200ms: the first word starts after 90ms (0.45), each next word
+   * 85ms later (0.425).
    */
   --entrance-rise-time: var(--motion-move);
   --entrance-rise-ease: var(--ease-out);

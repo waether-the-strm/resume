@@ -50,6 +50,10 @@
   color: var(--entrance-flip-ink);
   transform-origin: 50% 60%;
 }
+/* A copy taken mid-flap gets the final text (the hidden copy), not the random glyphs. */
+.ui-entrance__visual {
+  user-select: none;
+}
 
 .ui-entrance__visual.is-rise .ui-entrance__word {
   animation: ui-entrance-rise var(--entrance-rise-time) var(--entrance-rise-ease) both;

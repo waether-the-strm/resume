@@ -79,7 +79,8 @@ export function enter(element, text, options = {}) {
 
   const doc = element.ownerDocument
   const kind = options.kind ?? "split-flap"
-  const reduced = options.reduced ?? reducedMotion(doc)
+  // `reduced` can only add reduction: it never forces motion on over the reader's setting.
+  const reduced = options.reduced === true || reducedMotion(doc)
   const random = options.random ?? Math.random
   const timers = options.timers ?? {
     setTimeout: (callback, ms) => globalThis.setTimeout(callback, ms),

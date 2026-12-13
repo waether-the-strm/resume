@@ -115,6 +115,14 @@ test("reduced motion is read from the page when not given", () => {
   doc.documentElement.attrs = {}
 })
 
+test("reduced: false never forces motion on over the page's reduced setting", () => {
+  const el = new Node("h2")
+  doc.documentElement.setAttribute("data-motion", "reduced")
+  enter(el, "Now the look.", { reduced: false, timers: clock().timers })
+  assert.equal(plain(el), "Now the look.")
+  doc.documentElement.attrs = {}
+})
+
 test("split-flap: final text for assistive tech, animated copy hidden from it", () => {
   const el = new Node("h2")
   enter(el, "Now the look.", { kind: "split-flap", reduced: false, timers: clock().timers })
