@@ -52,12 +52,17 @@ const nextStop = t(locale, "rail.next")
   {/* LAB (lab/intro): the tldr link, as a double arrow under the rail. */}
   <a class="ui-rail__arrow ui-rail__skip" href="#jan" aria-label={t(locale, "blob.tldr.long")}>
     <span class="ui-rail__label">
-      <span>{locale === "pl" ? "tldr · wizytówka" : "tldr · the card"}</span>
+      <span>{locale === "pl" ? "tldr · o mnie i kontakt" : "tldr · about me & contact"}</span>
     </span>
   </a>
 </nav>
 
 <style is:global>
+  /* LAB: the arrows' points on the dots' axis. The chevron is centred in its box, and the box
+     ends --rail-arrow-pad from the edge: the dots' centre is 5.5px in, the chevron's half 3.5px. */
+  .ui-rail {
+    --rail-arrow-pad: calc(var(--rail-dot-inset) + var(--rail-dot) / 2 - var(--rail-arrow) / 2);
+  }
   .ui-rail__skip {
     position: absolute;
     top: 100%;
@@ -68,7 +73,7 @@ const nextStop = t(locale, "rail.next")
   .ui-rail__skip::after {
     content: "";
     position: absolute;
-    right: calc(var(--rail-arrow-pad) + 1px);
+    right: var(--rail-arrow-pad);
     width: var(--rail-arrow);
     height: var(--rail-arrow);
     border: solid var(--ink-mute);

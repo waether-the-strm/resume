@@ -69,6 +69,17 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
   <!-- The guide: the title of each scene, and the payoff under the last. Only the tour shows it. -->
   <p class="guide type-label" data-step="0">
     <span class="how" lang="en">{story.guide.label}</span>
+    {/* LAB (lab/intro): the title of scene 0. */}
+    <span class="step step-zero" data-for="0">
+      <span class="n">0</span>
+      <span class="txt">
+        <span class="title">
+          {locale === "pl"
+            ? "Na początku lubię zadać sobie kilka pytań:"
+            : "Before I start, I like to ask myself a few questions:"}
+        </span>
+      </span>
+    </span>
     {
       scenes.map((text, index) => (
         <span class="step" data-for={index + 1}>

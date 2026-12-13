@@ -45,7 +45,7 @@ const widest = Math.max(
   </filter>
 </svg>
 <div class="equation" style={`--q:${widest}ch`}>
-  <p class="eq-title" data-text={lab.title}>{lab.title}</p>
+  <p class="eq-title"><span class="eq-how" lang="en">how</span> <span class="eq-n">0</span> <span class="eq-txt" data-text={lab.title}>{lab.title}</span></p>
   <div class="above">
     <span class="plus" aria-hidden="true">+</span>
     {
@@ -110,18 +110,60 @@ const widest = Math.max(
   /* The title stop: the title alone, large, in the middle of the scene. */
   html[data-eq="sentence"] .equation[data-title="big"] .eq-title {
     opacity: 1;
-    font-size: clamp(26px, 3.4vw, 44px);
-    line-height: 1.15;
+    font-size: var(--guide-big, 40px);
+    line-height: 1.3;
     color: var(--ink);
     text-align: center;
     text-wrap: balance;
     font-variation-settings:
       "MONO" 1,
-      "wght" 700;
+      "wght" 400;
     translate: 0 -0.6em;
   }
+  /* After the title stop the title is in the guide's corner, like every scene's title. */
   html[data-eq="sentence"] .equation[data-title="head"] .eq-title {
+    opacity: 0;
+    font-size: 0;
+    margin: 0;
+  }
+  [data-tour] .guide[data-zero] {
+    --s: var(--guide-corner);
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    margin: 0;
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--guide-gutter));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1ch;
+    align-items: start;
+    color: var(--ink-mute);
+    font-size: var(--guide-big);
+    line-height: 1.3;
+    transform-origin: 0 0;
+    translate: var(--guide-corner-x) var(--guide-corner-y);
+    scale: var(--s);
+  }
+  .guide[data-zero] .how {
     opacity: 1;
+  }
+  .guide[data-zero][data-step="0"] .step[data-for="0"] {
+    display: grid;
+  }
+  .guide[data-zero][data-step="0"] .step[data-for="0"] .txt {
+    animation: melt-in 0.55s var(--ease-out) both;
+  }
+  .equation .eq-title :is(.eq-how, .eq-n) {
+    display: none;
+  }
+  html[data-eq="sentence"] .equation[data-title="big"] .eq-title :is(.eq-how, .eq-n) {
+    display: inline;
+    color: var(--accent-text);
+  }
+  html[data-eq="sentence"] .equation[data-title="big"] .eq-title .eq-n {
+    font-variation-settings: "MONO" 1, "wght" 700;
   }
   html[data-eq="sentence"] .equation[data-title="big"] :is(.rule, .plus) {
     opacity: 0;

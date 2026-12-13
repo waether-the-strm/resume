@@ -97,18 +97,19 @@ export function createEquationView(
 
   // LAB (lab/intro): the title of scene 0, and the questions folding into the notation.
   const sentence = document.documentElement.getAttribute("data-eq") === "sentence"
-  const title = root.querySelector<HTMLElement>(".eq-title")
+  const title = root.querySelector<HTMLElement>(".eq-title .eq-txt")
   let flapped = false
   function lab(phase: number, direction: PhaseDirection): void {
     if (!sentence) return
     const mode = phase >= 1 && phase <= 2 ? "big" : phase >= 3 && phase < 9 ? "head" : "none"
     const symbols = phase >= 9
+    const guide = document.querySelector<HTMLElement>(".guide")
     const apply = () => {
       root.dataset.title = mode
       root.toggleAttribute("data-symbols", symbols)
+      guide?.toggleAttribute("data-zero", phase >= 3 && !equationAt(phase).hidden)
     }
-    const changed =
-      root.dataset.title !== mode || root.hasAttribute("data-symbols") !== symbols
+    const changed = root.hasAttribute("data-symbols") !== symbols
     const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
     if (changed && direction !== 0 && doc.startViewTransition && !reduced) doc.startViewTransition(apply)
