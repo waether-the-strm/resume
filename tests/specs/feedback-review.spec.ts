@@ -596,7 +596,7 @@ test.describe("one by one", () => {
       })
       await page.keyboard.press("ArrowRight")
       await page.waitForTimeout(150)
-      await page.mouse.wheel(0, 300)
+      await page.mouse.wheel(0, 900)
       const mark = await page.evaluate(
         () => (window as unknown as { __wheelSamples: number[] }).__wheelSamples.length
       )
