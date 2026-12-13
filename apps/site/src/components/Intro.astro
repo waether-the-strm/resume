@@ -38,7 +38,7 @@ const copy = {
     z-index: 3;
     display: grid;
     place-items: center;
-    padding: 0 40px 120px;
+    padding: 0 40px calc(max(9vh, 96px) + 110px);
     background: var(--paper);
     transition: background-color 600ms var(--ease-out) 380ms;
   }
@@ -144,17 +144,22 @@ const copy = {
       opacity: calc(var(--o) * 0.35);
     }
   }
-  /* The rest of the page waits, quiet, while the question is asked. */
-  html[data-intro="playing"] :is(.ui-blob, .ui-blob__tldr, .ui-rail, .rail, .guide, .ui-hint) {
-    opacity: 0.18;
-    transition: opacity var(--motion-scene) var(--ease-out);
+  /* The rest of the page waits, out of sight, while the question is asked. */
+  :is(.ui-blob, .ui-blob__tldr, .ui-rail, .guide) {
+    transition:
+      opacity var(--motion-scene) var(--ease-out),
+      visibility 0s linear 0s;
   }
-  html[data-intro="playing"] .island {
+  html:is([data-intro="playing"], [data-intro="ready"]) :is(.ui-blob, .ui-blob__tldr, .ui-rail, .guide) {
     opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--motion-enter) var(--ease-out),
+      visibility 0s linear var(--motion-enter);
   }
   @media (max-width: 760px) {
     .intro {
-      padding: 0 20px 140px;
+      padding: 0 20px calc(max(9vh, 96px) + 100px);
     }
     .intro__words {
       gap: 14px;

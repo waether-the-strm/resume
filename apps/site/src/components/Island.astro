@@ -1,5 +1,6 @@
 ---
-// LAB (lab/intro): the island beside the blob, the arrow keys drawn. scripts/parts/island.ts.
+// LAB (lab/intro): the arrow keys. In the middle during the intro, beside the blob after.
+// scripts/parts/island.ts.
 import type { Locale } from "../i18n/locales"
 
 interface Props {
@@ -12,7 +13,7 @@ const label =
     : { nav: "Steps", up: "Previous step", down: "Next step" }
 ---
 
-<nav class="island" aria-label={label.nav} hidden>
+<nav class="island" aria-label={label.nav} data-at="dock" hidden>
   <button type="button" class="island__key island__key--up" data-step="-1" aria-label={label.up}>
     <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
   </button>
@@ -43,11 +44,13 @@ const label =
     --island-gap: 4px;
     --island-h: 63px;
     --key-h: calc((var(--island-h) - 2 * var(--island-pad) - 2px - var(--island-gap)) / 2);
-    --key-w: 32px;
+    --key-w: 38px;
     position: fixed;
     z-index: 4;
+    left: var(--dock-left, 50%);
+    bottom: var(--dock-bottom, 22px);
     display: grid;
-    grid-template-columns: repeat(3, var(--key-w));
+    grid-template-columns: var(--key-w);
     grid-template-rows: repeat(2, var(--key-h));
     gap: var(--island-gap);
     height: var(--island-h);
@@ -57,7 +60,7 @@ const label =
     border-radius: calc(var(--key-r) + var(--island-pad) + 1px);
     background: var(--paper-raised);
     box-shadow: var(--blob-shadow);
-    transition: opacity var(--motion-scene) var(--ease-out);
+    view-transition-name: island;
   }
   .island[hidden] {
     display: none;
@@ -89,29 +92,74 @@ const label =
     stroke-linejoin: round;
   }
   .island__key--up {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .island__key--left {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 1;
+    view-transition-name: island-up;
   }
   .island__key--down {
-    grid-column: 2;
+    grid-column: 1;
     grid-row: 2;
-  }
-  .island__key--right {
-    grid-column: 3;
-    grid-row: 2;
+    view-transition-name: island-down;
   }
   .island__key--left,
   .island__key--right {
+    display: none;
     color: var(--ink-soft);
     background: transparent;
     box-shadow: none;
     border-style: dashed;
     opacity: 0.55;
   }
+
+  /*
+   * In the middle, under the invitation. On a desktop the keyboard's inverted T, a little
+   * larger: the picture of the keys that move the page. A touch screen has no such keys,
+   * so it keeps the column.
+   */
+  .island[data-at="centre"] {
+    --island-h: 84px;
+    --key-w: 44px;
+    left: 50%;
+    bottom: max(9vh, 96px);
+    translate: -50% 0;
+  }
+  @media (pointer: fine) and (min-width: 761px) {
+    .island[data-at="centre"] {
+      grid-template-columns: repeat(3, var(--key-w));
+    }
+    .island[data-at="centre"] .island__key--up,
+    .island[data-at="centre"] .island__key--down {
+      grid-column: 2;
+    }
+    .island[data-at="centre"] .island__key--left {
+      display: grid;
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .island[data-at="centre"] .island__key--right {
+      display: grid;
+      grid-column: 3;
+      grid-row: 2;
+    }
+  }
+  /* Before the intro waits, the keys are not there yet; they rise with the last line. */
+  .island.is-waiting {
+    opacity: 0;
+    translate: -50% 12px;
+    pointer-events: none;
+  }
+  .island {
+    transition:
+      opacity var(--motion-enter) var(--ease-out),
+      translate var(--motion-enter) var(--ease-out);
+  }
+  ::view-transition-group(island),
+  ::view-transition-group(island-up),
+  ::view-transition-group(island-down) {
+    animation-duration: 700ms;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+  }
+
   button.island__key {
     cursor: pointer;
   }
@@ -152,36 +200,26 @@ const label =
     outline: 2px solid var(--focus-ring);
     outline-offset: 1px;
   }
-  /* Touch: no keyboard to draw. Up over down, a narrow column. */
   @media (pointer: coarse), (max-width: 760px) {
-    .island {
-      --key-w: 38px;
-      grid-template-columns: var(--key-w);
-    }
-    .island__key--up,
-    .island__key--down {
-      grid-column: 1;
-      position: relative;
-    }
     .island__key--up::after,
     .island__key--down::after {
       content: "";
       position: absolute;
-      inset: -6px -6px;
+      inset: -6px;
     }
-    .island__key--left,
-    .island__key--right {
-      display: none;
+    .island__key--up,
+    .island__key--down {
+      position: relative;
     }
   }
-  /* Room for the island on a narrow screen: the blob moves left by the island's width. */
+  /* Room for the keys on a narrow screen: the blob moves left by their width. */
   @media (max-width: 760px) {
     html[data-island] .blob .ui-blob {
       max-width: calc(100vw - var(--blob-gutter) - 58px);
       translate: -29px 0;
     }
   }
-  /* The mouse hint is replaced by the island's call. */
+  /* The mouse hint is replaced by the keys. */
   html[data-island] .ui-hint {
     display: none;
   }

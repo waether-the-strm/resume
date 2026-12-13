@@ -1,7 +1,8 @@
 // LAB (lab/intro): the opening question. Plays by itself on the first frame: the question
-// flips in, the stars and the line rise, then the invitation. The first input while it plays
-// lands it at once; the first input after that lets it go: the stars fall into the cursor,
-// the words lift away, and the tour takes its first step.
+// flips in, the stars and the line rise, the invitation, then the arrow keys below it. The
+// first input while it plays lands it at once; the first input after that lets it go: the
+// stars fall into the cursor, the keys fly to their place beside the blob, the tour takes its
+// first step. Back at the very top, it comes back, landed.
 //
 // Lab switches in the address: intro=0 (today's start), entrance=rise, stars=0.
 import { enter } from "@strm/ui/text-entrance.js"
@@ -10,19 +11,34 @@ import type { TourPart } from "./types"
 const lab = new URLSearchParams(location.search)
 export const introOn = lab.get("intro") !== "0"
 
-type Phase = "playing" | "ready" | "leaving" | "gone"
+export type Phase = "playing" | "ready" | "leaving" | "gone"
 const listeners = new Set<(phase: Phase) => void>()
-/** The island listens: it shows itself, and pulses, when the intro is ready. */
+/** The island listens: it stands in the middle while the intro waits, beside the blob after. */
 export function onIntro(listener: (phase: Phase) => void): void {
   listeners.add(listener)
 }
 let phase: Phase = introOn ? "playing" : "gone"
 export const introPhase = () => phase
-function set(next: Phase): void {
-  phase = next
-  if (next === "gone") document.documentElement.removeAttribute("data-intro")
-  else document.documentElement.setAttribute("data-intro", next)
-  for (const listener of listeners) listener(next)
+
+/** A change of phase that moves things on screen: a view transition where there is one. */
+function set(next: Phase, morph = false): void {
+  const apply = () => {
+    phase = next
+    if (next === "gone") document.documentElement.removeAttribute("data-intro")
+    else document.documentElement.setAttribute("data-intro", next)
+    for (const listener of listeners) listener(next)
+  }
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
+  if (morph && doc.startViewTransition && !reducedMotion()) doc.startViewTransition(apply)
+  else apply()
+}
+
+function reducedMotion(): boolean {
+  const motion = document.documentElement.getAttribute("data-motion")
+  return (
+    motion === "reduced" ||
+    (motion !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches)
+  )
 }
 
 function rand(seed: number) {
@@ -32,15 +48,16 @@ function rand(seed: number) {
   }
 }
 
+/** The island's ▾ (and ▴ back at the top) is the same gesture as a key or a wheel. */
+export let introGesture: (direction: 1 | -1) => boolean = () => false
+
 export const intro: TourPart = ({ store, settle }) => {
   const root = document.querySelector<HTMLElement>(".intro")
   if (!root || !settle || !introOn || store.get().position > 0.001) {
     set("gone")
     return
   }
-  const reduced = document.documentElement.getAttribute("data-motion") === "reduced" ||
-    (document.documentElement.getAttribute("data-motion") !== "full" &&
-      matchMedia("(prefers-reduced-motion: reduce)").matches)
+  const reduced = reducedMotion()
   const flap = lab.get("entrance") !== "rise"
   const stars = lab.get("stars") !== "0"
 
@@ -49,7 +66,7 @@ export const intro: TourPart = ({ store, settle }) => {
   const invite = root.querySelector<HTMLElement>(".intro__invite")!
   const sky = root.querySelector<HTMLElement>(".intro__sky")!
 
-  // The sky: a few dozen points, the same every time.
+  // The sky: a few dozen points, the same every time. They fall into the cursor.
   if (stars) {
     const r = rand(7)
     const w = innerWidth
@@ -80,25 +97,27 @@ export const intro: TourPart = ({ store, settle }) => {
     if (stars) root.classList.add("has-stars")
   })
   at(flap ? 3900 : 3100, () => play(invite, "rise"))
-  at(flap ? 5000 : 4200, () => set("ready"))
+  at(flap ? 4900 : 4100, () => set("ready"))
 
-  const land = () => {
-    for (const t of timers) clearTimeout(t)
+  const landWords = () => {
     for (const el of [question, starsLine, invite]) {
       if (!el.textContent) el.textContent = el.dataset.text ?? ""
     }
+  }
+  const land = () => {
+    for (const t of timers) clearTimeout(t)
+    timers.length = 0
     for (const r of running) r.cancel()
+    landWords()
     if (stars) root.classList.add("has-stars")
     set("ready")
   }
 
+  let leaveTimer = 0
   const leave = () => {
-    set("leaving")
     root.classList.add("is-leaving")
-    removeEventListener("keydown", onKey, true)
-    removeEventListener("wheel", onWheel, true)
-    removeEventListener("touchmove", onTouch, true)
-    window.setTimeout(
+    set("leaving", true)
+    leaveTimer = window.setTimeout(
       () => {
         root.hidden = true
         set("gone")
@@ -108,50 +127,83 @@ export const intro: TourPart = ({ store, settle }) => {
     )
   }
 
+  // Back at the very top: the question again, landed, and the stars come out of the cursor.
+  const back = () => {
+    window.clearTimeout(leaveTimer)
+    landWords()
+    root.hidden = false
+    // One frame with the stars still gathered in the cursor, then they spread back out.
+    requestAnimationFrame(() => {
+      root.classList.remove("is-leaving")
+      set("ready", true)
+    })
+  }
+  let topTimer = 0
+  store.subscribe(() => {
+    if (phase !== "gone") return
+    window.clearTimeout(topTimer)
+    if (store.get().position > 0.004) return
+    topTimer = window.setTimeout(() => {
+      if (phase === "gone" && store.get().position <= 0.004) back()
+    }, 220)
+  })
+
   /** One gesture: lands the intro while it plays, lets it go once it waits. */
   let lastGesture = 0
-  const gesture = () => {
+  const gesture = (direction: 1 | -1): boolean => {
+    if (phase === "gone" || phase === "leaving") return false
     const now = performance.now()
-    if (now - lastGesture < 450) return
+    if (now - lastGesture < 450) return true
     lastGesture = now
     if (phase === "playing") land()
-    else if (phase === "ready") leave()
+    else if (direction === 1) leave()
+    return true
   }
-  const forward = new Set(["ArrowDown", "PageDown", " ", "Enter", "ArrowRight"])
-  const onKey = (event: KeyboardEvent) => {
-    if (phase === "leaving" || phase === "gone") return
-    if (event.metaKey || event.ctrlKey || event.altKey) return
-    if (!forward.has(event.key) && event.key !== "Escape") return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    if (event.key === "Escape") {
-      if (phase === "playing") land()
-      else leave()
-      return
-    }
-    gesture()
-  }
-  const onWheel = (event: WheelEvent) => {
-    if (phase === "gone") return
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    if (event.deltaY > 4) gesture()
-  }
+  introGesture = gesture
+
+  const forward = new Set(["ArrowDown", "PageDown", " ", "Enter"])
+  const backward = new Set(["ArrowUp", "PageUp", "Home"])
+  addEventListener(
+    "keydown",
+    (event) => {
+      if (phase === "gone" || event.metaKey || event.ctrlKey || event.altKey) return
+      if (phase === "leaving") {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        return
+      }
+      const dir = forward.has(event.key) ? 1 : backward.has(event.key) ? -1 : 0
+      if (!dir && event.key !== "Escape") return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      gesture(event.key === "Escape" ? 1 : (dir as 1 | -1))
+    },
+    true
+  )
+  addEventListener(
+    "wheel",
+    (event) => {
+      if (phase === "gone") return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (Math.abs(event.deltaY) > 4) gesture(event.deltaY > 0 ? 1 : -1)
+    },
+    { capture: true, passive: false }
+  )
   let touchY = 0
-  const onTouchStart = (event: TouchEvent) => {
-    touchY = event.touches[0]?.clientY ?? 0
-  }
-  const onTouch = (event: TouchEvent) => {
-    if (phase === "gone") return
-    event.preventDefault()
-    const y = event.touches[0]?.clientY ?? 0
-    if (touchY - y > 24) gesture()
-  }
-  addEventListener("keydown", onKey, true)
-  addEventListener("wheel", onWheel, { capture: true, passive: false })
-  addEventListener("touchstart", onTouchStart, { capture: true, passive: true })
-  addEventListener("touchmove", onTouch, { capture: true, passive: false })
-  root.addEventListener("click", gesture)
-  /** The island's ▾ is the same gesture. */
-  ;(window as unknown as { __introGesture?: () => void }).__introGesture = gesture
+  addEventListener("touchstart", (e) => (touchY = e.touches[0]?.clientY ?? 0), {
+    capture: true,
+    passive: true,
+  })
+  addEventListener(
+    "touchmove",
+    (event) => {
+      if (phase === "gone") return
+      event.preventDefault()
+      const y = event.touches[0]?.clientY ?? 0
+      if (Math.abs(touchY - y) > 24) gesture(touchY - y > 0 ? 1 : -1)
+    },
+    { capture: true, passive: false }
+  )
+  root.addEventListener("click", () => gesture(1))
 }

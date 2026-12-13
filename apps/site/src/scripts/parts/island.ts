@@ -1,9 +1,9 @@
-// LAB (lab/intro): the island beside the blob. The arrow keys, drawn: it lights the key the
-// reader presses (or the way the wheel turns), so it teaches the keys without words, and its
-// two keys can be clicked or tapped, so a touch screen and a mouse can step too.
-// Desktop: the inverted T of a keyboard (left and right drawn, not used). Touch: up over down.
-// Lab switch: island=0 hides it and brings back the mouse hint.
-import { introPhase, onIntro } from "./intro"
+// LAB (lab/intro): the arrow keys. While the intro waits they stand in the middle under the
+// invitation, drawn as the keyboard's inverted T on a desktop. When the intro goes they fly to
+// their place beside the blob, up over down. They light when the reader presses the keys (or
+// turns the wheel), so they teach the keys without words, and they can be clicked or tapped.
+// Lab switch: island=0 hides them and brings back the mouse hint.
+import { introGesture, introPhase, onIntro } from "./intro"
 import type { TourPart } from "./types"
 
 const lab = new URLSearchParams(location.search)
@@ -20,13 +20,15 @@ export const island: TourPart = ({ store, settle, track }) => {
   const down = el.querySelector<HTMLButtonElement>("[data-step='1']")!
   const blob = document.querySelector<HTMLElement>(".blob .ui-blob")
 
-  // Beside the blob, as tall as the blob.
+  // Docked: beside the blob, as tall as the folded blob. The open blob grows; the keys do not.
+  let closedHeight = 0
   const place = () => {
     if (!blob) return
     const r = blob.getBoundingClientRect()
-    el.style.setProperty("--island-h", `${Math.round(r.height)}px`)
-    el.style.left = `${Math.round(r.right + 8)}px`
-    el.style.bottom = `${Math.round(innerHeight - r.bottom)}px`
+    if (!blob.classList.contains("is-open") && r.height > 0) closedHeight = Math.round(r.height)
+    if (closedHeight) el.style.setProperty("--island-h", `${closedHeight}px`)
+    el.style.setProperty("--dock-left", `${Math.round(r.right + 8)}px`)
+    el.style.setProperty("--dock-bottom", `${Math.round(innerHeight - r.bottom)}px`)
   }
   if (blob) new ResizeObserver(place).observe(blob)
   addEventListener("resize", place)
@@ -41,9 +43,7 @@ export const island: TourPart = ({ store, settle, track }) => {
   }
   const press = (direction: 1 | -1) => {
     el.classList.remove("is-calling")
-    const gesture = (window as unknown as { __introGesture?: () => void }).__introGesture
-    if (introPhase() !== "gone" && direction === 1 && gesture) gesture()
-    else settle.step(direction)
+    if (!introGesture(direction)) settle.step(direction)
   }
   up.addEventListener("click", () => press(-1))
   down.addEventListener("click", () => press(1))
@@ -73,28 +73,27 @@ export const island: TourPart = ({ store, settle, track }) => {
     { passive: true, capture: true }
   )
 
-  // The ends: nothing above the first stop, nothing below the last.
-  const last = track.stops.length - 1
+  // Nothing above the first stop once the intro has gone.
+  const first = track.stops[0]
   const ends = () => {
-    const { position } = store.get()
-    const first = track.stops[0]
-    const atTop = position <= (first ? first.to : 0) + 0.01 && introPhase() === "gone"
-    up.disabled = atTop
-    void last
+    const atTop = store.get().position <= (first ? first.to : 0) + 0.01
+    up.disabled = atTop && introPhase() === "gone"
   }
   store.subscribe(ends)
-  onIntro(() => ends())
-  ends()
 
-  // The call: ▾ breathes once the intro waits (or, without the intro, after a short pause on
-  // the first frame), until the reader moves.
+  // Where the keys stand follows the intro: the middle while it waits, the dock after.
   const call = () => {
     if (store.get().position < 0.06) el.classList.add("is-calling")
   }
-  onIntro((phase) => {
+  const follow = (phase: string) => {
+    el.dataset.at = phase === "ready" || phase === "playing" ? "centre" : "dock"
+    el.classList.toggle("is-waiting", phase === "playing")
     if (phase === "ready") call()
     if (phase === "leaving") el.classList.remove("is-calling")
-  })
+    ends()
+  }
+  onIntro(follow)
+  follow(introPhase())
   if (introPhase() === "gone") window.setTimeout(call, 1800)
   store.subscribe(() => {
     if (store.get().position > 0.08) el.classList.remove("is-calling")
