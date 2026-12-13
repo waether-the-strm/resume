@@ -48,7 +48,8 @@ const { locale } = Astro.props
   }
   /* Room for the keys on a phone: the blob keeps its left edge and gives up its right. */
   @media (max-width: 760px) {
-    html[data-keys] .blob .ui-blob {
+    /* Doubled class: the blob's own scoped rule (Blob.astro) is one class stronger than this. */
+    html[data-keys] .blob .ui-blob.ui-blob {
       max-width: calc(100vw - var(--blob-gutter) - var(--keys-room));
       translate: calc(var(--keys-room) / -2) 0;
     }
