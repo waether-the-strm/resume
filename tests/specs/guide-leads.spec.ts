@@ -281,17 +281,26 @@ test.describe("1280×820, the hand-over in time and the titles on a jump", () =>
     expect(end.arrive, "the notch is most of the hand-over").toBeLessThan(0.2)
     const total = Math.hypot(end.guide.x - start.guide.x, end.guide.y - start.guide.y)
     expect(total, "the title left the middle").toBeGreaterThan(150)
-    const at0 = frames.findIndex((frame) => frame.scroll !== frames[0]!.scroll)
-    const steps = frames
-      .slice(at0)
-      .map((frame, index, all) =>
-        index === 0 ? 0 : Math.hypot(frame.x - all[index - 1]!.x, frame.y - all[index - 1]!.y)
-      )
+    // Time, not frames: a slow runner drops frames, and a glide still takes as long.
+    const from = (frame: { x: number; y: number }) =>
+      Math.hypot(frame.x - start.guide.x, frame.y - start.guide.y)
+    const first = frames.find((frame) => from(frame) > 1)!
+    const almost = frames.find((frame) => from(frame) >= total * 0.95)!
+    expect(first, "the title moved").toBeDefined()
+    expect(almost, "and arrived").toBeDefined()
     expect(
-      steps.filter((step) => step > 1).length,
-      `the title moves in several frames (${steps.map((step) => Math.round(step))})`
-    ).toBeGreaterThanOrEqual(8)
-    expect(Math.max(...steps), "no frame carries a quarter of the way").toBeLessThan(total * 0.25)
+      almost.t - first.t,
+      "it takes a good while to get there (a cut would be one frame)"
+    ).toBeGreaterThan(150)
+    // Its speed never carries a quarter of the way in a frame's time (16.7 ms).
+    const speeds = frames.map((frame, index) =>
+      index === 0
+        ? 0
+        : (Math.hypot(frame.x - frames[index - 1]!.x, frame.y - frames[index - 1]!.y) /
+            Math.max(1, frame.t - frames[index - 1]!.t)) *
+          16.7
+    )
+    expect(Math.max(...speeds), "no frame carries a quarter of the way").toBeLessThan(total * 0.25)
   })
 
   test("H5: a finger or a trackpad stays scroll-linked, with no glide on top", async ({ page }) => {
