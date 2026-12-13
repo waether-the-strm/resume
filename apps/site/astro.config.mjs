@@ -39,6 +39,7 @@ function commitLastModified() {
 }
 
 export default defineConfig({
+  devToolbar: { enabled: false }, // LAB (lab/intro)
   site: "https://strm.dev",
   output: "static",
   // Folder indexes. Cloudflare's default html_handling is auto-trailing-slash,

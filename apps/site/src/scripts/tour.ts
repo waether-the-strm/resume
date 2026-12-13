@@ -55,6 +55,9 @@ function start(): void {
     blobMenu(prefs)
     return
   }
+  // LAB (lab/intro): ?hold=0.15 sets every arrival's hold, to compare the title's landing.
+  const labHold = Number.parseFloat(new URLSearchParams(location.search).get("hold") ?? "")
+  if (Number.isFinite(labHold)) for (const s of data.stops) if (s.arrival) s.hold = labHold
   const laid = layout(data.stops, data.weights)
   const store = createStore(laid)
 

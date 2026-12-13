@@ -9,6 +9,8 @@ import { buildStage, showsWork } from "../lib/stage"
 import Blob from "./Blob.astro"
 import Card from "./Card.astro"
 import Equation from "./Equation.astro"
+import Intro from "./Intro.astro"
+import Island from "./Island.astro"
 import Message from "./Message.astro"
 import Rail from "./Rail.astro"
 import Work from "./Work.astro"
@@ -47,6 +49,14 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
       const reduced =
         motion === "reduced" ||
         (motion !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches)
+      // LAB (lab/intro): the question covers the first frame before it paints.
+      const lab = new URLSearchParams(location.search)
+      if (lab.get("intro") !== "0" && !lab.has("stage") && scrollY < 4) {
+        root.setAttribute("data-intro", "playing")
+        setTimeout(() => {
+          if (!document.querySelector(".intro:not([hidden])")) root.removeAttribute("data-intro")
+        }, 4000)
+      }
       if (reduced) return
       root.setAttribute("data-tour", "pending")
       setTimeout(() => {
@@ -72,6 +82,8 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
   </p>
   <Rail locale={locale} />
   <Blob locale={locale} />
+  <Island locale={locale} />
+  <Intro locale={locale} />
   <div class="ui-hint" aria-hidden="true">
     <i class="ui-hint__mouse"></i>
     <span class="ui-hint__word">{t(locale, "hint.scroll")}</span>

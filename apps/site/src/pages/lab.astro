@@ -1,0 +1,28 @@
+---
+// LAB (lab/intro): the index of the local prototypes. Not for merge.
+const rows = [
+  ["Intro", [
+    ["Split-flap question, stars, island (proposal)", "/"],
+    ["Rise instead of split-flap", "/?entrance=rise"],
+    ["Without stars", "/?stars=0"],
+    ["Polish", "/pl/"],
+    ["Today: no intro, mouse hint", "/?intro=0&island=0"],
+    ["No intro, island only", "/?intro=0"],
+  ]],
+  ["#230 · arrival hold on the title card (scroll past the equation)", [
+    ["0.15 screen (shorter)", "/?intro=0&hold=0.15"],
+    ["0.25 screen (#212 today)", "/?intro=0&hold=0.25"],
+    ["0.4 screen (longer)", "/?intro=0&hold=0.4"],
+  ]],
+  ["Testing layer (#209–#214 merged in)", [
+    ["Tester link, fresh browser", "/?tester=Ada"],
+    ["Comparative test", "/?test"],
+  ]],
+]
+---
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lab · intro</title>
+<style>body{font:15px/1.6 system-ui;max-width:640px;margin:48px auto;padding:0 20px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#777;margin-top:32px}a{display:block;padding:6px 0}code{color:#999}</style></head>
+<body><h1>Lab · intro, island, arrival hold</h1>
+<p>Local only (branch <code>lab/intro</code>). Clear site data (or use a private window) to see first visits again.</p>
+{rows.map(([h, links]) => (<><h2>{h}</h2>{(links as string[][]).map(([t, u]) => <a href={u}>{t} <code>{u}</code></a>)}</>))}
+</body></html>

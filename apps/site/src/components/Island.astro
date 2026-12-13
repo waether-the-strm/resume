@@ -1,0 +1,195 @@
+---
+// LAB (lab/intro): the island beside the blob, the arrow keys drawn. scripts/parts/island.ts.
+import type { Locale } from "../i18n/locales"
+
+interface Props {
+  locale: Locale
+}
+const { locale } = Astro.props
+const label =
+  locale === "pl"
+    ? { nav: "Kroki", up: "Poprzedni krok", down: "Następny krok" }
+    : { nav: "Steps", up: "Previous step", down: "Next step" }
+---
+
+<nav class="island" aria-label={label.nav} hidden>
+  <button type="button" class="island__key island__key--up" data-step="-1" aria-label={label.up}>
+    <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+  </button>
+  <span class="island__key island__key--left" aria-hidden="true">
+    <svg viewBox="0 0 6 10"><path d="M5 1 1 5l4 4"></path></svg>
+  </span>
+  <button
+    type="button"
+    class="island__key island__key--down"
+    data-step="1"
+    aria-label={label.down}
+  >
+    <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+  </button>
+  <span class="island__key island__key--right" aria-hidden="true">
+    <svg viewBox="0 0 6 10"><path d="M1 1l4 4-4 4"></path></svg>
+  </span>
+</nav>
+
+<style is:global>
+  /*
+   * Concentric: the island's corner is the key's corner plus the pad and the border
+   * (strm-ui "Radii and nesting"), computed, never typed.
+   */
+  .island {
+    --key-r: var(--radius-control);
+    --island-pad: 5px;
+    --island-gap: 4px;
+    --island-h: 63px;
+    --key-h: calc((var(--island-h) - 2 * var(--island-pad) - 2px - var(--island-gap)) / 2);
+    --key-w: 32px;
+    position: fixed;
+    z-index: 4;
+    display: grid;
+    grid-template-columns: repeat(3, var(--key-w));
+    grid-template-rows: repeat(2, var(--key-h));
+    gap: var(--island-gap);
+    height: var(--island-h);
+    box-sizing: border-box;
+    padding: var(--island-pad);
+    border: 1px solid var(--line);
+    border-radius: calc(var(--key-r) + var(--island-pad) + 1px);
+    background: var(--paper-raised);
+    box-shadow: var(--blob-shadow);
+    transition: opacity var(--motion-scene) var(--ease-out);
+  }
+  .island[hidden] {
+    display: none;
+  }
+  .island__key {
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--key-r);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 1.5px 0 var(--line);
+    transition:
+      background var(--motion-micro) var(--ease-out),
+      color var(--motion-micro) var(--ease-out),
+      translate var(--motion-micro) var(--ease-out),
+      box-shadow var(--motion-micro) var(--ease-out),
+      opacity var(--motion-micro) var(--ease-out);
+  }
+  .island__key svg {
+    width: 10px;
+    height: 10px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .island__key--up {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .island__key--left {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .island__key--down {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .island__key--right {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .island__key--left,
+  .island__key--right {
+    color: var(--ink-soft);
+    background: transparent;
+    box-shadow: none;
+    border-style: dashed;
+    opacity: 0.55;
+  }
+  button.island__key {
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    button.island__key:hover:not(:disabled) {
+      background: color-mix(in oklab, var(--paper) 70%, var(--accent) 8%);
+    }
+  }
+  button.island__key:disabled {
+    color: var(--ink-soft);
+    cursor: default;
+  }
+  .island__key.is-pressed,
+  button.island__key:active:not(:disabled) {
+    background: var(--accent-fill);
+    border-color: var(--accent-fill);
+    color: var(--paper-raised);
+    translate: 0 1px;
+    box-shadow: 0 0.5px 0 var(--line);
+    opacity: 1;
+  }
+  .island.is-calling .island__key--down {
+    animation: island-call 1.8s var(--ease-in-out) infinite;
+  }
+  @keyframes island-call {
+    0%,
+    100% {
+      translate: 0 0;
+      color: var(--ink);
+    }
+    40% {
+      translate: 0 2px;
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+  }
+  button.island__key:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+  /* Touch: no keyboard to draw. Up over down, a narrow column. */
+  @media (pointer: coarse), (max-width: 760px) {
+    .island {
+      --key-w: 38px;
+      grid-template-columns: var(--key-w);
+    }
+    .island__key--up,
+    .island__key--down {
+      grid-column: 1;
+      position: relative;
+    }
+    .island__key--up::after,
+    .island__key--down::after {
+      content: "";
+      position: absolute;
+      inset: -6px -6px;
+    }
+    .island__key--left,
+    .island__key--right {
+      display: none;
+    }
+  }
+  /* Room for the island on a narrow screen: the blob moves left by the island's width. */
+  @media (max-width: 760px) {
+    html[data-island] .blob .ui-blob {
+      max-width: calc(100vw - var(--blob-gutter) - 58px);
+      translate: -29px 0;
+    }
+  }
+  /* The mouse hint is replaced by the island's call. */
+  html[data-island] .ui-hint {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .island.is-calling .island__key--down {
+      animation: none;
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+  }
+</style>
