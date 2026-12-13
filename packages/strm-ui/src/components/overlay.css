@@ -1,0 +1,97 @@
+/*
+ * Overlay: a dialog, a popover or a sheet entering and leaving.
+ * It scales from its origin, or nudges in from an edge. @starting-style and
+ * transition-behavior paint the first and last frame, including display and
+ * overlay, so the exit is visible. Exit uses a shorter role than enter.
+ *
+ *   <dialog class="ui-overlay">…</dialog>
+ *   <dialog class="ui-overlay ui-overlay--from-bottom">…</dialog>
+ *   <dialog class="ui-overlay ui-overlay--from-end">…</dialog>
+ *   <div class="ui-overlay" popover style="--overlay-origin: top center">…</div>
+ *
+ * Open is the open attribute or :popover-open.
+ * Only opacity, scale and translate move. display and overlay are discrete,
+ * so the top layer can leave as itself. The page sets where a sheet sits.
+ */
+
+.ui-overlay {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0;
+  scale: var(--overlay-from-scale);
+  translate: 0 0;
+  transform-origin: var(--overlay-origin);
+  transition-behavior: allow-discrete;
+  transition-property: opacity, scale, translate, overlay, display;
+  transition-duration: var(--overlay-exit);
+  transition-timing-function: var(--ease-out);
+}
+
+.ui-overlay:is([open], :popover-open) {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+  transition-duration: var(--overlay-enter);
+}
+
+.ui-overlay--from-bottom,
+.ui-overlay--from-end {
+  scale: 1;
+}
+
+.ui-overlay--from-bottom {
+  translate: 0 var(--overlay-from-travel);
+}
+
+.ui-overlay--from-end {
+  translate: var(--overlay-from-travel) 0;
+}
+
+.ui-overlay--from-bottom:is([open], :popover-open),
+.ui-overlay--from-end:is([open], :popover-open) {
+  scale: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  .ui-overlay:is([open], :popover-open) {
+    opacity: 0;
+    scale: var(--overlay-from-scale);
+    translate: 0 0;
+  }
+
+  .ui-overlay--from-bottom:is([open], :popover-open) {
+    opacity: 0;
+    scale: 1;
+    translate: 0 var(--overlay-from-travel);
+  }
+
+  .ui-overlay--from-end:is([open], :popover-open) {
+    opacity: 0;
+    scale: 1;
+    translate: var(--overlay-from-travel) 0;
+  }
+}
+
+.ui-overlay::backdrop {
+  background: var(--veil);
+  opacity: 0;
+  transition-behavior: allow-discrete;
+  transition-property: opacity, overlay, display;
+  transition-duration: var(--overlay-exit);
+  transition-timing-function: var(--ease-out);
+}
+
+.ui-overlay:is([open], :popover-open)::backdrop {
+  opacity: 1;
+  transition-duration: var(--overlay-enter);
+}
+
+@starting-style {
+  .ui-overlay:is([open], :popover-open)::backdrop {
+    opacity: 0;
+  }
+}

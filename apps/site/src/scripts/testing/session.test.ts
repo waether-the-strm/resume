@@ -6,7 +6,7 @@ import {
   copyVariant,
   langFromSearch,
   readIdentity,
-  readMinimized,
+  readPanelBox,
   readPanelPlace,
   readPlace,
   readSeen,
@@ -14,7 +14,7 @@ import {
   testerFromSearch,
   testingKeys,
   writeLang,
-  writeMinimized,
+  writePanelBox,
   writePanelPlace,
   writePlace,
   writeWelcomed,
@@ -74,19 +74,14 @@ test("an empty tester clears a stored name, and an unknown copy is the default",
   assert.equal(again.welcomed, true)
 })
 
-test("the widget remembers where it was dropped, and whether it was minimized", () => {
+test("the widget remembers where it was dropped", () => {
   const memory = createMemory()
   assert.equal(readPlace(memory), null)
-  assert.equal(readMinimized(memory), false)
   writePlace(memory, 12.4, 40.6)
-  writeMinimized(memory, true)
   assert.deepEqual(readPlace(memory), { x: 12, y: 41 })
-  assert.equal(readMinimized(memory), true)
   assert.equal(memory.getItem("strm.testing.closed"), null)
   memory.setItem(testingKeys.place, "nope")
   assert.equal(readPlace(memory), null)
-  writeMinimized(memory, false)
-  assert.equal(readMinimized(memory), false)
 })
 
 test("seen variants accumulate, and the favourite question waits for a second one", () => {
@@ -110,6 +105,11 @@ test("the panel place is stored apart from the bar", () => {
   writePlace(memory, 1, 2)
   assert.deepEqual(readPanelPlace(memory), { x: 20, y: 31 })
   assert.deepEqual(readPlace(memory), { x: 1, y: 2 })
+  assert.equal(readPanelBox(memory), null)
+  writePanelBox(memory, 320.4, 480.6)
+  assert.deepEqual(readPanelBox(memory), { w: 320, h: 481 })
+  memory.setItem(testingKeys.panelBox, "nope")
+  assert.equal(readPanelBox(memory), null)
 })
 
 test("a name drops control characters and stays short", () => {
@@ -117,6 +117,18 @@ test("a name drops control characters and stays short", () => {
   const noisy = readIdentity(`?tester=${"A".repeat(90)}%0A`, memory, id)
   assert.equal(noisy.name.includes("\n"), false)
   assert.ok(noisy.name.length <= 80)
+})
+
+test("a testing link is remembered in the durable store for a later visit", () => {
+  const session = createMemory()
+  const durable = createMemory()
+  assert.equal(testingActive("?tester=Ada", session, durable), true)
+  assert.equal(durable.getItem(activeKeys.active), "1")
+  const later = createMemory()
+  assert.equal(testingActive("", later, durable), true)
+  assert.equal(testingActive("", createMemory(), createMemory()), false)
+  assert.equal(testingActive("?test", createMemory(), durable), true)
+  assert.equal(copySwitchWanted("", later, durable), true)
 })
 
 test("only a testing address turns the layer on, and the session keeps it on", () => {

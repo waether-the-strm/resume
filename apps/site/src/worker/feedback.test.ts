@@ -307,6 +307,15 @@ test("the list is the same data as JSON", async () => {
   assert.equal(body.silent.length, 1)
 })
 
+test("a missing stylesheet still closes a row, and loses to strm-ui when the link is present", () => {
+  const html = renderPage(buildReport(ROWS), { stylesheet: "/_astro/Base.abc123.css" })
+  const fallback = html.indexOf("grid-template-rows:0fr")
+  const link = html.indexOf('href="/_astro/Base.abc123.css"')
+  assert.ok(fallback !== -1 && link !== -1 && fallback < link)
+  const bare = renderPage(buildReport(ROWS))
+  assert.ok(bare.includes("grid-template-rows:0fr") && !bare.includes('rel="stylesheet"'))
+})
+
 test("the stylesheet of the site is linked when the home page names it", async () => {
   const ASSETS = {
     async fetch() {
@@ -359,7 +368,32 @@ test("delete without credentials touches nothing", async () => {
 test("each note is a compact button row with an expandable body", async () => {
   const response = await handleFeedback(get("/_feedback-review", basic(PASSWORD)), env(), opts())
   const html = await response.text()
-  assert.equal(html.match(/<button type="button" class="fr-row" aria-expanded="false"/g)?.length, 2)
+  assert.equal(
+    html.match(/<button type="button" class="fr-row ui-expand__trigger" aria-controls="/g)?.length,
+    2
+  )
+  assert.ok(html.includes('class="ui-expand__panel" id="note-session-ada-body"'))
+  assert.ok(!html.includes('id="note-session-ada-body" inert'))
+  assert.ok(html.includes('panel.setAttribute("inert", "")'))
+  assert.ok(html.includes('classList.add("is-leaving")'))
+  assert.ok(html.includes("position:absolute"))
+  assert.ok(!html.includes('scroll(notes, "start")'))
+  assert.ok(html.includes('behavior: "instant"'))
+  assert.ok(html.includes("requestAnimationFrame"))
+  assert.ok(
+    html.includes('id = "fr-scroll-hold"') ||
+      html.includes('id="fr-scroll-hold"') ||
+      html.includes("fr-scroll-hold")
+  )
+  assert.ok(html.includes('card.removeAttribute("id")'))
+  assert.ok(html.includes("history.replaceState"))
+  assert.ok(html.includes("transition:height var(--motion-move) var(--ease-out)"))
+  assert.ok(html.includes("margin-block-end:var(--space-snug)"))
+  assert.ok(html.includes('class="fr-context ui-expand"'))
+  assert.ok(html.includes('class="ui-expand__trigger" id="silent-h"'))
+  assert.ok(html.includes("notes.dataset.dir"))
+  assert.ok(html.includes('behavior: motionOn() ? "smooth" : "auto"'))
+  assert.ok(!html.includes("body.hidden") && !html.includes("card.hidden"))
   assert.ok(html.includes('aria-controls="note-session-ada-body"'))
   // The snippet is the first line of the comment, escaped.
   assert.ok(
@@ -375,4 +409,15 @@ test("each note is a compact button row with an expandable body", async () => {
     await handleFeedback(get("/_feedback-review?favorite=a", basic(PASSWORD)), env(), opts())
   ).text()
   assert.ok(!single.includes('id="pager"') && !single.includes('class="fr-mode"'))
+})
+
+test("without JavaScript a note body is open and not inert", () => {
+  const html = renderPage(buildReport(ROWS))
+  const boot = html.indexOf('classList.add("js")')
+  const fallback = html.indexOf("grid-template-rows:0fr")
+  assert.ok(boot !== -1 && fallback !== -1 && boot < fallback)
+  assert.match(html, /html:not\(\.js\) \.fr-card>\.ui-expand__panel\{grid-template-rows:1fr\}/)
+  assert.ok(!html.includes('id="note-session-ada-body" inert'))
+  assert.match(html, /id="note-session-ada-body"/)
+  assert.match(html, /Calm &amp; clear\./)
 })

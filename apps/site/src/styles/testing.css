@@ -10,6 +10,7 @@
  * cannot punch a hole through the sheet. Clearances keep it off the blob, the
  * rail, and the rail's labels.
  */
+@import "@strm/ui/utilities/nest.css";
 
 .testing {
   --testing-clear-bottom: calc(var(--blob-bottom) + var(--space-stage));
@@ -17,12 +18,23 @@
   color: var(--ink);
 }
 
-.testing button:not(.ui-pill) {
+.testing
+  :where(
+    button:not(.ui-pill):not(.ui-nest__mid):not(.ui-nest__icon):not(.ui-panel__icon):not(
+        .testing-ghost
+      )
+  ) {
   background: transparent;
   border: 0;
   padding: 0;
   color: inherit;
   font: inherit;
+  cursor: pointer;
+}
+
+.testing .ui-nest__icon,
+.testing .ui-panel__icon,
+.testing .ui-nest__mid {
   cursor: pointer;
 }
 
@@ -36,14 +48,30 @@
   cursor: grabbing;
 }
 
+.testing button {
+  font: inherit;
+}
+
 .testing button.ui-pill {
   border: 0;
   cursor: pointer;
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" 600;
 }
 
 .testing button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* The welcome focuses its heading, and the panel focuses the dialog, so a
+   keyboard ring does not draw around the whole sheet. Controls keep theirs. */
+.testing-surface:focus,
+.testing-surface:focus-visible,
+.testing-title:focus,
+.testing-title:focus-visible {
+  outline: none;
 }
 
 .testing p,
@@ -151,20 +179,57 @@
 }
 
 .testing-surface[data-testing="modal"] {
+  /* Centered in the area left of the rail, and kept above the blob. */
   top: var(--space-base);
-  right: var(--testing-clear-right);
+  left: calc((100vw - var(--testing-clear-right)) / 2);
+  right: auto;
   display: flex;
   flex-direction: column;
-  width: min(32rem, calc(100vw - var(--testing-clear-right) - var(--space-loose)));
+  width: min(35rem, calc(100vw - var(--testing-clear-right) - var(--space-page)));
   max-height: calc(100svh - var(--testing-clear-bottom) - var(--space-base));
+  translate: -50% 0;
+}
+
+.testing-surface[data-testing="modal"] .testing-titlebar {
+  cursor: default;
+  touch-action: auto;
+}
+
+.testing-surface[data-testing="modal"] .testing-title {
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-body-weight);
+  letter-spacing: var(--type-label-tracking);
+  font-variation-settings:
+    "MONO" var(--voice-mono),
+    "wght" var(--type-body-weight);
 }
 
 .testing-surface[data-testing="bar"] {
-  top: var(--space-base);
-  right: var(--space-base);
+  top: auto;
+  right: var(--testing-clear-right);
+  bottom: var(--testing-clear-bottom);
   width: max-content;
-  max-width: calc(100vw - (2 * var(--space-base)));
-  padding: var(--space-tight);
+  max-width: calc(100vw - var(--testing-clear-right) - var(--space-base));
+  /* .testing-surface sets padding 0, which would cancel the nest inset. */
+  padding: var(--ui-pad);
+}
+
+.testing-surface[data-testing="bar"] .testing-content {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--ui-pad);
+  flex: none;
+}
+
+.testing-surface[data-testing="bar"].is-dragging {
+  scale: 1.02;
+  transition: none;
+}
+
+.ui-nest__mid .testing-sent {
+  color: inherit;
 }
 
 .testing-surface[data-testing="panel"] {
@@ -181,16 +246,42 @@
   height: auto;
 }
 
-.testing-surface[data-testing="hidden"] {
-  top: var(--space-base);
-  right: var(--space-base);
-  max-width: min(22rem, calc(100vw - (2 * var(--space-base))));
+.testing-toast {
+  top: auto;
+  right: auto;
+  bottom: var(--testing-clear-bottom);
+  left: 50%;
+  max-width: min(22rem, calc(100vw - var(--testing-clear-right) - var(--space-base)));
   padding: var(--space-snug) var(--space-base);
-  transition: opacity var(--motion-enter) var(--ease-out);
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--shadow-raised);
+  translate: -50% 0;
+  transition:
+    opacity var(--motion-enter) var(--ease-out),
+    translate var(--motion-enter) var(--ease-out);
 }
 
-.testing-surface[data-testing="hidden"].is-leaving {
+@starting-style {
+  .testing-toast {
+    opacity: 0;
+    translate: -50% var(--space-tight);
+  }
+}
+
+.testing-toast.is-leaving {
   opacity: 0;
+  translate: -50% var(--space-tight);
+}
+
+.testing-toast p {
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  font-weight: var(--type-body-weight);
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" var(--type-body-weight);
 }
 
 .testing-titlebar {
@@ -206,12 +297,6 @@
   user-select: none;
 }
 
-.testing-surface[data-testing="bar"] .testing-titlebar {
-  border-bottom: 0;
-  padding: 0;
-  background: transparent;
-}
-
 .testing-title {
   flex: 1;
   min-width: 0;
@@ -225,8 +310,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--space-block);
-  height: var(--space-block);
+  width: var(--nest-icon-size);
+  height: var(--nest-icon-size);
   color: var(--ink-mute);
   touch-action: none;
 }
@@ -236,9 +321,18 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--space-block);
-  height: var(--space-block);
+  width: var(--nest-icon-size);
+  height: var(--nest-icon-size);
   color: var(--ink-mute);
+}
+
+/* The nest utility paints a hover fill on every pointer. A phone has no hover. */
+@media not (hover: hover) {
+  .testing .ui-nest__icon:hover,
+  .testing .ui-panel__icon:hover {
+    background: transparent;
+    color: var(--ink-mute);
+  }
 }
 
 .testing-icon[data-tip]::after,
@@ -270,11 +364,18 @@
   transition: opacity var(--motion-micro) var(--ease-out);
 }
 
-.testing-icon[data-tip]:hover::after,
-.testing-icon[data-tip]:focus-visible::after,
-.testing-grip[data-tip]:hover::after,
-.testing-grip[data-tip]:focus-visible::after {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .testing-icon[data-tip]:hover::after,
+  .testing-icon[data-tip]:focus-visible::after,
+  .testing-grip[data-tip]:hover::after,
+  .testing-grip[data-tip]:focus-visible::after {
+    opacity: 1;
+    transition-delay: var(--motion-enter);
+  }
+}
+
+.testing-surface.is-dragging [data-tip]::after {
+  display: none;
 }
 
 .testing-lang {
@@ -302,6 +403,7 @@
 }
 
 .testing .testing-segment button {
+  min-width: var(--space-block);
   padding: var(--space-hair) var(--space-tight);
   border-radius: var(--radius-pill);
   color: var(--ink-mute);
@@ -344,7 +446,8 @@
   gap: var(--space-block);
 }
 
-.testing-form {
+.testing-form,
+.testing-sheet {
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -353,6 +456,140 @@
 
 .testing-body {
   flex: 1;
+  gap: var(--space-loose);
+}
+
+.testing .testing-greet {
+  font-size: var(--type-lead-size);
+  line-height: 1.3;
+  letter-spacing: var(--type-lead-tracking);
+  font-weight: var(--type-title-weight);
+  font-variation-settings:
+    "MONO" var(--type-lead-voice),
+    "wght" var(--type-title-weight);
+}
+
+.testing-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-snug);
+}
+
+.testing-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-snug);
+  margin: 0;
+  color: var(--ink-mute);
+  font-size: var(--type-micro-size);
+  font-weight: var(--type-micro-weight);
+  line-height: 1;
+  letter-spacing: var(--type-micro-tracking);
+  text-transform: uppercase;
+  font-variation-settings:
+    "MONO" var(--voice-mono),
+    "wght" var(--type-micro-weight);
+}
+
+.testing-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.testing-badge {
+  display: inline-block;
+  margin-inline: 0;
+  padding: 0 var(--space-hair);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-mark);
+  color: var(--ink-mute);
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-leading);
+  letter-spacing: var(--type-micro-tracking);
+  font-variation-settings:
+    "MONO" var(--voice-mono),
+    "wght" var(--type-micro-weight);
+}
+
+.testing-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-snug);
+}
+
+.testing-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-hair);
+  min-width: 0;
+  padding: var(--space-snug) var(--space-base);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+
+.testing-tile__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-tight);
+  margin: 0;
+  font-size: var(--type-label-size);
+  font-weight: var(--type-title-weight);
+  line-height: var(--type-label-leading);
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" var(--type-title-weight);
+}
+
+.testing-tile__title span:last-child {
+  color: var(--ink-mute);
+  font-size: var(--type-micro-size);
+  font-weight: var(--type-body-weight);
+  letter-spacing: var(--type-micro-tracking);
+  font-variation-settings:
+    "MONO" var(--voice-mono),
+    "wght" var(--type-body-weight);
+}
+
+.testing-tile p {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  font-weight: var(--type-body-weight);
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" var(--type-body-weight);
+}
+
+.testing-list {
+  margin: 0;
+  padding: 0 0 0 var(--space-base);
+}
+
+.testing-list li {
+  margin: 0 0 var(--space-hair);
+}
+
+.testing-list li::marker {
+  color: var(--accent);
+}
+
+/* About: the privacy sentence and the channels are one body size. */
+.testing-surface[data-panel="about"] .testing-quiet {
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+}
+
+.testing-view {
+  animation: testing-view var(--motion-enter) var(--ease-out);
+}
+
+@keyframes testing-view {
+  from {
+    translate: 0 var(--space-tight);
+  }
 }
 
 .testing-body > .ui-pill {
@@ -527,6 +764,45 @@
   background: var(--panel-fill);
 }
 
+.testing-foot--split {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.testing-foot--end {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.testing-privacy {
+  flex: 1 1 12rem;
+  margin: 0;
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  font-weight: var(--type-body-weight);
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" var(--type-body-weight);
+}
+
+.testing button.testing-ghost {
+  padding: var(--space-snug) var(--space-base);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background var(--motion-micro) var(--ease-out);
+}
+
+.testing button.testing-ghost:hover {
+  background: color-mix(in oklab, var(--ink) 8%, transparent);
+}
+
 @media (max-width: 760px) {
   /* Motion opens the blob into two rows, so the sheet stays above that.
      Reduced motion keeps the short blob, and the sheet covers the band where
@@ -542,21 +818,42 @@
   }
 
   .testing-surface[data-testing="bar"] {
-    padding: var(--space-hair);
+    --nest-icon-size: 44px;
   }
 
-  .testing-surface[data-testing="bar"] .testing-titlebar {
-    gap: var(--space-hair);
+  .testing-surface[data-testing="panel"] .testing-titlebar,
+  .testing-surface[data-testing="modal"] .testing-titlebar {
+    cursor: default;
+    touch-action: auto;
   }
 
-  .testing-surface[data-testing="bar"] .ui-pill {
-    white-space: nowrap;
+  .testing-lang-name {
+    display: none;
   }
 
   .testing-surface[data-testing="modal"] {
-    left: var(--space-snug);
-    right: var(--space-snug);
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
     width: auto;
+    /* The sheet hugs its content and sits on the bottom edge. A cap, not a
+       fixed height: min-height 0 lets the body scroll once the cap is hit. */
+    height: auto;
+    max-height: calc(100svh - var(--space-loose));
+    translate: none;
+  }
+
+  .testing-surface[data-testing="modal"] .testing-content,
+  .testing-surface[data-testing="modal"] .testing-body,
+  .testing-surface[data-testing="modal"] .testing-sheet {
+    min-height: 0;
+  }
+
+  .testing-surface[data-testing="modal"],
+  .testing-surface[data-testing="modal"] .testing-shell,
+  .testing-surface[data-testing="modal"] .testing-content {
+    border-radius: var(--panel-radius) var(--panel-radius) 0 0;
   }
 
   .testing-surface[data-testing="panel"] {
@@ -585,4 +882,217 @@
   .testing-foot {
     padding-inline: var(--space-base);
   }
+}
+
+@media (max-width: 360px) {
+  .testing-tiles {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The welcome's lock, the same keyhole the achievement opens. */
+.testing-end {
+  display: flex;
+  gap: var(--space-snug);
+  align-items: flex-start;
+}
+
+.testing-end .testing-lock {
+  flex: none;
+  width: var(--space-loose);
+  height: var(--space-loose);
+  margin-top: var(--space-hair);
+  color: var(--accent-text);
+}
+
+.testing-end .type-label {
+  margin: 0;
+  color: var(--ink-mute);
+  text-transform: uppercase;
+}
+
+.testing-end .type-body {
+  margin: 0;
+}
+
+/* The button's arrival: a spring, then two soft pings. Durations are motion tokens,
+   so reduced motion drops both. */
+.testing-surface[data-testing="bar"].is-unlock {
+  animation: testing-spring var(--motion-move) var(--ease-spring);
+}
+
+@keyframes testing-spring {
+  from {
+    opacity: 0;
+    scale: 0.6;
+    translate: 0 var(--space-snug);
+  }
+}
+
+.testing-surface[data-testing="bar"].is-unlock::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent);
+  animation: testing-ping var(--motion-scene) var(--ease-out) 2;
+  animation-delay: var(--motion-micro);
+}
+
+@keyframes testing-ping {
+  to {
+    box-shadow: 0 0 0 var(--space-snug) transparent;
+  }
+}
+
+/* Beats `.testing button`, which would otherwise clear the fill, the ink and the padding. */
+.testing button.testing-achievement {
+  position: fixed;
+  z-index: 34;
+  box-sizing: border-box;
+  display: flex;
+  gap: var(--space-snug);
+  align-items: flex-start;
+  width: min(20rem, calc(100vw - var(--space-loose) * 2));
+  max-width: calc(100vw - var(--space-loose) * 2);
+  margin: 0;
+  padding: var(--space-base) var(--space-loose) var(--space-base) var(--space-base);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--shadow-raised);
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  cursor: pointer;
+  opacity: 0;
+  translate: 0 var(--space-snug);
+  scale: 0.98;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-enter) var(--ease-out),
+    translate var(--motion-enter) var(--ease-out),
+    scale var(--motion-enter) var(--ease-out);
+}
+
+.testing button.testing-achievement.is-on {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  pointer-events: auto;
+}
+
+.testing-achievement__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--space-block) + var(--space-hair));
+  height: calc(var(--space-block) + var(--space-hair));
+  border-radius: var(--radius-control);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.testing-achievement .testing-lock {
+  width: var(--space-loose);
+  height: var(--space-loose);
+  overflow: visible;
+}
+
+.testing-lock__body,
+.testing-lock__shackle {
+  transform-box: view-box;
+}
+
+.testing-lock__body {
+  transform-origin: 10px 11px;
+}
+
+.testing-lock__shackle {
+  transform-origin: 13px 6.5px;
+}
+
+.testing-achievement.is-open .testing-lock__shackle {
+  translate: 0 -2.2px;
+  rotate: 38deg;
+}
+
+.testing-achievement__copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-hair);
+  min-width: 0;
+}
+
+.testing-achievement__kicker {
+  font-size: var(--type-micro-size);
+  font-weight: var(--type-micro-weight);
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  font-variation-settings: "MONO" var(--voice-mono);
+  color: color-mix(in oklab, var(--paper) 68%, transparent);
+}
+
+.testing-achievement strong {
+  font-size: var(--type-label-size);
+  font-weight: var(--type-title-weight);
+  line-height: 1.25;
+  font-variation-settings: "MONO" var(--voice-sans);
+}
+
+.testing-achievement__copy > span:last-child {
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  color: color-mix(in oklab, var(--paper) 78%, transparent);
+}
+
+.testing-arrow {
+  position: fixed;
+  z-index: 33;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--accent);
+}
+
+.testing-arrow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: var(--arrow-length);
+  stroke-dashoffset: var(--arrow-length);
+  transition: stroke-dashoffset var(--motion-scene) var(--ease-out);
+  transition-delay: var(--motion-micro);
+}
+
+.testing-arrow.is-drawn path {
+  stroke-dashoffset: 0;
+}
+
+.testing-confetti {
+  position: fixed;
+  z-index: 35;
+  width: 7px;
+  height: 7px;
+  border-radius: 1.5px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.testing-confetti--dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+}
+
+.testing-confetti--bar {
+  width: 3px;
+  height: 10px;
 }

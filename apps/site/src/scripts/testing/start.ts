@@ -3,11 +3,12 @@
 // testing link downloads neither.
 
 import styles from "../../styles/testing.css?inline"
+import type { EndSignal } from "./end.ts"
 import { mountTesting } from "./layer.ts"
 import { readIdentity, type Memory } from "./session.ts"
 import { installWatch, type WatchedSession } from "./watch.ts"
 
-export function start(memory: Memory): void {
+export function start(memory: Memory, durable: Memory = memory): void {
   // `?inline` keeps these rules out of the page's stylesheet; they arrive with this chunk.
   const sheet = document.createElement("style")
   sheet.dataset.testingStyles = ""
@@ -15,6 +16,14 @@ export function start(memory: Memory): void {
   document.head.append(sheet)
   const identity = readIdentity(location.search, memory, () => crypto.randomUUID())
   const session: WatchedSession = { ...identity, memory }
-  installWatch(document, session)
-  mountTesting(document, session)
+  const queued: EndSignal[] = []
+  let accept: ((signal: EndSignal) => void) | null = null
+  installWatch(document, session, {
+    onEnd(signal) {
+      if (accept) accept(signal)
+      else queued.push(signal)
+    },
+  })
+  accept = mountTesting(document, session, durable)
+  for (const signal of queued) accept(signal)
 }

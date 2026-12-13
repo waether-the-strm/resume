@@ -8,6 +8,7 @@ import type {
   FeedbackLang,
   FeedbackSubmitted,
   Milestone,
+  FeedbackUnlocked,
   ModalDismissed,
   ScrollMilestone,
   SessionStart,
@@ -54,6 +55,10 @@ export function scrollMilestone(
 
 export function clickEvent(sessionId: string, type: ClickEvent["type"]): ClickEvent {
   return { type, sessionId }
+}
+
+export function feedbackUnlocked(sessionId: string, elapsedMs: number): FeedbackUnlocked {
+  return { type: "feedback_unlocked", sessionId, elapsedMs: Math.max(0, Math.round(elapsedMs)) }
 }
 
 export function feedbackSubmitted(

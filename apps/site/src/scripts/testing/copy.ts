@@ -16,25 +16,49 @@ export interface TestingPhrases {
   formLang: string
   title: string
   titleNamed: (name: string) => string
-  honest: string
-  language: string
-  quick: string
-  comparative: string
-  respond: string
+  /** Quiet line in the welcome's title bar. */
+  eyebrow: string
+  beforeLabel: string
+  /** `{EN}` is drawn as the page-language badge. */
+  beforeNote: string
+  waysLabel: string
+  quickTitle: string
+  quickTime: string
+  quickBody: string
+  comparativeTitle: string
+  comparativeTime: string
+  comparativeBody: string
+  /** One line under the welcome. The full sentence is `stored`, on About. */
+  privacy: string
+  /** Leaves the welcome. It does not return in this browser. */
+  start: string
+  howLabel: string
+  notesLabel: string
+  reachLabel: string
+  reach: readonly string[]
+  /** Returns from About to the form. */
+  back: string
   stored: string
-  dismiss: string
   nameLabel: string
   namePlaceholder: string
   changeName: string
   feedback: string
+  /** Folds the panel back into the feedback button. */
   fold: string
-  shrink: string
-  expand: string
+  /** Accessible name of the panel's reference control. The view itself is a later issue. */
+  about: string
   move: string
-  /** Accessible name of hide. Says how the bar comes back. */
+  /** Accessible name of hide. The toast says how the button comes back. */
   hide: string
-  /** The line left on screen once the bar is hidden. */
+  /** The toast once the button is hidden for this visit. */
   hiddenNote: string
+  /** Welcome: the lock, and when feedback appears. */
+  endLabel: string
+  endNote: string
+  /** The achievement card. English is fixed; Polish is a draft for Jan. */
+  achieved: string
+  achievedTitle: string
+  achievedNote: string
   sentMark: string
   variantSentence: (id: CopyId) => string
   versionName: (id: CopyId) => string
@@ -78,31 +102,47 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     barLabel: "Page testing",
     langLabel: "Form language, not the page",
     formLang: "Form",
-    title: "This is a draft of the new site.",
-    titleNamed: (name) => `Hi ${name}! Thanks for being here.`,
-    honest:
-      "An honest first impression matters, whatever your profession or how technical you are.",
-    language:
-      "At this stage only the English copy is being worked on: five variants, the default and A to D. The Polish page is still very early, so when you judge the texts, leave the page in English.",
-    quick:
-      "Quick (1 min): look at the page as it is and judge the visual impression and readability.",
-    comparative:
-      "Comparative (3 min): switch the five text versions in the menu at the bottom (only one will remain) and say which sounds best.",
-    respond:
-      "A short note, a Messenger message, an email, or a voice note: any of these is welcome.",
+    title: "Thanks for testing.",
+    titleNamed: (name) => `Hi ${name}, thanks for testing.`,
+    eyebrow: "A draft of strm.dev",
+    beforeLabel: "Before you start",
+    beforeNote:
+      "An honest first impression is what helps, whatever your job and however technical you are. Keep the page in {EN}: only the English text is being worked on.",
+    waysLabel: "Two ways to test",
+    quickTitle: "Quick",
+    quickTime: "1 min",
+    quickBody: "Read the page as it is. Judge the look and how easy it is to read.",
+    comparativeTitle: "Comparative",
+    comparativeTime: "3 min",
+    comparativeBody:
+      "Switch the five text versions in the menu at the bottom. Tell which one sounds best.",
+    privacy: "Your notes are used only to improve this site.",
+    start: "Start reading",
+    howLabel: "How to test",
+    notesLabel: "What happens with your notes",
+    reachLabel: "Other ways to reach me",
+    reach: [
+      "A message on Messenger",
+      "An email to jan@strm.dev",
+      "A voice note, if that is easier",
+    ],
+    back: "Back to the form",
     stored:
-      "What you send here (your name, your notes and how you move through the page) is used only to improve this site. If I ever want to use your feedback in any other way, I will tell you and ask for your consent first.",
-    dismiss: "Got it",
+      "What you send (your name, your notes and how you move through the page) is used only to improve this site. If I ever want to use it another way, I will ask you first.",
     nameLabel: "Your name or nickname",
     namePlaceholder: "Your name or nickname",
     changeName: "Not you? Change name",
     feedback: "Leave feedback",
-    fold: "Fold into the bar",
-    shrink: "Shrink to an icon",
-    expand: "Expand",
+    fold: "Fold into the button",
+    about: "About this test",
     move: "Move",
-    hide: "Hide the bar. Reload the page, or open the testing link, to bring it back.",
-    hiddenNote: "Hidden. Reload the page, or open the testing link, to bring it back.",
+    hide: "Hide until the next visit",
+    hiddenNote: "Hidden until the next visit. Reload the page to bring it back.",
+    endLabel: "When you reach the end",
+    endNote: "Feedback unlocks at the bottom of the page. Until then nothing gets in your way.",
+    achieved: "Achievement unlocked",
+    achievedTitle: "You made it to the very end!",
+    achievedNote: "Feedback is open. Tell me everything.",
     sentMark: "Sent",
     variantSentence: (id) =>
       id === ""
@@ -141,36 +181,74 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     langLabel: "Język formularza, nie strony",
     // Draft for Jan.
     formLang: "Formularz",
-    title: "To szkic mojej nowej strony.",
-    titleNamed: (name) => `Hej ${name}! Dzięki, że tu jesteś.`,
-    honest:
-      "Liczy się szczere pierwsze wrażenie – nieważne, czym się zajmujesz i czy patrzysz na to okiem specjalisty, czy zupełnie na luzie.",
-    language:
-      "Na razie szlifuję tylko angielskie teksty: masz do wyboru pięć wersji (domyślną oraz A–D). Polska wersja strony jest jeszcze w surowym szkicu, więc oceniając treść, zostań przy angielskiej.",
-    quick:
-      "Wersja szybka (1 min): przejrzyj stronę tak, jak się otworzyła, i daj znać, jak się na nią patrzy i czy wszystko jest czytelne.",
-    // Draft for Jan: "w menu u góry" was wrong. The menu sits at the bottom.
-    comparative:
-      "Wersja porównawcza (3 min): przeklikaj pięć wersji tekstu w menu na dole (finalnie zostanie tylko jedna) i wskaż, która brzmi najlepiej.",
-    // Draft for Jan. The welcome no longer names a button the reader has not seen.
-    respond:
-      "Krótka notatka, wiadomość na Messengerze, mail albo głosówka – każda forma jest tak samo dobra.",
+    // Draft for Jan. Replaces "To szkic mojej nowej strony."
+    title: "Dzięki za testowanie.",
+    // Draft for Jan. Replaces "Hej Ada! Dzięki, że tu jesteś."
+    titleNamed: (name) => `Cześć ${name}, dzięki za testowanie.`,
+    // Draft for Jan.
+    eyebrow: "Szkic strm.dev",
+    // Draft for Jan.
+    beforeLabel: "Zanim zaczniesz",
+    // Draft for Jan.
+    beforeNote:
+      "Liczy się szczere pierwsze wrażenie, niezależnie od zawodu i tego, jak technicznie podchodzisz. Zostaw stronę po {EN}: dopracowuję teraz tylko angielski tekst.",
+    // Draft for Jan.
+    waysLabel: "Dwa sposoby testowania",
+    // Draft for Jan.
+    quickTitle: "Szybki",
+    quickTime: "1 min",
+    // Draft for Jan.
+    quickBody: "Przeczytaj stronę tak, jak jest. Oceń wygląd i czytelność.",
+    // Draft for Jan.
+    comparativeTitle: "Porównawczy",
+    comparativeTime: "3 min",
+    // Draft for Jan. The menu sits at the bottom.
+    comparativeBody:
+      "Przełączaj pięć wersji tekstu w menu na dole. Powiedz, która brzmi najlepiej.",
+    // Draft for Jan.
+    privacy: "Twoje uwagi posłużą wyłącznie do ulepszania tej strony.",
+    // Draft for Jan. Replaces "Jasne".
+    start: "Zaczynam czytać",
+    // Draft for Jan.
+    howLabel: "Jak testować",
+    // Draft for Jan.
+    notesLabel: "Co się dzieje z notkami",
+    // Draft for Jan.
+    reachLabel: "Inne sposoby kontaktu",
+    // Draft for Jan.
+    reach: [
+      "Wiadomość na Messengerze",
+      "Mail na jan@strm.dev",
+      "Notatka głosowa, jeśli tak wygodniej",
+    ],
+    // Draft for Jan.
+    back: "Wróć do formularza",
+    // Draft for Jan.
     stored:
-      "To, co tu wyślesz – imię, uwagi i to, jak przeglądasz stronę – posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał wykorzystać Twój feedback w inny sposób, najpierw Cię o tym poinformuję i zapytam o zgodę.",
-    dismiss: "Jasne",
+      "To, co tu wyślesz (imię, uwagi i to, jak przeglądasz stronę) posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał użyć tego inaczej, najpierw zapytam.",
     nameLabel: "Twoje imię lub ksywka",
     namePlaceholder: "Twoje imię lub ksywka",
     changeName: "To nie Ty? Zmień",
     feedback: "Oceń stronę",
     // Draft for Jan.
-    fold: "Zwiń do paska",
-    shrink: "Zwiń do ikony",
-    expand: "Rozwiń",
+    fold: "Zwiń do przycisku",
+    // Draft for Jan.
+    about: "O tym teście",
     move: "Przesuń",
     // Draft for Jan.
-    hide: "Ukryj pasek. Odśwież stronę albo otwórz link testowy, żeby wrócił.",
+    hide: "Ukryj do następnej wizyty",
     // Draft for Jan.
-    hiddenNote: "Ukryty. Odśwież stronę albo otwórz link testowy, żeby wrócił.",
+    hiddenNote: "Ukryte do następnej wizyty. Odśwież stronę, żeby wróciło.",
+    // Draft for Jan.
+    endLabel: "Kiedy dojdziesz do końca",
+    // Draft for Jan.
+    endNote: "Formularz odblokuje się na dole strony. Do tego czasu nic nie będzie przeszkadzać.",
+    // Draft for Jan.
+    achieved: "Osiągnięcie odblokowane",
+    // Draft for Jan.
+    achievedTitle: "Udało się, cała strona przeczytana!",
+    // Draft for Jan.
+    achievedNote: "Formularz otwarty. Mów śmiało.",
     // Draft for Jan.
     sentMark: "Wysłane",
     // Draft for Jan.

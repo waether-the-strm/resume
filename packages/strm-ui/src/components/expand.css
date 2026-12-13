@@ -1,0 +1,154 @@
+/*
+ * Expand: a disclosure that grows in place. The row goes from 0fr to 1fr and the
+ * words fade. It works on <details> and on a button that sets aria-expanded.
+ * Durations are motion roles, so reduced motion is the end state with no extra path.
+ *
+ *   <details class="ui-expand">
+ *     <summary class="ui-expand__trigger">What stays without JavaScript</summary>
+ *     <div class="ui-expand__panel">
+ *       <div class="ui-expand__content">The finished page.</div>
+ *     </div>
+ *   </details>
+ *
+ *   <div class="ui-expand">
+ *     <button type="button" class="ui-expand__trigger" aria-expanded="false" aria-controls="note">
+ *       A note
+ *     </button>
+ *     <div class="ui-expand__panel" id="note" inert>
+ *       <div class="ui-expand__content">The note.</div>
+ *     </div>
+ *   </div>
+ *
+ * Open is the open attribute, or aria-expanded="true" on the trigger that is a
+ * direct child. A nested disclosure must not open its ancestor.
+ * Height is grid-template-rows: the one layout property this pattern animates,
+ * because a row has to push what is below it. The fade is opacity. The mark
+ * rotates. Close is a little faster than open.
+ * A button disclosure needs a script. CSS cannot toggle inert, and the closed
+ * panel stays inert so it is out of the tab order.
+ * interpolate-size is set on details.ui-expand only, so its height can run
+ * 0 → auto. It is not set on the document: 0fr and 1fr already interpolate,
+ * and a document-wide opt-in would retune heights outside this pattern.
+ * On <details> the words are inside ::details-content, which is not rendered
+ * until the element opens, so that box carries the fade. An inner starting
+ * opacity is declared too, for the frame the words are first shown.
+ */
+
+.ui-expand__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-snug);
+  min-height: var(--expand-hit);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+summary.ui-expand__trigger {
+  list-style: none;
+}
+
+summary.ui-expand__trigger::-webkit-details-marker {
+  display: none;
+}
+
+summary.ui-expand__trigger::marker {
+  content: none;
+}
+
+.ui-expand__trigger::before {
+  content: "";
+  flex: none;
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  translate: 0 -0.1em;
+  rotate: -45deg;
+  transition: rotate var(--expand-close) var(--ease-out);
+}
+
+.ui-expand:is([open], :has(> .ui-expand__trigger[aria-expanded="true"]))
+  > .ui-expand__trigger::before {
+  rotate: 45deg;
+  transition-duration: var(--expand-open);
+}
+
+.ui-expand__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--expand-close) var(--ease-out);
+}
+
+.ui-expand:is([open], :has(> .ui-expand__trigger[aria-expanded="true"])) > .ui-expand__panel {
+  grid-template-rows: 1fr;
+  transition-duration: var(--expand-open);
+}
+
+.ui-expand__content {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--expand-close) var(--ease-out);
+}
+
+/* The gap lives inside the clip, so a closed row is actually 0. */
+.ui-expand__content > :first-child {
+  padding-top: var(--space-snug);
+}
+
+.ui-expand:is([open], :has(> .ui-expand__trigger[aria-expanded="true"]))
+  > .ui-expand__panel
+  > .ui-expand__content {
+  opacity: 1;
+  transition-duration: var(--expand-open);
+}
+
+/*
+ * <details> hides its box on close, so the inner grid never gets to ease shut.
+ * The pseudo is the box the browser shows and hides. Its height runs 0 → auto
+ * where interpolate-size is supported, on this element only.
+ */
+details.ui-expand {
+  interpolate-size: allow-keywords;
+}
+
+details.ui-expand > .ui-expand__panel,
+details.ui-expand[open] > .ui-expand__panel {
+  display: block;
+  grid-template-rows: none;
+  transition: none;
+}
+
+details.ui-expand::details-content {
+  height: 0;
+  opacity: 0;
+  overflow: clip;
+  transition:
+    height var(--expand-close) var(--ease-out),
+    opacity var(--expand-close) var(--ease-out),
+    content-visibility var(--expand-close) allow-discrete;
+}
+
+details.ui-expand[open]::details-content {
+  height: auto;
+  opacity: 1;
+  transition-duration: var(--expand-open);
+}
+
+@starting-style {
+  details.ui-expand[open]::details-content {
+    height: 0;
+    opacity: 0;
+  }
+
+  /* The words are born at rest opacity, so without a first frame they appear open. */
+  details.ui-expand[open] > .ui-expand__panel > .ui-expand__content {
+    opacity: 0;
+  }
+}
