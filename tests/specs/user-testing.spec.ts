@@ -402,8 +402,9 @@ test.describe("the testing layer", () => {
         height: node.getBoundingClientRect().height,
       }
     })
-    expect(shape.pad).toBeGreaterThan(0)
+    expect(shape.pad).toBe(8)
     expect(shape.radius).toBeGreaterThanOrEqual(shape.height / 2 - 0.6)
+    await expect(bar.locator(".ui-nest__mid")).toHaveCSS("font-weight", "600")
 
     const before = await bar.boundingBox()
     const grip = await bar.getByRole("button", { name: "Move" }).boundingBox()
@@ -439,8 +440,16 @@ test.describe("the testing layer", () => {
     const pressedBox = await pressed.boundingBox()
     if (!pressedBox) throw new Error("the segment has no box")
     expect(pressedBox.width).toBeGreaterThanOrEqual(32)
-    const fill = await pressed.evaluate((node) => getComputedStyle(node).backgroundColor)
-    expect(fill).not.toBe("rgba(0, 0, 0, 0)")
+    const pressedLook = await pressed.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return {
+        fill: style.backgroundColor,
+        radius: parseFloat(style.borderTopLeftRadius),
+        height: node.getBoundingClientRect().height,
+      }
+    })
+    expect(pressedLook.fill).not.toBe("rgba(0, 0, 0, 0)")
+    expect(pressedLook.radius).toBeLessThan(pressedLook.height / 2)
     const title = await panel.getByRole("heading", { name: "Leave feedback" }).boundingBox()
     const open = await panel.boundingBox()
     if (!title || !open) throw new Error("the panel has no box")
@@ -488,8 +497,9 @@ test.describe("the testing layer", () => {
         height: node.getBoundingClientRect().height,
       }
     })
-    expect(phoneShape.pad).toBeGreaterThan(0)
+    expect(phoneShape.pad).toBe(8)
     expect(phoneShape.radius).toBeGreaterThanOrEqual(phoneShape.height / 2 - 0.6)
+    await expect(bar.locator(".ui-nest__mid")).toHaveCSS("font-weight", "600")
     await expect(bar.getByRole("button", { name: "Move" })).toHaveCSS("width", "44px")
     await expect(bar.getByRole("button", { name: "Hide until the next visit" })).toHaveCSS(
       "width",
