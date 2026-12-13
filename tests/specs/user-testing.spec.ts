@@ -833,27 +833,22 @@ test.describe("with motion", () => {
     await expect(panel).not.toHaveClass(/is-moving/)
     const spot = await page.evaluate(() => {
       const node = document.querySelector("[data-testing='panel']")
-      if (!(node instanceof HTMLElement)) return null
-      const box = node.getBoundingClientRect()
+      const body = node?.querySelector(".testing-scroll, .testing-body")
+      if (!(node instanceof HTMLElement) || !(body instanceof HTMLElement)) return null
       const bg = getComputedStyle(node).backgroundColor
-      const y = box.top + Math.min(36, box.height / 2)
+      const pad = body.getBoundingClientRect()
+      // The body's padding is fill, clear of the heading and of the rounded corner.
       const ink = "p, span, legend, label, button, h2, h3, h4, a, input, textarea"
-      // The 3×3 sample has to sit in the fill, clear of the title's ink and of the
-      // border. The first gap the scan finds is one pixel from the heading.
-      for (let x = box.left + 8; x < box.right - 12; x += 4) {
-        const hit = document.elementFromPoint(x, y)
-        if (!(hit instanceof HTMLElement) || !node.contains(hit)) continue
-        if (hit.matches(ink)) continue
-        const clear = [-2, 0, 2].every((dx) =>
-          [-2, 0, 2].every((dy) => {
-            const near = document.elementFromPoint(x + dx, y + dy)
-            return near instanceof HTMLElement && node.contains(near) && !near.matches(ink)
-          })
-        )
-        if (!clear) continue
-        return { x, y, bg }
-      }
-      return { x: box.left + 24, y: box.top + 24, bg }
+      const x = pad.left + 8
+      const y = pad.top + 8
+      const clear = [-2, 0, 2].every((dx) =>
+        [-2, 0, 2].every((dy) => {
+          const near = document.elementFromPoint(x + dx, y + dy)
+          return near instanceof HTMLElement && node.contains(near) && !near.matches(ink)
+        })
+      )
+      if (!clear) return null
+      return { x, y, bg }
     })
     if (!spot) throw new Error("the panel has no fill")
     expect(spot.bg).not.toBe("transparent")
