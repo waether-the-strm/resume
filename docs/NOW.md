@@ -1,29 +1,44 @@
 # NOW
 
-Updated 22 Nov 2026, end of the day.
+Updated 13 Dec 2026.
 
 ## Goal
 
-**Milestone 2, the domain**, due 24 Nov: strm.dev serves the new design, in English. Polish waits
-for Jan's reading (#47, #12); v2 is released in English only.
+**Milestone 3, First impression and testing**, until 31 Dec:
 
-Milestone 1, the prototype recreated, was closed by Jan on 22 Nov (30 issues). His words on the
-state: better than good enough for now.
+- the guide (#207, #212);
+- the new start of the page: #235 keys, rail and tldr; #236 the intro; #237 title 0 and the equation
+  as sentences;
+- the testing layer (#201 to #204, #218);
+- analytics (#49, #152).
+
+Then **milestone 2, Quiet launch v2.0.0**, target 28 Dec: strm.dev serves v2 without an
+announcement, tag `v2.0.0`, the device check (#46), the domain switch runbook on #6, the release
+issue (#47). Testers and `v2.0.x` fixes run until 31 Dec.
+
+**Milestone 4, Premiere v2.1.0** follows in January (the date is Jan's, #234): the campaign with the
+CV mailing, with #156 the share image, #157 the role, #184 CV variants, #12 Polish copy.
+
+Milestone 1, the prototype recreated, was closed on 22 Nov.
 
 ## The roadmap
 
-| #   | Milestone                | What                                                              | Due               |
-| --- | ------------------------ | ----------------------------------------------------------------- | ----------------- |
-| 1   | Prototype recreated      | done: the narrative works; a template for project pages           | 22 Nov, done      |
-| 2   | Domain                   | strm.dev serves the new design, in English; the goal now          | 24 Nov            |
-| 3   | Content and case studies | Polish copy, the case studies                                     | 6 Dec (proposed)  |
-| 4   | Warmth                   | interactions and decorations                                      | 20 Dec (proposed) |
-| 5   | AI and tokens            | the browser's built-in AI restyles the page through design tokens | 17 Jan (proposed) |
-| 6   | Later                    | Norwegian, analytics, experiments, the insight loop               | 31 Jan (proposed) |
+| #   | Milestone                   | What                                                                  | Due                  |
+| --- | --------------------------- | --------------------------------------------------------------------- | -------------------- |
+| 1   | Prototype recreated         | done: the narrative works; a template for project pages               | 22 Nov, done         |
+| 2   | Quiet launch v2.0.0         | strm.dev serves v2 without announcement; tag, device check, runbook   | 28 Dec (target)      |
+| 3   | First impression and testing | the guide, the new start of the page, the testing layer, analytics   | 31 Dec; the goal now |
+| 4   | Premiere v2.1.0             | the campaign with the CV mailing; share image, role, CV variants, PL  | January, Jan's date  |
+| 5   | Warmth                      | interactions and decorations; case studies (#42) moved here           | Feb                  |
+| 6   | AI and tokens              | the browser's built-in AI restyles the page through design tokens     | Mar                  |
+| 7   | Later                       | Norwegian, experiments, the insight loop                              | Mar                  |
+
+Selected Work stays hidden in production. Testers and `v2.0.x` fixes run between the quiet launch
+and the premiere.
 
 The board: [strm.dev v2](https://github.com/users/waether-the-strm/projects/3). Every issue has a
 milestone, a Status, a Horizon, a Who (Delegate / Lead / Jan) and Start and Target dates. Jan's own
-queue is `who:Jan is:open`, each with a kind (Decide, Brief, Write, Verify) and a timebox.
+queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Verify) and a timebox.
 
 ## State
 
@@ -63,41 +78,51 @@ queue is `who:Jan is:open`, each with a kind (Decide, Brief, Write, Verify) and 
 - CI: format, types, unit tests, build, about 350 Playwright tests (scenarios A to E and G by id, G
   in its own project; the tour, rail, blob, accessibility) and a performance budget for the finished
   page and the tour. Run Playwright locally with a port of your own (`E2E_PORT`).
+- **Stages and the testing layer** (ADR 0013): production builds English only; `STRM_STAGE`
+  (`production`, `preview`, `local`) decides what a build serves. The testing layer appears only
+  through `?tester=`, `?test` or `?fl=`.
+- **Done since 22 Nov:** the domain zone on Cloudflare (records DNS-only until the switch); the
+  feedback database (D1 `strm-telemetry`) and the reading panel `/_feedback-review` behind Basic
+  auth (#189); the CV page from Jan's PDF (#186); the stage flag (#185); motion patterns and the
+  feedback panel's motion (#193, #194); the screenshots-in-PR rule (#211); CI timeouts and
+  diagnostics (#217).
 - Decisions: ADR 0001 to 0008 and 0010 to 0012 accepted, 0009 accepted on 22 Nov.
 
 ## How the work is split
 
 The lead session keeps judgement; the rest is given away (the `session` skill, "Delegated work").
-Cursor takes delegable issues, in local worktrees or in its remote environment. Everything is handed
-over on GitHub: the current batch is issue #96, a finished pull request gets the label
-`ready for review`, the review is a comment on it (`AGENTS.md`, "Handing work over"). `rebuild` is
-protected: it changes only through a pull request with green checks.
+Everything is handed over on GitHub: the current batch is issue #96, a finished pull request gets
+the label `ready for review`, the review is a comment on it (`AGENTS.md`, "Handing work over").
+`rebuild` is protected: it changes only through a pull request with green checks.
+
+- **Cursor** does the testing-layer PRs: #205, #209, #213, #214, #218.
+- **Claude agents** do #212 (the guide) and #235 to #237 (the new start of the page). The reference
+  for the intro is the branch `lab/intro` (not for merge).
+- **The lead session** reviews on the render and merges.
+- **Jan's queue** is the board filter `who:Jan`.
 
 **On starting a session:** `gh pr list --label "ready for review"` before anything else, and start a
 watcher for new ones. Brief Jan before each batch.
 
 ## In progress
 
-- With Cursor: nothing. No batch is open (#96); batch 7 is merged in full, the phone's swipe finger
-  last (#161). No watcher is running.
+- The testing layer with Cursor (#205, #209, #213, #214, #218); the guide and the new start of the
+  page with Claude agents (#212, #235 to #237). Batch: #96.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
 
-- **One round, prepared on renders**: the role as Product Design Engineer (#157), where the note on
-  the still page goes (#151), the `/cv` link on the home page, and whether `/ui` is indexed (#47).
-  The renders for #157 are not prepared yet.
-- **#46** the device check; **#6** the domain to Cloudflare, at the DNS.
-- **#12** Polish copy and fit, mid-week; **#42**; **#156** a share image that makes people curious.
-- "staff‑level" on the card renders with a gap after the hyphen; still not investigated.
+Everything is on the board under `who:Jan`:
+
+- Decisions: #221, #222, #224, #230.
+- Writing: #227, #233.
+- #234: the premiere date.
+- Still open from before: #46 the device check; #6 the domain switch, at the DNS.
+- "staff-level" on the card renders with a gap after the hyphen; still not investigated.
 
 ## Next step
 
-1. Prepare the renders for the round with Jan (#157, #151, `/cv`, `/ui`), then hold it.
-2. The release path of milestone 2: the stage of a build (`STRM_STAGE`, ADR 0013) makes production
-   English only with `/pl/*` redirected home (#178, #47); #57 the 404 page on the host (#177); the
-   cutover runbook is on #6.
-3. Jan looks at the phone's swipe finger on his own phone (merged after he saw it under the blob;
-   the place was measured on the preview, not on a device). #158 (G3 at 1280x820) when the engine is
-   next opened. If Safari is not smooth enough during the exit, one octave of noise in the map
-   instead of two.
+1. Review and merge the testing-layer PRs and the three page-start PRs (#235 to #237) on the render.
+2. Land the guide (#212), then analytics (#49, #152).
+3. Prepare the quiet launch for 28 Dec: the runbook on #6, the device check (#46), the release
+   issue (#47), the tag `v2.0.0`.
