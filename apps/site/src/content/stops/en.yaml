@@ -12,7 +12,7 @@ names:
   look: the look
 rail:
   equation: equation
-  words: words
-  structure: structure
-  look: look
+  words-title: words
+  structure-title: structure
+  look-title: look
 after: the card

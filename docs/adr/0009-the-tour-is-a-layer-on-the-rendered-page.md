@@ -13,11 +13,16 @@ gets, what the tests can freeze, and where a change to a scene is made.
 ## Decision
 
 One client script, `apps/site/src/scripts/tour.ts`, is the only place where the engine meets the
-page. It writes three things and nothing else:
+page. It writes four things and nothing else:
 
 - which scene is on show: `data-scene` on the stage, `data-skin` on the message;
 - how far through it: `--t` on the message, and `data-note` for the steps of the structure notes;
-- what the guide says: `data-step` on the guide.
+- what the guide says: `data-step` on the guide;
+- how far the scene's title is from being alone in the middle: `--arrive` on `<html>`, one number
+  from the engine (1 on a scene's title card, falling to 0 over the hand-over, 0 elsewhere). The CSS
+  reads it to move the title between the middle and its corner and to veil the stage (#207). It is
+  the fourth thing, and like the others it is a value the engine derived: the script does not decide
+  it.
 
 Everything a scene looks like is CSS that reads those (`apps/site/src/styles/tour.css`). The script
 never builds markup. The message, the structure notes, the guide's sentences and the equation are

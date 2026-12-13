@@ -96,8 +96,9 @@ Sound and haptics
      quiet chrome and the guide's place and scale are CSS functions of it. A frozen moment has `arrive` 1 only
      at a scene's start (`?stage=2&t=0`), otherwise 0, so every other `?stage=S&t=T` shows what it did.
    - A rest on an arrival is a complete state: the title on, the content out. Wheel, swipe, keys and the rail
-     land on the arrival like on any stop; a rail *chapter* tick still goes to the stop with the whole scene
-     (`words`, `structure`, `look`), the arrival is reached by scrolling and by the arrows and keys.
+     land on the arrival like on any stop; a rail *chapter* tick of scenes 1 to 3 goes to the arrival (the
+     scene's title card: `words-title`, `structure-title`, `look-title`), and stays the current tick through the
+     whole scene.
    - Reduced motion and no JS keep the still page: the titles are in place (the guide hidden), no veil, no flap.
 
 Dropped on purpose: a stop on the name line (the weight wave and the call overlap in time, so no clean rest

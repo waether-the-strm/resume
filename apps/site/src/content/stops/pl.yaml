@@ -13,7 +13,7 @@ names:
   look: wygląd
 rail:
   equation: równanie
-  words: słowa
-  structure: struktura
-  look: wygląd
+  words-title: słowa
+  structure-title: struktura
+  look-title: wygląd
 after: wizytówka

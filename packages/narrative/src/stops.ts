@@ -18,7 +18,7 @@ export interface StopDef {
   travel: number
   /** Screens of scroll in which this stop holds. */
   hold: number
-  /** Set on the stop that stands for a whole chapter on the rail. */
+  /** Set on the stop a chapter's tick leads to on the rail: the equation, and each scene's arrival. */
   chapter?: Stage
   /**
    * The first stop of a scene (1, 2 or 3): the scene's title arrives alone, large and centred,
@@ -72,14 +72,14 @@ export const defaultStops: readonly StopDef[] = [
   { id: "answer", stage: 0, t: 0.78, travel: 0.22, hold: 0.12 },
   // The three arrivals: the scene's title alone. The travel into one finishes the scene being
   // left, then the title is on; the travel out of it hands the title over to its corner.
-  { id: "words-title", stage: 1, t: 0, travel: 0.3, hold: 0.25, arrival: true },
-  { id: "words", stage: 1, t: 1, travel: 0.45, hold: 0.22, chapter: 1 },
-  { id: "structure-title", stage: 2, t: 0, travel: 0.22, hold: 0.25, arrival: true },
-  { id: "structure", stage: 2, t: 0.12, travel: 0.35, hold: 0.18, chapter: 2 },
+  { id: "words-title", stage: 1, t: 0, travel: 0.3, hold: 0.25, arrival: true, chapter: 1 },
+  { id: "words", stage: 1, t: 1, travel: 0.45, hold: 0.22 },
+  { id: "structure-title", stage: 2, t: 0, travel: 0.22, hold: 0.25, arrival: true, chapter: 2 },
+  { id: "structure", stage: 2, t: 0.12, travel: 0.35, hold: 0.18 },
   { id: "components", stage: 2, t: 0.55, travel: 0.22, hold: 0.14 },
   { id: "tokens", stage: 2, t: 0.78, travel: 0.16, hold: 0.14 },
-  { id: "look-title", stage: 3, t: 0, travel: 0.22, hold: 0.25, arrival: true },
+  { id: "look-title", stage: 3, t: 0, travel: 0.22, hold: 0.25, arrival: true, chapter: 3 },
   { id: "tiles", stage: 3, t: 0.32, travel: 0.45, hold: 0.16 },
   // The weight wave and the call are travel: there is no clean rest between them.
-  { id: "look", stage: 3, t: 1, travel: 0.52, hold: 0.45, chapter: 3 },
+  { id: "look", stage: 3, t: 1, travel: 0.52, hold: 0.45 },
 ]

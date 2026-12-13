@@ -181,7 +181,7 @@ test.describe("the rail in the tour", () => {
     await page.goto("/?stage=2&t=0.78")
     await expect(page.locator("html")).toHaveAttribute("data-tour", "moment")
     await expect(page.locator(".ui-rail")).toBeVisible()
-    await expect(page.locator('.ui-rail__stop[data-id="structure"]')).toHaveAttribute(
+    await expect(page.locator('.ui-rail__stop[data-id="structure-title"]')).toHaveAttribute(
       "aria-current",
       "true"
     )
@@ -221,7 +221,7 @@ test.describe("the rail in the tour", () => {
         skin: document.querySelector(".message")?.getAttribute("data-skin"),
       }
     })
-    expect(sample).toEqual({ chapter: "7", nearest: "6", skin: "none" })
+    expect(sample).toEqual({ chapter: "6", nearest: "6", skin: "none" })
   })
 
   test("G5: ticks, dots and arrows go to a stop, and the landed marker animates once", async ({
@@ -267,7 +267,7 @@ test.describe("the rail in the tour", () => {
     })
     await tokens.click()
     await expect(tokens).toHaveClass(/is-landed/, { timeout: 5_000 })
-    await expect(page.locator('.ui-rail__stop[data-id="structure"]')).toHaveAttribute(
+    await expect(page.locator('.ui-rail__stop[data-id="structure-title"]')).toHaveAttribute(
       "aria-current",
       "true"
     )
@@ -291,7 +291,7 @@ test.describe("the rail in the tour", () => {
     })
     expect(starts).toBe(1)
 
-    const words = page.locator('.ui-rail__stop[data-id="words"]')
+    const words = page.locator('.ui-rail__stop[data-id="words-title"]')
     await words.click()
     await expect(words).toHaveClass(/is-landed/, { timeout: 5_000 })
     const tick = await words.locator(".ui-rail__tick").evaluate((mark) => {
@@ -299,6 +299,35 @@ test.describe("the rail in the tour", () => {
       return { name: style.animationName, count: style.animationIterationCount }
     })
     expect(tick).toEqual({ name: "ui-rail-land", count: "1" })
+  })
+
+  test("a chapter tick leads to the scene's title card, and stays current through the scene", async ({
+    page,
+  }) => {
+    await page.goto("/")
+    await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+    const ticks = page.locator(".ui-rail__stop.is-chapter")
+    await expect(ticks).toHaveCount(4)
+    // The equation is scene 0, which has no title card; the other three do.
+    for (const id of ["words-title", "structure-title", "look-title"]) {
+      const tick = page.locator(`.ui-rail__stop[data-id="${id}"]`)
+      await expect(tick).toHaveClass(/is-chapter/)
+      await tick.click()
+      await expect(tick).toHaveClass(/is-landed/, { timeout: 5_000 })
+      await expect
+        .poll(() =>
+          page.evaluate(() => Number(document.documentElement.style.getPropertyValue("--arrive")))
+        )
+        .toBe(1)
+      await expect(tick).toHaveAttribute("aria-current", "true")
+    }
+    // Inside a scene, past its card, the same tick is still the current one.
+    await page.goto("/?stage=2&t=0.55")
+    await expect(page.locator('.ui-rail__stop[data-id="structure-title"]')).toHaveAttribute(
+      "aria-current",
+      "true"
+    )
+    await expect(page.locator('.ui-rail__stop[aria-current="true"]')).toHaveCount(1)
   })
 
   test("on a phone the rail is a 44px gutter of ticks", async ({ page }) => {

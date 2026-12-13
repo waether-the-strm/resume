@@ -10,13 +10,13 @@ stops:
   - { id: who, stage: 0, t: 0.45, travel: 0.13, hold: 0.12 }
   - { id: equation, stage: 0, t: 0.59, travel: 0.16, hold: 0.2, chapter: 0 }
   - { id: answer, stage: 0, t: 0.78, travel: 0.22, hold: 0.12 }
-  - { id: words-title, stage: 1, t: 0, travel: 0.3, hold: 0.25, arrival: true }
-  - { id: words, stage: 1, t: 1, travel: 0.45, hold: 0.22, chapter: 1 }
-  - { id: structure-title, stage: 2, t: 0, travel: 0.22, hold: 0.25, arrival: true }
-  - { id: structure, stage: 2, t: 0.12, travel: 0.35, hold: 0.18, chapter: 2 }
+  - { id: words-title, stage: 1, t: 0, travel: 0.3, hold: 0.25, arrival: true, chapter: 1 }
+  - { id: words, stage: 1, t: 1, travel: 0.45, hold: 0.22 }
+  - { id: structure-title, stage: 2, t: 0, travel: 0.22, hold: 0.25, arrival: true, chapter: 2 }
+  - { id: structure, stage: 2, t: 0.12, travel: 0.35, hold: 0.18 }
   - { id: components, stage: 2, t: 0.55, travel: 0.22, hold: 0.14 }
   - { id: tokens, stage: 2, t: 0.78, travel: 0.16, hold: 0.14 }
-  - { id: look-title, stage: 3, t: 0, travel: 0.22, hold: 0.25, arrival: true }
+  - { id: look-title, stage: 3, t: 0, travel: 0.22, hold: 0.25, arrival: true, chapter: 3 }
   - { id: tiles, stage: 3, t: 0.32, travel: 0.45, hold: 0.16 }
   # The weight wave and the call are travel: there is no clean rest between them.
-  - { id: look, stage: 3, t: 1, travel: 0.52, hold: 0.45, chapter: 3 }
+  - { id: look, stage: 3, t: 1, travel: 0.52, hold: 0.45 }
