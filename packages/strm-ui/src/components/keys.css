@@ -27,7 +27,6 @@
   grid-template-columns: var(--key-w);
   grid-template-rows: repeat(2, var(--key-h));
   gap: var(--key-gap);
-  box-sizing: border-box;
   transition: var(--motion-enter) var(--ease-out);
   transition-property: opacity, translate, visibility;
 }
@@ -42,7 +41,6 @@
 .ui-keys__key {
   display: grid;
   place-items: center;
-  box-sizing: border-box;
   margin: 0;
   padding: 0;
   border: 1px solid var(--key-line);
@@ -112,13 +110,12 @@ button.ui-keys__key {
 
 @media (hover: hover) {
   button.ui-keys__key:hover:not(:disabled) {
-    background: var(--key-hover-fill);
+    background: color-mix(in oklab, var(--paper) 70%, var(--accent) 8%);
   }
 }
 
 button.ui-keys__key:disabled {
   color: var(--ink-soft);
-  cursor: default;
 }
 
 /* Pressed: in the accent, sunk into its own edge. Always bright; never dimmed by a state. */
@@ -129,7 +126,6 @@ button.ui-keys__key:active:not(:disabled) {
   color: var(--on-accent);
   translate: 0 1px;
   box-shadow: 0 0.5px 0 var(--line);
-  opacity: 1;
 }
 
 button.ui-keys__key:focus-visible {
@@ -151,6 +147,6 @@ button.ui-keys__key:focus-visible {
     translate: 0 2px;
     color: var(--accent-text);
     border-color: var(--accent);
-    box-shadow: 0 var(--key-edge-y) 0 var(--key-call-edge);
+    box-shadow: 0 var(--key-edge-y) 0 color-mix(in oklab, var(--accent) 55%, var(--key-edge));
   }
 }

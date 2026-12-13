@@ -183,10 +183,8 @@
   --key-podium-gap: 6px;
   --key-podium-edge-y: 2.5px;
   --key-podium-icon: 12px;
-  --key-hover-fill: color-mix(in oklab, var(--paper) 70%, var(--accent) 8%);
   /* The call: the down key breathes, and at the peak its lower edge takes the accent. */
   --key-call-time: calc(var(--motion-scene) * 2.25);
-  --key-call-edge: color-mix(in oklab, var(--accent) 55%, var(--key-edge));
   /* How long a still page waits before the down key calls. A share of a motion role: 0 when reduced. */
   --key-call-wait: calc(var(--motion-scene) * 1.75);
   /* Where the column stands on the home page: the corner, bottoms level with the blob. */
