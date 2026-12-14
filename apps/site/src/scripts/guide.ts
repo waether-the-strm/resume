@@ -5,11 +5,11 @@
 // because the first title is several screens away and the performance budget counts that script
 // (scripts/tour.ts loads this, and at once when the page starts on or after the first title).
 import entranceCss from "@strm/ui/components/entrance.css?inline"
-import { layout, type Stage, type State, type StopDef, type Track } from "@strm/narrative"
+import type { Stage, State } from "@strm/narrative"
 import { enter, reducedMotion } from "@strm/ui/text-entrance.js"
 import growCss from "../styles/guide-grows.css?inline"
 import { levelsAt, moveBetween, split, type Grow, type StopRef } from "./grow.ts"
-import { CUT_SHARE, notchArrive } from "./handover.ts"
+import { CUT_SHARE, isNotch, lay, type Laid } from "./handover.ts"
 
 export interface Guide {
   /** Say the title of this scene (0: none). The one leaving goes first. */
@@ -230,11 +230,13 @@ export function createGuide(
     return (window.scrollY - top) / screen
   }
 
-  function readTrack(): Track | null {
+  function readTrack(): Laid | null {
     const raw = document.querySelector<HTMLElement>(".track")?.dataset.track
     if (!raw) return null
-    const data = JSON.parse(raw) as { stops: StopDef[]; weights: Track["weights"] }
-    return layout(data.stops, data.weights)
+    const data = JSON.parse(raw) as {
+      stops: { stage: number; travel: number; hold: number; arrival?: boolean }[]
+    }
+    return lay(data.stops)
   }
 
   // One notch, judged on the event. The per-frame check below never sees it: the browser
@@ -252,7 +254,7 @@ export function createGuide(
           : event.deltaMode === 2
             ? event.deltaY * screen
             : event.deltaY
-      if (notchArrive(laid, readPosition(screen), delta, screen) === null) return
+      if (!isNotch(laid, readPosition(screen), delta, screen)) return
       if (catching) return
       const dur = Math.max(tokenMs("--motion-move"), 1)
       const now = performance.now()
