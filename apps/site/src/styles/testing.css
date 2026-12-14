@@ -933,10 +933,12 @@
     right: 0;
     bottom: 0;
     width: auto;
-    /* The sheet hugs its content and sits on the bottom edge. A cap, not a
-       fixed height: min-height 0 lets the body scroll once the cap is hit. */
+    /* The sheet hugs its content and sits on the bottom edge, and may grow almost
+       to the full screen: its top stays at least 24px (or the safe area plus 16px)
+       from the top. A cap, not a fixed height: the body scrolls once the cap is
+       hit and the foot with Start stays pinned at the bottom of the sheet. */
     height: auto;
-    max-height: calc(100svh - var(--space-loose));
+    max-height: calc(100svh - max(24px, env(safe-area-inset-top) + 16px));
     translate: none;
   }
 

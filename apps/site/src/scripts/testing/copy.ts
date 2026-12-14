@@ -172,7 +172,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     // Draft for Jan.
     formLang: "Formularz",
     // Draft for Jan. Replaces "To szkic mojej nowej strony."
-    title: "Dzięki za testowanie.",
+    title: "Dzięki za sprawdzenie strony.",
     titleNamed: (name) => `Hej ${name}! Dzięki, że tu jesteś.`,
     eyebrow: "Redesign strm.dev",
     beforeLabel: "Zanim zaczniesz",
@@ -208,7 +208,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     back: "Wróć do formularza",
     // Draft for Jan.
     stored:
-      "To, co tu wyślesz (imię i to, jak przeglądasz stronę), wraz z Twoimi uwagami, posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał użyć tego inaczej, najpierw zapytam.",
+      "To, co wyślesz (imię, uwagi i sposób, w jaki przeglądasz stronę), posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał użyć tego inaczej, najpierw zapytam.",
     nameLabel: "Twoje imię lub ksywka",
     namePlaceholder: "Twoje imię lub ksywka",
     changeName: "To nie Ty? Zmień",
@@ -228,7 +228,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     // Draft for Jan.
     achieved: "Osiągnięcie odblokowane",
     // Draft for Jan.
-    achievedTitle: "Udało się, cała strona przeczytana!",
+    achievedTitle: "Udało się. Cała strona przeczytana.",
     // Draft for Jan.
     achievedNote: "Formularz otwarty. Mów śmiało.",
     // Draft for Jan.

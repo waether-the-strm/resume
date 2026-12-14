@@ -38,6 +38,42 @@ async function finishReading(page: Page) {
   }
 }
 
+test.describe("the guide with the testing layer", () => {
+  // The tour needs motion allowed; the rest of this file runs reduced.
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("the guide's titles show with the testing layer and a copy variant (welcome closed)", async ({
+    page,
+  }) => {
+    // A copy variant rewrote the equation's answers and dropped the nodes the fold needs, so the
+    // guide threw on its first paint and never left its first step. Scene titles stayed hidden.
+    const errors: string[] = []
+    page.on("pageerror", (error) => errors.push(error.message))
+    await page.setViewportSize({ width: 1280, height: 820 })
+    await page.goto("/?tester=Ada&copy=b#start")
+    await page.locator("[data-testing='start']").click()
+    await expect(page.locator("[data-testing='modal']")).toHaveCount(0)
+    await page.mouse.move(640, 400)
+    const guide = page.locator(".guide")
+    for (const [step, selector] of [
+      ["zero", '.guide .step[data-for="zero"] .title'],
+      ["1", '.guide .step[data-for="1"] .title'],
+    ] as const) {
+      await expect
+        .poll(
+          async () => {
+            await page.mouse.wheel(0, 700)
+            return guide.getAttribute("data-step")
+          },
+          { timeout: 30_000, intervals: [2000] }
+        )
+        .toBe(step)
+      await expect(page.locator(selector)).toBeVisible()
+    }
+    expect(errors).toEqual([])
+  })
+})
+
 test.describe("a visitor without a testing address", () => {
   test("sees no layer, sends nothing, and has no copy select", async ({ page }) => {
     const posts: string[] = []
@@ -311,6 +347,8 @@ test.describe("the testing layer", () => {
       ) {
         return "missing"
       }
+      // The content may scroll inside the sheet; the note must be reachable and clear of the foot.
+      note.scrollIntoView({ block: "end" })
       const words = note.getBoundingClientRect()
       const scroll = body.getBoundingClientRect()
       const bar = foot.getBoundingClientRect()
@@ -326,8 +364,10 @@ test.describe("the testing layer", () => {
     expect(before.width).toBeGreaterThan(view.width - 4)
     const gapBelow = view.height - (before.y + before.height)
     expect(gapBelow).toBeLessThan(2)
-    expect(before.y).toBeGreaterThan(80)
-    expect(before.height).toBeLessThan(view.height - 80)
+    // The sheet may grow almost to the full screen: top >= max(24px, safe area + 16px).
+    // The test browser has no safe area, so the margin is 24px.
+    expect(before.y).toBeGreaterThanOrEqual(24 - 1)
+    expect(before.height).toBeLessThanOrEqual(view.height - 24 + 1)
     const sheet = await modal.evaluate((node) => {
       const style = getComputedStyle(node)
       return {
@@ -357,6 +397,48 @@ test.describe("the testing layer", () => {
     })
     expect(stacked).toBe(1)
   })
+
+  for (const [width, height] of [
+    [390, 844],
+    [360, 640],
+  ] as const) {
+    for (const [route, lang] of [
+      ["/?test", "en"],
+      ["/pl/?test", "pl"],
+    ] as const) {
+      test(`a phone welcome keeps its top margin, scrolls inside and pins Start (${width}x${height} ${lang})`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height })
+        await page.goto(route)
+        const modal = page.locator("[data-testing='modal']")
+        await expect(modal).toBeVisible()
+        await expect(page.locator("html")).toHaveAttribute("lang", lang)
+        const box = await modal.boundingBox()
+        if (!box) throw new Error("the welcome has no box")
+        // Top >= max(24px, safe area + 16px); the test browser has no safe area.
+        expect(box.y).toBeGreaterThanOrEqual(24 - 1)
+        expect(box.y + box.height).toBeLessThanOrEqual(height + 1)
+        // Start is visible without scrolling anything.
+        await expect(modal.locator("[data-testing='start']")).toBeInViewport({ ratio: 1 })
+        // The content scrolls inside the sheet; the foot does not move with it.
+        const body = modal.locator(".testing-body")
+        const scrolls = await body.evaluate((node) => getComputedStyle(node).overflowY)
+        expect(scrolls).toBe("auto")
+        const footBefore = await modal.locator(".testing-foot").boundingBox()
+        await body.evaluate((node) => {
+          node.scrollTop = node.scrollHeight
+        })
+        const footAfter = await modal.locator(".testing-foot").boundingBox()
+        expect(footAfter?.y).toBe(footBefore?.y)
+        await expect(modal.locator("[data-testing='start']")).toBeInViewport({ ratio: 1 })
+        if (height === 640) {
+          const overflow = await body.evaluate((node) => node.scrollHeight - node.clientHeight)
+          expect(overflow).toBeGreaterThan(0)
+        }
+      })
+    }
+  }
 
   test("submitting a note shows thanks, then the bar carries a sent mark", async ({ page }) => {
     await rememberVisit(page)
@@ -858,16 +940,51 @@ test.describe("with motion", () => {
     // clip lands on the title, or on the page showing through. The claim here
     // is the arrived sheet, once the page underneath changes.
     await expect(panel).not.toHaveClass(/is-moving/)
-    const spot = await page.evaluate(() => {
+    await page.mouse.move(160, 420)
+    const before = await page.evaluate(() => window.scrollY)
+    await page.mouse.wheel(0, 1400)
+    // The page underneath has changed. The point is taken then: the titlebar's
+    // hairline sits one pixel under its box, and a 3×3 shot centred a pixel off
+    // the padding lands on that line whenever the panel rests on a half pixel.
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 200)
+    // A scene change is a view transition. Sampling during it reads the page through
+    // the crossfade (a dark word is hundreds away from the fill). The sheet is checked
+    // once the scroll has stopped and that transition has finished. One pixel, in the
+    // padding: a 3×3 centred a pixel off the point lands on the titlebar hairline.
+    const read = await page.evaluate(async () => {
+      const viewTransition = () =>
+        document.getAnimations().filter((animation) => {
+          const effect = animation.effect
+          if (!effect || !("pseudoElement" in effect)) return false
+          const pseudo = effect.pseudoElement
+          return typeof pseudo === "string" && pseudo.includes("view-transition")
+        })
+      const deadline = performance.now() + 4000
+      while (performance.now() < deadline) {
+        const running = viewTransition().filter((animation) => animation.playState === "running")
+        if (running.length === 0) break
+        await Promise.race([
+          ...running.map((animation) => animation.finished.catch(() => undefined)),
+          new Promise((resolve) => setTimeout(resolve, 50)),
+        ])
+      }
+      let last = -1
+      let same = 0
+      while (same < 4) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        const y = Math.round(window.scrollY)
+        same = y === last ? same + 1 : 0
+        last = y
+      }
       const node = document.querySelector("[data-testing='panel']")
       const body = node?.querySelector(".testing-scroll, .testing-body")
       if (!(node instanceof HTMLElement) || !(body instanceof HTMLElement)) return null
       const bg = getComputedStyle(node).backgroundColor
       const pad = body.getBoundingClientRect()
-      // The body's padding is fill, clear of the heading and of the rounded corner.
+      const box = node.getBoundingClientRect()
       const ink = "p, span, legend, label, button, h2, h3, h4, a, input, textarea"
-      const x = pad.left + 8
-      const y = pad.top + 8
+      const x = Math.round(pad.left + 48)
+      const y = Math.round(pad.top + 8)
       const clear = [-2, 0, 2].every((dx) =>
         [-2, 0, 2].every((dy) => {
           const near = document.elementFromPoint(x + dx, y + dy)
@@ -875,19 +992,24 @@ test.describe("with motion", () => {
         })
       )
       if (!clear) return null
-      return { x, y, bg }
+      return { x, y, bg, top: box.top }
     })
-    if (!spot) throw new Error("the panel has no fill")
-    expect(spot.bg).not.toBe("transparent")
-    expect(spot.bg).not.toBe("rgba(0, 0, 0, 0)")
-    await page.mouse.move(160, 420)
-    await page.mouse.wheel(0, 1400)
-    await page.waitForTimeout(300)
+    if (!read) throw new Error("the panel has no fill")
+    expect(read.bg).not.toBe("transparent")
+    expect(read.bg).not.toBe("rgba(0, 0, 0, 0)")
     const shot = await page.screenshot({
-      clip: { x: spot.x, y: spot.y, width: 3, height: 3 },
+      clip: { x: read.x, y: read.y, width: 1, height: 1 },
     })
+    const still = await page.evaluate(() => {
+      const node = document.querySelector("[data-testing='panel']")
+      return node instanceof HTMLElement ? node.getBoundingClientRect().top : null
+    })
+    expect(
+      Math.abs((still ?? 0) - read.top),
+      "the sheet moved between the sample and the shot"
+    ).toBeLessThan(1)
     const pixel = centerPixel(shot)
-    const fill = parseColor(spot.bg)
+    const fill = parseColor(read.bg)
     expect(Math.abs(pixel.r - fill.r)).toBeLessThan(28)
     expect(Math.abs(pixel.g - fill.g)).toBeLessThan(28)
     expect(Math.abs(pixel.b - fill.b)).toBeLessThan(28)

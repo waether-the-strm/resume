@@ -266,14 +266,23 @@ for (const viewport of viewports) {
           await page.mouse.move(viewport.width / 2, viewport.height / 2)
 
           // 1px is under the 3px diverge check, so only the wheel listener cancels the glide.
+          // The listener also arms the idle, and `scrollend` shortens that to 40ms, so the
+          // settle that follows is already writing inside a handful of frames. A fixed run of
+          // wall-clock samples misses the pause and calls that settle the glide that was
+          // cancelled. The cancelled one was on its way to the far stop: once the page is
+          // still, it has not kept going there (the new settle moves at most to the next hold).
           await startGlide(page)
+          const atWheel = await page.evaluate(() => window.scrollY)
           await page.mouse.wheel(0, 1)
-          const wheel = await quietFrame(page)
-          expect(
-            wheel.quiet,
-            `the glide keeps writing after the wheel (${wheel.steps.join(",")})`
-          ).toBeLessThanOrEqual(GLIDE_DRIFT_PX)
           await settle(page)
+          const landed = await page.evaluate(() => window.scrollY)
+          // The idle that the wheel arms settles into the next hold. That is at most
+          // about a screen. The glide that was cancelled was on its way to the last
+          // stop, most of the page away.
+          expect(
+            Math.abs(landed - atWheel),
+            "the glide keeps writing after the wheel"
+          ).toBeLessThan(viewport.height * 2)
 
           // The prototype's shortest touch, 180px. touchstart cancels; the finger then moves.
           await startGlide(page)
