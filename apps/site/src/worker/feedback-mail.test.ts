@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { FeedbackSubmittedV2 } from "@strm/feedback"
-import { feedbackSubmitted, sessionStart, type PageContext } from "../scripts/testing/events.ts"
+import { sessionStart, type PageContext } from "../scripts/testing/events.ts"
 import worker from "../../worker/index.ts"
 import { DAILY_MAIL_CAP, enqueueFeedbackMail, type MailPost } from "./feedback-mail.ts"
 import { handleTelemetry, type TelemetryEnv } from "./telemetry.ts"
@@ -31,14 +31,24 @@ function requestFor(body: unknown, url = "https://strm.dev/api/telemetry"): Requ
   })
 }
 
+/** A v1 note, the shape the mail tests were written against. The client builder is v2 now. */
 function note(overrides: Partial<PageContext> = {}, comment = "Calm and clear.") {
-  return feedbackSubmitted(
-    { ...context, ...overrides },
-    { visuals: 4, clarity: 5, tone: 3 },
-    "a",
+  const page = { ...context, ...overrides }
+  return {
+    type: "feedback_submitted" as const,
+    sessionId: page.sessionId,
+    testerName: page.testerName,
+    feedbackLang: page.feedbackLang,
+    copy: page.copy,
+    pageLang: page.pageLang,
+    viewport: page.viewport,
+    theme: page.theme,
+    reducedMotion: page.reducedMotion,
+    scores: { visuals: 4, clarity: 5, tone: 3 },
+    favorite: "a" as const,
     comment,
-    "Ada"
-  )
+    signature: "Ada",
+  }
 }
 
 interface MailState {
@@ -118,7 +128,7 @@ test("a stored note is mailed once, and nothing else is", async () => {
     waitUntil: (promise: Promise<unknown>) => pending.push(promise),
   }
   const env = { ...mailEnv, TELEMETRY_DB: mailDb(state) }
-  const other = await handleTelemetry(requestFor(sessionStart(context)), env, options)
+  const other = await handleTelemetry(requestFor(sessionStart(context, "")), env, options)
   const stored = await handleTelemetry(requestFor(note()), env, options)
   await Promise.all(pending)
   assert.equal(other.status, 200)
@@ -326,6 +336,7 @@ test("a v2 note is mailed with its three scores and its written note", async () 
     reducedMotion: false,
     variantRated: "a",
     persona: "hiring",
+    personaNote: "",
     scores: { clarity: 4, level: 5, conviction: 2 },
     favorite: "one",
     favoriteReasons: [],
@@ -347,7 +358,53 @@ test("a v2 note is mailed with its three scores and its written note", async () 
   assert.equal(body?.subject, "[strm.dev feedback] Nowa opinia od Ada (wariant: Only viewed one)")
   assert.match(body?.text ?? "", /Clarity: 4\nLevel: 5\nConviction: 2\nFavourite: Only viewed one/)
   assert.match(body?.text ?? "", /The card arrived late\./)
-  assert.match(body?.text ?? "", /Variant rated: A\nPersona: hiring\nDevice: Phone\nTheme: light/)
+  assert.match(
+    body?.text ?? "",
+    /Variant rated: A\nPersona: Hiring \/ leading a team\nDevice: Phone\nTheme: light/
+  )
+})
+
+test("persona other is mailed with the phrase, and as the label alone when it is empty", async () => {
+  const base: FeedbackSubmittedV2 = {
+    schemaVersion: 2,
+    type: "feedback_submitted",
+    sessionId: "session-other",
+    submissionId: "submit-other",
+    testerName: "Ada",
+    feedbackLang: "en",
+    pageLang: "en",
+    viewport: { w: 1280, h: 800 },
+    theme: "light",
+    reducedMotion: false,
+    variantRated: "",
+    persona: "other",
+    personaNote: "product analyst",
+    scores: { clarity: 3, level: 3, conviction: 3 },
+    favorite: "one",
+    favoriteReasons: [],
+    friction: "A sentence.",
+    signature: "Ada",
+  }
+  const send = async (personaNote: string) => {
+    const state: MailState = { sessions: new Set(), sentToday: 0, claims: [] }
+    const calls: RequestInit[] = []
+    const event = { ...base, personaNote }
+    const task = enqueueFeedbackMail(event, requestFor(event), mailEnv, mailDb(state), {
+      log: () => undefined,
+      post: async (_url, init) => {
+        calls.push(init)
+        return new Response(null, { status: 200 })
+      },
+    })
+    assert.ok(task)
+    await task
+    const [body] = sentBodies(calls.map((init) => ({ init })))
+    return body?.text ?? ""
+  }
+  assert.match(await send("product analyst"), /Persona: Something else: product analyst/)
+  const empty = await send("  ")
+  assert.match(empty, /Persona: Something else\n/)
+  assert.doesNotMatch(empty, /Something else:/)
 })
 
 test("the worker entry keeps the mail on waitUntil", async () => {
