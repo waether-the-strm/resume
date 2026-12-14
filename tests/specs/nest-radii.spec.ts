@@ -95,32 +95,35 @@ test.describe("concentric radii on /ui/primitives", () => {
 })
 
 test.describe("testing layer panel bar", () => {
-  async function barCornerMatchesGrip(page: import("@playwright/test").Page, selector: string) {
-    const surface = page.locator(selector)
+  test("first-visit welcome corner follows the bar, with no drag grip", async ({ page }) => {
+    await page.goto("/?test")
+    const surface = page.locator(".testing-surface[data-testing='modal'].ui-panel")
     await expect(surface).toBeVisible()
+    await expect(surface.locator("[data-testing='move']")).toHaveCount(0)
+    const cursor = await surface
+      .locator(".testing-titlebar")
+      .evaluate((node) => getComputedStyle(node).cursor)
+    expect(cursor === "default" || cursor === "auto").toBe(true)
     const metrics = await surface.evaluate((root) => {
       const bar = root.querySelector(".testing-titlebar.ui-panel__bar") as HTMLElement | null
-      const grip = root.querySelector(".testing-grip.ui-panel__icon") as HTMLElement | null
-      if (!bar || !grip) throw new Error("panel bar or grip missing")
+      if (!bar) throw new Error("panel bar missing")
+      const probe = document.createElement("div")
+      probe.style.position = "absolute"
+      probe.style.width = "var(--nest-r-icon)"
+      root.append(probe)
+      const icon = probe.getBoundingClientRect().width
+      probe.remove()
       const rootStyle = getComputedStyle(root)
       const barStyle = getComputedStyle(bar)
-      const gripStyle = getComputedStyle(grip)
-      const gripRadius = Number.parseFloat(gripStyle.borderTopLeftRadius)
-      const padStart = Number.parseFloat(barStyle.paddingLeft)
-      const border = Number.parseFloat(rootStyle.borderTopWidth)
-      const corner = Number.parseFloat(rootStyle.borderTopLeftRadius)
-      const gripBox = grip.getBoundingClientRect()
-      const rootBox = root.getBoundingClientRect()
-      const insetLeft = gripBox.left - rootBox.left
-      return { gripRadius, padStart, border, corner, insetLeft }
+      return {
+        icon,
+        pad: Number.parseFloat(barStyle.paddingLeft),
+        border: Number.parseFloat(rootStyle.borderTopWidth),
+        corner: Number.parseFloat(rootStyle.borderTopLeftRadius),
+      }
     })
-    expect(metrics.padStart).toBeCloseTo(metrics.insetLeft - metrics.border, 1)
-    expect(metrics.corner).toBeCloseTo(metrics.gripRadius + metrics.padStart + metrics.border, 1)
-  }
-
-  test("first-visit modal corner follows grip and bar padding", async ({ page }) => {
-    await page.goto("/?test")
-    await barCornerMatchesGrip(page, ".testing-surface[data-testing='modal'].ui-panel")
+    expect(metrics.icon).toBeGreaterThan(0)
+    expect(metrics.corner).toBeCloseTo(metrics.icon + metrics.pad + metrics.border, 1)
   })
 
   test("feedback panel corner follows the fold icon and bar padding", async ({ page }) => {
@@ -189,12 +192,34 @@ test.describe("testing layer panel bar", () => {
       expect(Math.abs(gap.top - gap.edge)).toBeLessThanOrEqual(0.5)
     }
 
+    async function expectTipInside(surface: string, icon: string) {
+      const box = await page.locator(surface).evaluate((root, icon) => {
+        const node = root.querySelector(icon) as HTMLElement | null
+        if (!node) return null
+        const tip = getComputedStyle(node, "::after")
+        const iconBox = node.getBoundingClientRect()
+        const rootBox = root.getBoundingClientRect()
+        const width = Number.parseFloat(tip.width)
+        const left = iconBox.left + Number.parseFloat(tip.left)
+        return {
+          anchorLeft: tip.left,
+          left,
+          right: left + width,
+          rootLeft: rootBox.left,
+          rootRight: rootBox.right,
+          text: tip.content,
+        }
+      }, icon)
+      if (!box) throw new Error(`missing ${icon} in ${surface}`)
+      expect(box.anchorLeft).toBe("0px")
+      expect(box.text.length).toBeGreaterThan(2)
+      expect(box.left).toBeGreaterThanOrEqual(box.rootLeft - 0.5)
+      expect(box.right).toBeLessThanOrEqual(box.rootRight + 0.5)
+    }
+
     await page.setViewportSize({ width: 1280, height: 820 })
     await page.goto("/?test")
-    const modalGrip = await iconBox("[data-testing='modal'] [data-testing='move']")
-    expect(modalGrip.width).toBeGreaterThanOrEqual(32)
-    expect(modalGrip.height).toBeGreaterThanOrEqual(32)
-    await sideInset("[data-testing='modal']", "[data-testing='move']", "left")
+    await expect(page.locator("[data-testing='modal'] [data-testing='move']")).toHaveCount(0)
 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.evaluate(() => {
@@ -215,6 +240,12 @@ test.describe("testing layer panel bar", () => {
     expect(fold.width).toBeGreaterThanOrEqual(32)
     expect(fold.height).toBeGreaterThanOrEqual(32)
     await sideInset("[data-testing='panel']", "[data-testing='fold']", "right")
+    await page.getByRole("button", { name: "About this test" }).click()
+    const back = await iconBox("[data-testing='panel'] [data-testing='back']")
+    expect(back.width).toBeGreaterThanOrEqual(32)
+    expect(back.height).toBeGreaterThanOrEqual(32)
+    await sideInset("[data-testing='panel']", "[data-testing='back']", "left")
+    await expectTipInside("[data-testing='panel']", "[data-testing='back']")
 
     await page.setViewportSize({ width: 390, height: 844 })
     await openSeededPanel(page)
@@ -222,6 +253,12 @@ test.describe("testing layer panel bar", () => {
     expect(phoneFold.width).toBeGreaterThanOrEqual(44)
     expect(phoneFold.height).toBeGreaterThanOrEqual(44)
     await sideInset("[data-testing='panel']", "[data-testing='fold']", "right")
+    await page.getByRole("button", { name: "About this test" }).click()
+    const phoneBack = await iconBox("[data-testing='panel'] [data-testing='back']")
+    expect(phoneBack.width).toBeGreaterThanOrEqual(44)
+    expect(phoneBack.height).toBeGreaterThanOrEqual(44)
+    await sideInset("[data-testing='panel']", "[data-testing='back']", "left")
+    await expectTipInside("[data-testing='panel']", "[data-testing='back']")
     const phoneSegment = await page
       .locator("[data-testing='panel'] .testing-segment button[aria-pressed='true']")
       .boundingBox()
