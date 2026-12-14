@@ -16,6 +16,9 @@ The design system of strm.dev: tokens, themes and the few primitives the site ne
 - `src/tokens/component.css`: tier 3, the decisions of each component.
 - `src/components/*.css`: the primitives: pill, tiles, rule, panel (with kicker and mark), paths,
   work. Each file starts with what it is for and its markup.
+- `src/text-entrance.js` + `components/entrance.css`: text entrances for a short title, split-flap
+  and rise; `enter(element, text, { kind })`, cancellable, with no dependency. Final text for
+  assistive technology, animated copy `aria-hidden`, reduced motion lands at once.
 - `test/tokens.test.js`: the tier rules, checked on the CSS (`pnpm test`).
 - `src/base.css`: the document base and the type role classes.
 - `src/theme-init.js`: inlined in `<head>`; restores the stored theme and motion choice before
