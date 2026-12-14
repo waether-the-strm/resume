@@ -225,6 +225,36 @@ test("a v2 row the config does not accept is dropped, a row that is not JSON too
   assert.equal(buildReport(foreign, NOW, fixtureConfig).notes.length, 19)
 })
 
+test("persona other shows the phrase, and the label alone when the phrase is empty", () => {
+  const config = {
+    ...fixtureConfig,
+    personas: [
+      ...fixtureConfig.personas,
+      { id: "other", label: { en: "Something else", pl: "Coś innego" } },
+    ],
+  }
+  const phrase = withNote((payload) => {
+    payload.persona = "other"
+    payload.personaNote = "product analyst"
+  })
+  const html = renderPage(buildReport(phrase, NOW, config), { config })
+  assert.ok(html.includes("Something else: product analyst"))
+  const empty = withNote((payload) => {
+    payload.persona = "other"
+    payload.personaNote = "   "
+  })
+  const blank = renderPage(buildReport(empty, NOW, config), { config })
+  assert.ok(blank.includes(">Something else<"))
+  assert.ok(!blank.includes("Something else:"))
+  const hostile = withNote((payload) => {
+    payload.persona = "other"
+    payload.personaNote = "<script>"
+  })
+  const safe = renderPage(buildReport(hostile, NOW, config), { config })
+  assert.ok(safe.includes("Something else: &lt;script&gt;"))
+  assert.ok(!safe.includes("Something else: <script>"))
+})
+
 test("the page escapes every tester string", async () => {
   const rows = withNote((p) => {
     p.friction = "<script>alert(1)</script> Calm & clear."

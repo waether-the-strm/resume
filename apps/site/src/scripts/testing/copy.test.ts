@@ -68,6 +68,8 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(withMinuteSpace(pl.comparativeTime).includes("\u00A0"), true)
   assert.equal(en.personaOtherPlaceholder, "A few words")
   assert.equal(pl.personaOtherPlaceholder, "Kilka słów")
+  assert.equal(en.personaOtherLabel, "Your role, in a few words")
+  assert.equal(pl.personaOtherLabel, "Twoja rola w kilku słowach")
   assert.equal(en.back, "Back to the form")
   assert.equal(pl.back, "Wróć do formularza")
   assert.equal(en.privacy, "Your notes are used only to improve this site.")

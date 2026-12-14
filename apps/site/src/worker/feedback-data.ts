@@ -58,6 +58,8 @@ export interface Note {
   signature: string
   variantRated: string
   persona: string
+  /** The short phrase when `persona` is `other`. Empty otherwise. */
+  personaNote: string
   scores: ScoresV2
   favorite: string
   favoriteReasons: string[]
@@ -195,6 +197,7 @@ function toNote(
     signature: event.signature,
     variantRated: event.variantRated,
     persona: event.persona,
+    personaNote: event.personaNote,
     scores: event.scores,
     favorite: event.favorite,
     favoriteReasons: event.favoriteReasons,

@@ -32,6 +32,7 @@ const base: Omit<
 > = {
   signature: "",
   persona: "hiring",
+  personaNote: "",
   favorite: "a",
   favoriteReasons: ["clear"],
   followup: null,

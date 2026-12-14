@@ -74,8 +74,10 @@ export interface TestingPhrases {
   requiredScores: string
   /** Quiet note beside a question the tester may skip. */
   optional: string
-  /** Placeholder on the welcome's "something else" field. */
+  /** Placeholder on the welcome's "something else" field. Draft for Jan. */
   personaOtherPlaceholder: string
+  /** Accessible name of that field. The placeholder stays the short hint. Draft for Jan. */
+  personaOtherLabel: string
   signed: (name: string) => string
   /** Visible word in "Signed: Ada · change". */
   changeSignature: string
@@ -165,7 +167,10 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
       `The scores are about ${id === "" ? "the default version" : `version ${id.toUpperCase()}`}, the one you started with.`,
     requiredScores: "The three scores are required.",
     optional: "Optional",
+    // Draft for Jan.
     personaOtherPlaceholder: "A few words",
+    // Draft for Jan.
+    personaOtherLabel: "Your role, in a few words",
     signed: (name) => `Signed: ${name}`,
     changeSignature: "change",
     changeSignatureLabel: "Change the signature",
@@ -260,6 +265,8 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     optional: "Opcjonalnie",
     // Draft for Jan.
     personaOtherPlaceholder: "Kilka słów",
+    // Draft for Jan.
+    personaOtherLabel: "Twoja rola w kilku słowach",
     // Jan's: "{imię} · zmień".
     signed: (name) => name,
     changeSignature: "zmień",

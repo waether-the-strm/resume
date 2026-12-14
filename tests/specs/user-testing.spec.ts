@@ -1359,7 +1359,7 @@ test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)"
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto("/?tester=Ada")
     const modal = page.locator("[data-testing='modal']")
-    const field = modal.getByRole("textbox", { name: "A few words" })
+    const field = modal.getByRole("textbox", { name: "Your role, in a few words" })
     const note = modal.locator("[data-testing='persona-note']")
     await expect(note).not.toHaveClass(/is-open/)
     expect(await note.evaluate((node) => node.getBoundingClientRect().height)).toBe(0)
@@ -1371,6 +1371,7 @@ test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)"
     expect(after).not.toBe(before)
     await modal.getByRole("radio", { name: "Something else" }).click()
     await expect(field).toBeVisible()
+    await expect(field).toHaveAttribute("placeholder", "A few words")
     await field.fill("product analyst")
     await modal.getByRole("button", { name: "Start reading" }).click()
     await expect

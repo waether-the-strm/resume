@@ -1187,7 +1187,7 @@ export function mountTesting(
     field.className = "testing-field"
     field.maxLength = 80
     field.placeholder = phrases.personaOtherPlaceholder
-    field.setAttribute("aria-label", phrases.personaOtherPlaceholder)
+    field.setAttribute("aria-label", phrases.personaOtherLabel)
     field.autocomplete = "off"
     field.value = readPersonaNote(session.memory)
     field.addEventListener("input", () => writePersonaNote(session.memory, field.value))
