@@ -53,6 +53,7 @@ test("each budget is the first measurement plus the stated margin", () => {
     assert.deepEqual(budgets.tour[path], budgetForTour(tour))
     assert.equal(budgets.tour[path].cls, tour.cls + clsMargin)
     assert.equal(budgets.tour[path].script, tour.script + byteMargin)
+    assert.equal(budgets.tour[path].lazy, tour.lazy + byteMargin)
   }
 })
 
@@ -111,9 +112,44 @@ test("transferred bytes are summed by type, once per resource", () => {
     font: 50000,
     script: 0,
     other: 2500,
+    lazy: 0,
   })
   assert.deepEqual(sample.gaps, [])
   assert.equal(sample.notes.length, 1)
+})
+
+test("on the tour, what is asked for once the page has loaded is counted on its own", () => {
+  const origin = "http://127.0.0.1:4333"
+  const before = { ...timing(`${origin}/_astro/home.js`, 18000), startMs: 300 }
+  const after = { ...timing(`${origin}/_astro/guide.js`, 4000), startMs: 2100 }
+  const late = { ...timing(`${origin}/_astro/entrance.css`, 900), startMs: 2150 }
+  const input = raw({
+    loadStartMs: 2000,
+    resources: [...raw().resources, before, after, late],
+    responses: [
+      ...raw().responses,
+      { url: before.url, resourceType: "script", status: 200 },
+      { url: after.url, resourceType: "script", status: 200 },
+      { url: late.url, resourceType: "stylesheet", status: 200 },
+    ],
+  })
+  const tour = assemble("/", input, "tour")
+  assert.equal(tour.bytes.script, 18000)
+  assert.equal(tour.bytes.lazy, 4900)
+  assert.equal(tour.bytes.css, 12000)
+  // The finished page has no such split: a script is a script, whenever it was asked for.
+  const finished = assemble("/", input, "finished")
+  assert.equal(finished.bytes.script, 22000)
+  assert.equal(finished.bytes.lazy, 0)
+  // Over its own limit, it is its own overage, and the script is not.
+  const over = overages({
+    ...tour,
+    bytes: { ...tour.bytes, lazy: budgets.tour["/"].lazy + 1 },
+  })
+  assert.deepEqual(
+    over.map((item) => item.metric),
+    ["lazy"]
+  )
 })
 
 test("a response without timing, a timing without a response, and a failed status are gaps", () => {
@@ -180,6 +216,7 @@ function sampleAt(state: PageState, path: PagePath, metrics: Flat, gaps: string[
       font: metrics.font,
       script: metrics.script,
       other: 0,
+      lazy: metrics.lazy,
     },
     transfers: [],
     notes: [],
@@ -188,7 +225,7 @@ function sampleAt(state: PageState, path: PagePath, metrics: Flat, gaps: string[
 }
 
 function finishedFlat(budget: FinishedSample, script = 0): Flat {
-  return { ...budget, script }
+  return { ...budget, script, lazy: 0 }
 }
 
 function tourFlat(budget: TourSample, paint = 1): Flat {
@@ -199,6 +236,7 @@ function tourFlat(budget: TourSample, paint = 1): Flat {
     css: 1,
     font: 1,
     script: budget.script,
+    lazy: budget.lazy,
   }
 }
 

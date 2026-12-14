@@ -3,4 +3,11 @@ answers:
   what: a page that builds itself, as you scroll.
   why: to prove that layout carries meaning.
   who: someone deciding whether to build with me.
+# The answers while the questions are still sentences (#237). They melt out as the sentences fold
+# into the signs, and the answers below come in beside the signs. Only in English for now: a
+# language without them keeps its one answer through both states.
+sentences:
+  what: Maybe a page that assembles itself as you scroll.
+  why: To show what layout does when it does its job.
+  who: Founders and teams wondering whether we should build together.
 how: scroll. It builds as you go.

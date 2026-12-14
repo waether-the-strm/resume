@@ -190,7 +190,14 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
     const response = await page.goto(path, { waitUntil: "load", timeout: 45_000 })
     expect(response, `${state} ${path} responded`).not.toBeNull()
     expect(response?.status(), `${state} ${path} status`).toBeLessThan(400)
-    if (state === "tour") await expectFirstScene(page)
+    if (state === "tour") {
+      await expectFirstScene(page)
+      // The guide's chunk is asked for once the page has loaded, and it is measured on its own
+      // (see `lazy` in perf-budget.ts): wait until it has run and the network is quiet, so its
+      // resource timings exist before the reading.
+      await expect(page.locator(".intro")).toBeVisible({ timeout: 20_000 })
+      await page.waitForLoadState("networkidle")
+    }
     const reading = await readPage(page, state)
     if (state === "finished" && !reading.loaded) {
       throw new Error(
@@ -209,6 +216,7 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
         fcpMs: reading.fcpMs,
         lcpMs: reading.lcpMs,
         navigation: reading.navigation,
+        loadStartMs: reading.loadStartMs,
         resources: reading.resources,
         responses,
       },
@@ -243,6 +251,7 @@ type BrowserReading = {
   fcpMs: number | null
   lcpMs: number | null
   navigation: RawMeasurement["navigation"] | null
+  loadStartMs: number
   resources: RawMeasurement["resources"]
 }
 
@@ -273,6 +282,7 @@ async function readPage(page: Page, state: PageState): Promise<BrowserReading> {
     const resources = performance.getEntriesByType("resource").map((entry) => {
       const timing = entry as PerformanceResourceTiming
       return {
+        startMs: timing.startTime,
         url: timing.name,
         transferSize: timing.transferSize,
         encodedBodySize: timing.encodedBodySize,
@@ -308,6 +318,7 @@ async function readPage(page: Page, state: PageState): Promise<BrowserReading> {
             headerDelayMs: navigationEntry.responseStart - navigationEntry.requestStart,
           }
         : null,
+      loadStartMs: navigationEntry?.loadEventStart ?? 0,
       resources,
     }
   }, state)
@@ -321,6 +332,7 @@ function note(sample: Sample) {
     `css ${sample.bytes.css} B`,
     `font ${sample.bytes.font} B`,
     `script ${sample.bytes.script} B`,
+    `after load ${sample.bytes.lazy} B`,
   ]
   test.info().annotations.push({
     type: "measurement",

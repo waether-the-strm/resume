@@ -111,16 +111,29 @@ export async function narrative(locale: Locale) {
       `${where}: ${translated.join(", ")} are notation (notation/main.yaml) and are not named per locale.`
     )
   }
+  for (const id of ["what", "why", "who"] as const) {
+    const sign0 = sign.questions[id].replace("?", "")
+    if (!sign.sentences[id].startsWith(`${sign0} `) || !sign.sentences[id].endsWith("?")) {
+      throw new Error(`notation/main: the sentence for ${id} must begin with "${sign0}" and ask.`)
+    }
+  }
   const names = { ...words.data.names, ...sign.questions, start: sign.start }
   const isNotation = new Set<string>(notationStops)
 
   return {
     equation: {
-      questions: (["what", "why", "who"] as const).map((id) => ({
-        id,
-        question: sign.questions[id],
-        answer: answers.answers[id],
-      })),
+      questions: (["what", "why", "who"] as const).map((id) => {
+        const sentence = sign.sentences[id]
+        return {
+          id,
+          question: sign.questions[id],
+          /** What follows the sign in the sentence, without its question mark. */
+          rest: sentence.slice(sign.questions[id].length - 1, -1),
+          answer: answers.answers[id],
+          /** The answer while the question is a sentence; absent where the locale has none. */
+          sentenceAnswer: answers.sentences?.[id],
+        }
+      }),
       how: { question: sign.how, answer: answers.how },
     },
     guide: { ...guide, label: sign.label },

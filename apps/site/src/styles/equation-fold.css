@@ -1,0 +1,71 @@
+/*
+ * The questions of scene 0 as sentences, and how they fold into signs (#237). This file comes with
+ * scripts/fold.ts, in the guide's module: the page's stylesheet does not carry it, because the
+ * finished page is the signs and only the tour opens with sentences. The script sets
+ * `data-sentences` on `.equation`, hides the parts that are not shown, and during a fold sets
+ * `data-fold` on <html> and a view-transition name on each question.
+ */
+
+/* The sentence runs across the row and its answer stands under it. */
+.equation[data-sentences] .row > p {
+  grid-template-columns: 2ch 1fr;
+  grid-template-rows: auto auto;
+  padding-bottom: 0.35em;
+}
+.equation[data-sentences] .row .q {
+  grid-column: 2;
+}
+.equation[data-sentences] .row .a {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+/* Text is not stretched: each question keeps its size, slides, and is cropped from the left. */
+::view-transition-old(eq-q-0),
+::view-transition-new(eq-q-0),
+::view-transition-old(eq-q-1),
+::view-transition-new(eq-q-1),
+::view-transition-old(eq-q-2),
+::view-transition-new(eq-q-2) {
+  height: 100%;
+  width: auto;
+  object-fit: none;
+  object-position: left top;
+}
+::view-transition-group(eq-q-0),
+::view-transition-group(eq-q-1),
+::view-transition-group(eq-q-2) {
+  animation-duration: var(--motion-move);
+  animation-timing-function: var(--ease-out);
+  overflow: clip;
+}
+::view-transition-old(eq-q-0),
+::view-transition-old(eq-q-1),
+::view-transition-old(eq-q-2) {
+  animation-duration: var(--motion-enter);
+}
+
+/*
+ * The rest of the page does not cross-fade: it is already the new state, and the answers melt out
+ * with the old one and in again beside their signs (or their sentences, going back).
+ */
+html[data-fold]::view-transition-old(root) {
+  animation: none;
+  opacity: 0;
+}
+html[data-fold]::view-transition-new(root) {
+  animation: none;
+}
+html[data-fold] .equation .row :is(.a-s, .a-n) {
+  animation: fold-melt var(--motion-move) var(--ease-out) var(--motion-enter) both;
+}
+@keyframes fold-melt {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}

@@ -61,7 +61,13 @@ export type FinishedSample = {
 /** What the tour is budgeted on. Paint is not one of them. */
 export type TourSample = {
   cls: number
+  /** Scripts the page needs before its `load` event. What the tour costs to start. */
   script: number
+  /**
+   * Everything the page asks for once it has loaded (the guide's titles and the opening
+   * question, with their styles and the entrance script). Not in `script`, and limited on its own.
+   */
+  lazy: number
 }
 
 export type FinishedMetric = keyof FinishedSample
@@ -255,8 +261,8 @@ export const firstMeasurement: {
     "/pl/": { finishedPaintMs: 1904, cls: 0, document: 10433, css: 6910, font: 49656 },
   },
   tour: {
-    "/": { cls: 0, script: 17836 },
-    "/pl/": { cls: 0, script: 17836 },
+    "/": { cls: 0, script: 17836, lazy: 0 },
+    "/pl/": { cls: 0, script: 17836, lazy: 0 },
   },
 }
 
@@ -274,6 +280,7 @@ export function budgetForTour(sample: TourSample): TourSample {
   return {
     cls: sample.cls + clsMargin,
     script: sample.script + byteMargin,
+    lazy: sample.lazy + byteMargin,
   }
 }
 
@@ -306,9 +313,14 @@ export function kindOf(resourceType: string): ResourceKind {
   }
 }
 
-export type ByteTotals = Record<ResourceKind, number>
+export type ByteTotals = Record<ResourceKind, number> & {
+  /** The tour's transfers that began at or after `load`; they are in no other total. */
+  lazy: number
+}
 
 export type Transfer = {
+  /** Asked for at or after the `load` event (tour only): counted as `lazy`, not by its type. */
+  lazy?: boolean
   url: string
   resourceType: string
   transferSize: number
@@ -317,6 +329,8 @@ export type Transfer = {
 }
 
 export type TimedEntry = {
+  /** When the request started, ms from navigation start. */
+  startMs?: number
   url: string
   transferSize: number
   encodedBodySize: number
@@ -335,6 +349,8 @@ export type RawMeasurement = {
   fcpMs: number | null
   lcpMs: number | null
   navigation: TimedEntry
+  /** The navigation's `loadEventStart`, ms from navigation start. */
+  loadStartMs?: number
   resources: TimedEntry[]
   responses: SeenResponse[]
 }
@@ -361,8 +377,11 @@ export type Overage = {
 }
 
 export function totalBytes(transfers: Transfer[]): ByteTotals {
-  const totals: ByteTotals = { document: 0, css: 0, font: 0, script: 0, other: 0 }
-  for (const transfer of transfers) totals[kindOf(transfer.resourceType)] += transfer.transferSize
+  const totals: ByteTotals = { document: 0, css: 0, font: 0, script: 0, other: 0, lazy: 0 }
+  for (const transfer of transfers) {
+    if (transfer.lazy) totals.lazy += transfer.transferSize
+    else totals[kindOf(transfer.resourceType)] += transfer.transferSize
+  }
   return totals
 }
 
@@ -383,6 +402,12 @@ export function assemble(path: PagePath, raw: RawMeasurement, state: PageState):
     gaps.push(`${where} document transferSize is ${raw.navigation.transferSize}`)
   }
 
+  /** Asked for once the page had loaded: the tour's lazy chunk, budgeted on its own. */
+  const lateOnTour = (entry: TimedEntry) =>
+    state === "tour" &&
+    raw.loadStartMs !== undefined &&
+    entry.startMs !== undefined &&
+    entry.startMs >= raw.loadStartMs
   const pending = raw.resources.map((entry) => ({ ...entry, used: false }))
   for (const response of raw.responses) {
     if (response.url === "about:blank") continue
@@ -402,6 +427,7 @@ export function assemble(path: PagePath, raw: RawMeasurement, state: PageState):
     }
     match.used = true
     transfers.push({
+      lazy: lateOnTour(match),
       url: response.url,
       resourceType: response.resourceType,
       transferSize: match.transferSize,
@@ -414,6 +440,7 @@ export function assemble(path: PagePath, raw: RawMeasurement, state: PageState):
     if (entry.used) continue
     gaps.push(`${where} resource timing had no response: ${entry.url}`)
     transfers.push({
+      lazy: lateOnTour(entry),
       url: entry.url,
       resourceType: "other",
       transferSize: entry.transferSize,
@@ -460,6 +487,7 @@ const metricLabel: Record<BudgetMetric, string> = {
   css: "CSS",
   font: "Font",
   script: "Script",
+  lazy: "After load",
 }
 
 /** Ignores a millionth, which is binary dust, not a looser budget. */
@@ -491,6 +519,7 @@ export function overages(sample: Sample): Overage[] {
   const budget = budgets.tour[sample.path]
   add("cls", sample.cls, budget.cls)
   add("script", sample.bytes.script, budget.script)
+  add("lazy", sample.bytes.lazy, budget.lazy)
   return found
 }
 
@@ -544,7 +573,8 @@ function tableRows(sample: Sample): string[] {
     const budget = budgets.tour[sample.path]
     lines.push(
       row("Layout shift", formatMetric("cls", sample.cls), formatMetric("cls", budget.cls)),
-      row("Script", `${sample.bytes.script} B`, `${budget.script} B`),
+      row("Script, before load", `${sample.bytes.script} B`, `${budget.script} B`),
+      row("Fetched after load (script and styles)", `${sample.bytes.lazy} B`, `${budget.lazy} B`),
       row("Paint", formatMetric("finishedPaintMs", sample.finishedPaintMs), "reported"),
       row("Document", `${sample.bytes.document} B`, "reported"),
       row("CSS", `${sample.bytes.css} B`, "reported"),
@@ -626,6 +656,7 @@ export function formatSummary(samples: Sample[]): string {
     css: sample.bytes.css,
     font: sample.bytes.font,
     script: sample.bytes.script,
+    lazy: sample.bytes.lazy,
     fcpMs: sample.fcpMs,
     lcpMs: sample.lcpMs,
     other: sample.bytes.other,

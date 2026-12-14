@@ -85,6 +85,13 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
         </span>
       ))
     }
+    {
+      /* Title 0 (#237): the title of scene 0. It is last in the markup, so the scenes count from 1. */
+    }
+    <span class="step" data-for="zero">
+      <span class="n">0</span>
+      <span class="txt"><span class="title">{story.guide.scenes.zero}</span></span>
+    </span>
   </p>
   <Rail locale={locale} />
   <Blob locale={locale} />

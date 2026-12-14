@@ -1,7 +1,10 @@
 ---
 // The equation that opens the tour: three questions above a line, `how?` below it. The
 // answers are in the page's language; the questions are notation, the same in every language
-// and marked as English (ADR 0011). scripts/equation.ts sets which parts are on show, and
+// and marked as English (ADR 0011). Each question is written as a sentence too (`.rest` is what
+// follows its sign) and so is its answer (`.a-s`); the tour shows them first and folds them into
+// the signs (scripts/fold.ts), and without the tour the signs and the `.a-n` answers are the page.
+// scripts/equation.ts sets which parts are on show, and
 // styles/tour.css says how they arrive. Only the tour shows it.
 import { narrative } from "../i18n/content"
 import type { Locale } from "../i18n/locales"
@@ -38,9 +41,20 @@ const widest = Math.max(
           <p>
             <span class="op" />
             <b class="q" lang="en">
-              {row.question}
+              {row.question.replace("?", "")}
+              <span class="rest" hidden>
+                {row.rest}
+              </span>
+              ?
             </b>
-            <span class="a">{row.answer}</span>
+            <span class="a">
+              {row.sentenceAnswer && (
+                <span class="a-s" hidden>
+                  {row.sentenceAnswer}
+                </span>
+              )}
+              <span class="a-n">{row.answer}</span>
+            </span>
           </p>
         </div>
       ))

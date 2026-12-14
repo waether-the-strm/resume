@@ -6,6 +6,12 @@ questions:
   what: what?
   why: why?
   who: who?
+# The same three questions as sentences (#237). They come first and fold into the signs above:
+# each sentence starts with its sign. Notation too, so English on every page (ADR 0011).
+sentences:
+  what: what do I want to make?
+  why: why do I want to make it?
+  who: who is it for?
 how: how?
 label: how
 start: w+w+w
