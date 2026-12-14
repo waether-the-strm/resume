@@ -94,7 +94,8 @@ test("the first frame holds a seed of the line: it glints once, and coming back 
 
   // A little scroll draws the line from that point. It grows; it does not jump to full length.
   const screen = await page.evaluate(() => innerHeight)
-  await page.evaluate((y) => scrollTo(0, y), Math.round(0.2 * screen))
+  // Past the title card (#237): its hand-over keeps the scene's t at 0, and the line starts after it.
+  await page.evaluate((y) => scrollTo(0, y), Math.round(0.6 * screen))
   await expect(equation).toHaveAttribute("data-line", "")
   await expect(equation).toHaveAttribute("data-met", "")
   const growing = await read()
@@ -183,8 +184,8 @@ test.describe("keys and sound", () => {
         }
       })
 
-    // Three steps rest on `who`, before `how?` is there.
-    for (let step = 0; step < 3; step++) {
+    // Four steps rest on `who` (the title card, then the three questions), before `how?` is there.
+    for (let step = 0; step < 4; step++) {
       await page.keyboard.press("ArrowDown")
       await settled(page)
     }
@@ -216,8 +217,8 @@ test.describe("keys and sound", () => {
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await settled(page)
 
-    // Fifteen stops: fourteen steps reach the last, one more leaves the tour for the card.
-    for (let step = 0; step < 14; step++) {
+    // Sixteen stops: fifteen steps reach the last, one more leaves the tour for the card.
+    for (let step = 0; step < 15; step++) {
       await page.keyboard.press("ArrowDown")
       await settled(page)
     }

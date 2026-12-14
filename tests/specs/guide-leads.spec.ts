@@ -149,7 +149,10 @@ for (const viewport of viewports) {
         )
       }
       // The title travels from the middle to the corner and the content comes in as it goes.
-      const x = rows.map((row) => row.look.guide.x)
+      // The left edge, not the centre: the box is wider at rest in the corner (the dot after the
+      // number adds to it), so on a phone, where the title nearly fills the width, its centre can
+      // sit a fraction of a pixel right of where it was in flight while its edge has moved left.
+      const x = rows.map((row) => row.look.guide.x - row.look.guide.width / 2)
       expect(x[0]!).toBeGreaterThan(x[2]!)
       expect(x[2]!).toBeGreaterThan(x[4]!)
       const opacity = rows.map((row) => row.look.messageOpacity)
@@ -333,7 +336,12 @@ test.describe("1280×820, the hand-over in time and the titles on a jump", () =>
       await page.waitForTimeout(200)
       const frames = await stop()
       const said = new Set(frames.map((frame) => frame.step))
-      expect([...said].sort(), "no title of a scene on the way").toEqual(["0", to.step])
+      // The rail's click lands on `equation`, where title 0 stands in the corner (`zero`), then none
+      // (`0`) while it crosses the scenes; only the destination's title is said.
+      expect(
+        [...said].filter((step) => step !== "0" && step !== "zero"),
+        "no title of a scene on the way"
+      ).toEqual([to.step])
       // Where the page comes to rest, the title is already there: said, not leaving, not empty.
       const final = frames.at(-1)!.scroll
       const landed = frames.findIndex((frame, index) =>
@@ -402,6 +410,7 @@ test("H4: reduced motion keeps the still page: no guide, no veil, no flap", asyn
       "First, only words.",
       "Same words, given places.",
       "Let's take a look.",
+      "Before I start, I like to ask myself a few questions:",
     ])
   }
   await context.close()
@@ -415,6 +424,6 @@ test("H4: without JavaScript the titles are in the page and nothing of the arriv
   await page.goto("/")
   await expect(page.locator(".guide")).toBeHidden()
   await expect(page.locator(".message")).toHaveCSS("opacity", "1")
-  await expect(page.locator(".guide .title")).toHaveCount(3)
+  await expect(page.locator(".guide .title")).toHaveCount(4)
   await context.close()
 })

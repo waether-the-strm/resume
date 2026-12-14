@@ -92,12 +92,18 @@ test.describe("the arrow keys at 1280", () => {
     expect(await lit(page, "down")).toBe(1)
     expect(await lit(page, "up")).toBe(0)
     await expect.poll(() => scrollY(page)).toBeGreaterThan(50)
+    // The step has landed before the next key: the first stop is the title card (#237), a shorter
+    // travel than the question it used to be, and a key pressed mid-glide is another gesture.
+    await page.waitForTimeout(1200)
     await page.keyboard.press("ArrowUp")
     expect(await lit(page, "up")).toBeGreaterThan(0)
     await page.mouse.move(640, 400)
     const before = await lit(page, "down")
-    await page.waitForTimeout(400)
-    await page.mouse.wheel(0, 120)
+    await page.waitForTimeout(1200)
+    // 60, not a full notch: a notch from the first hold now ends exactly inside the title card's
+    // hold, where the page has nothing left to move, and the key lights only if it moved after
+    // the notch (keycaps.ts). A shorter turn ends in a travel, and the settle carries it on.
+    await page.mouse.wheel(0, 60)
     await expect.poll(() => lit(page, "down")).toBeGreaterThan(before)
   })
 

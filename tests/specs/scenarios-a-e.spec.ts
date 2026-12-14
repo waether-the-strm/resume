@@ -257,7 +257,8 @@ for (const viewport of viewports) {
           await openMoment(page, locale.path, 0, 0.5)
           await expectEquation(page, { how: true, left: false, pulsed: true, alone: false })
           await expect(page.locator(".equation .how .a")).not.toHaveAttribute("data-melt")
-          await expect(page.locator(".guide")).toBeHidden()
+          // Title 0 (#237) stands in the corner through the questions: the guide is not empty.
+          await expect(page.locator(".guide")).toHaveAttribute("data-step", "zero")
         })
 
         test("A8: how? on the left, with its answer", async ({ page }) => {
@@ -306,7 +307,7 @@ for (const viewport of viewports) {
             warped: false,
           })
           await expect(page.locator(".equation .how .a")).not.toHaveAttribute("data-melt")
-          await expect(page.locator(".guide")).toBeHidden()
+          await expect(page.locator(".guide")).toHaveAttribute("data-step", "zero")
         })
 
         test("A11: how is already in the corner, the equation still on the page", async ({
@@ -352,9 +353,12 @@ for (const viewport of viewports) {
             })
           await openMoment(page, locale.path, 0, 0.95)
           expect(await layers()).toEqual({ shown: true, band: true, haze: true, through: true })
-          // Before `how` reaches the corner there is no guide, and nothing under it to soften.
-          await openMoment(page, locale.path, 0, 0.58)
+          // Before the title card there is no guide, and nothing under it to soften. From the
+          // card on, title 0 is in the corner (#237) and the layers are with it.
+          await openMoment(page, locale.path, 0, 0)
           expect((await layers()).shown).toBe(false)
+          await openMoment(page, locale.path, 0, 0.58)
+          expect(await layers()).toEqual({ shown: true, band: true, haze: true, through: true })
         })
 
         test("A13: scrolling back from the corner replays the equation", async ({ page }) => {
@@ -838,13 +842,23 @@ for (const viewport of viewports) {
         }) => {
           await page.goto(locale.path)
           const questions = page.locator(".equation .q")
-          await expect(questions).toHaveText(["what?", "why?", "who?", "how?"])
+          // The sign of each question, not its sentence (hidden in the document, #237).
+          expect(
+            await questions.evaluateAll((items) =>
+              items.map((item) =>
+                [...item.childNodes]
+                  .filter((node) => !(node instanceof Element && node.classList.contains("rest")))
+                  .map((node) => node.textContent)
+                  .join("")
+              )
+            )
+          ).toEqual(["what?", "why?", "who?", "how?"])
           for (const question of await questions.all()) {
             await expect(question).toHaveAttribute("lang", "en")
           }
           await expect(page.locator(".guide .how")).toHaveText("how")
           await expect(page.locator(".guide .how")).toHaveAttribute("lang", "en")
-          await expect(page.locator(".equation .a").nth(2)).toHaveText(copy.who)
+          await expect(page.locator(".equation .a-n").nth(2)).toHaveText(copy.who)
         })
 
         test("E1: the kicker, the monogram, one hairline below", async ({ page }) => {

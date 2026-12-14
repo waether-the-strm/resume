@@ -8,6 +8,7 @@ function tickScale(tick: Element): number {
 
 const marks = [
   "0",
+  "0.1",
   "+",
   "+",
   "+",
@@ -25,6 +26,7 @@ const marks = [
 ]
 const ids = [
   "start",
+  "how-title",
   "what",
   "why",
   "who",
@@ -42,7 +44,7 @@ const ids = [
 ]
 
 async function expectMarks(page: Page) {
-  await expect(page.locator(".ui-rail__stop")).toHaveCount(15)
+  await expect(page.locator(".ui-rail__stop")).toHaveCount(16)
   for (const [index, id] of ids.entries()) {
     const stop = page.locator(`.ui-rail__stop[data-id="${id}"]`)
     await expect(stop).toHaveAttribute("data-index", String(index))
@@ -55,19 +57,7 @@ async function expectMarks(page: Page) {
   // Nothing is painted on the tick or the dot, and no chapter number is left.
   await expect(page.locator(".ui-rail__num")).toHaveCount(0)
   await expect(page.locator(".ui-rail__tick")).toHaveText(["", "", "", ""])
-  await expect(page.locator(".ui-rail__dot")).toHaveText([
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-  ])
+  await expect(page.locator(".ui-rail__dot")).toHaveText(Array.from({ length: 12 }, () => ""))
   const painted = await page
     .locator(".ui-rail__tick, .ui-rail__dot")
     .evaluateAll((nodes) =>
@@ -87,9 +77,9 @@ test.describe("the rail on the finished page", () => {
     await page.goto("/")
     await expect(page.locator("html")).not.toHaveAttribute("data-tour", /.+/)
     await expect(page.locator(".ui-rail")).toBeHidden()
-    await expect(page.locator(".ui-rail__stop")).toHaveCount(15)
+    await expect(page.locator(".ui-rail__stop")).toHaveCount(16)
     await expect(page.locator(".ui-rail__stop.is-chapter")).toHaveCount(4)
-    await expect(page.locator(".ui-rail__stop.is-dot")).toHaveCount(11)
+    await expect(page.locator(".ui-rail__stop.is-dot")).toHaveCount(12)
     await expectMarks(page)
     await expect(
       page.locator(".ui-rail__stop.is-chapter .ui-rail__label > span:not(.ui-badge)")
@@ -207,10 +197,10 @@ test.describe("the rail in the tour", () => {
       const track = document.querySelector<HTMLElement>(".track")
       if (!stage || !track) return null
       const top = track.getBoundingClientRect().top + window.scrollY
-      // Inside the hold of the words' arrival (stage 1, 1.87 to 2.12 screens). The page
+      // Inside the hold of the words' arrival (stage 1, 2.36 to 2.61 screens). The page
       // follows the heading a beat later, so it is still showing the equation when the rail
       // has already moved.
-      window.scrollTo(0, top + 2.0 * stage.offsetHeight)
+      window.scrollTo(0, top + 2.48 * stage.offsetHeight)
       await new Promise((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)))
       })
@@ -222,7 +212,7 @@ test.describe("the rail in the tour", () => {
         skin: document.querySelector(".message")?.getAttribute("data-skin"),
       }
     })
-    expect(sample).toEqual({ chapter: "6", nearest: "6", skin: "none" })
+    expect(sample).toEqual({ chapter: "7", nearest: "7", skin: "none" })
   })
 
   test("G5: ticks, dots and arrows go to a stop, and the landed marker animates once", async ({
@@ -309,8 +299,8 @@ test.describe("the rail in the tour", () => {
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     const ticks = page.locator(".ui-rail__stop.is-chapter")
     await expect(ticks).toHaveCount(4)
-    // The equation is scene 0, which has no title card; the other three do.
-    for (const id of ["words-title", "structure-title", "look-title"]) {
+    // Every scene has a title card, the questions' too (#237); its tick is labelled `equation`.
+    for (const id of ["how-title", "words-title", "structure-title", "look-title"]) {
       const tick = page.locator(`.ui-rail__stop[data-id="${id}"]`)
       await expect(tick).toHaveClass(/is-chapter/)
       await tick.click()
@@ -329,6 +319,12 @@ test.describe("the rail in the tour", () => {
       "true"
     )
     await expect(page.locator('.ui-rail__stop[aria-current="true"]')).toHaveCount(1)
+    // Scene 0 too: the questions and the equation belong to the card of `how 0.`.
+    await page.goto("/?stage=0&t=0.3")
+    await expect(page.locator('.ui-rail__stop[data-id="how-title"]')).toHaveAttribute(
+      "aria-current",
+      "true"
+    )
   })
 
   test("on a phone the rail is a 44px gutter of ticks", async ({ page }) => {

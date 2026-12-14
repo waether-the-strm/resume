@@ -1,6 +1,8 @@
 # 0011. Notation is the same in every language; prose is written
 
 Status: accepted, 21 Nov 2026. Decided by Jan, in conversation and on a rendered page (#110).
+Amended 13 Dec 2026 (#237): the questions first stand as sentences, the guide says `how 0.`, and
+every number of the guide ends in a dot. See "Amendment, 13 Dec 2026" at the end.
 
 ## Context
 
@@ -90,3 +92,48 @@ side; the faint ground was the one that reads as a badge and stays behind the ti
   that word on the screen. Whether scene and stop names should be English too is left open by Jan.
 - The contrast of the mark is far below what text needs, in both themes, on purpose. If a mark ever
   has to carry information the title does not, this decision has to be revisited.
+
+## Amendment, 13 Dec 2026 (#237)
+
+Decided by Jan, on the lab render (`lab/intro`) and in the issue.
+
+**The questions are sentences first.** Scene 0 opens with a title card, `how 0.` "Before I start, I
+like to ask myself a few questions:", and the three questions are then written out: "what do I want
+to make?", "why do I want to make it?", "who is it for?", each in the accent with its answer under
+it. At the equation they fold into the signs `what?` `why?` `who?` (a View Transition: each sentence
+shrinks to its sign, the rest of its words collapse), the answers melt out and come back beside the
+signs, and `= how?` stands under the line. The page never shows three levels of text at once. Sign
+and sentence are one question in two shapes, so the sentences are **notation** like the signs: one
+file (`content/notation/main.yaml`), English on every page, marked `lang="en"`. In Polish the
+sentences stay English and the folding happens as in English; what is per language is the answers.
+The answers of the sentences ("Maybe a page that assembles itself as you scroll.") are prose and sit
+with the other answers (`content/equation`); a language without them shows its one answer through
+both states, which is the case for Polish until Jan writes them.
+
+**The finished page is still the signs.** The sentences are the opening state of the tour and
+nothing else: without JavaScript, under reduced motion and on the card, the page is what it was (the
+signs and their answers). The sentences are in the document, hidden, so a language and a screen
+reader meet one question in either shape.
+
+**The guide says `how 0.`** This reverses one line of the first decision: "The guide never says
+`how 0`" held while scene 0 had no title of its own. Now it has one, through the same engine as the
+other three (#207, #212): it arrives centred and alone, then goes to the corner and stays through
+the questions and the equation, and `how 1.` replaces it at the words. What is still rejected is
+counting the equation's stops as a chapter (`0.1` to `0.6`): the terms stay `+` and the result `=`.
+The title card itself is the one stop of scene 0 that is numbered, `0.1`, like the title cards of
+the scenes after it (`1.1`, `2.1`, `3.1`); the first stop stays `0`.
+
+**A dot after every number of the guide**: `how 0.`, `how 1.`, `how 2.`, `how 3.` (in the middle and
+in the corner). The marks in the blob and on the rail (`1.1`, `2.3`) are not the guide's numbers and
+are unchanged.
+
+**The rail's first tick leads to the title card** like the other three: the equation now has one, so
+"The equation has no title card, so its tick stays on the equation" no longer holds. The tick is
+still labelled `equation` (the scene), and is the current one through the whole scene.
+
+| Mark  | Stops                                |
+| ----- | ------------------------------------ |
+| `0`   | the first stop                       |
+| `0.1` | the questions' title card (`how 0.`) |
+| `+`   | `what?`, `why?`, `who?`              |
+| `=`   | the equation, and the answer alone   |
