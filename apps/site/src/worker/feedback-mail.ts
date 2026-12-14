@@ -10,7 +10,7 @@
 import type { TelemetryEventV1, TelemetryEventV2 } from "@strm/feedback"
 import { feedbackConfig } from "../testing/config.ts"
 import { PHONE_MAX_WIDTH } from "./feedback-data.ts"
-import { personaLine, variantName } from "./feedback-labels.ts"
+import { personaName, variantName } from "./feedback-labels.ts"
 
 type StoredEvent = TelemetryEventV1 | TelemetryEventV2
 
@@ -133,7 +133,7 @@ function noteView(event: StoredEvent): NoteView | null {
       ],
       comment: event.friction,
       variantRated: event.variantRated,
-      persona: personaLine(feedbackConfig, event.persona, event.personaNote),
+      persona: personaName(feedbackConfig, event.persona),
       feedbackLang: event.feedbackLang,
       pageLang: event.pageLang,
       viewport: event.viewport,
