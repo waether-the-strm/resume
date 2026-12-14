@@ -227,6 +227,9 @@
    */
   --feedback-pad: 8px;
   --feedback-label-weight: 600;
+
+  /* Panel title-bar icons. The corner stays the soft-square radius, not half this size. */
+  --panel-icon-size: 32px;
 }
 
 /*
@@ -264,6 +267,7 @@
     --tiles-pad: 10px;
     --tiles-size: 16px;
     --panel-pad: 28px 24px 20px;
+    --panel-icon-size: 44px;
     --paths-pad: 18px;
     --work-visual: 150px;
     --blob-size: 12.5px;

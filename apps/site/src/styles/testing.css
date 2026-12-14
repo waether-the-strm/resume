@@ -366,7 +366,7 @@
   display: inline-flex;
   padding: var(--space-hair);
   border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border-radius: calc(var(--radius-mark) + var(--space-hair) + 1px);
 }
 
 .testing .testing-segment button {
@@ -386,6 +386,12 @@
 .testing .testing-segment button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper);
+}
+
+@media (pointer: coarse) {
+  .testing .testing-segment button {
+    min-height: 44px;
+  }
 }
 
 .testing-sent {
@@ -623,6 +629,10 @@
 
   .testing-lang-name {
     display: none;
+  }
+
+  .testing .testing-segment button {
+    min-height: 44px;
   }
 
   .testing-surface[data-testing="modal"] {

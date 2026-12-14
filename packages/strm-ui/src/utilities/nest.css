@@ -39,6 +39,7 @@
   --nest-bw: 1px;
   --nest-r-mid: 7px;
   --nest-r-icon: var(--radius-control);
+  --nest-icon-size: var(--panel-icon-size);
   --panel-bar-pad: var(--space-snug);
   --ui-bw: var(--nest-bw);
   --ui-pad: var(--panel-bar-pad);

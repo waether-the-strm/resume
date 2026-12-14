@@ -109,23 +109,94 @@ test.describe("testing layer panel bar", () => {
     await barCornerMatchesGrip(page, ".testing-surface[data-testing='modal'].ui-panel")
   })
 
-  test("feedback panel corner follows grip and bar padding", async ({ page }) => {
+  test("feedback panel corner follows the fold icon and bar padding", async ({ page }) => {
     await page.goto("/?test")
     await page.keyboard.press("Escape")
     await page
       .locator("[data-testing='bar']")
       .getByRole("button", { name: "Leave feedback" })
       .click()
-    await barCornerMatchesGrip(page, ".testing-surface[data-testing='panel'].ui-panel")
     const panel = page.locator(".testing-surface[data-testing='panel'].ui-panel")
-    const fixed = await panel.evaluate((root) => {
-      const bar = root.querySelector(".testing-titlebar.ui-panel__bar") as HTMLElement
+    await expect(panel).toBeVisible()
+    const metrics = await panel.evaluate((root) => {
+      const bar = root.querySelector(".testing-titlebar.ui-panel__bar") as HTMLElement | null
+      const fold = root.querySelector("[data-testing='fold']") as HTMLElement | null
+      if (!bar || !fold) throw new Error("panel bar or fold missing")
+      const rootStyle = getComputedStyle(root)
+      const barStyle = getComputedStyle(bar)
+      const foldStyle = getComputedStyle(fold)
+      const iconRadius = Number.parseFloat(foldStyle.borderTopLeftRadius)
+      const padEnd = Number.parseFloat(barStyle.paddingRight)
+      const border = Number.parseFloat(rootStyle.borderTopWidth)
+      const corner = Number.parseFloat(rootStyle.borderTopRightRadius)
+      const foldBox = fold.getBoundingClientRect()
+      const rootBox = root.getBoundingClientRect()
+      const insetRight = rootBox.right - foldBox.right
       return {
-        padStart: Number.parseFloat(getComputedStyle(bar).paddingLeft),
-        corner: Number.parseFloat(getComputedStyle(root).borderTopLeftRadius),
+        iconRadius,
+        padEnd,
+        border,
+        corner,
+        insetRight,
+        padStart: Number.parseFloat(barStyle.paddingLeft),
+        width: foldBox.width,
+        height: foldBox.height,
       }
     })
-    expect(fixed.padStart).toBe(12)
-    expect(fixed.corner).toBe(21)
+    expect(metrics.padEnd).toBeCloseTo(metrics.insetRight - metrics.border, 1)
+    expect(metrics.corner).toBeCloseTo(metrics.iconRadius + metrics.padEnd + metrics.border, 1)
+    expect(metrics.padStart).toBe(12)
+    expect(metrics.corner).toBe(21)
+    expect(metrics.width).toBeGreaterThanOrEqual(32)
+    expect(metrics.height).toBeGreaterThanOrEqual(32)
+  })
+
+  test("title-bar icons are at least 32px at 1280 and 44px on a phone", async ({ page }) => {
+    async function iconBox(selector: string) {
+      const box = await page.locator(selector).boundingBox()
+      if (!box) throw new Error(`missing ${selector}`)
+      return box
+    }
+
+    await page.setViewportSize({ width: 1280, height: 820 })
+    await page.goto("/?test")
+    const modalGrip = await iconBox("[data-testing='modal'] [data-testing='move']")
+    expect(modalGrip.width).toBeGreaterThanOrEqual(32)
+    expect(modalGrip.height).toBeGreaterThanOrEqual(32)
+    await page.keyboard.press("Escape")
+    await page
+      .locator("[data-testing='bar']")
+      .getByRole("button", { name: "Leave feedback" })
+      .click()
+    const fold = await iconBox("[data-testing='panel'] [data-testing='fold']")
+    expect(fold.width).toBeGreaterThanOrEqual(32)
+    expect(fold.height).toBeGreaterThanOrEqual(32)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => {
+      localStorage.clear()
+      sessionStorage.clear()
+    })
+    await page.goto("/?test")
+    const phoneModalIcons = page.locator("[data-testing='modal'] .testing-titlebar .ui-panel__icon")
+    for (const icon of await phoneModalIcons.all()) {
+      const box = await icon.boundingBox()
+      if (!box) throw new Error("a phone modal title-bar icon has no box")
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+    }
+    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
+    await page
+      .locator("[data-testing='bar']")
+      .getByRole("button", { name: "Leave feedback" })
+      .click()
+    const phoneFold = await iconBox("[data-testing='panel'] [data-testing='fold']")
+    expect(phoneFold.width).toBeGreaterThanOrEqual(44)
+    expect(phoneFold.height).toBeGreaterThanOrEqual(44)
+    const phoneSegment = await page
+      .locator("[data-testing='panel'] .testing-segment button[aria-pressed='true']")
+      .boundingBox()
+    if (!phoneSegment) throw new Error("the segment has no box")
+    expect(phoneSegment.height).toBeGreaterThanOrEqual(44)
   })
 })
