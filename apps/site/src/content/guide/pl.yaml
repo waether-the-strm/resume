@@ -2,5 +2,13 @@
 scenes:
   words: Najpierw same słowa.
   structure: Te same słowa, na swoich miejscach.
-  look: Teraz wygląd.
+  look: Zobaczmy, jak to wygląda. # DRAFT
+# DRAFT, as above.
+grows:
+  - stop: components
+    text: Te same słowa, na swoich miejscach i z zasadami.
+    added: " i z zasadami"
+  - stop: tokens
+    text: Te same słowa, na swoich miejscach, z zasadami i z wyglądem.
+    added: " i z wyglądem"
 payoff: Te same słowa, czytane dwa razy. Za drugim razem bez wysiłku. To jest układ.

@@ -23,7 +23,7 @@ const viewports = [
 const guideCopy = {
   "/": {
     words: "First, only words.",
-    look: "Now the look.",
+    look: "Let's take a look.",
     payoff: "Same words, read twice.",
     kicker: "the same question, answered",
     how: "how?",
@@ -33,7 +33,7 @@ const guideCopy = {
   },
   "/pl/": {
     words: "Najpierw same słowa.",
-    look: "Teraz wygląd.",
+    look: "Zobaczmy, jak to wygląda.",
     payoff: "Te same słowa, czytane dwa razy.",
     kicker: "to samo pytanie, z odpowiedzią",
     how: "how?",

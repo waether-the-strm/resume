@@ -2,5 +2,14 @@
 scenes:
   words: First, only words.
   structure: Same words, given places.
-  look: Now the look.
+  look: Let's take a look.
+# Scene 2's title grows at each stop after the first: the stop where it does, the title as it then
+# reads, and the words that flap in at its end (the rest of the title is set at once).
+grows:
+  - stop: components
+    text: Same words, given places and rules.
+    added: " and rules"
+  - stop: tokens
+    text: Same words, given places, rules and a look.
+    added: " and a look"
 payoff: Same words, read twice. The second time took no effort. That is layout.

@@ -104,7 +104,7 @@ function start(): void {
   let loading: Promise<void> | undefined
   const loadTitles = () =>
     (loading ??= import("./guide.ts").then((module) => {
-      titles = module.createGuide(sign, root, animate, () => laid.stops[settle.to()]?.stage ?? -1)
+      titles = module.createGuide(sign, root, animate, () => settle.to())
       const state = store.get()
       titles.paint(state, state)
       titles.say(current)

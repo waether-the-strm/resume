@@ -1,0 +1,217 @@
+import { expect, test, type Page } from "@playwright/test"
+
+// #239: scene 2's title in the corner grows with each stop (places, then rules, then a look), and
+// scene 3's title is "Let's take a look." Each state is asserted by its text (the final text, which
+// assistive technology gets while the new words flap in), forwards and backwards, by wheel, keys
+// and the rail; and in reduced motion.
+test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+const states = [
+  { stop: "structure", text: "Same words, given places." },
+  { stop: "components", text: "Same words, given places and rules." },
+  { stop: "tokens", text: "Same words, given places, rules and a look." },
+] as const
+
+const title = (page: Page) => page.locator('.guide .step[data-for="2"] .title')
+
+/** The text of the title as the screen reader gets it, whatever the entrance is doing. */
+async function said(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const element = document.querySelector('.guide .step[data-for="2"] .title')!
+    const copy = element.cloneNode(true) as HTMLElement
+    copy.querySelectorAll(".ui-entrance__visual").forEach((node) => node.remove())
+    return copy.textContent ?? ""
+  })
+}
+
+async function restAt(page: Page, id: string) {
+  await page.locator(`.ui-rail__stop[data-id="${id}"]`).click()
+  await expect(page.locator(`.ui-rail__stop[data-id="${id}"]`)).toHaveClass(/is-landed/)
+}
+
+/** Rests at the centre of a stop by scrolling there (the phone has no rail). */
+async function scrollTo(page: Page, id: string) {
+  await page.evaluate((stop) => {
+    const track = document.querySelector<HTMLElement>(".track")!
+    const data = JSON.parse(track.dataset.track!) as {
+      stops: { id: string; travel: number; hold: number }[]
+    }
+    let end = 0
+    let at = 0
+    for (const item of data.stops) {
+      const from = end + item.travel
+      end = from + item.hold
+      if (item.id === stop) at = (from + end) / 2
+    }
+    const top = track.getBoundingClientRect().top + window.scrollY
+    window.scrollTo(0, top + at * document.querySelector<HTMLElement>(".stage")!.offsetHeight)
+  }, id)
+}
+
+async function ready(page: Page) {
+  await page.goto("/")
+  await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+  // The guide's chunk is fetched on the first scroll.
+  await page.mouse.move(640, 400)
+}
+
+test.describe("1280×820", () => {
+  test.use({ viewport: { width: 1280, height: 820 } })
+
+  test("keys: the title gains its words forwards and loses them backwards", async ({ page }) => {
+    await ready(page)
+    await restAt(page, "structure")
+    await expect.poll(() => said(page)).toBe(states[0].text)
+    await page.keyboard.press("ArrowDown")
+    await expect.poll(() => said(page)).toBe(states[1].text)
+    await page.keyboard.press("ArrowDown")
+    await expect.poll(() => said(page)).toBe(states[2].text)
+    await page.keyboard.press("ArrowUp")
+    await expect.poll(() => said(page)).toBe(states[1].text)
+    await page.keyboard.press("ArrowUp")
+    await expect.poll(() => said(page)).toBe(states[0].text)
+    // At rest the element is plain again: no entrance left running.
+    await expect(title(page).locator(".ui-entrance__visual")).toHaveCount(0)
+  })
+
+  test("wheel: a notch forward adds, a notch back takes away", async ({ page }) => {
+    await ready(page)
+    await restAt(page, "structure")
+    await page.mouse.move(640, 400)
+    await page.mouse.wheel(0, 120)
+    await expect.poll(() => said(page)).toBe(states[1].text)
+    await page.mouse.wheel(0, 120)
+    await expect.poll(() => said(page)).toBe(states[2].text)
+    await page.mouse.wheel(0, -120)
+    await expect.poll(() => said(page)).toBe(states[1].text)
+  })
+
+  test("the added words flap in, hold the accent about a second, then settle to the ink", async ({
+    page,
+  }) => {
+    await ready(page)
+    await restAt(page, "structure")
+    await expect.poll(() => said(page)).toBe(states[0].text)
+    const colour = (selector: string) =>
+      page.evaluate((query) => getComputedStyle(document.querySelector(query)!).color, selector)
+    const ink = await colour('.guide .step[data-for="2"] .title')
+    await page.keyboard.press("ArrowDown")
+    const added = title(page).locator(".grow")
+    await expect(added).toHaveCount(1)
+    await expect(added).toHaveClass(/is-new/)
+    expect(await colour('.guide .step[data-for="2"] .grow'), "in the accent").not.toBe(ink)
+    // The entrance runs, and the final text is held once, hidden, for assistive technology.
+    await expect(added.locator(".ui-entrance__text")).toHaveText(" and rules")
+    await expect(added).not.toHaveClass(/is-new/, { timeout: 5000 })
+    await expect.poll(() => colour('.guide .step[data-for="2"] .grow')).toBe(ink)
+    await expect(title(page)).toHaveText(states[1].text)
+  })
+
+  test("going back melts the last addition and does not replay the others", async ({ page }) => {
+    await ready(page)
+    await restAt(page, "tokens")
+    await expect.poll(() => said(page)).toBe(states[2].text)
+    await page.evaluate(() => {
+      const target = document.querySelector('.guide .step[data-for="2"] .title')!
+      Object.assign(window, { melted: false })
+      new MutationObserver(() => {
+        if (target.querySelector(".grow.is-melting")) Object.assign(window, { melted: true })
+      }).observe(target, { subtree: true, attributes: true, childList: true })
+    })
+    await page.keyboard.press("ArrowUp")
+    await expect(title(page)).toHaveText(states[1].text)
+    expect(await page.evaluate(() => (window as unknown as { melted: boolean }).melted)).toBe(true)
+    await expect(title(page).locator(".grow")).toHaveText(" and rules")
+  })
+
+  test("the rail lands on the right state without replaying additions", async ({ page }) => {
+    await ready(page)
+    await restAt(page, "structure")
+    const seen = await page.evaluate(() => {
+      const log: string[] = []
+      const target = document.querySelector('.guide .step[data-for="2"] .title')!
+      new MutationObserver(() => {
+        if (target.querySelector(".ui-entrance__visual")) log.push("flap")
+      }).observe(target, { childList: true, subtree: true })
+      Object.assign(window, { flaps: log })
+      return true
+    })
+    expect(seen).toBe(true)
+    await restAt(page, "tokens")
+    await expect.poll(() => said(page)).toBe(states[2].text)
+    await page.waitForTimeout(1200)
+    expect(await page.evaluate(() => (window as unknown as { flaps: string[] }).flaps)).toEqual([])
+    // And back up to the first state, at once.
+    await restAt(page, "structure")
+    await expect.poll(() => said(page)).toBe(states[0].text)
+    // From scene 3 by the rail to components: the right state, from the corner.
+    await restAt(page, "tiles")
+    await expect(page.locator(".guide")).toHaveAttribute("data-step", "3")
+    await restAt(page, "components")
+    await expect(page.locator(".guide")).toHaveAttribute("data-step", "2")
+    await expect.poll(() => said(page)).toBe(states[1].text)
+    await expect(title(page)).toHaveText(states[1].text, { timeout: 5000 })
+  })
+
+  test("scene 3's title is Let's take a look.", async ({ page }) => {
+    await ready(page)
+    await restAt(page, "tiles")
+    await expect(page.locator(".guide")).toHaveAttribute("data-step", "3")
+    await expect(page.locator('.guide .step[data-for="3"] .title')).toHaveText("Let's take a look.")
+  })
+
+  test("a moment frozen by the URL shows its state at once", async ({ page }) => {
+    for (const [t, state] of [
+      [0.12, states[0]],
+      [0.6, states[1]],
+      [0.82, states[2]],
+    ] as const) {
+      await page.goto(`/?stage=2&t=${t}`)
+      await expect(title(page)).toHaveText(state.text)
+      await expect(title(page).locator(".ui-entrance__visual")).toHaveCount(0)
+      await expect(title(page).locator(".is-new")).toHaveCount(0)
+    }
+  })
+
+  test("reduced motion chosen in the tour: the right text at once, no flap, no accent", async ({
+    page,
+  }) => {
+    await ready(page)
+    await restAt(page, "structure")
+    await page.evaluate(() => document.documentElement.setAttribute("data-motion", "reduced"))
+    await page.keyboard.press("ArrowDown")
+    await expect(title(page)).toHaveText(states[1].text)
+    await expect(title(page).locator(".ui-entrance__visual")).toHaveCount(0)
+    await expect(title(page).locator(".is-new")).toHaveCount(0)
+    await page.keyboard.press("ArrowUp")
+    await expect(title(page)).toHaveText(states[0].text)
+  })
+})
+
+test.describe("390×664, PL", () => {
+  test.use({ viewport: { width: 390, height: 664 } })
+
+  test("the Polish drafts grow the same way", async ({ page }) => {
+    await page.goto("/pl/")
+    await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+    await scrollTo(page, "structure")
+    await expect.poll(() => said(page)).toBe("Te same słowa, na swoich miejscach.")
+    await scrollTo(page, "components")
+    await expect.poll(() => said(page)).toBe("Te same słowa, na swoich miejscach i z zasadami.")
+    await scrollTo(page, "tokens")
+    await expect
+      .poll(() => said(page))
+      .toBe("Te same słowa, na swoich miejscach, z zasadami i z wyglądem.")
+  })
+})
+
+test("reduced motion keeps the still page: the titles are in the HTML, the first sentence of scene 2", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ reducedMotion: "reduce" })
+  const page = await context.newPage()
+  await page.goto("/")
+  await expect(title(page)).toHaveText(states[0].text)
+  await expect(page.locator('.guide .step[data-for="3"] .title')).toHaveText("Let's take a look.")
+  await context.close()
+})
