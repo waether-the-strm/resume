@@ -192,6 +192,31 @@ test.describe("testing layer panel bar", () => {
       expect(Math.abs(gap.top - gap.edge)).toBeLessThanOrEqual(0.5)
     }
 
+    async function expectTipInside(surface: string, icon: string) {
+      const box = await page.locator(surface).evaluate((root, icon) => {
+        const node = root.querySelector(icon) as HTMLElement | null
+        if (!node) return null
+        const tip = getComputedStyle(node, "::after")
+        const iconBox = node.getBoundingClientRect()
+        const rootBox = root.getBoundingClientRect()
+        const width = Number.parseFloat(tip.width)
+        const left = iconBox.left + Number.parseFloat(tip.left)
+        return {
+          anchorLeft: tip.left,
+          left,
+          right: left + width,
+          rootLeft: rootBox.left,
+          rootRight: rootBox.right,
+          text: tip.content,
+        }
+      }, icon)
+      if (!box) throw new Error(`missing ${icon} in ${surface}`)
+      expect(box.anchorLeft).toBe("0px")
+      expect(box.text.length).toBeGreaterThan(2)
+      expect(box.left).toBeGreaterThanOrEqual(box.rootLeft - 0.5)
+      expect(box.right).toBeLessThanOrEqual(box.rootRight + 0.5)
+    }
+
     await page.setViewportSize({ width: 1280, height: 820 })
     await page.goto("/?test")
     await expect(page.locator("[data-testing='modal'] [data-testing='move']")).toHaveCount(0)
@@ -215,6 +240,12 @@ test.describe("testing layer panel bar", () => {
     expect(fold.width).toBeGreaterThanOrEqual(32)
     expect(fold.height).toBeGreaterThanOrEqual(32)
     await sideInset("[data-testing='panel']", "[data-testing='fold']", "right")
+    await page.getByRole("button", { name: "About this test" }).click()
+    const back = await iconBox("[data-testing='panel'] [data-testing='back']")
+    expect(back.width).toBeGreaterThanOrEqual(32)
+    expect(back.height).toBeGreaterThanOrEqual(32)
+    await sideInset("[data-testing='panel']", "[data-testing='back']", "left")
+    await expectTipInside("[data-testing='panel']", "[data-testing='back']")
 
     await page.setViewportSize({ width: 390, height: 844 })
     await openSeededPanel(page)
@@ -222,6 +253,12 @@ test.describe("testing layer panel bar", () => {
     expect(phoneFold.width).toBeGreaterThanOrEqual(44)
     expect(phoneFold.height).toBeGreaterThanOrEqual(44)
     await sideInset("[data-testing='panel']", "[data-testing='fold']", "right")
+    await page.getByRole("button", { name: "About this test" }).click()
+    const phoneBack = await iconBox("[data-testing='panel'] [data-testing='back']")
+    expect(phoneBack.width).toBeGreaterThanOrEqual(44)
+    expect(phoneBack.height).toBeGreaterThanOrEqual(44)
+    await sideInset("[data-testing='panel']", "[data-testing='back']", "left")
+    await expectTipInside("[data-testing='panel']", "[data-testing='back']")
     const phoneSegment = await page
       .locator("[data-testing='panel'] .testing-segment button[aria-pressed='true']")
       .boundingBox()

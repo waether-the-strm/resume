@@ -212,7 +212,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     // Draft for Jan.
     howLabel: "Jak testować",
     // Draft for Jan.
-    notesLabel: "Co się dzieje z notkami",
+    notesLabel: "Co się dzieje z Twoimi uwagami",
     // Draft for Jan.
     reachLabel: "Inne sposoby kontaktu",
     // Draft for Jan.

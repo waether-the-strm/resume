@@ -361,6 +361,7 @@
   position: absolute;
   top: calc(100% + var(--space-hair));
   right: 0;
+  left: auto;
   z-index: 2;
   width: max-content;
   max-width: 16rem;
@@ -382,6 +383,12 @@
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-micro) var(--ease-out);
+}
+
+/* A leading icon sits on the left. A right-anchored tip runs out of the panel and gets clipped. */
+.testing-titlebar > .testing-icon:first-child[data-tip]::after {
+  left: 0;
+  right: auto;
 }
 
 @media (hover: hover) and (pointer: fine) {
