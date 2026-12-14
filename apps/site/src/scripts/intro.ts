@@ -216,19 +216,31 @@ export function startIntro(): void {
       waits(false)
     })
   }
+  /**
+   * The intro's place is the track's first stop, the one before title 0: the page rests in the
+   * middle of that stop's hold (a few px down, not at 0), so stepping back from title 0 lands
+   * inside it. Its hold is read from the track, the same number the engine lays out.
+   */
+  const track = document.querySelector<HTMLElement>(".track")
+  const stage = document.querySelector<HTMLElement>(".stage")
+  const hold = Number(
+    (JSON.parse(track?.dataset.track ?? "null") as { stops: { hold: number }[] } | null)?.stops[0]
+      ?.hold ?? 0
+  )
+  const atStart = () => scrollY <= Math.max(TOP, hold * (stage?.offsetHeight ?? 0))
   let topTimer = 0
   addEventListener(
     "scroll",
     () => {
       if (phase === "playing" || phase === "ready") {
-        if (scrollY > TOP) dismiss()
+        if (!atStart()) dismiss()
         return
       }
       if (phase !== "gone") return
       window.clearTimeout(topTimer)
-      if (scrollY > TOP) return
+      if (!atStart()) return
       topTimer = window.setTimeout(() => {
-        if (phase === "gone" && scrollY <= TOP) back()
+        if (phase === "gone" && atStart()) back()
       }, TOP_WAIT_MS)
     },
     { passive: true }

@@ -14,7 +14,7 @@ const locales = [
     path: "/",
     title: "Before I start, I like to ask myself a few questions:",
     sentences: ["what do I want to make?", "why do I want to make it?", "who is it for?"],
-    sentenceAnswer: "Maybe a page that assembles itself as you scroll.",
+    sentenceAnswer: "Maybe a page that assembles itself as you scroll…",
     signAnswer: "a page that builds itself, as you scroll.",
   },
   {

@@ -208,6 +208,19 @@
   --overlay-from-scale: 0.96;
   --overlay-from-travel: var(--space-tight);
   --overlay-origin: center;
+
+  /*
+   * equation: the opening questions of the tour (scene 0). The line's ends are round: its radius
+   * is half its thickness (in tour.css), so the two always agree. An answer stands indented under its question
+   * (about three characters of the mono voice) and each question with its answer is a block, set
+   * off from the next by about half a line. The answer comes after the question is read: the
+   * question's own fade (enter) and a pause (enter again); a share of a motion role, so the
+   * reduced profile removes the wait.
+   */
+  --equation-line: 2px;
+  --equation-indent: var(--space-block); /* 32px: 2.2 characters at the wide size (24px type) */
+  --equation-gap: var(--space-snug); /* 12px: half of 24px type */
+  --equation-answer-wait: calc(var(--motion-enter) * 2);
 }
 
 /*
@@ -241,6 +254,8 @@
 
 @media (max-width: 760px) {
   :root {
+    --equation-indent: var(--space-loose); /* 24px: 2.2 characters at 18px type */
+    --equation-gap: var(--space-tight); /* 8px: nearest to half of 18px type */
     --tiles-indent: 34px;
     --tiles-pad: 10px;
     --tiles-size: 16px;

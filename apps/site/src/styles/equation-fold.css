@@ -10,7 +10,6 @@
 .equation[data-sentences] .row > p {
   grid-template-columns: 2ch 1fr;
   grid-template-rows: auto auto;
-  padding-bottom: 0.35em;
 }
 .equation[data-sentences] .row .q {
   grid-column: 2;
@@ -18,6 +17,8 @@
 .equation[data-sentences] .row .a {
   grid-column: 2;
   grid-row: 2;
+  /* The answer stands a little in from its question. */
+  padding-left: var(--equation-indent);
 }
 
 /* Text is not stretched: each question keeps its size, slides, and is cropped from the left. */

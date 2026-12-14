@@ -7,7 +7,7 @@ answers:
 # into the signs, and the answers below come in beside the signs. Only in English for now: a
 # language without them keeps its one answer through both states.
 sentences:
-  what: Maybe a page that assembles itself as you scroll.
-  why: To show what layout does when it does its job.
+  what: "Maybe a page that assembles itself as you scroll…"
+  why: I want to show what layout does when it does its job.
   who: Founders and teams wondering whether we should build together.
 how: scroll. It builds as you go.

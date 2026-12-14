@@ -179,6 +179,36 @@ test.describe("at 1280", () => {
     expect(errors).toEqual([])
   })
 
+  test("one step back up from title 0 lands on the intro, never on an empty page", async ({
+    page,
+  }) => {
+    const errors = watchErrors(page)
+    await open(page)
+    await land(page)
+    await page.keyboard.press("ArrowDown")
+    await expect(html(page)).not.toHaveAttribute("data-intro", /./, { timeout: 4000 })
+    // Title 0 stands, and the equation has drawn nothing (no seed, no line) beside it.
+    await expect(page.locator(".guide")).toHaveAttribute("data-step", "zero", { timeout: 4000 })
+    await expect(page.locator(".equation .seed, .equation .glint")).toHaveCount(0)
+    await expect(page.locator(".equation")).not.toHaveAttribute("data-line", /.*/)
+    await page.waitForTimeout(1200)
+    const stepped = await scrollY(page)
+    expect(stepped).toBeGreaterThan(0)
+    // One step back: the first stop rests a few px down, not at 0, and the intro comes back there.
+    await page.keyboard.press("ArrowUp")
+    await expect(html(page)).toHaveAttribute("data-intro", "ready", { timeout: 4000 })
+    await expect(intro(page)).toBeVisible()
+    expect(await scrollY(page)).toBeLessThan(stepped)
+    expect(await scrollY(page)).toBeGreaterThan(0)
+    await expect(page.locator(".intro__question")).toHaveText("How to build a website?")
+    await expect(page.locator(".equation")).toBeHidden()
+    // And it lets go again the same way: title 0 follows.
+    await page.keyboard.press("ArrowDown")
+    await expect(html(page)).not.toHaveAttribute("data-intro", /./, { timeout: 4000 })
+    await expect(page.locator(".guide")).toHaveAttribute("data-step", "zero", { timeout: 4000 })
+    expect(errors).toEqual([])
+  })
+
   test("a page that moves by other means (a scrollbar, a link) drops it without a word", async ({
     page,
   }) => {

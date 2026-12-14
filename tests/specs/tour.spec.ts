@@ -59,60 +59,47 @@ for (const path of locales) {
   })
 }
 
-test("the first frame holds a seed of the line: it glints once, and coming back is quiet", async ({
+test("the line has nothing before it: no seed, no glint; it grows once the questions begin, with round ends", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/#start")
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
   const equation = page.locator(".equation")
-  const read = () =>
-    equation.evaluate((root) => {
-      const line = root.querySelector(".line")
-      const seed = root.querySelector(".seed")
-      const glint = root.querySelector(".glint")
-      if (!line || !seed || !glint) return null
-      const box = seed.getBoundingClientRect()
+  // The short pulsing line and its glint are gone from the markup altogether.
+  await expect(equation.locator(".seed, .glint")).toHaveCount(0)
+  const line = () =>
+    equation.locator(".line").evaluate((element) => {
+      const style = getComputedStyle(element)
       return {
-        window: getComputedStyle(line).clipPath,
-        seed: getComputedStyle(seed).animationName,
-        seedOpacity: Number(getComputedStyle(seed).opacity),
-        glint: getComputedStyle(glint).animationName,
-        centred: Math.abs(box.left + box.width / 2 - innerWidth / 2) < 2,
+        window: style.clipPath,
+        height: parseFloat(style.height),
+        radius: parseFloat(style.borderTopLeftRadius),
       }
     })
 
-  // Before any scroll: the line's window is closed, the seed is at the centre, the glint armed.
+  // Before the questions: the window is closed, and nothing else stands in its place.
   await expect(equation).not.toHaveAttribute("data-line")
-  await expect(equation).not.toHaveAttribute("data-met")
-  const first = await read()
-  expect(first).not.toBeNull()
-  expect(first?.window).toBe("inset(-30px 50%)")
-  expect(first?.seed).toContain("seed-breathe")
-  expect(first?.glint).toBe("seed-glint")
-  expect(first?.centred).toBe(true)
-  await expect.poll(async () => (await read())?.seedOpacity, { timeout: 5000 }).toBe(1)
+  const first = await line()
+  expect(first.window).toBe("inset(-30px 50%)")
+  // Micro-rounded ends: half the thickness, so they never look cut off.
+  expect(first.radius).toBeCloseTo(first.height / 2, 1)
+  expect(first.radius).toBeGreaterThan(0)
 
-  // A little scroll draws the line from that point. It grows; it does not jump to full length.
+  // A little scroll past the title card draws the line from the centre. It grows; it does not jump.
   const screen = await page.evaluate(() => innerHeight)
   // Past the title card (#237): its hand-over keeps the scene's t at 0, and the line starts after it.
   await page.evaluate((y) => scrollTo(0, y), Math.round(0.6 * screen))
   await expect(equation).toHaveAttribute("data-line", "")
-  await expect(equation).toHaveAttribute("data-met", "")
-  const growing = await read()
-  expect(growing?.window, "the window is still opening just after the scroll").not.toBe(
+  const growing = await line()
+  expect(growing.window, "the window is still opening just after the scroll").not.toBe(
     "inset(-30px)"
   )
-  await expect.poll(async () => (await read())?.window).toBe("inset(-30px)")
-  await expect.poll(async () => (await read())?.seedOpacity).toBe(0)
+  await expect.poll(async () => (await line()).window).toBe("inset(-30px)")
 
-  // Back at the top the window closes, and the seed returns with no second glint.
+  // Back at the top the window closes again, and nothing replaces it.
   await page.evaluate(() => scrollTo(0, 0))
   await expect(equation).not.toHaveAttribute("data-line")
-  await expect.poll(async () => (await read())?.window).toBe("inset(-30px 50%)")
-  const back = await read()
-  expect(back?.glint).toBe("none")
-  expect(back?.seed).toBe("seed-breathe")
-  await expect.poll(async () => (await read())?.seedOpacity, { timeout: 5000 }).toBe(1)
+  await expect.poll(async () => (await line()).window).toBe("inset(-30px 50%)")
 })
 
 test.describe("keys and sound", () => {
