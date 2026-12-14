@@ -2,7 +2,9 @@
 
 Status: accepted, 21 Nov 2026. Decided by Jan, in conversation and on a rendered page (#110).
 Amended 13 Dec 2026 (#237): the questions first stand as sentences, the guide says `how 0.`, and
-every number of the guide ends in a dot. See "Amendment, 13 Dec 2026" at the end.
+every number of the guide ends in a dot. See "Amendment, 13 Dec 2026" at the end. Amended again 14
+Dec 2026 (#246, rounds 3 and 4): the answers' copy, no seed, the entrance rhythm, the frozen first
+stop.
 
 ## Context
 
@@ -106,9 +108,9 @@ signs, and `= how?` stands under the line. The page never shows three levels of 
 and sentence are one question in two shapes, so the sentences are **notation** like the signs: one
 file (`content/notation/main.yaml`), English on every page, marked `lang="en"`. In Polish the
 sentences stay English and the folding happens as in English; what is per language is the answers.
-The answers of the sentences ("Maybe a page that assembles itself as you scroll.") are prose and sit
-with the other answers (`content/equation`); a language without them shows its one answer through
-both states, which is the case for Polish until Jan writes them.
+The answers of the sentences are prose and sit with the other answers (`content/equation`); a
+language without them shows its one answer through both states, which is the case for Polish until
+Jan writes them.
 
 **The finished page is still the signs.** The sentences are the opening state of the tour and
 nothing else: without JavaScript, under reduced motion and on the card, the page is what it was (the
@@ -137,3 +139,37 @@ still labelled `equation` (the scene), and is the current one through the whole 
 | `0.1` | the questions' title card (`how 0.`) |
 | `+`   | `what?`, `why?`, `who?`              |
 | `=`   | the equation, and the answer alone   |
+
+## Amendment, 14 Dec 2026 (#246, rounds 3 and 4)
+
+Decided by Jan, on the acceptance of the intro and the equation.
+
+**The answers of the sentences, as they stand.** what: "Maybe a page that assembles itself as you
+scroll…" (a typographic ellipsis: it trails off, it is not yet a claim). why: "I want to show what
+layout does when it does its job." who: "For whoever has an idea they'd hate to see done halfway."
+They replace the drafts quoted above ("Maybe a page that assembles itself as you scroll." with a
+full stop; "Founders and teams wondering whether we should build together."). Two alternatives for
+`who` stay in `content/equation/en.yaml` as a comment, for later testing. Polish still has no
+sentence answers.
+
+**No seed.** The first decision said the first frame "shows nothing but a seed" (the rejected titles
+above); the seed (a short pulsing line) is gone from the markup, the styles and the script. Title 0
+stands alone on the page, with nothing beside it and the line closed. The line grows from the centre
+only once the title has gone to its corner and the questions begin. Its ends are round at rest (half
+its thickness).
+
+**The rhythm of the entrance is question, then answer.** Going forward, a question comes in with its
+line and the answer waits (600 ms: the question's own 300 ms fade, then 300 ms to read it) before it
+melts in. Going back, landing on a state and a frozen moment have no wait: everything leaves
+together. Under reduced motion the wait is 0 and the tour does not run. The answers stand in under
+their question, indented (`--equation-indent`), each pair set off from the next (`--equation-gap`).
+
+**Stepping back from title 0 lands on the intro**, landed (the question, the sky, the keys), not on
+an empty page: the intro is what the engine puts before title 0, and there is nothing else before
+it.
+
+**A frozen first stop shows title 0.** `?stage=0&t=0`, the first stop of the track, is empty by
+design (nothing is on the page at `start`), and a frozen moment has no intro, which lives in a lazy
+module and needs the page to start at the top. So a frozen scene 0 resolves to no earlier than title
+0 (`t` 0.01), the first thing there is to see. Tests and screenshots that name that address now get
+title 0, not a blank.

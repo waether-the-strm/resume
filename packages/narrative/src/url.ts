@@ -18,5 +18,11 @@ export function parseFrozen(search: string): Frozen {
   const raw = params.get("t")
   const t = raw === null ? 1 : Number(raw)
   if (!Number.isFinite(t)) return { kind: "live" }
-  return { kind: "moment", stage: Number(stage) as Stage, t: Math.min(1, Math.max(0, t)) }
+  // Scene 0 starts empty (the first stop, `start`, has nothing on the page), so a frozen first
+  // stop resolves to title 0, the stop right after it, which is the first thing there is to see.
+  return {
+    kind: "moment",
+    stage: Number(stage) as Stage,
+    t: Math.min(1, Math.max(stage === "0" ? 0.01 : 0, t)),
+  }
 }

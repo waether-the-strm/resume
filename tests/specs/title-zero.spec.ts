@@ -15,6 +15,7 @@ const locales = [
     title: "Before I start, I like to ask myself a few questions:",
     sentences: ["what do I want to make?", "why do I want to make it?", "who is it for?"],
     sentenceAnswer: "Maybe a page that assembles itself as you scroll…",
+    whoAnswer: "For whoever has an idea they'd hate to see done halfway.",
     signAnswer: "a page that builds itself, as you scroll.",
   },
   {
@@ -22,6 +23,7 @@ const locales = [
     title: "Na początku lubię zadać sobie kilka pytań:",
     sentences: ["what do I want to make?", "why do I want to make it?", "who is it for?"],
     sentenceAnswer: "strona, która buduje się sama, kiedy przewijasz.",
+    whoAnswer: null,
     signAnswer: "strona, która buduje się sama, kiedy przewijasz.",
   },
 ] as const
@@ -131,6 +133,10 @@ for (const locale of locales) {
       await expect(equation(page).locator(".above .a").first()).toHaveText(locale.sentenceAnswer, {
         useInnerText: true,
       })
+      if (locale.whoAnswer)
+        await expect(equation(page).locator(".above .a").nth(2)).toHaveText(locale.whoAnswer, {
+          useInnerText: true,
+        })
       // Title 0 stands in the corner meanwhile.
       await expect(guide(page)).toHaveAttribute("data-step", "zero")
 
@@ -191,12 +197,18 @@ test("every number of the guide ends in a dot", async ({ page }) => {
   }
 })
 
-test("a frozen moment of the first stop is still the first stop", async ({ page }) => {
-  await page.goto("/?stage=0&t=0")
-  await expect(page.locator("html")).toHaveAttribute("data-tour", "moment")
-  await expect(guide(page)).toHaveAttribute("data-step", "0")
-  await page.goto("/?stage=0&t=0.01")
-  await expect(guide(page)).toHaveAttribute("data-step", "zero")
+test("a frozen first stop shows title 0, not an empty page", async ({ page }) => {
+  // Scene 0's first stop has nothing on the page, and a frozen moment has no intro to show, so
+  // `?stage=0&t=0` resolves to title 0, the stop right after it (the first thing there is to see).
+  for (const path of ["/?stage=0&t=0", "/?stage=0&t=0.01", "/pl/?stage=0&t=0"]) {
+    await page.goto(path)
+    await expect(page.locator("html")).toHaveAttribute("data-tour", "moment")
+    await expect(guide(page)).toHaveAttribute("data-step", "zero")
+    await expect(guide(page)).toBeVisible()
+    await expect(guide(page)).toContainText(
+      path.startsWith("/pl") ? "Na początku" : "Before I start"
+    )
+  }
 })
 
 test.describe("reduced motion, and no JavaScript", () => {

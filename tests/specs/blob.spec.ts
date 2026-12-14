@@ -206,7 +206,8 @@ test.describe("the blob on the tour", () => {
     page,
   }) => {
     const cases = [
-      ["0", "0", "0", "w+w+w"],
+      // A frozen first stop is title 0 (the stop `start` has nothing on the page to freeze).
+      ["0", "0", "0.1", "how, the title"],
       ["1", "0", "1.1", "words, the title"],
       ["1", "1", "1.2", "the words"],
       ["2", "0.78", "2.4", "tokens"],

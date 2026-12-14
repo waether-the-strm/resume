@@ -9,5 +9,8 @@ answers:
 sentences:
   what: "Maybe a page that assembles itself as you scroll…"
   why: I want to show what layout does when it does its job.
-  who: Founders and teams wondering whether we should build together.
+  # Chosen 14 Dec 2026. Two alternatives kept for later testing:
+  #   "For people with something they believe in, and the patience to make it good."
+  #   "For you, if you've scrolled this far just to see how it ends."
+  who: "For whoever has an idea they'd hate to see done halfway."
 how: scroll. It builds as you go.

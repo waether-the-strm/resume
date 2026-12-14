@@ -204,7 +204,9 @@ for (const viewport of viewports) {
       const messageWide = viewport.width > 760
 
       test.describe(locale.lang, () => {
-        test("A1: empty paper, no guide", async ({ page }) => {
+        test("A1: the first stop is title 0 on empty paper, nothing else", async ({ page }) => {
+          // A frozen `?stage=0&t=0` resolves to title 0 (it is an empty page otherwise, and a
+          // frozen moment has no intro): the title alone, the equation not begun.
           await openMoment(page, locale.path, 0, 0)
           await expectEquation(page, {
             line: false,
@@ -213,7 +215,8 @@ for (const viewport of viewports) {
             hidden: false,
           })
           await expectRows(page, [false, false, false], [false, false, false])
-          await expect(page.locator(".guide")).toBeHidden()
+          await expect(page.locator(".guide")).toBeVisible()
+          await expect(page.locator(".guide")).toHaveAttribute("data-step", "zero")
           await expect(page.locator(".message")).toBeHidden()
           await expect(page.locator(".message")).toHaveAttribute("data-skin", "none")
         })
@@ -353,10 +356,10 @@ for (const viewport of viewports) {
             })
           await openMoment(page, locale.path, 0, 0.95)
           expect(await layers()).toEqual({ shown: true, band: true, haze: true, through: true })
-          // Before the title card there is no guide, and nothing under it to soften. From the
-          // card on, title 0 is in the corner (#237) and the layers are with it.
+          // From the title card on (the first stop of a frozen moment is title 0), title 0 is the
+          // guide's (#237) and the layers are with it.
           await openMoment(page, locale.path, 0, 0)
-          expect((await layers()).shown).toBe(false)
+          expect(await layers()).toEqual({ shown: true, band: true, haze: true, through: true })
           await openMoment(page, locale.path, 0, 0.58)
           expect(await layers()).toEqual({ shown: true, band: true, haze: true, through: true })
         })
