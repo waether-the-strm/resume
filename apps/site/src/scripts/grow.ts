@@ -26,6 +26,8 @@ export interface StopRef {
   from?: number
   /** The scene's title card. */
   arrival?: boolean | undefined
+  /** Where it stands in its scene (0 to 1). */
+  t?: number
 }
 
 /**

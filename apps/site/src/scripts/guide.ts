@@ -327,6 +327,12 @@ export function createGuide(
   }
   // The first frame is the guide's own, so that the page's script does not carry it: it paints
   // the place the reader is at and says the scene they are in.
+  // A moment frozen at the first stop (`?stage=0&t=0`) would be an empty page: `start` has nothing
+  // on it, and a frozen moment has no intro to show. It is title 0 instead, the stop after it. The
+  // fix lives here, in the lazy module: the home script has no bytes to spare.
+  const first = store.get()
+  if (!animate && opening?.t !== undefined && first.stage === 0 && !first.t)
+    store.freeze({ kind: "moment", stage: 0, t: opening.t })
   const now = store.get()
   guide.paint(now, now)
   guide.say(now.stage)

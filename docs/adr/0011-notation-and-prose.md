@@ -172,4 +172,5 @@ it.
 design (nothing is on the page at `start`), and a frozen moment has no intro, which lives in a lazy
 module and needs the page to start at the top. So a frozen scene 0 resolves to no earlier than title
 0 (`t` 0.01), the first thing there is to see. Tests and screenshots that name that address now get
-title 0, not a blank.
+title 0, not a blank. The resolution is made in the guide's lazy module (the track's schema keeps
+`start` the first stop at `t` 0 and title 0 above 0.001, and the home script has no bytes to spare).
