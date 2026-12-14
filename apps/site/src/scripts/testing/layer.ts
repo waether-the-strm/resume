@@ -8,8 +8,8 @@
 // Button and panel positions live in localStorage. Telemetry and URL activation are
 // unchanged. The clip stays: `.ui-overlay` only moves opacity, scale and translate.
 
-import type { CopyId, FavoriteId } from "../../testing/schema.ts"
-import { cleanName } from "../../testing/text.ts"
+import { cleanName } from "@strm/feedback"
+import type { CopyId, FavoriteId } from "../../testing/config.ts"
 import { lockIcon, mountUnlockMoment, type UnlockMoment } from "./celebrate.ts"
 import { testingCopy, type TestingLang, type TestingPhrases } from "./copy.ts"
 import type { EndSignal } from "./end.ts"

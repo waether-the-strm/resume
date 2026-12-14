@@ -2,12 +2,8 @@
 // exists. A local run without the binding logs the validated event and still
 // answers 200, so the tester's form is not punished for a missing database.
 
-import {
-  bodyWithinLimit,
-  MAX_BODY,
-  parseTelemetry,
-  type TelemetryEvent,
-} from "../testing/schema.ts"
+import { bodyWithinLimit, MAX_BODY, parseEvent, type FeedbackEvent } from "@strm/feedback"
+import { feedbackConfig } from "../testing/config.ts"
 
 export interface TelemetryDb {
   prepare(sql: string): {
@@ -79,8 +75,9 @@ export async function handleTelemetry(
   } catch {
     return text(400, "invalid")
   }
-  const event = parseTelemetry(parsed)
-  if (!event) return text(400, "invalid")
+  const parsedEvent = parseEvent(parsed, feedbackConfig)
+  if (!parsedEvent) return text(400, "invalid")
+  const event = parsedEvent.event
   if (!allow(hits, `session:${event.sessionId}`, sessionLimit, now(), windowMs)) {
     return text(429, "rate")
   }
@@ -128,4 +125,4 @@ function text(status: number, error: string): Response {
   })
 }
 
-export type { TelemetryEvent }
+export type { FeedbackEvent }

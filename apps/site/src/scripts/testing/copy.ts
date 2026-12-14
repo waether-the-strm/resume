@@ -4,7 +4,7 @@
 // Polish that this pass changed is a draft for him: he writes Polish UI copy.
 // The page's own strings stay in i18n/ui.ts. Nothing here is a claim about the work.
 
-import type { CopyId } from "../../testing/schema.ts"
+import type { CopyId } from "../../testing/config.ts"
 
 export type TestingLang = "pl" | "en"
 

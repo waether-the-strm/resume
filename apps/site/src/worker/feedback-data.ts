@@ -1,7 +1,7 @@
 // Reads the testing events from D1 and turns them into notes with the context of their
 // session (#174). Pure of HTTP and HTML: the handler and the page both build on this.
 
-import { milestones, type CopyId, type FavoriteId } from "../testing/schema.ts"
+import { milestones, type CopyId, type FavoriteId } from "../testing/config.ts"
 
 export interface FeedbackDb {
   prepare(sql: string): {

@@ -1,7 +1,7 @@
 // Automatic events: session start, variant changes, scroll milestones, skip and
 // the call to action. The drawer sends its own event when the note is submitted.
 
-import type { CopyId, Milestone } from "../../testing/schema.ts"
+import type { CopyId, Milestone } from "../../testing/config.ts"
 import {
   clickEvent,
   postTelemetry,
