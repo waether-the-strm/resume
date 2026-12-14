@@ -38,13 +38,19 @@ export function levelsAt(stops: readonly StopRef[], grows: readonly Grow[]): num
   })
 }
 
-/** A state of the title split around the words that arrive: before them, them, after them. */
+/**
+ * A state of the title split around the words that arrive: before them, them, after them. The
+ * space in front of the added words stays with the text before them, so that when the line
+ * breaks there, the new line starts with the word and not with a space.
+ */
 export function split(grow: Grow): TitleParts {
   const at = grow.text.lastIndexOf(grow.added)
   if (at < 0) return { head: grow.text, added: "", tail: "" }
+  const added = grow.added.trimStart()
+  const lead = grow.added.length - added.length
   return {
-    head: grow.text.slice(0, at),
-    added: grow.added,
+    head: grow.text.slice(0, at + lead),
+    added,
     tail: grow.text.slice(at + grow.added.length),
   }
 }

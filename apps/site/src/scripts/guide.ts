@@ -35,6 +35,8 @@ const CUT_SHARE = 0.15
 const GLIDE_SLACK_MS = 60
 /** The words a title has just gained stay in the accent this long after they land (#239). */
 const ACCENT_MS = 1000
+/** A ceiling for the melt, in ms: `animationend` lands it, this covers a clock slowed to a crawl. */
+const MELT_CEILING_MS = 6000
 /** A settle glide runs 900 ms at most (narrative/settle.ts); a held title is released after it. */
 const GLIDE_CEILING_MS = 1000
 
@@ -49,17 +51,16 @@ function tokenMs(name: string): number {
  * and no glide.
  * @param glideToStop the stop a glide (a rail jump, a step) is on its way to, or -1. Only that stop's
  * scene says its title on the way; the scenes crossed stay silent.
+ * @param stops the track's stops, in order (their ids and scenes).
  */
 export function createGuide(
   sign: HTMLElement,
   root: HTMLElement,
   animate: boolean,
-  glideToStop: () => number
+  glideToStop: () => number,
+  stops: readonly StopRef[]
 ): Guide {
-  const tracked = JSON.parse(
-    document.querySelector<HTMLElement>(".track")?.dataset["track"] ?? "null"
-  ) as { stops: StopRef[] } | null
-  const glideTo = () => tracked?.stops[glideToStop()]?.stage ?? -1
+  const glideTo = () => stops[glideToStop()]?.stage ?? -1
   /** The reader's arrival, as the last sample said. */
   let latest = 0
   /** What it was before that sample: the title that is leaving stays where it was. */
@@ -79,7 +80,7 @@ export function createGuide(
   // from the guide's content (on the title) and the track (on `.track`), not from this file.
   const growing = sign.querySelector<HTMLElement>('.step[data-for="2"] .title')
   const grows = JSON.parse(growing?.dataset["grows"] ?? "[]") as Grow[]
-  const levels = levelsAt(tracked?.stops ?? [], grows)
+  const levels = levelsAt(stops, grows)
   const firstTitle = growing?.textContent ?? ""
   /** The state the reader's place calls for, and the one the title shows. */
   let level = 0
@@ -132,7 +133,17 @@ export function createGuide(
     gone.classList.remove("is-new")
     gone.classList.add("is-melting")
     window.clearTimeout(melting)
-    melting = window.setTimeout(() => render(state), ms)
+    // The animation's own end lands it (so a slowed clock is not cut short); the timer only
+    // covers an event that never comes.
+    const done = () => {
+      gone.removeEventListener("animationend", done)
+      if (melting) render(state)
+    }
+    gone.addEventListener("animationend", done)
+    melting = window.setTimeout(() => {
+      gone.removeEventListener("animationend", done)
+      render(state)
+    }, MELT_CEILING_MS)
   }
 
   /** The reader's place calls for another state of the title. */
@@ -209,6 +220,8 @@ export function createGuide(
       return
     }
     leaves = true
+    // An addition still flapping (or a melt) is landed: the title leaves as it stands.
+    if (growing && from === "2" && (shown > 0 || melting)) render(melting ? level : shown)
     sign.setAttribute("data-leaving", "")
     sign.style.setProperty("--arrive", before.toFixed(3))
     leaving = window.setTimeout(set, LEAVE_MS)
@@ -259,7 +272,12 @@ export function createGuide(
       // lands on its state, and only a step of one gains or loses words.
       const target = animate ? glideToStop() : -1
       const wanted = levels[target >= 0 ? target : state.nearest]
-      if (wanted !== undefined && wanted !== level) follow(wanted)
+      if (wanted !== undefined && wanted !== level) {
+        // A glide on to another scene only passes through the title's states: it gains nothing on
+        // the way out (the state is kept for when the title is said again).
+        if (target >= 0 && glideTo() !== 2) level = wanted
+        else follow(wanted)
+      }
     },
   }
 }

@@ -107,7 +107,7 @@ test.describe("1280×820", () => {
     await expect(added).toHaveClass(/is-new/)
     expect(await colour('.guide .step[data-for="2"] .grow'), "in the accent").not.toBe(ink)
     // The entrance runs, and the final text is held once, hidden, for assistive technology.
-    await expect(added.locator(".ui-entrance__text")).toHaveText(" and rules")
+    await expect(added.locator(".ui-entrance__text")).toHaveText("and rules")
     await expect(added).not.toHaveClass(/is-new/, { timeout: 5000 })
     await expect.poll(() => colour('.guide .step[data-for="2"] .grow')).toBe(ink)
     await expect(title(page)).toHaveText(states[1].text)
@@ -127,7 +127,7 @@ test.describe("1280×820", () => {
     await page.keyboard.press("ArrowUp")
     await expect(title(page)).toHaveText(states[1].text)
     expect(await page.evaluate(() => (window as unknown as { melted: boolean }).melted)).toBe(true)
-    await expect(title(page).locator(".grow")).toHaveText(" and rules")
+    await expect(title(page).locator(".grow")).toHaveText("and rules")
   })
 
   test("the rail lands on the right state without replaying additions", async ({ page }) => {
@@ -220,4 +220,72 @@ test("reduced motion keeps the still page: the titles are in the HTML, the first
   await expect(title(page)).toHaveText(states[0].text)
   await expect(page.locator('.guide .step[data-for="3"] .title')).toHaveText("Let's take a look.")
   await context.close()
+})
+
+/** The corner title and the top of the scene's content, in screen pixels. */
+async function corner(page: Page) {
+  return page.evaluate(() => {
+    const box = (element: Element) => element.getBoundingClientRect()
+    const guide = document.querySelector<HTMLElement>(".guide")!
+    const lines = [...guide.querySelectorAll(".how, .step[data-for='2'] .title")]
+    const bottom = Math.max(...lines.map((element) => box(element).bottom))
+    const blocks = [...document.querySelectorAll<HTMLElement>(".message .blk")].filter(
+      (block) => Number(getComputedStyle(block).opacity) > 0.5 && box(block).height > 0
+    )
+    const top = Math.min(...blocks.map((block) => box(block).top))
+    return { bottom, top, width: box(guide).width, right: box(guide).right }
+  })
+}
+
+for (const viewport of [
+  { width: 360, height: 640 },
+  { width: 390, height: 664 },
+  { width: 1280, height: 800 },
+] as const) {
+  for (const path of ["/", "/pl/"] as const) {
+    test(`the grown title stays above the content at ${viewport.width}×${viewport.height} (${path})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport)
+      await page.goto(path)
+      await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+      for (const id of ["structure", "components", "tokens"]) {
+        await scrollTo(page, id)
+        await expect(page.locator(`.ui-rail__stop[data-id="${id}"]`)).toHaveClass(/is-landed/)
+        await expect(page.locator(".guide")).toHaveAttribute("data-step", "2")
+        // The grown state is on show and at rest (the flap has landed).
+        await expect(page.locator(".guide .ui-entrance__visual")).toHaveCount(0, {
+          timeout: 6000,
+        })
+        const read = await corner(page)
+        expect(read.bottom, `${id}: the title ends above the content`).toBeLessThanOrEqual(read.top)
+        expect(read.right, `${id}: inside the screen`).toBeLessThanOrEqual(viewport.width)
+      }
+    })
+  }
+}
+
+test("a ?copy= variant's title does not grow", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 })
+  await page.goto("/?copy=b")
+  await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+  await expect(title(page)).not.toHaveAttribute("data-grows", /.+/)
+  const before = await title(page).textContent()
+  await restAt(page, "structure")
+  await expect.poll(() => said(page)).toBe(before)
+  await page.keyboard.press("ArrowDown")
+  await restAt(page, "tokens")
+  await page.waitForTimeout(800)
+  expect(await said(page)).toBe(before)
+  await expect(title(page).locator(".grow")).toHaveCount(0)
+})
+
+test("the added words never start a line with a space", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 })
+  await page.goto("/pl/")
+  await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+  await scrollTo(page, "components")
+  await expect(page.locator(".guide")).toHaveAttribute("data-step", "2")
+  await expect(title(page).locator(".ui-entrance__visual")).toHaveCount(0, { timeout: 6000 })
+  expect(await title(page).locator(".grow").textContent()).toBe("i z zasadami")
 })

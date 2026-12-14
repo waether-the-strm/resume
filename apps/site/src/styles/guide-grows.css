@@ -6,15 +6,15 @@
  * reduced profile zeroes.
  */
 .guide .grow {
-  display: inline-block;
-  white-space: pre;
   transition: color var(--motion-enter) var(--ease-out);
 }
 .guide .grow.is-new {
   color: var(--accent-text);
   transition: none;
 }
+/* Inline at rest, so the line breaks before it as it would before any word; a box while it melts. */
 .guide .grow.is-melting {
+  display: inline-block;
   animation: grow-melt var(--motion-enter) ease-in forwards;
 }
 @keyframes grow-melt {

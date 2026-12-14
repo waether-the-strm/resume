@@ -28,7 +28,7 @@ test("a title that names no stop of the track never grows", () => {
 })
 
 test("a state splits around its added words", () => {
-  assert.deepEqual(split(grows[1]!), { head: "A, b, c", added: " and d", tail: "." })
+  assert.deepEqual(split(grows[1]!), { head: "A, b, c ", added: "and d", tail: "." })
   assert.deepEqual(split({ stop: "x", text: "Plain.", added: "gone" }), {
     head: "Plain.",
     added: "",

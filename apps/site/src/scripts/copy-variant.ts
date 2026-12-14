@@ -317,7 +317,10 @@ function setGuide(doc: Document, guide: CopySlots["guide"]): void {
     const line = lines[index]
     if (line === undefined) return
     // The title is its own element: the tour plays an entrance on it (#207).
-    setText(txt.querySelector(".title") ?? txt, line)
+    const title = txt.querySelector<HTMLElement>(".title")
+    setText(title ?? txt, line)
+    // A variant's title is its own words: scene 2's title does not grow on top of it (#239).
+    title?.removeAttribute("data-grows")
     const pay = txt.querySelector<HTMLElement>(".pay")
     if (pay) pay.textContent = guide.payoff
   })
