@@ -380,6 +380,14 @@ test("each note is a compact button row with an expandable body", async () => {
   assert.ok(!html.includes('scroll(notes, "start")'))
   assert.ok(html.includes('behavior: "instant"'))
   assert.ok(html.includes("requestAnimationFrame"))
+  assert.ok(!html.includes("height - 8"))
+  assert.ok(!html.includes("Math.sign(remaining)"))
+  assert.ok(html.includes('addEventListener("wheel"'))
+  assert.ok(html.includes('addEventListener("touchmove"'))
+  assert.ok(html.includes("contextOpen"))
+  assert.ok(html.includes("is-kept"))
+  assert.ok(html.includes('getPropertyValue("--ease-out")'))
+  assert.ok(html.includes('getPropertyValue("--motion-move")'))
   assert.ok(
     html.includes('id = "fr-scroll-hold"') ||
       html.includes('id="fr-scroll-hold"') ||
