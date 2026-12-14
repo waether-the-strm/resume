@@ -1,9 +1,8 @@
 import { expect, test, type Page } from "@playwright/test"
 import { withoutIntro } from "../intro.ts"
 
-// #247: at the look stop the corner title and the payoff under it end above the scene.
-// The payoff is out of the flow, so a phone can lay the scene through it. English and Polish
-// wrap it differently; both have to clear.
+// #247, Jan 14 Dec 2026: the line under the look title is gone in both languages. It restated
+// the picture. The corner title still ends above the scene.
 test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
 const viewports = [
@@ -15,19 +14,19 @@ const viewports = [
 
 const paths = ["/", "/pl/"] as const
 
-/** The corner title, the payoff, and the top of the scene's visible content, in screen pixels. */
+const gone = ["Same words, read twice", "Te same słowa, czytane dwa razy"]
+
+/** The corner title and the top of the scene's visible content, in screen pixels. */
 async function stack(page: Page) {
   return page.evaluate(() => {
     const box = (element: Element) => element.getBoundingClientRect()
     const guide = document.querySelector<HTMLElement>(".guide")!
     const title = guide.querySelector(".step[data-for='3'] .title")!
-    const pay = guide.querySelector(".pay")!
     const blocks = [...document.querySelectorAll<HTMLElement>(".message .blk")].filter(
       (block) => Number(getComputedStyle(block).opacity) > 0.5 && box(block).height > 0
     )
     return {
       titleBottom: box(title).bottom,
-      payBottom: box(pay).bottom,
       top: Math.min(...blocks.map((block) => box(block).top)),
     }
   })
@@ -35,7 +34,7 @@ async function stack(page: Page) {
 
 for (const viewport of viewports) {
   for (const path of paths) {
-    test(`the payoff ends above the look at ${viewport.width}×${viewport.height} (${path})`, async ({
+    test(`the look title has no caption and stays above the scene at ${viewport.width}×${viewport.height} (${path})`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport)
@@ -60,11 +59,13 @@ for (const viewport of viewports) {
       await expect(page.locator(".guide")).toHaveAttribute("data-step", "3")
       await expect(page.locator(".guide")).toHaveAttribute("data-pay", "")
       await expect(page.locator(".message")).toHaveAttribute("data-skin", "look")
+      await expect(page.locator(".guide .pay")).toHaveCount(0)
+      const said = await page.locator(".guide").innerText()
+      for (const caption of gone) {
+        expect(said, "the caption is not under the title").not.toContain(caption)
+      }
       const read = await stack(page)
       expect(read.titleBottom, "the corner title ends above the content").toBeLessThanOrEqual(
-        read.top + 0.5
-      )
-      expect(read.payBottom, "the payoff ends above the content").toBeLessThanOrEqual(
         read.top + 0.5
       )
     })

@@ -41,7 +41,7 @@ test.describe("the copy switch", () => {
     await page.goto("/?copy=a")
     await expect(page.locator("main")).toContainText("LetsReg sign-in")
     expect(await page.locator("a.skip").textContent()).toBe("Skip to the card")
-    expect(await page.locator(".guide .pay").textContent()).toContain("Easier this time")
+    await expect(page.locator(".guide .pay")).toHaveCount(0)
     expect(await page.locator(".equation .how .a").textContent()).toBe(
       "just scroll. Watch it come together."
     )

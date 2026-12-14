@@ -350,7 +350,9 @@ for (const viewport of viewports) {
           expect(problems, problems.join("\n")).toEqual([])
         })
 
-        test("G7: the payoff is visible only on the finished look", async ({ page }) => {
+        test("G7: the finished look is marked, and there is no caption under the title", async ({
+          page,
+        }) => {
           const errors = watchErrors(page)
           const lines: string[] = []
           const problems: string[] = []
@@ -360,24 +362,15 @@ for (const viewport of viewports) {
             let row = await page.evaluate(readPage)
             const deadline = Date.now() + 4000
             while (Date.now() < deadline) {
-              const shown = row.payoffOpacity > OPACITY_SHOWN
-              const hidden = row.payoffOpacity < OPACITY_HIDDEN
-              if (row.pay === moment.visible && (moment.visible ? shown : hidden)) break
+              if (row.pay === moment.visible && !row.caption) break
               await page.waitForTimeout(50)
               row = await page.evaluate(readPage)
             }
             const where = `stage ${moment.stage} t=${moment.t}`
-            lines.push(
-              `${where}  pay=${row.pay} opacity=${row.payoffOpacity.toFixed(2)} scene=${row.scene}`
-            )
+            lines.push(`${where}  pay=${row.pay} caption=${row.caption} scene=${row.scene}`)
             if (row.pay !== moment.visible) problems.push(`${where}: data-pay is ${row.pay}`)
-            if (moment.visible) {
-              if (row.scene !== "3") problems.push(`${where}: scene ${row.scene}`)
-              if (row.payoffOpacity <= OPACITY_SHOWN)
-                problems.push(`${where}: payoff opacity ${row.payoffOpacity.toFixed(2)}`)
-            } else if (row.payoffOpacity >= OPACITY_HIDDEN) {
-              problems.push(`${where}: payoff opacity ${row.payoffOpacity.toFixed(2)}`)
-            }
+            if (row.caption) problems.push(`${where}: a payoff caption is under the title`)
+            if (moment.visible && row.scene !== "3") problems.push(`${where}: scene ${row.scene}`)
           }
           publish(lines, [...problems, ...errors])
           expect([...problems, ...errors], [...problems, ...errors].join("\n")).toEqual([])

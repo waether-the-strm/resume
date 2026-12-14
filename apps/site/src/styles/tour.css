@@ -65,8 +65,6 @@
   --guide-corner-x: 40px;
   --guide-corner-y: 31px;
   --guide-gutter: 48px; /* the screen's edge to the title when it is big */
-  --guide-pay: 504px; /* the width of the payoff in the corner */
-  --guide-pay-room: 60px; /* what the payoff adds to the band under the guide */
   --guide-veil: 0.55; /* how much of the paper covers the stage while the title is alone */
   --guide-quiet: 0.85; /* how much of rail, blob and tldr is taken away meanwhile */
   --guide-content-gone: 0.6; /* the scene's content is hidden while --arrive is above this */
@@ -106,11 +104,12 @@
 }
 /*
  * Scene 2's title grows (#239) and rests in the corner at the screen's width, not at the width it
- * was laid out at (that wrapped it to 5 to 7 lines on a phone). Only at rest: the measure is the
- * old one the moment the title is in flight (--arrive above a thousandth), so on its way to and
- * from the middle it is the same box as before and does not reflow while it moves.
+ * was laid out at (that wrapped it to 5 to 7 lines on a phone). Scene 3's title is short, and the
+ * same narrow measure wrapped it onto the scene on a phone. Only at rest: the measure is the old
+ * one the moment the title is in flight (--arrive above a thousandth), so on its way to and from
+ * the middle it is the same box as before and does not reflow while it moves.
  */
-[data-tour] .guide[data-step="2"]:is([data-how], :not([data-step="0"])) {
+[data-tour] .guide:is([data-step="2"], [data-step="3"]):is([data-how], :not([data-step="0"])) {
   max-width: max(
     100vw - 2 * var(--guide-gutter),
     (100vw - 2 * var(--guide-corner-x)) / var(--guide-corner) *
@@ -162,25 +161,6 @@
 /* The sentence being replaced leaves first; the script waits for it. */
 .guide[data-leaving] .txt {
   animation: melt-out 0.42s ease-in forwards;
-}
-/*
- * The payoff hangs under the title in the corner. It is out of the flow, so the width of the
- * title, which is centred when it arrives, is the title's alone; and it is only there once the
- * title has left the middle.
- */
-.guide .pay {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: calc(var(--guide-pay) / var(--guide-corner));
-  margin-top: 0.6em;
-  line-height: 1.7;
-  color: var(--ink);
-  opacity: 0;
-  transition: opacity var(--motion-move) var(--ease-out);
-}
-.guide[data-pay] .pay {
-  opacity: 1;
 }
 .guide[data-after] {
   opacity: 0;
@@ -276,12 +256,6 @@
     transparent 100%
   );
 }
-[data-tour] .guide[data-pay]::before {
-  height: calc(100% * var(--s) + 96px + var(--guide-pay-room));
-}
-[data-tour] .guide[data-pay]::after {
-  height: calc(100% * var(--s) + 80px + var(--guide-pay-room));
-}
 @keyframes veil-in {
   from {
     opacity: 0;
@@ -295,7 +269,6 @@
     --guide-corner-x: 20px;
     --guide-corner-y: 16px;
     --guide-gutter: 24px;
-    --guide-pay: calc(100vw - 40px);
   }
 }
 @media (max-width: 380px) {
@@ -806,14 +779,4 @@
     padding: 0.7em 1.5ch 0.4em;
     margin: 0 0 0.55em;
   }
-}
-
-/*
- * The payoff hangs out of the flow, so the scene cannot see it (#247). The guide measures the
- * corner stack and publishes its bottom as `--guide-h`. Scene 3 starts one snug step below that.
- * A longer sentence, in any language, measures taller. While the title is in the middle the
- * property is absent and this padding does not apply.
- */
-[data-tour] .stage[data-scene="3"] {
-  padding-top: calc(var(--guide-h) + var(--space-snug));
 }

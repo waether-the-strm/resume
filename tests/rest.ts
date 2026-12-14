@@ -43,6 +43,8 @@ export interface PageReading {
   guideStep: string
   guideShown: boolean
   pay: boolean
+  /** A caption element under the guide title. Jan removed it (14 Dec 2026). */
+  caption: boolean
   payoffOpacity: number
   equationHidden: boolean
   blockOpacities: { block: string; opacity: number }[]
@@ -315,8 +317,8 @@ export function describeHold(row: PlacedReading, index: number): string[] {
         Math.abs(weight - WEIGHT_NAME) < WEIGHT_TOLERANCE
       if (!settled) problems.push(`${where}: word ${word} is mid-wave (${Math.round(weight)})`)
     })
-    if (!row.pay || row.payoffOpacity < OPACITY_SHOWN)
-      problems.push(`${where}: the payoff is not visible`)
+    if (!row.pay) problems.push(`${where}: the finished look is not marked`)
+    if (row.caption) problems.push(`${where}: a payoff caption is under the title`)
   }
   if (stop.stage === 2) {
     const note = stop.t < 0.2 ? "0" : stop.t < 0.4 ? "1" : stop.t < 0.7 ? "2" : "3"
@@ -460,6 +462,7 @@ export function readPage(): PageReading {
   const blob = document.querySelector(".ui-blob__stop.is-current")
   const nearest = document.querySelector(".ui-rail__stop.is-nearest")
   const pay = guide.querySelector(".pay")
+  const caption = pay !== null && (pay.textContent ?? "").trim().length > 0
   const who = message.querySelector("[data-block='who']")
   const call = message.querySelector("[data-block='call']")
   const opacityOf = (element: Element | null) =>
@@ -480,6 +483,7 @@ export function readPage(): PageReading {
     guideStep: guide.dataset.step ?? "",
     guideShown: getComputedStyle(guide).display !== "none",
     pay: guide.hasAttribute("data-pay"),
+    caption,
     payoffOpacity: opacityOf(pay) ?? 0,
     equationHidden: document.querySelector(".equation")?.hasAttribute("data-hidden") ?? false,
     blockOpacities: [...message.querySelectorAll(".blk")].map((element) => ({
