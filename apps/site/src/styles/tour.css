@@ -836,6 +836,6 @@
 }
 @media (max-width: 760px) and (min-height: 801px) {
   html[lang="pl"][data-tour] .stage[data-scene="3"] {
-    padding-top: 120px;
+    padding-top: 136px;
   }
 }
