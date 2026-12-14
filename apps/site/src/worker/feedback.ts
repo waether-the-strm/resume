@@ -2,10 +2,12 @@
 // DELETE /api/feedback/<sessionId>. Everything goes through `authorize` first, and every
 // answer, errors included, carries the private headers.
 
+import type { FeedbackConfig } from "@strm/feedback"
 import { authorize, type AuthOptions, type FeedbackAuthEnv } from "./feedback-auth.ts"
 import { deleteSession, loadReport, type FeedbackDb } from "./feedback-data.ts"
 import { renderPage } from "./feedback-page.ts"
 import type { Assets } from "./not-found.ts"
+import { feedbackConfig } from "../testing/config.ts"
 
 export interface FeedbackEnv extends FeedbackAuthEnv {
   TELEMETRY_DB?: FeedbackDb
@@ -21,24 +23,24 @@ export function isFeedbackPath(pathname: string): boolean {
   return pathname === PAGE_PATH || pathname === LIST_PATH || pathname.startsWith(DELETE_PREFIX)
 }
 
-const FILTER_QUERY: Record<string, string> = {
-  default: "",
-  a: "a",
-  b: "b",
-  c: "c",
-  d: "d",
-  one: "one",
+export interface FeedbackOptions extends AuthOptions {
+  /** The config the notes are read with. Tests pass one with personas and reasons. */
+  config?: FeedbackConfig
 }
 
 export async function handleFeedback(
   request: Request,
   env: FeedbackEnv,
-  options: AuthOptions = {}
+  options: FeedbackOptions = {}
 ): Promise<Response> {
   return priv(await route(request, env, options))
 }
 
-async function route(request: Request, env: FeedbackEnv, options: AuthOptions): Promise<Response> {
+async function route(
+  request: Request,
+  env: FeedbackEnv,
+  options: FeedbackOptions
+): Promise<Response> {
   const denied = await authorize(request, env, options)
   if (denied) return denied
 
@@ -48,16 +50,22 @@ async function route(request: Request, env: FeedbackEnv, options: AuthOptions): 
 
   if (url.pathname === PAGE_PATH) {
     if (request.method !== "GET" && request.method !== "HEAD") return json(405, { error: "method" })
-    const raw = url.searchParams.get("favorite")
-    const filter = raw !== null && raw in FILTER_QUERY ? (FILTER_QUERY[raw] ?? null) : null
-    const report = await loadReport(db)
-    const html = renderPage(report, { filter, stylesheet: await findStylesheet(request, env) })
+    // An unknown persona is no filter, so a stale link still shows the notes.
+    const raw = url.searchParams.get("persona")
+    const config: FeedbackConfig = options.config ?? feedbackConfig
+    const persona = config.personas.find((p) => p.id === raw)?.id ?? null
+    const report = await loadReport(db, new Date(), config)
+    const html = renderPage(report, {
+      persona,
+      config,
+      stylesheet: await findStylesheet(request, env),
+    })
     return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })
   }
 
   if (url.pathname === LIST_PATH) {
     if (request.method !== "GET" && request.method !== "HEAD") return json(405, { error: "method" })
-    return json(200, await loadReport(db))
+    return json(200, await loadReport(db, new Date(), options.config ?? feedbackConfig))
   }
 
   if (url.pathname.startsWith(DELETE_PREFIX)) {

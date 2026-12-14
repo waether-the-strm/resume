@@ -1,7 +1,15 @@
 // Reads the testing events from D1 and turns them into notes with the context of their
 // session (#174). Pure of HTTP and HTML: the handler and the page both build on this.
 
-import { milestones, type CopyId, type FavoriteId } from "../testing/schema.ts"
+import {
+  flagsFor,
+  readStored,
+  type FeedbackConfig,
+  type FeedbackSubmittedV2,
+  type FlagId,
+  type ScoresV2,
+} from "@strm/feedback"
+import { feedbackConfig, milestones, type CopyId, type FavoriteId } from "../testing/config.ts"
 
 export interface FeedbackDb {
   prepare(sql: string): {
@@ -22,6 +30,8 @@ export interface Row {
 
 export interface NoteContext {
   switches: { from: CopyId; to: CopyId }[]
+  /** The variants the session showed, in order: the one it opened on, then each switch. */
+  variantsSeen: string[]
   secondsToNote: number | null
   furthest: { milestone: string; depth: number } | null
   device: "phone" | "desktop"
@@ -32,7 +42,33 @@ export interface NoteContext {
   reducedMotion: boolean
 }
 
+/** The answer to the one follow-up question, when the tester gave it. */
+export interface FollowupAnswer {
+  questionId: string
+  chips: string[]
+  text: string
+}
+
+/** A schema v2 note: one rated variant, a persona, three scales, a favourite with reasons. */
 export interface Note {
+  sessionId: string
+  submissionId: string
+  receivedAt: string
+  testerName: string
+  signature: string
+  variantRated: string
+  persona: string
+  scores: ScoresV2
+  favorite: string
+  favoriteReasons: string[]
+  friction: string
+  followup: FollowupAnswer | null
+  flags: FlagId[]
+  context: NoteContext
+}
+
+/** A note from the first testing layer (no schemaVersion). Read-only, shown under Legacy. */
+export interface LegacyNote {
   sessionId: string
   receivedAt: string
   testerName: string
@@ -41,7 +77,7 @@ export interface Note {
   favorite: FavoriteId
   comment: string
   copy: CopyId
-  context: NoteContext
+  device: "phone" | "desktop"
 }
 
 export interface SilentSession {
@@ -53,17 +89,17 @@ export interface SilentSession {
 }
 
 export interface Summary {
+  /** v2 notes. */
   notes: number
   sessions: number
-  /** Keys are favourite ids: "" is Default, "one" is "only viewed one". */
-  favorites: Record<string, number>
-  averages: { visuals: number; clarity: number; tone: number } | null
+  legacy: number
 }
 
 export interface FeedbackReport {
   generatedAt: string
   summary: Summary
   notes: Note[]
+  legacy: LegacyNote[]
   silent: SilentSession[]
 }
 
@@ -71,9 +107,13 @@ export const PHONE_MAX_WIDTH = 760
 const SELECT = "SELECT id, received_at, event, session_id, payload FROM events ORDER BY id"
 const DELETE = "DELETE FROM events WHERE session_id = ?"
 
-export async function loadReport(db: FeedbackDb, now: Date = new Date()): Promise<FeedbackReport> {
+export async function loadReport(
+  db: FeedbackDb,
+  now: Date = new Date(),
+  config: FeedbackConfig = feedbackConfig
+): Promise<FeedbackReport> {
   const { results } = await db.prepare(SELECT).all<Row>()
-  return buildReport(results, now)
+  return buildReport(results, now, config)
 }
 
 export async function deleteSession(db: FeedbackDb, sessionId: string): Promise<number> {
@@ -81,7 +121,11 @@ export async function deleteSession(db: FeedbackDb, sessionId: string): Promise<
   return result.meta?.changes ?? 0
 }
 
-export function buildReport(rows: Row[], now: Date = new Date()): FeedbackReport {
+export function buildReport(
+  rows: Row[],
+  now: Date = new Date(),
+  config: FeedbackConfig = feedbackConfig
+): FeedbackReport {
   const bySession = new Map<string, Parsed[]>()
   for (const row of rows) {
     const payload = parse(row.payload)
@@ -92,20 +136,30 @@ export function buildReport(rows: Row[], now: Date = new Date()): FeedbackReport
   }
 
   const notes: Note[] = []
+  const legacy: LegacyNote[] = []
   const silent: SilentSession[] = []
   for (const [sessionId, events] of bySession) {
     const start = events.find((event) => event.row.event === "session_start")
     const sent = events.filter((event) => event.row.event === "feedback_submitted")
-    for (const event of sent) notes.push(toNote(sessionId, event, start, events))
+    for (const event of sent) {
+      const stored = readStored(event.row.payload, config)
+      if (stored?.version === 2 && stored.event.type === "feedback_submitted") {
+        notes.push(toNote(sessionId, stored.event, event, start, events, config))
+      } else if (stored?.version === 1) {
+        legacy.push(toLegacy(sessionId, event))
+      }
+    }
     if (sent.length === 0) silent.push(toSilent(sessionId, start, events))
   }
   notes.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
+  legacy.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
   silent.sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 
   return {
     generatedAt: now.toISOString(),
-    summary: summarise(notes, bySession.size),
+    summary: { notes: notes.length, sessions: bySession.size, legacy: legacy.length },
     notes,
+    legacy,
     silent,
   }
 }
@@ -116,12 +170,99 @@ interface Parsed {
   at: Date
 }
 
-function toNote(sessionId: string, sent: Parsed, start: Parsed | undefined, all: Parsed[]): Note {
+function toNote(
+  sessionId: string,
+  event: FeedbackSubmittedV2,
+  sent: Parsed,
+  start: Parsed | undefined,
+  all: Parsed[],
+  config: FeedbackConfig
+): Note {
+  const viewport =
+    event.viewport.w > 0 ? event.viewport : (readViewport(start?.payload.viewport) ?? zero)
+  // Only what happened before the note belongs to its context.
+  const before = all.filter((other) => other.row.id <= sent.row.id)
+  const seen = switches(before)
+  const secondsToNote = start
+    ? Math.max(0, Math.round((sent.at.getTime() - start.at.getTime()) / 1000))
+    : null
+  const reached = furthest(before)
+  return {
+    sessionId,
+    submissionId: event.submissionId,
+    receivedAt: sent.at.toISOString(),
+    testerName: event.testerName,
+    signature: event.signature,
+    variantRated: event.variantRated,
+    persona: event.persona,
+    scores: event.scores,
+    favorite: event.favorite,
+    favoriteReasons: event.favoriteReasons,
+    friction: event.friction,
+    followup: followupFor(event.submissionId, all, config),
+    flags: flagsFor({
+      scores: event.scores,
+      secondsToNote,
+      maxDepth: reached ? reached.depth : null,
+    }),
+    context: {
+      switches: seen,
+      variantsSeen: variantsSeen(start, seen, event.variantRated),
+      secondsToNote,
+      furthest: reached,
+      device: viewport.w > 0 && viewport.w <= PHONE_MAX_WIDTH ? "phone" : "desktop",
+      viewport,
+      feedbackLang: event.feedbackLang,
+      pageLang: event.pageLang,
+      theme: event.theme,
+      reducedMotion: event.reducedMotion,
+    },
+  }
+}
+
+/** The last answer to a submission's follow-up, if any. It arrives after the note. */
+function followupFor(
+  submissionId: string,
+  all: Parsed[],
+  config: FeedbackConfig
+): FollowupAnswer | null {
+  let found: FollowupAnswer | null = null
+  for (const event of all) {
+    if (event.row.event !== "followup_answered") continue
+    const stored = readStored(event.row.payload, config)
+    if (stored?.version !== 2 || stored.event.type !== "followup_answered") continue
+    if (stored.event.submissionId !== submissionId) continue
+    found = {
+      questionId: stored.event.questionId,
+      chips: stored.event.chips,
+      text: stored.event.text,
+    }
+  }
+  return found
+}
+
+function variantsSeen(
+  start: Parsed | undefined,
+  seen: { from: CopyId; to: CopyId }[],
+  rated: string
+): string[] {
+  const out: string[] = []
+  const add = (id: string) => {
+    if (!out.includes(id)) out.push(id)
+  }
+  if (start) add(copy(start.payload.copy))
+  for (const step of seen) {
+    add(step.from)
+    add(step.to)
+  }
+  add(rated)
+  return out
+}
+
+function toLegacy(sessionId: string, sent: Parsed): LegacyNote {
   const p = sent.payload
   const scores = record(p.scores)
-  const viewport = readViewport(p.viewport) ?? readViewport(start?.payload.viewport) ?? zero
-  // Only what happened before the note belongs to its context.
-  const before = all.filter((event) => event.row.id <= sent.row.id)
+  const viewport = readViewport(p.viewport) ?? zero
   return {
     sessionId,
     receivedAt: sent.at.toISOString(),
@@ -135,19 +276,7 @@ function toNote(sessionId: string, sent: Parsed, start: Parsed | undefined, all:
     favorite: favorite(p.favorite),
     comment: text(p.comment),
     copy: copy(p.copy),
-    context: {
-      switches: switches(before),
-      secondsToNote: start
-        ? Math.max(0, Math.round((sent.at.getTime() - start.at.getTime()) / 1000))
-        : null,
-      furthest: furthest(before),
-      device: viewport.w > 0 && viewport.w <= PHONE_MAX_WIDTH ? "phone" : "desktop",
-      viewport,
-      feedbackLang: text(p.feedbackLang),
-      pageLang: text(p.pageLang),
-      theme: text(p.theme),
-      reducedMotion: p.reducedMotion === true,
-    },
+    device: viewport.w > 0 && viewport.w <= PHONE_MAX_WIDTH ? "phone" : "desktop",
   }
 }
 
@@ -160,24 +289,6 @@ function toSilent(sessionId: string, start: Parsed | undefined, all: Parsed[]): 
     furthest: furthest(all),
     device: viewport ? (viewport.w <= PHONE_MAX_WIDTH ? "phone" : "desktop") : null,
     testerName: text(start?.payload.testerName),
-  }
-}
-
-function summarise(notes: Note[], sessions: number): Summary {
-  const favorites: Record<string, number> = { "": 0, a: 0, b: 0, c: 0, d: 0, one: 0 }
-  for (const note of notes) favorites[note.favorite] = (favorites[note.favorite] ?? 0) + 1
-  if (notes.length === 0) return { notes: 0, sessions, favorites, averages: null }
-  const mean = (pick: (note: Note) => number): number =>
-    Math.round((notes.reduce((sum, note) => sum + pick(note), 0) / notes.length) * 10) / 10
-  return {
-    notes: notes.length,
-    sessions,
-    favorites,
-    averages: {
-      visuals: mean((n) => n.scores.visuals),
-      clarity: mean((n) => n.scores.clarity),
-      tone: mean((n) => n.scores.tone),
-    },
   }
 }
 

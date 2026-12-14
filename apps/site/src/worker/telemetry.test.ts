@@ -10,7 +10,8 @@ import {
   variantSwitched,
   type PageContext,
 } from "../scripts/testing/events.ts"
-import { parseTelemetry } from "../testing/schema.ts"
+import { parseEvent } from "@strm/feedback"
+import { feedbackConfig } from "../testing/config.ts"
 import { allow, handleTelemetry, type TelemetryDb } from "./telemetry.ts"
 
 const context: PageContext = {
@@ -44,12 +45,16 @@ test("the client events are the events the worker accepts", () => {
     feedbackSubmitted(context, { visuals: 4, clarity: 5, tone: 3 }, "one", "  Calm.  ", "Ada"),
   ]
   for (const event of events) {
-    const parsed = parseTelemetry(event)
+    const parsed = parseEvent(event, feedbackConfig)
     assert.ok(parsed, event.type)
-    assert.equal(parsed?.type, event.type)
+    assert.equal(parsed?.version, 1)
+    assert.equal(parsed?.event.type, event.type)
   }
-  const note = parseTelemetry(events[7])
-  assert.equal(note && note.type === "feedback_submitted" ? note.comment : "", "Calm.")
+  const note = parseEvent(events[7], feedbackConfig)
+  assert.equal(
+    note?.event.type === "feedback_submitted" && note.version === 1 ? note.event.comment : "",
+    "Calm."
+  )
 })
 
 test("a missing binding logs the event and answers 200", async () => {

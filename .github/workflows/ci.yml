@@ -62,6 +62,8 @@ jobs:
         if: always()
         run: |
           summary="tests/test-results/perf-budget.md"
+          warnings="tests/test-results/perf-budget-warnings.txt"
+          if [ -s "$warnings" ]; then cat "$warnings"; fi
           if [ -f "$summary" ]; then
             cat "$summary" >> "$GITHUB_STEP_SUMMARY"
           else

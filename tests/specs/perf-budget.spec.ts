@@ -11,6 +11,7 @@ import {
 } from "@playwright/test"
 import {
   assemble,
+  byteWarnings,
   formatSummary,
   overages,
   pages,
@@ -23,6 +24,9 @@ import {
   type SeenResponse,
 } from "../perf-budget.ts"
 
+const warningsFile = fileURLToPath(
+  new URL("../test-results/perf-budget-warnings.txt", import.meta.url)
+)
 // Written for the CI step that appends it to the job summary.
 const summaryFile = fileURLToPath(new URL("../test-results/perf-budget.md", import.meta.url))
 
@@ -65,6 +69,9 @@ test.describe("performance budget", () => {
       console.log(`\n${markdown}`)
       mkdirSync(dirname(summaryFile), { recursive: true })
       writeFileSync(summaryFile, markdown)
+      const warnings = byteWarnings(samples).join("\n")
+      if (warnings) console.log(warnings)
+      writeFileSync(warningsFile, warnings)
       await test.info().attach("performance-budget.md", {
         body: markdown,
         contentType: "text/markdown",

@@ -2,20 +2,21 @@
 // accept them in a unit test. Sending uses fetch with keepalive, and sendBeacon
 // when fetch cannot be called.
 
-import type {
-  ClickEvent,
-  CopyId,
-  FeedbackLang,
-  FeedbackSubmitted,
-  Milestone,
-  FeedbackUnlocked,
-  ModalDismissed,
-  ScrollMilestone,
-  SessionStart,
-  ThemeName,
-  VariantSwitched,
-  Viewport,
-} from "../../testing/schema.ts"
+import {
+  createHttpSink,
+  postAndWait,
+  type ClickEvent,
+  type FeedbackLang,
+  type FeedbackSubmitted,
+  type FeedbackUnlocked,
+  type ModalDismissed,
+  type ScrollMilestone,
+  type SessionStart,
+  type ThemeName,
+  type VariantSwitched,
+  type Viewport,
+} from "@strm/feedback"
+import type { CopyId, Milestone } from "../../testing/config.ts"
 
 export interface PageContext {
   sessionId: string
@@ -73,27 +74,13 @@ export function feedbackSubmitted(
 
 export const telemetryPath = "/api/telemetry"
 
+const sink = createHttpSink(telemetryPath)
+
 /** Posts one event. Does not wait, except when the caller needs the response. */
-export function postTelemetry(payload: unknown): void {
-  const body = JSON.stringify(payload)
-  try {
-    void fetch(telemetryPath, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body,
-      keepalive: true,
-    })
-  } catch {
-    const blob = new Blob([body], { type: "application/json" })
-    navigator.sendBeacon?.(telemetryPath, blob)
-  }
+export function postTelemetry(payload: Parameters<typeof sink.send>[0]): void {
+  void sink.send(payload)
 }
 
-export function postTelemetryAwait(payload: unknown): Promise<Response> {
-  return fetch(telemetryPath, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload),
-    keepalive: true,
-  })
+export function postTelemetryAwait(payload: Parameters<typeof postAndWait>[1]): Promise<Response> {
+  return postAndWait(telemetryPath, payload)
 }

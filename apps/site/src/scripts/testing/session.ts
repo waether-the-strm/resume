@@ -2,8 +2,8 @@
 // the page language. `?t=` is also the tour's progress (`?stage=2&t=0.5` in
 // packages/narrative/src/url.ts), so that value is never read as a name.
 
-import type { CopyId, FeedbackLang } from "../../testing/schema.ts"
-import { cleanName } from "../../testing/text.ts"
+import { cleanName, type FeedbackLang } from "@strm/feedback"
+import type { CopyId } from "../../testing/config.ts"
 import type { Memory } from "./active.ts"
 
 function parsePlace(raw: string | null): WidgetPlace | null {

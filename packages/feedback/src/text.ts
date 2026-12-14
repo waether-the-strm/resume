@@ -1,5 +1,5 @@
-// Shared string cleanup for the testing layer. The browser and the Worker both
-// store a tester's name; neither trusts the raw query or the raw body.
+// Shared string cleanup. The browser and the Worker both store a tester's name; neither
+// trusts the raw query or the raw body.
 
 const MAX_NAME = 80
 

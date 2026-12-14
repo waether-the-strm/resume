@@ -48,7 +48,7 @@ export function layout(
   stops: readonly StopDef[],
   weights: Track["weights"] = [1.3, 0.9, 0.9, 0.9]
 ): Track {
-  if (stops.length === 0) throw new Error("A track needs at least one stop.")
+  if (stops.length === 0) throw new Error("empty track")
   let at = 0
   const placed = stops.map((stop) => {
     const from = at + stop.travel

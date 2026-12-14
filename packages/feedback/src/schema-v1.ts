@@ -1,6 +1,21 @@
-// The telemetry contract. The browser sends these objects; the Worker stores only
-// what this module accepts. Unknown shapes are rejected, not coerced.
+// Schema v1: the events the first testing layer sends. They carry no `schemaVersion`;
+// the absence is what marks a row as v1. Variant ids and milestones are the project's,
+// read from the config, so the types here are plain strings.
 
+import type { FeedbackConfig, FeedbackLang } from "./config.ts"
+import {
+  isRecord,
+  readId,
+  readInt,
+  readLang,
+  readOneOf,
+  readPageLang,
+  readText,
+  readTheme,
+  readViewport,
+  type ThemeName,
+  type Viewport,
+} from "./read.ts"
 import { cleanName } from "./text.ts"
 
 export const eventNames = [
@@ -16,37 +31,12 @@ export const eventNames = [
 
 export type EventName = (typeof eventNames)[number]
 
-export const copyIds = ["", "a", "b", "c", "d"] as const
-export type CopyId = (typeof copyIds)[number]
-
-export const favoriteIds = ["one", "", "a", "b", "c", "d"] as const
-export type FavoriteId = (typeof favoriteIds)[number]
-
-export const milestones = [
-  "equation",
-  "words",
-  "structure",
-  "look",
-  "card",
-  "work",
-  "depth",
-] as const
-export type Milestone = (typeof milestones)[number]
-
-export type FeedbackLang = "pl" | "en"
-export type ThemeName = "light" | "dark" | "system"
-
-export interface Viewport {
-  w: number
-  h: number
-}
-
 export interface SessionStart {
   type: "session_start"
   sessionId: string
   testerName: string
   feedbackLang: FeedbackLang
-  copy: CopyId
+  copy: string
   pageLang: string
   viewport: Viewport
   theme: ThemeName
@@ -62,14 +52,14 @@ export interface ModalDismissed {
 export interface VariantSwitched {
   type: "variant_switched"
   sessionId: string
-  from: CopyId
-  to: CopyId
+  from: string
+  to: string
 }
 
 export interface ScrollMilestone {
   type: "scroll_milestone"
   sessionId: string
-  milestone: Milestone
+  milestone: string
   depth: number
 }
 
@@ -96,18 +86,18 @@ export interface FeedbackSubmitted {
   sessionId: string
   testerName: string
   feedbackLang: FeedbackLang
-  copy: CopyId
+  copy: string
   pageLang: string
   viewport: Viewport
   theme: ThemeName
   reducedMotion: boolean
   scores: FeedbackScores
-  favorite: FavoriteId
+  favorite: string
   comment: string
   signature: string
 }
 
-export type TelemetryEvent =
+export type TelemetryEventV1 =
   | SessionStart
   | ModalDismissed
   | VariantSwitched
@@ -122,26 +112,22 @@ const MAX_OPEN_MS = 86_400_000
 /** A testing session can sit open; a month is the longest elapsed time we store. */
 const MAX_ELAPSED_MS = 30 * MAX_OPEN_MS
 
-export function parseTelemetry(input: unknown): TelemetryEvent | null {
-  if (!isRecord(input)) return null
+type Variants = Pick<FeedbackConfig, "variants" | "milestones">
+
+export function parseV1(input: Record<string, unknown>, config: Variants): TelemetryEventV1 | null {
   const type = input.type
-  if (type === "session_start") return sessionStart(input)
+  if (type === "session_start") return sessionStart(input, config)
   if (type === "modal_dismissed") return modalDismissed(input)
-  if (type === "variant_switched") return variantSwitched(input)
-  if (type === "scroll_milestone") return scrollMilestone(input)
+  if (type === "variant_switched") return variantSwitched(input, config)
+  if (type === "scroll_milestone") return scrollMilestone(input, config)
   if (type === "skip_to_card_clicked" || type === "cta_clicked") return clickEvent(input, type)
   if (type === "feedback_unlocked") return feedbackUnlocked(input)
-  if (type === "feedback_submitted") return feedback(input)
+  if (type === "feedback_submitted") return feedback(input, config)
   return null
 }
 
-/** Rejects a body before it is parsed, so a huge payload never reaches the store. */
-export function bodyWithinLimit(text: string): boolean {
-  return text.length > 0 && text.length <= MAX_BODY
-}
-
-function sessionStart(input: Record<string, unknown>): SessionStart | null {
-  const context = readContext(input)
+function sessionStart(input: Record<string, unknown>, config: Variants): SessionStart | null {
+  const context = readContext(input, config)
   if (!context) return null
   return { type: "session_start", ...context }
 }
@@ -153,19 +139,20 @@ function modalDismissed(input: Record<string, unknown>): ModalDismissed | null {
   return { type: "modal_dismissed", sessionId, openMs }
 }
 
-function variantSwitched(input: Record<string, unknown>): VariantSwitched | null {
+function variantSwitched(input: Record<string, unknown>, config: Variants): VariantSwitched | null {
   const sessionId = readId(input.sessionId)
-  const from = readCopy(input.from)
-  const to = readCopy(input.to)
+  const from = readOneOf(input.from, config.variants.ids)
+  const to = readOneOf(input.to, config.variants.ids)
   if (!sessionId || from === null || to === null) return null
   return { type: "variant_switched", sessionId, from, to }
 }
 
-function scrollMilestone(input: Record<string, unknown>): ScrollMilestone | null {
+function scrollMilestone(input: Record<string, unknown>, config: Variants): ScrollMilestone | null {
   const sessionId = readId(input.sessionId)
   const depth = readInt(input.depth, 0, 100)
-  if (!sessionId || depth === null || !isMilestone(input.milestone)) return null
-  return { type: "scroll_milestone", sessionId, milestone: input.milestone, depth }
+  const milestone = readOneOf(input.milestone, config.milestones)
+  if (!sessionId || depth === null || milestone === null) return null
+  return { type: "scroll_milestone", sessionId, milestone, depth }
 }
 
 function clickEvent(input: Record<string, unknown>, type: ClickEvent["type"]): ClickEvent | null {
@@ -181,10 +168,10 @@ function feedbackUnlocked(input: Record<string, unknown>): FeedbackUnlocked | nu
   return { type: "feedback_unlocked", sessionId, elapsedMs }
 }
 
-function feedback(input: Record<string, unknown>): FeedbackSubmitted | null {
-  const context = readContext(input)
+function feedback(input: Record<string, unknown>, config: Variants): FeedbackSubmitted | null {
+  const context = readContext(input, config)
   const scores = readScores(input.scores)
-  const favorite = readFavorite(input.favorite)
+  const favorite = readOneOf(input.favorite, config.variants.favorites)
   const comment = readText(input.comment, MAX_COMMENT)
   const signature = typeof input.signature === "string" ? cleanName(input.signature) : null
   if (!context || !scores || favorite === null || comment === null || signature === null)
@@ -196,18 +183,18 @@ interface Context {
   sessionId: string
   testerName: string
   feedbackLang: FeedbackLang
-  copy: CopyId
+  copy: string
   pageLang: string
   viewport: Viewport
   theme: ThemeName
   reducedMotion: boolean
 }
 
-function readContext(input: Record<string, unknown>): Context | null {
+function readContext(input: Record<string, unknown>, config: Variants): Context | null {
   const sessionId = readId(input.sessionId)
   const testerName = typeof input.testerName === "string" ? cleanName(input.testerName) : null
   const feedbackLang = readLang(input.feedbackLang)
-  const copy = readCopy(input.copy)
+  const copy = readOneOf(input.copy, config.variants.ids)
   const pageLang = readPageLang(input.pageLang)
   const viewport = readViewport(input.viewport)
   const theme = readTheme(input.theme)
@@ -242,80 +229,4 @@ function readScores(value: unknown): FeedbackScores | null {
   const tone = readInt(value.tone, 1, 5)
   if (visuals === null || clarity === null || tone === null) return null
   return { visuals, clarity, tone }
-}
-
-function readViewport(value: unknown): Viewport | null {
-  if (!isRecord(value)) return null
-  const w = readInt(value.w, 0, 10_000)
-  const h = readInt(value.h, 0, 10_000)
-  if (w === null || h === null) return null
-  return { w, h }
-}
-
-function readId(value: unknown): string | null {
-  if (typeof value !== "string" || !/^[A-Za-z0-9._:-]{8,80}$/.test(value)) return null
-  return value
-}
-
-function readPageLang(value: unknown): string | null {
-  if (typeof value !== "string" || !/^[a-z]{2}(-[A-Za-z0-9]{2,8})?$/.test(value)) return null
-  return value
-}
-
-function readText(value: unknown, max: number): string | null {
-  if (typeof value !== "string") return null
-  const cleaned = value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim()
-  if (cleaned.length > max) return null
-  return cleaned
-}
-
-function readLang(value: unknown): FeedbackLang | null {
-  if (value === "pl" || value === "en") return value
-  return null
-}
-
-function readCopy(value: unknown): CopyId | null {
-  if (value === "" || value === "a" || value === "b" || value === "c" || value === "d") return value
-  return null
-}
-
-function readFavorite(value: unknown): FavoriteId | null {
-  if (
-    value === "one" ||
-    value === "" ||
-    value === "a" ||
-    value === "b" ||
-    value === "c" ||
-    value === "d"
-  ) {
-    return value
-  }
-  return null
-}
-
-function readTheme(value: unknown): ThemeName | null {
-  if (value === "light" || value === "dark" || value === "system") return value
-  return null
-}
-
-function readInt(value: unknown, min: number, max: number): number | null {
-  if (typeof value !== "number" || !Number.isInteger(value)) return null
-  if (value < min || value > max) return null
-  return value
-}
-
-function isMilestone(value: unknown): value is Milestone {
-  return (
-    value === "equation" ||
-    value === "words" ||
-    value === "structure" ||
-    value === "look" ||
-    value === "card" ||
-    value === "work" ||
-    value === "depth"
-  )
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
