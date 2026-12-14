@@ -29,7 +29,7 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(pl.titleNamed("Ada"), "Hej Ada! Dzięki, że tu jesteś.")
   assert.match(pl.beforeNote, /teksty \{EN\}/)
   assert.doesNotMatch(pl.beforeNote, /jak technicznie podchodzisz/)
-  assert.match(pl.stored, /z Twoimi uwagami/)
+  assert.match(pl.stored, /imię, uwagi i sposób/)
   assert.equal(pl.notesLabel, "Co się dzieje z Twoimi uwagami")
   assert.doesNotMatch(pl.notesLabel, /notkami/)
   assert.equal(en.titleNamed("Ada"), "Hi Ada, thanks for testing.")
