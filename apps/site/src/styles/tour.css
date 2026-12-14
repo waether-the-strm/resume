@@ -100,6 +100,19 @@
   scale: var(--s);
   transition: opacity var(--motion-enter) var(--ease-out);
 }
+/*
+ * Scene 2's title grows (#239) and rests in the corner at the screen's width, not at the width it
+ * was laid out at (that wrapped it to 5 to 7 lines on a phone). Only at rest: the measure is the
+ * old one the moment the title is in flight (--arrive above a thousandth), so on its way to and
+ * from the middle it is the same box as before and does not reflow while it moves.
+ */
+[data-tour] .guide[data-step="2"]:is([data-how], :not([data-step="0"])) {
+  max-width: max(
+    100vw - 2 * var(--guide-gutter),
+    (100vw - 2 * var(--guide-corner-x)) / var(--guide-corner) *
+      (1 - clamp(0, var(--arrive) * 1000, 1))
+  );
+}
 .guide .how {
   color: var(--accent-text);
   opacity: 0;
@@ -279,6 +292,12 @@
     --guide-corner-y: 16px;
     --guide-gutter: 24px;
     --guide-pay: calc(100vw - 40px);
+  }
+}
+@media (max-width: 380px) {
+  /* The narrowest phones: the grown title of scene 2 runs to three lines in Polish (#239). */
+  [data-tour] {
+    --guide-corner-y: 12px;
   }
 }
 @media (max-height: 760px) {

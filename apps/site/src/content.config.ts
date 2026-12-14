@@ -57,6 +57,8 @@ const guide = defineCollection({
   loader: glob({ pattern: "*.yaml", base: "./src/content/guide" }),
   schema: z.strictObject({
     scenes: z.strictObject({ words: z.string(), structure: z.string(), look: z.string() }),
+    // Scene 2's title grows at these stops (#239): the title as it then reads, and its last words.
+    grows: z.array(z.strictObject({ stop: z.string(), text: z.string(), added: z.string() })),
     payoff: z.string(),
   }),
 })

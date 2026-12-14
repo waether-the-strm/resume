@@ -6,7 +6,9 @@
 // (scripts/tour.ts loads this, and at once when the page starts on or after the first title).
 import entranceCss from "@strm/ui/components/entrance.css?inline"
 import type { Stage, State } from "@strm/narrative"
-import { enter } from "@strm/ui/text-entrance.js"
+import { enter, reducedMotion } from "@strm/ui/text-entrance.js"
+import growCss from "../styles/guide-grows.css?inline"
+import { levelsAt, moveBetween, split, type Grow, type StopRef } from "./grow.ts"
 
 export interface Guide {
   /** Say the title of this scene (0: none). The one leaving goes first. */
@@ -18,7 +20,7 @@ export interface Guide {
 // The entrance's styles come with this module and not with the page: only a reader who scrolls
 // to the first title needs them (a stylesheet imported here would be bundled into every page).
 const styles = document.createElement("style")
-styles.textContent = entranceCss
+styles.textContent = entranceCss + growCss
 document.head.append(styles)
 
 /** A title leaves this long before the next arrives (the prototype's 400 ms; CSS `melt-out`). */
@@ -31,6 +33,10 @@ const LEAVE_MS = 400
 const CUT_SHARE = 0.15
 /** Left on top of the glide's token, so the marker is not taken off in its last frame. */
 const GLIDE_SLACK_MS = 60
+/** The words a title has just gained stay in the accent this long after they land (#239). */
+const ACCENT_MS = 1000
+/** A ceiling for the melt, in ms: `animationend` lands it, this covers a clock slowed to a crawl. */
+const MELT_CEILING_MS = 6000
 /** A settle glide runs 900 ms at most (narrative/settle.ts); a held title is released after it. */
 const GLIDE_CEILING_MS = 1000
 
@@ -43,15 +49,18 @@ function tokenMs(name: string): number {
 /**
  * @param animate false for a moment frozen by the URL: a still, not an arrival, so no entrance
  * and no glide.
- * @param glideTo the scene a glide (a rail jump) is on its way to, or -1. Only that scene's title
- * is said on the way; the scenes crossed stay silent.
+ * @param glideToStop the stop a glide (a rail jump, a step) is on its way to, or -1. Only that stop's
+ * scene says its title on the way; the scenes crossed stay silent.
+ * @param stops the track's stops, in order (their ids and scenes).
  */
 export function createGuide(
   sign: HTMLElement,
   root: HTMLElement,
   animate: boolean,
-  glideTo: () => number
+  glideToStop: () => number,
+  stops: readonly StopRef[]
 ): Guide {
+  const glideTo = () => stops[glideToStop()]?.stage ?? -1
   /** The reader's arrival, as the last sample said. */
   let latest = 0
   /** What it was before that sample: the title that is leaving stays where it was. */
@@ -67,10 +76,103 @@ export function createGuide(
   /** The text of each title, read once: while an entrance runs, the element holds it twice. */
   const texts = new Map<HTMLElement, string>()
 
+  // Scene 2's title grows with its stops (#239): the states and the stops they belong to come
+  // from the guide's content (on the title) and the track (on `.track`), not from this file.
+  const growing = sign.querySelector<HTMLElement>('.step[data-for="2"] .title')
+  const grows = JSON.parse(growing?.dataset["grows"] ?? "[]") as Grow[]
+  const levels = levelsAt(stops, grows)
+  const firstTitle = growing?.textContent ?? ""
+  /** The state the reader's place calls for, and the one the title shows. */
+  let level = 0
+  let shown = 0
+  let accent = 0
+  let melting = 0
+
+  /** The title in a state, at once (what is in flight is cancelled). Returns the added words. */
+  function render(state: number): HTMLElement | null {
+    window.clearTimeout(accent)
+    window.clearTimeout(melting)
+    melting = 0
+    shown = state
+    const grow = grows[state - 1]
+    // Lands any entrance of the whole title, so it cannot overwrite what is built next.
+    enter(growing!, grow?.text ?? firstTitle, { reduced: true })
+    if (!grow) return null
+    const parts = split(grow)
+    const added = document.createElement("span")
+    added.className = "grow"
+    added.textContent = parts.added
+    growing!.replaceChildren(parts.head, added, parts.tail)
+    return added
+  }
+
+  /** The title gains its words: they flap in at the end and hold the accent a moment. */
+  function add(state: number): void {
+    const added = render(state)
+    if (!added) return
+    const text = added.textContent ?? ""
+    if (!animate || reducedMotion()) return
+    added.classList.add("is-new")
+    enter(added, text, {
+      kind: "split-flap",
+      onDone: () => {
+        accent = window.setTimeout(() => added.classList.remove("is-new"), ACCENT_MS)
+      },
+    })
+  }
+
+  /** The title loses its last words: they melt away, then the shorter title stands. */
+  function melt(state: number): void {
+    const added = shown === state + 1 ? growing!.querySelector<HTMLElement>(".grow") : null
+    const gone = added ?? render(state + 1)
+    const ms = animate && !reducedMotion() ? tokenMs("--motion-enter") : 0
+    if (!gone || ms === 0) {
+      render(state)
+      return
+    }
+    gone.classList.remove("is-new")
+    gone.classList.add("is-melting")
+    window.clearTimeout(melting)
+    // The animation's own end lands it (so a slowed clock is not cut short); the timer only
+    // covers an event that never comes.
+    const done = (event: AnimationEvent) => {
+      if (event.target !== gone) return
+      gone.removeEventListener("animationend", done)
+      if (melting) render(state)
+    }
+    gone.addEventListener("animationend", done)
+    melting = window.setTimeout(() => {
+      gone.removeEventListener("animationend", done)
+      render(state)
+    }, MELT_CEILING_MS)
+  }
+
+  /** The reader's place calls for another state of the title. */
+  function follow(next: number): void {
+    level = next
+    if (!growing || sign.dataset["step"] !== "2" || leaves) return
+    if (next === shown && melting) {
+      // Turned round while the words were melting: they stay.
+      render(next)
+      return
+    }
+    const move = animate ? moveBetween(shown, next) : "set"
+    if (move === "add") add(next)
+    else if (move === "melt") melt(next)
+    else if (move === "set") render(next)
+  }
+
   function introduce(step: Stage): void {
     const title = sign.querySelector<HTMLElement>(`.step[data-for="${step}"] .title`)
     if (!title) return
     if (!texts.has(title)) texts.set(title, title.textContent ?? "")
+    // Scene 2's title says the state the reader is in, not always its first sentence.
+    if (title === growing && level > 0) {
+      sign.toggleAttribute("data-melt", true)
+      render(level)
+      return
+    }
+    if (title === growing) shown = 0
     // The title arrives with an entrance when it arrives in the middle. Said again from the
     // corner (the reader came back up), it melts in as the sentences did. The entrance follows
     // the page's motion setting: it is only ever told to do less.
@@ -119,6 +221,8 @@ export function createGuide(
       return
     }
     leaves = true
+    // An addition still flapping (or a melt) is landed: the title leaves as it stands.
+    if (growing && from === "2" && (shown > 0 || melting)) render(melting ? level : shown)
     sign.setAttribute("data-leaving", "")
     sign.style.setProperty("--arrive", before.toFixed(3))
     leaving = window.setTimeout(set, LEAVE_MS)
@@ -165,6 +269,16 @@ export function createGuide(
         glide()
       }
       if (held >= 0 && glideTo() < 0) release()
+      // The title of scene 2 follows the stop the reader is at, or is on the way to: a rail jump
+      // lands on its state, and only a step of one gains or loses words.
+      const target = animate ? glideToStop() : -1
+      const wanted = levels[target >= 0 ? target : state.nearest]
+      if (wanted !== undefined && wanted !== level) {
+        // A glide on to another scene only passes through the title's states: it gains nothing on
+        // the way out (the state is kept for when the title is said again).
+        if (target >= 0 && glideTo() !== 2) level = wanted
+        else follow(wanted)
+      }
     },
   }
 }

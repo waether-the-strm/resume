@@ -1,0 +1,24 @@
+/*
+ * Scene 2's title grows (#239): the words added at its end stay in the accent for a moment after
+ * they land, then settle to the title's ink; going back, the last addition melts away. The script
+ * is scripts/guide.ts, which brings this file with it (it is not part of the page's stylesheet:
+ * only a reader who has scrolled to the guide needs it). Timed by the motion tokens, which the
+ * reduced profile zeroes.
+ */
+.guide .grow {
+  transition: color var(--motion-enter) var(--ease-out);
+}
+.guide .grow.is-new {
+  color: var(--accent-text);
+  transition: none;
+}
+/* Inline throughout, so the line breaks before it as it would before any word (a box would wrap). */
+.guide .grow.is-melting {
+  animation: grow-melt var(--motion-enter) ease-in forwards;
+}
+@keyframes grow-melt {
+  to {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}

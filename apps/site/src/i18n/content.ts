@@ -92,6 +92,18 @@ export async function narrative(locale: Locale) {
   if (!structure) throw new Error("Content missing: structure/main")
 
   const sign = notation.data
+  // Scene 2's title grows at stops of that scene, in track order, and says its added words.
+  const scene2 = track.data.stops.filter((stop) => stop.stage === 2).map((stop) => stop.id)
+  let after = -1
+  for (const grow of guide.grows) {
+    const at = scene2.indexOf(grow.stop)
+    if (at <= after || !grow.text.includes(grow.added)) {
+      throw new Error(
+        `guide/${locale}: grows.${grow.stop} is out of order, or its text lacks "added".`
+      )
+    }
+    after = at
+  }
   const where = `stops/${words.locale}`
   const translated = notationStops.filter((id) => id in words.data.names)
   if (translated.length > 0) {

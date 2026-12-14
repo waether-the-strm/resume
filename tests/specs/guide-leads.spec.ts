@@ -14,7 +14,7 @@ const viewports = [
 const scenes = [
   { stage: 1, id: "words-title", next: "words", title: "First, only words." },
   { stage: 2, id: "structure-title", next: "structure", title: "Same words, given places." },
-  { stage: 3, id: "look-title", next: "tiles", title: "Now the look." },
+  { stage: 3, id: "look-title", next: "tiles", title: "Let's take a look." },
 ] as const
 
 interface Look {
@@ -318,7 +318,7 @@ test.describe("1280×820, the hand-over in time and the titles on a jump", () =>
   })
 
   for (const to of [
-    { id: "look-title", step: "3", title: "Now the look." },
+    { id: "look-title", step: "3", title: "Let's take a look." },
     { id: "structure-title", step: "2", title: "Same words, given places." },
   ]) {
     test(`H6: a rail jump from the equation to ${to.id} says only its title`, async ({ page }) => {
@@ -400,7 +400,7 @@ test("H4: reduced motion keeps the still page: no guide, no veil, no flap", asyn
     await expect(page.locator(".guide .title")).toHaveText([
       "First, only words.",
       "Same words, given places.",
-      "Now the look.",
+      "Let's take a look.",
     ])
   }
   await context.close()
