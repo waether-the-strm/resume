@@ -44,6 +44,12 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
   <script is:inline>
     ;(() => {
       const root = document.documentElement
+      try {
+        if (localStorage.getItem("strm.testing.on") === "1")
+          sessionStorage.setItem("strm.testing.on", "1")
+      } catch {
+        // Storage can be blocked. The visit still works from the address.
+      }
       const motion = root.getAttribute("data-motion")
       const reduced =
         motion === "reduced" ||

@@ -3,6 +3,7 @@ import { test } from "node:test"
 import {
   clickEvent,
   feedbackSubmitted,
+  feedbackUnlocked,
   modalDismissed,
   scrollMilestone,
   sessionStart,
@@ -39,6 +40,7 @@ test("the client events are the events the worker accepts", () => {
     scrollMilestone(context.sessionId, "card", 40),
     clickEvent(context.sessionId, "skip_to_card_clicked"),
     clickEvent(context.sessionId, "cta_clicked"),
+    feedbackUnlocked(context.sessionId, 12000),
     feedbackSubmitted(context, { visuals: 4, clarity: 5, tone: 3 }, "one", "  Calm.  ", "Ada"),
   ]
   for (const event of events) {
@@ -46,7 +48,7 @@ test("the client events are the events the worker accepts", () => {
     assert.ok(parsed, event.type)
     assert.equal(parsed?.type, event.type)
   }
-  const note = parseTelemetry(events[6])
+  const note = parseTelemetry(events[7])
   assert.equal(note && note.type === "feedback_submitted" ? note.comment : "", "Calm.")
 })
 
