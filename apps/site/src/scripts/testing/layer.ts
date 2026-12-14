@@ -1210,7 +1210,7 @@ export function mountTesting(
     const before = el(doc, "div", "testing-stack")
     const praise = el(doc, "p", "type-body", phrases.antiPraise)
     praise.dataset.testing = "anti-praise"
-    before.append(praise, marked("type-body", phrases.beforeNote))
+    before.append(praise, marked("testing-quiet", phrases.beforeNote))
     body.append(
       greeting,
       section(phrases.beforeLabel, before),
