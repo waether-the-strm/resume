@@ -137,7 +137,7 @@ test.describe("1280×820", () => {
       const log: string[] = []
       const target = document.querySelector('.guide .step[data-for="2"] .title')!
       new MutationObserver(() => {
-        if (target.querySelector(".ui-entrance__visual")) log.push("flap")
+        if (target.querySelector(".grow .ui-entrance__visual")) log.push("flap")
       }).observe(target, { childList: true, subtree: true })
       Object.assign(window, { flaps: log })
       return true
