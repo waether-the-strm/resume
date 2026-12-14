@@ -12,16 +12,13 @@
   color: var(--accent-text);
   transition: none;
 }
-/* Inline at rest, so the line breaks before it as it would before any word; a box while it melts. */
+/* Inline throughout, so the line breaks before it as it would before any word (a box would wrap). */
 .guide .grow.is-melting {
-  display: inline-block;
   animation: grow-melt var(--motion-enter) ease-in forwards;
 }
 @keyframes grow-melt {
   to {
     opacity: 0;
-    translate: -0.6em 0;
-    transform: skewX(-6deg);
     filter: blur(3px);
   }
 }

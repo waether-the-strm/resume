@@ -100,6 +100,21 @@
   scale: var(--s);
   transition: opacity var(--motion-enter) var(--ease-out);
 }
+/*
+ * The corner title may use the screen's width, as it will be on show: the room is
+ * measured on screen and divided by the scale, so the grown title of scene 2 (#239) does not
+ * wrap at the width it was laid out at. While it is in the middle (--arrive 1) this is the
+ * gutter-to-gutter width it always had.
+ */
+[data-tour] .guide:is([data-how], :not([data-step="0"])) {
+  max-width: calc(
+    (
+        100vw - 2 * var(--guide-corner-x) + (2 * var(--guide-corner-x) - 2 * var(--guide-gutter)) *
+          var(--arrive)
+      ) /
+      var(--s)
+  );
+}
 .guide .how {
   color: var(--accent-text);
   opacity: 0;
@@ -279,20 +294,6 @@
     --guide-corner-y: 16px;
     --guide-gutter: 24px;
     --guide-pay: calc(100vw - 40px);
-  }
-  /*
-   * On a phone the corner title may use the screen's width, as it will be on show: the room is
-   * measured on screen and divided by the scale, so the grown title of scene 2 (#239) stays in two
-   * lines. While it is in the middle (--arrive 1) this is the gutter-to-gutter width it always had.
-   */
-  [data-tour] .guide:is([data-how], :not([data-step="0"])) {
-    max-width: calc(
-      (
-          100vw - 2 * var(--guide-corner-x) +
-            (2 * var(--guide-corner-x) - 2 * var(--guide-gutter)) * var(--arrive)
-        ) /
-        var(--s)
-    );
   }
 }
 @media (max-width: 380px) {
