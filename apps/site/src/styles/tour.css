@@ -809,33 +809,11 @@
 }
 
 /*
- * The look's payoff hangs under the corner title, out of the flow (#247). On a phone that
- * stack ends inside the scene. Scene 3 reserves an inset for the whole scene, so the line can
- * fade in without the content jumping. Polish wraps further than English, and the narrowest
- * phone further still. The Polish look on a short phone gives that room back from its own gaps,
- * so the call still ends inside a 664px stage. A tall phone only needs the inset. The numbers
- * are the measured bottoms of the current sentences; tests/specs/guide-payoff.spec.ts guards them.
+ * The payoff hangs out of the flow, so the scene cannot see it (#247). The guide measures the
+ * corner stack and publishes its bottom as `--guide-h`. Scene 3 starts one snug step below that.
+ * A longer sentence, in any language, measures taller. While the title is in the middle the
+ * property is absent and this padding does not apply.
  */
-@media (max-width: 760px) and (max-height: 800px) {
-  [data-tour] .stage[data-scene="3"] {
-    padding-top: 112px;
-  }
-  html[lang="pl"][data-tour] .stage[data-scene="3"] {
-    padding-top: 128px;
-  }
-  html[lang="pl"][data-tour] .message[data-skin="look"] {
-    --message-gap: 0px;
-    --message-who-space: 0px;
-    --message-headline-space: 0px;
-  }
-}
-@media (max-width: 380px) and (max-height: 800px) {
-  html[lang="pl"][data-tour] .stage[data-scene="3"] {
-    padding-top: 152px;
-  }
-}
-@media (max-width: 760px) and (min-height: 801px) {
-  html[lang="pl"][data-tour] .stage[data-scene="3"] {
-    padding-top: 136px;
-  }
+[data-tour] .stage[data-scene="3"] {
+  padding-top: calc(var(--guide-h) + var(--space-snug));
 }

@@ -246,6 +246,7 @@ export function createGuide(
     }
     catching = null
     root.style.setProperty("--arrive", latest.toFixed(3))
+    publishGuideHeight()
   }
 
   function screenPx(): number {
@@ -332,6 +333,78 @@ export function createGuide(
     leaving = window.setTimeout(set, LEAVE_MS)
   }
 
+  /**
+   * The corner stack's bottom, in screen pixels (#247). The payoff is out of the flow, so the
+   * guide's own box is only the title; the scene reads `--guide-h` and starts one snug step
+   * below it. In the middle the title is large and centred, and that box is not the corner, so
+   * the property goes. If that inset pushes the call out of the stage, the look scales down from
+   * its top, only as far as the call needs, in whichever language wrapped.
+   */
+  let fitFrame = 0
+  function publishGuideHeight(): void {
+    const arrive = Number(root.style.getPropertyValue("--arrive"))
+    if (arrive > 0.02) {
+      root.style.removeProperty("--guide-h")
+    } else {
+      let bottom = sign.getBoundingClientRect().bottom
+      const pay = sign.querySelector(".pay")
+      if (pay) {
+        const box = pay.getBoundingClientRect()
+        if (box.height > 0) bottom = Math.max(bottom, box.bottom)
+      }
+      root.style.setProperty("--guide-h", `${Math.ceil(bottom)}px`)
+    }
+    // The padding is read on the frame after it is written: this frame has not laid it out yet.
+    // The scene itself follows a heading after a beat, so the call is measured once that lands.
+    cancelAnimationFrame(fitFrame)
+    fitFrame = requestAnimationFrame(() => {
+      fitFrame = requestAnimationFrame(() => fitCall(0))
+    })
+  }
+  function fitCall(tries: number): void {
+    const message = document.querySelector<HTMLElement>(".message")
+    if (Number(root.style.getPropertyValue("--arrive")) > 0.02) {
+      message?.style.removeProperty("scale")
+      return
+    }
+    const stage = document.querySelector<HTMLElement>(".stage")
+    const pill = message?.querySelector("a.ui-pill")
+    if (
+      !stage ||
+      !message ||
+      !pill ||
+      message.dataset.skin !== "look" ||
+      stage.dataset.scene !== "3"
+    ) {
+      if (tries < 60) fitFrame = requestAnimationFrame(() => fitCall(tries + 1))
+      return
+    }
+    const overflow = pill.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom
+    if (overflow <= 0.5) return
+    message.style.transformOrigin = "top center"
+    const span = pill.getBoundingClientRect().bottom - message.getBoundingClientRect().top
+    const fit = Number(message.style.scale || "1")
+    const next = Math.max(0.75, (fit * (span - overflow)) / span)
+    if (!(span > 0) || next >= fit - 0.004) return
+    message.style.scale = next.toFixed(3)
+    fitFrame = requestAnimationFrame(() => fitCall(tries + 1))
+  }
+  new ResizeObserver(publishGuideHeight).observe(sign)
+  const stageEl = document.querySelector(".stage")
+  const messageEl = document.querySelector(".message")
+  if (stageEl)
+    new MutationObserver(publishGuideHeight).observe(stageEl, {
+      attributes: true,
+      attributeFilter: ["data-scene"],
+    })
+  if (messageEl)
+    new MutationObserver(publishGuideHeight).observe(messageEl, {
+      attributes: true,
+      attributeFilter: ["data-skin"],
+    })
+  addEventListener("resize", publishGuideHeight)
+  void document.fonts.ready.then(publishGuideHeight)
+
   /** The glide is over (or stopped): the scene the reader is in says its title, if still unsaid. */
   function release(): void {
     window.clearTimeout(releasing)
@@ -399,6 +472,7 @@ export function createGuide(
         if (target >= 0 && glideTo() !== 2) level = wanted
         else follow(wanted)
       }
+      publishGuideHeight()
     },
   }
   // The first frame is the guide's own, so that the page's script does not carry it: it paints
