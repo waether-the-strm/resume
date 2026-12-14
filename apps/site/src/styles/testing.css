@@ -364,14 +364,20 @@
 
 .testing-segment {
   display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  /* The fold sets the title-bar height. The track stays at or under that icon. */
+  max-height: var(--panel-icon-size);
   padding: var(--space-hair);
   border: 1px solid var(--line);
   border-radius: calc(var(--radius-mark) + var(--space-hair) + 1px);
 }
 
 .testing .testing-segment button {
+  position: relative;
   min-width: var(--space-block);
-  padding: var(--space-hair) var(--space-tight);
+  /* Half the hair space, so the track's outer height stays under the icon. */
+  padding: calc(var(--space-hair) / 2) var(--space-tight);
   /* Soft rectangle inside the soft track. A pill here would be a pill in a pill. */
   border-radius: var(--radius-mark);
   color: var(--ink-mute);
@@ -388,9 +394,23 @@
   color: var(--paper);
 }
 
-@media (pointer: coarse) {
-  .testing .testing-segment button {
-    min-height: 44px;
+@media (max-width: 760px), (pointer: coarse) {
+  /* The visible option stays the desktop size. The hit area grows outward, away from its neighbour. */
+  .testing .testing-segment button::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+
+  .testing .testing-segment button:first-child::before {
+    right: 0;
+  }
+
+  .testing .testing-segment button:last-child::before {
+    left: 0;
   }
 }
 
@@ -629,10 +649,6 @@
 
   .testing-lang-name {
     display: none;
-  }
-
-  .testing .testing-segment button {
-    min-height: 44px;
   }
 
   .testing-surface[data-testing="modal"] {
