@@ -377,12 +377,15 @@ export type ByteReading = {
 export function byteReadings(sample: Sample): ByteReading[] {
   const metrics: ByteMetric[] =
     sample.state === "finished" ? ["document", "css", "font"] : ["script", "lazy"]
-  const tight: Record<string, number> =
-    sample.state === "finished"
-      ? tightBudgets.finished[sample.path]
-      : tightBudgets.tour[sample.path]
-  const hard: Record<string, number> =
-    sample.state === "finished" ? budgets.finished[sample.path] : budgets.tour[sample.path]
+  const zero = { document: 0, css: 0, font: 0, script: 0, lazy: 0 }
+  const tight: Record<ByteMetric, number> = {
+    ...zero,
+    ...(sample.state === "finished" ? tightBudgets.finished : tightBudgets.tour)[sample.path],
+  }
+  const hard: Record<ByteMetric, number> = {
+    ...zero,
+    ...(sample.state === "finished" ? budgets.finished : budgets.tour)[sample.path],
+  }
   return metrics.map((metric) => {
     const measured = sample.bytes[metric]
     return {

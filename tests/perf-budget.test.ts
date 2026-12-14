@@ -310,8 +310,8 @@ test("byte headroom is 15 % over the previous limit, rounded up, and never below
           ? (["document", "css", "font"] as const)
           : (["script", "lazy"] as const)
       for (const metric of bytes) {
-        const h = (hard as Record<string, number>)[metric]
-        const t = (tight as Record<string, number>)[metric]
+        const h = (hard as Record<string, number>)[metric] ?? 0
+        const t = (tight as Record<string, number>)[metric] ?? 1
         assert.ok(h >= t * 1.15 && h < t * 1.15 + 16, `${state} ${path} ${metric}`)
       }
     }
