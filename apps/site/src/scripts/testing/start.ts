@@ -8,7 +8,25 @@ import { mountTesting } from "./layer.ts"
 import { readIdentity, type Memory } from "./session.ts"
 import { installWatch, type WatchedSession } from "./watch.ts"
 
-export function start(memory: Memory, durable: Memory = memory): void {
+const keptKey = "strm.testing.on"
+
+function durableMemory(fallback: Memory): Memory {
+  try {
+    const store = localStorage
+    store.getItem(keptKey)
+    return store
+  } catch {
+    return fallback
+  }
+}
+
+export function start(memory: Memory): void {
+  const durable = durableMemory(memory)
+  try {
+    durable.setItem(keptKey, "1")
+  } catch {
+    // A full or blocked store still leaves this visit on, via sessionStorage.
+  }
   // `?inline` keeps these rules out of the page's stylesheet; they arrive with this chunk.
   const sheet = document.createElement("style")
   sheet.dataset.testingStyles = ""

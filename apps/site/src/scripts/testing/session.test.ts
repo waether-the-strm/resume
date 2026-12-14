@@ -119,16 +119,11 @@ test("a name drops control characters and stays short", () => {
   assert.ok(noisy.name.length <= 80)
 })
 
-test("a testing link is remembered in the durable store for a later visit", () => {
-  const session = createMemory()
-  const durable = createMemory()
-  assert.equal(testingActive("?tester=Ada", session, durable), true)
-  assert.equal(durable.getItem(activeKeys.active), "1")
-  const later = createMemory()
-  assert.equal(testingActive("", later, durable), true)
-  assert.equal(testingActive("", createMemory(), createMemory()), false)
-  assert.equal(testingActive("?test", createMemory(), durable), true)
-  assert.equal(copySwitchWanted("", later, durable), true)
+test("a later visit is remembered by the layer, not by the eager gate", () => {
+  const memory = createMemory()
+  assert.equal(testingActive("?tester=Ada", memory), true)
+  assert.equal(memory.getItem(activeKeys.active), "1")
+  assert.equal(testingActive("", createMemory()), false)
 })
 
 test("only a testing address turns the layer on, and the session keeps it on", () => {
