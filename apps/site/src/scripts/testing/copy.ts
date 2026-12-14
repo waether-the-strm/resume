@@ -238,12 +238,12 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     endLabel: "Kiedy obejrzysz całą stronę",
     endNote:
       "Na dole strony pojawi się przycisk formularza opinii – kliknij go, żeby przejść do oceny. Jeśli go zamkniesz, powróci po przeładowaniu strony.",
-    // Draft for Jan.
+    // Jan, 15 Dec 2026.
     achieved: "Osiągnięcie odblokowane",
-    // Draft for Jan.
-    achievedTitle: "Udało się. Cała strona przeczytana.",
-    // Draft for Jan.
-    achievedNote: "Formularz otwarty. Mów śmiało.",
+    // Jan, 15 Dec 2026.
+    achievedTitle: "Koniec trasy. Szacun!",
+    // Jan, 15 Dec 2026. The space after the one-letter "w" does not wrap.
+    achievedNote: "Teraz Twoja kolej – nie gryź się w\u00A0język.",
     // Draft for Jan.
     sentMark: "Wysłane",
     // Draft for Jan.
