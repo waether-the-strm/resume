@@ -1,5 +1,6 @@
 # The title of each scene. No subtitle: the title arrives alone, in the middle (#207).
 scenes:
+  zero: "Before I start, I like to ask myself a few questions:"
   words: First, only words.
   structure: Same words, given places.
   look: Let's take a look.

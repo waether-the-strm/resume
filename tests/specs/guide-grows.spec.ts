@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { withoutIntro } from "../intro.ts"
 
 // #239: scene 2's title in the corner grows with each stop (places, then rules, then a look), and
 // scene 3's title is "Let's take a look." Each state is asserted by its text (the final text, which
@@ -49,7 +50,7 @@ async function scrollTo(page: Page, id: string) {
 }
 
 async function ready(page: Page) {
-  await page.goto("/")
+  await page.goto(withoutIntro("/"))
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
   // The guide's chunk is fetched on the first scroll.
   await page.mouse.move(640, 400)
@@ -198,7 +199,7 @@ test.describe("390×664, PL", () => {
   test.use({ viewport: { width: 390, height: 664 } })
 
   test("the Polish drafts grow the same way", async ({ page }) => {
-    await page.goto("/pl/")
+    await page.goto(withoutIntro("/pl/"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await scrollTo(page, "structure")
     await expect.poll(() => said(page)).toBe("Te same słowa, na swoich miejscach.")
@@ -216,7 +217,7 @@ test("reduced motion keeps the still page: the titles are in the HTML, the first
 }) => {
   const context = await browser.newContext({ reducedMotion: "reduce" })
   const page = await context.newPage()
-  await page.goto("/")
+  await page.goto(withoutIntro("/"))
   await expect(title(page)).toHaveText(states[0].text)
   await expect(page.locator('.guide .step[data-for="3"] .title')).toHaveText("Let's take a look.")
   await context.close()
@@ -247,7 +248,7 @@ for (const viewport of [
       page,
     }) => {
       await page.setViewportSize(viewport)
-      await page.goto(path)
+      await page.goto(withoutIntro(path))
       await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
       for (const id of ["structure", "components", "tokens"]) {
         await scrollTo(page, id)
@@ -267,7 +268,7 @@ for (const viewport of [
 
 test("a ?copy= variant's title does not grow", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 820 })
-  await page.goto("/?copy=b")
+  await page.goto(withoutIntro("/?copy=b"))
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
   await expect(title(page)).not.toHaveAttribute("data-grows", /.+/)
   const before = await title(page).textContent()
@@ -282,7 +283,7 @@ test("a ?copy= variant's title does not grow", async ({ page }) => {
 
 test("the added words never start a line with a space", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 })
-  await page.goto("/pl/")
+  await page.goto(withoutIntro("/pl/"))
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
   await scrollTo(page, "components")
   await expect(page.locator(".guide")).toHaveAttribute("data-step", "2")
@@ -302,7 +303,7 @@ for (const viewport of [
       page,
     }) => {
       await page.setViewportSize(viewport)
-      await page.goto(path)
+      await page.goto(withoutIntro(path))
       await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
       await page.mouse.move(viewport.width / 2, viewport.height / 2)
       const stops = await page.evaluate(() => {

@@ -13,6 +13,7 @@
  * settle, not a finger. Scrolling by hand is under it (a finger at 1000 px/s moves about 0.1 of
  * the hand-over a frame), and follows the scroll one to one. A cut glides (`data-jump`).
  */
+/** The first 0.4 of the travel after an arrival is the hand-over, the same share as narrative's. */
 const HANDOVER_SHARE = 0.4
 
 export interface LaidStop {

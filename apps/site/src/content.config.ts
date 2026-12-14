@@ -36,6 +36,8 @@ const notation = defineCollection({
   schema: z.strictObject({
     questions: z.strictObject({ what: z.string(), why: z.string(), who: z.string() }),
     how: z.string(),
+    // The questions as sentences (#237), each beginning with its question's sign.
+    sentences: z.strictObject({ what: z.string(), why: z.string(), who: z.string() }),
     label: z.string(),
     start: z.string(),
   }),
@@ -47,6 +49,9 @@ const equation = defineCollection({
   loader: glob({ pattern: "*.yaml", base: "./src/content/equation" }),
   schema: z.strictObject({
     answers: z.strictObject({ what: z.string(), why: z.string(), who: z.string() }),
+    // The answers while the questions are still sentences (#237). Optional: a language without
+    // them keeps its answers through both states.
+    sentences: z.strictObject({ what: z.string(), why: z.string(), who: z.string() }).optional(),
     how: z.string(),
   }),
 })
@@ -56,7 +61,13 @@ const equation = defineCollection({
 const guide = defineCollection({
   loader: glob({ pattern: "*.yaml", base: "./src/content/guide" }),
   schema: z.strictObject({
-    scenes: z.strictObject({ words: z.string(), structure: z.string(), look: z.string() }),
+    scenes: z.strictObject({
+      // Title 0 (#237): the question the page asks before the equation.
+      zero: z.string(),
+      words: z.string(),
+      structure: z.string(),
+      look: z.string(),
+    }),
     // Scene 2's title grows at these stops (#239): the title as it then reads, and its last words.
     grows: z.array(z.strictObject({ stop: z.string(), text: z.string(), added: z.string() })),
     payoff: z.string(),
@@ -123,11 +134,20 @@ const track = defineCollection({
               first.t === 0 &&
               list.filter((stop) => stop.stage === s && stop.arrival).length === 1
             )
-          }) && list.every((stop) => stop.arrival === undefined || stop.stage > 0),
+          }),
         {
           error:
             "Scenes 1 to 3 each open with exactly one arrival stop: the first stop of the scene, at t 0.",
         }
+      )
+      .refine(
+        (list) => {
+          // Scene 0's arrival is title 0 (#237): the stop after the first, with a t of its own, so
+          // that the first stop stays the one `?stage=0&t=0` freezes.
+          const arrivals = list.filter((stop) => stop.stage === 0 && stop.arrival)
+          return arrivals.length === 1 && arrivals[0] === list[1] && arrivals[0]!.t > 0.001
+        },
+        { error: "Scene 0 has exactly one arrival stop: the second stop, at a t above 0.001." }
       ),
   }),
 })

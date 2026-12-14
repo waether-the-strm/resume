@@ -1,5 +1,6 @@
 import { inflateSync } from "node:zlib"
 import { expect, test, type Page } from "@playwright/test"
+import { withoutIntro } from "../intro.ts"
 
 // Real input: clicks, typing, and keys. The preview serves POST /api/telemetry.
 // The layer is on for a testing address (`?test`, `?tester=`, `?fl=`, …), and on
@@ -818,7 +819,7 @@ test.describe("with motion", () => {
 
   test("a move clips the words and does not scale the shell", async ({ page }) => {
     await rememberVisit(page)
-    await page.goto("/?test")
+    await page.goto(withoutIntro("/?test"))
     await expect(page.locator("[data-testing='bar']")).toBeVisible()
     const during = await page.evaluate(() => {
       const button = document.querySelector("[data-testing='feedback']")
@@ -843,7 +844,7 @@ test.describe("with motion", () => {
   test("the sheet stays opaque while the page changes", async ({ page }) => {
     await rememberVisit(page)
     await page.setViewportSize({ width: 1280, height: 820 })
-    await page.goto("/?test")
+    await page.goto(withoutIntro("/?test"))
     await page.getByRole("button", { name: "Leave feedback" }).click()
     const panel = page.locator("[data-testing='panel']")
     await expect(panel).toBeVisible()
@@ -927,7 +928,7 @@ test.describe("with motion", () => {
   })
 
   test("the tour unlocks at the last stop and the card, not before", async ({ page }) => {
-    await page.goto("/?test")
+    await page.goto(withoutIntro("/?test"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await page
       .locator("[data-testing='modal']")
@@ -959,7 +960,7 @@ test.describe("with motion", () => {
   })
 
   test("the modal and the panel clear the rail labels", async ({ page }) => {
-    await page.goto("/?test")
+    await page.goto(withoutIntro("/?test"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", /.+/)
     await expect(page.locator(".ui-rail__label").first()).toBeVisible()
     await expect.poll(() => clearOfLabels(page, "[data-testing='modal']")).toBe("")
