@@ -8,10 +8,16 @@ import { handleTelemetry, type TelemetryEnv } from "../src/worker/telemetry.ts"
 
 type Env = TelemetryEnv & NotFoundEnv & FeedbackEnv
 
+interface WorkerContext {
+  waitUntil(promise: Promise<unknown>): void
+}
+
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
     const url = new URL(request.url)
-    if (url.pathname === "/api/telemetry") return handleTelemetry(request, env)
+    if (url.pathname === "/api/telemetry") {
+      return handleTelemetry(request, env, { waitUntil: (promise) => ctx.waitUntil(promise) })
+    }
     if (isFeedbackPath(url.pathname)) return handleFeedback(request, env)
     return handle(request, env)
   },

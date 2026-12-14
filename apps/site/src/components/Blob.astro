@@ -330,6 +330,41 @@ const samePage = context === "cv" ? "/cv/" : "/"
 </style>
 
 <style is:global>
+  /*
+   * One bottom and one side for every floating control (#253). The rests are the
+   * blob's (`--blob-bottom-rest`) and the keys' (40px, 14px on a phone). A full
+   * screen folds in `env(safe-area-inset-*)`: up by the bottom inset plus a gap,
+   * and in from the side by the side inset or, where portrait reports none, by
+   * enough of the bottom inset to clear the corner curve. No inset, and the max
+   * stays the rest, so a desktop and a phone without insets do not move.
+   */
+  :root {
+    --edge-side-rest: 40px;
+    --edge-bottom: max(
+      var(--blob-bottom-rest),
+      calc(env(safe-area-inset-bottom, 0px) + var(--space-snug))
+    );
+    --edge-side: max(
+      var(--edge-side-rest),
+      calc(env(safe-area-inset-left, 0px) + var(--space-snug)),
+      calc(env(safe-area-inset-right, 0px) + var(--space-snug)),
+      min(env(safe-area-inset-bottom, 0px), var(--space-loose))
+    );
+    --blob-bottom: var(--edge-bottom);
+  }
+  @media (max-width: 760px) {
+    :root {
+      --edge-side-rest: 14px;
+      /* How far the bottom edge rose above its rest. Zero when there is no inset. */
+      --edge-lift: max(0px, calc(var(--edge-bottom) - var(--blob-bottom-rest)));
+      /* The rail's lower arrow stays clear of the keys. 14svh is the phone's
+         resting place; the lift carries it up with the keys, and a snug gap
+         keeps the two arrows from sitting on each other. */
+      --rail-bottom: calc(14svh + var(--edge-lift) + min(var(--edge-lift), var(--space-snug)));
+      /* The up and down keys. The resting 5px holds until an inset is real. */
+      --key-gap: max(5px, min(var(--edge-lift), var(--space-snug)));
+    }
+  }
   /* The blob is the screen's navigation; a printed page has none. */
   @media print {
     .blob {
