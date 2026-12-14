@@ -4,7 +4,7 @@
 // This file is the single source of the form's wording: the form reads its questions,
 // scale anchors, personas and reason tags from here, in both languages (the layer's own
 // copy.ts holds only the chrome around them). English is Jan's from #256 and #257;
-// the Polish is a draft for him. Follow-ups stay empty until F3; a v2 event naming an id
+// the Polish is a draft for him, except the personas' and the welcome's, which are his. Follow-ups stay empty until F3; a v2 event naming an id
 // the config does not list is rejected by the Worker.
 
 import { defineFeedbackConfig, type Localized } from "@strm/feedback"
@@ -116,7 +116,7 @@ export const feedbackConfig = defineFeedbackConfig({
     { id: "founder", label: { en: "Founder / business", pl: "Własna firma / biznes" } },
     { id: "design", label: { en: "Design / product", pl: "Design / produkt" } },
     { id: "tech", label: { en: "Tech / dev", pl: "Tech / programowanie" } },
-    { id: "outside", label: { en: "Outside tech", pl: "Spoza technologii" } },
+    { id: "outside", label: { en: "Outside tech", pl: "Spoza branży IT" } },
   ],
   favoriteReasons: [
     { id: "concrete", label: { en: "Concrete, no fluff", pl: "Konkretnie, bez waty" } },

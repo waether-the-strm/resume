@@ -21,10 +21,10 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(en.namePlaceholder, "Your name or nickname")
   assert.equal(pl.title, "Dzięki za testowanie.")
   assert.equal(en.title, "Thanks for testing.")
-  assert.equal(pl.eyebrow, "Szkic strm.dev")
-  assert.equal(en.eyebrow, "A draft of strm.dev")
-  assert.equal(pl.titleNamed("Ada"), "Cześć, Ada. Dzięki za testowanie.")
-  assert.match(pl.beforeNote, /w wersji \{EN\}/)
+  assert.equal(pl.eyebrow, "Redesign strm.dev")
+  assert.equal(en.eyebrow, "strm.dev redesign")
+  assert.equal(pl.titleNamed("Ada"), "Hej Ada! Dzięki, że tu jesteś.")
+  assert.match(pl.beforeNote, /teksty \{EN\}/)
   assert.doesNotMatch(pl.beforeNote, /jak technicznie podchodzisz/)
   assert.match(pl.stored, /z Twoimi uwagami/)
   assert.equal(pl.notesLabel, "Co się dzieje z Twoimi uwagami")
@@ -54,22 +54,22 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(pl.thanksNamed("Ada"), "Dzięki, Ada. Możesz zostawić kolejną opinię.")
   assert.equal(en.another, "Leave another note")
   assert.equal(pl.another, "Zostaw kolejną opinię")
-  assert.equal(en.endLabel, "When you reach the end")
+  assert.equal(en.endLabel, "Once you've viewed the page")
   assert.equal(
     en.endNote,
-    "Feedback unlocks at the bottom of the page. Until then nothing gets in your way."
+    "At the bottom of the page, a feedback button will appear – click it to leave your notes. If you close it, it will come back when you reload the page."
   )
   assert.equal(en.start, "Start reading")
   assert.equal(pl.start, "Zaczynam czytać")
   assert.equal(en.back, "Back to the form")
   assert.equal(pl.back, "Wróć do formularza")
   assert.equal(en.privacy, "Your notes are used only to improve this site.")
-  assert.match(en.beforeNote, /^Keep the page in/)
+  assert.match(en.beforeNote, /^Both English and Polish versions/)
   assert.match(en.beforeNote, /\{EN\}/)
   assert.equal(en.quickTitle, "Quick")
-  assert.equal(en.quickTime, "1 min")
+  assert.equal(en.quickTime, "2–3 min")
   assert.equal(en.comparativeTitle, "Comparative")
-  assert.equal(en.comparativeTime, "3 min")
+  assert.equal(en.comparativeTime, "5–7 min")
   assert.deepEqual(en.reach, [
     "A message on Messenger",
     "An email to jan@strm.dev",
@@ -93,9 +93,9 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.doesNotMatch(en.reach.join(" "), /corner/)
   assert.equal(
     en.antiPraise,
-    "I'm not looking for praise – the most helpful feedback is where something feels unclear, dull, or wouldn't convince you to reach out."
+    "Imagine you don't know me and just landed here for the first time. I'm not looking for praise – honest notes on anything that feels unclear, dull, or wouldn't convince you to reach out are what help most."
   )
-  assert.match(pl.antiPraise, /^Nie szukam pochwał – /)
+  assert.match(pl.antiPraise, /Nie szukam pochwał – /)
   assert.equal(en.ratedSentence("b"), "The scores are about version B, the one you started with.")
   assert.equal(
     en.ratedSentence(""),
