@@ -32,14 +32,11 @@ const { locale } = Astro.props
 </div>
 
 <style is:global>
-  /* Where the column stands on the home page: the corner, its bottom level with the blob's. */
-  :root {
-    --keys-right: 40px;
-  }
+  /* The column stands on the shared edge (#253): level with the blob, in from the corner. */
   .keys-dock {
     position: fixed;
     z-index: 4;
-    right: var(--keys-right);
+    right: var(--edge-side);
     bottom: var(--blob-bottom);
   }
   .keys-dock[hidden] {
@@ -54,10 +51,9 @@ const { locale } = Astro.props
      (it reads `--blob-room`, Blob.astro). */
   @media (max-width: 760px) {
     :root {
-      --keys-right: 14px;
       /* The column, its margin and a gap, less what the blob's gutter already leaves. */
       --keys-room: calc(
-        var(--key-w) + var(--keys-right) + var(--space-snug) - var(--blob-gutter) / 2
+        var(--key-w) + var(--edge-side) + var(--space-snug) - var(--blob-gutter) / 2
       );
     }
     html[data-keys] {
