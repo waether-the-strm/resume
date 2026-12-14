@@ -5,7 +5,12 @@ import {
   budgetForFinished,
   budgetForTour,
   budgets,
+  byteHeadroom,
   byteMargin,
+  byteReadings,
+  byteWarnings,
+  tightBudgets,
+  withHeadroom,
   clsMargin,
   firstMeasurement,
   formatSummary,
@@ -39,21 +44,30 @@ test("each budget is the first measurement plus the stated margin", () => {
   assert.equal(paintFactor, 1.3)
   for (const path of pages) {
     const finished = firstMeasurement.finished[path]
-    assert.deepEqual(budgets.finished[path], budgetForFinished(finished))
+    assert.deepEqual(tightBudgets.finished[path], budgetForFinished(finished))
+    assert.equal(
+      budgets.finished[path].finishedPaintMs,
+      tightBudgets.finished[path].finishedPaintMs
+    )
     assert.equal(
       budgets.finished[path].finishedPaintMs,
       Math.ceil(finished.finishedPaintMs * paintFactor)
     )
     assert.equal(budgets.finished[path].cls, finished.cls + clsMargin)
-    assert.equal(budgets.finished[path].document, finished.document + byteMargin)
-    assert.equal(budgets.finished[path].css, finished.css + byteMargin)
-    assert.equal(budgets.finished[path].font, finished.font + byteMargin)
+    assert.equal(tightBudgets.finished[path].document, finished.document + byteMargin)
+    assert.equal(budgets.finished[path].document, withHeadroom(finished.document + byteMargin))
+    assert.equal(tightBudgets.finished[path].css, finished.css + byteMargin)
+    assert.equal(budgets.finished[path].css, withHeadroom(finished.css + byteMargin))
+    assert.equal(tightBudgets.finished[path].font, finished.font + byteMargin)
+    assert.equal(budgets.finished[path].font, withHeadroom(finished.font + byteMargin))
 
     const tour = firstMeasurement.tour[path]
-    assert.deepEqual(budgets.tour[path], budgetForTour(tour))
+    assert.deepEqual(tightBudgets.tour[path], budgetForTour(tour))
     assert.equal(budgets.tour[path].cls, tour.cls + clsMargin)
-    assert.equal(budgets.tour[path].script, tour.script + byteMargin)
-    assert.equal(budgets.tour[path].lazy, tour.lazy + byteMargin)
+    assert.equal(tightBudgets.tour[path].script, tour.script + byteMargin)
+    assert.equal(budgets.tour[path].script, withHeadroom(tour.script + byteMargin))
+    assert.equal(tightBudgets.tour[path].lazy, tour.lazy + byteMargin)
+    assert.equal(budgets.tour[path].lazy, withHeadroom(tour.lazy + byteMargin))
   }
 })
 
@@ -281,4 +295,64 @@ test("the summary names both states and both pages, and an incomplete measuremen
   assert.match(broken, /missing font/)
   assert.match(broken, /### Tour/)
   assert.match(formatSummary([]), /no measurement/)
+})
+
+test("byte headroom is 15 % over the previous limit, rounded up, and never below it", () => {
+  assert.equal(byteHeadroom, 0.15)
+  assert.equal(withHeadroom(1000), 1152)
+  for (const path of pages) {
+    for (const [state, hard, tight] of [
+      ["finished", budgets.finished[path], tightBudgets.finished[path]],
+      ["tour", budgets.tour[path], tightBudgets.tour[path]],
+    ] as const) {
+      const bytes =
+        state === "finished"
+          ? (["document", "css", "font"] as const)
+          : (["script", "lazy"] as const)
+      for (const metric of bytes) {
+        const h = (hard as Record<string, number>)[metric]
+        const t = (tight as Record<string, number>)[metric]
+        assert.ok(h >= t * 1.15 && h < t * 1.15 + 16, `${state} ${path} ${metric}`)
+      }
+    }
+  }
+  assert.equal(budgets.finished["/"].cls, tightBudgets.finished["/"].cls)
+  assert.equal(budgets.finished["/"].finishedPaintMs, tightBudgets.finished["/"].finishedPaintMs)
+})
+
+test("a byte metric above the previous limit warns but does not fail", () => {
+  const path: PagePath = "/"
+  const tight = tightBudgets.finished[path]
+  const quiet = sampleAt("finished", path, finishedFlat(tight, 9_999_999))
+  assert.deepEqual(byteWarnings([quiet]), [])
+  assert.ok(byteReadings(quiet).every((reading) => !reading.aboveTight))
+
+  const grown = sampleAt(
+    "finished",
+    path,
+    finishedFlat({ ...tight, css: tight.css + 1 }, 9_999_999)
+  )
+  assert.deepEqual(overages(grown), [])
+  const warnings = byteWarnings([grown])
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0] ?? "", /^::warning /)
+  assert.match(
+    warnings[0] ?? "",
+    new RegExp(`${tight.css + 1} B.*${tight.css} B.*${budgets.finished[path].css} B`)
+  )
+  const summary = formatSummary([grown])
+  assert.match(summary, /### Byte headroom/)
+  assert.match(summary, /above previous limit/)
+  assert.match(summary, /within budget/)
+})
+
+test("above the new limit still fails, and also warns", () => {
+  const tour = budgets.tour["/"]
+  const sample = sampleAt(
+    "tour",
+    "/",
+    tourFlat({ ...tightBudgets.tour["/"], lazy: tour.lazy + 1 }, 99_999)
+  )
+  assert.equal(overages(sample).length, 1)
+  assert.equal(byteWarnings([sample]).length, 1)
 })

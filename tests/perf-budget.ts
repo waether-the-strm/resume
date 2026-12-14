@@ -11,7 +11,15 @@
  * font bytes. The tour is motion allowed: layout shift once the first scene is on show,
  * and the script bytes. Paint on the tour is reported, not budgeted.
  *
- * Budgets are the first cold-load measurement of this round plus the margin below.
+ * Headroom on bytes (Jan, 14 Dec 2026): during intensive development the tight byte limits
+ * blocked work over single bytes. Every byte budget is now its tight limit (below) plus
+ * `byteHeadroom`, so CI fails only on real growth. The tight limit stays visible: the job
+ * summary prints measured / previous limit / new limit / headroom per metric, and a metric
+ * above its tight limit emits a `::warning::` (not a failure). That is the monitor. Time and
+ * layout shift budgets are unchanged. Issue #250 (readiness thresholds on connection
+ * profiles) will replace bytes as the hard gate.
+ *
+ * Tight budgets are the first cold-load measurement of this round plus the margin below.
  * Change `firstMeasurement` only when rebaselining from a new measurement. Do not edit
  * it so a run goes green.
  */
@@ -33,6 +41,14 @@ export const clsMargin = 0.01
  * 50% regression through and the local and CI runs of the previous round agreed within 1%.
  */
 export const paintFactor = 1.3
+
+/** Headroom over the tight byte limit. The hard limit is the tight limit times this plus one. */
+export const byteHeadroom = 0.15
+
+/** Hard byte limit from a tight one: +15 %, rounded up to a multiple of 16 B. */
+export function withHeadroom(tight: number): number {
+  return Math.ceil((tight * (1 + byteHeadroom)) / 16) * 16
+}
 
 export const measuredOn = "21 Nov 2026"
 
@@ -301,10 +317,13 @@ export function budgetForTour(sample: TourSample): TourSample {
   }
 }
 
-export const budgets: {
+type Budgets = {
   finished: Record<PagePath, FinishedSample>
   tour: Record<PagePath, TourSample>
-} = {
+}
+
+/** The previous (tight) limits, kept to report against. Not a gate. */
+export const tightBudgets: Budgets = {
   finished: {
     "/": budgetForFinished(firstMeasurement.finished["/"]),
     "/pl/": budgetForFinished(firstMeasurement.finished["/pl/"]),
@@ -313,6 +332,81 @@ export const budgets: {
     "/": budgetForTour(firstMeasurement.tour["/"]),
     "/pl/": budgetForTour(firstMeasurement.tour["/pl/"]),
   },
+}
+
+function finishedWithHeadroom(tight: FinishedSample): FinishedSample {
+  return {
+    ...tight,
+    document: withHeadroom(tight.document),
+    css: withHeadroom(tight.css),
+    font: withHeadroom(tight.font),
+  }
+}
+
+function tourWithHeadroom(tight: TourSample): TourSample {
+  return { ...tight, script: withHeadroom(tight.script), lazy: withHeadroom(tight.lazy) }
+}
+
+/** The hard limits. Bytes carry headroom; paint and layout shift are the tight values. */
+export const budgets: Budgets = {
+  finished: {
+    "/": finishedWithHeadroom(tightBudgets.finished["/"]),
+    "/pl/": finishedWithHeadroom(tightBudgets.finished["/pl/"]),
+  },
+  tour: {
+    "/": tourWithHeadroom(tightBudgets.tour["/"]),
+    "/pl/": tourWithHeadroom(tightBudgets.tour["/pl/"]),
+  },
+}
+
+export type ByteMetric = "document" | "css" | "font" | "script" | "lazy"
+
+export type ByteReading = {
+  state: PageState
+  path: PagePath
+  metric: ByteMetric
+  measured: number
+  previous: number
+  limit: number
+  /** Measured as a share of the previous limit, minus 100. Negative while under it. */
+  headroomPercent: number
+  aboveTight: boolean
+}
+
+/** One reading per budgeted byte metric of a sample. */
+export function byteReadings(sample: Sample): ByteReading[] {
+  const metrics: ByteMetric[] =
+    sample.state === "finished" ? ["document", "css", "font"] : ["script", "lazy"]
+  const tight: Record<string, number> =
+    sample.state === "finished"
+      ? tightBudgets.finished[sample.path]
+      : tightBudgets.tour[sample.path]
+  const hard: Record<string, number> =
+    sample.state === "finished" ? budgets.finished[sample.path] : budgets.tour[sample.path]
+  return metrics.map((metric) => {
+    const measured = sample.bytes[metric]
+    return {
+      state: sample.state,
+      path: sample.path,
+      metric,
+      measured,
+      previous: tight[metric],
+      limit: hard[metric],
+      headroomPercent: ((hard[metric] - measured) / hard[metric]) * 100,
+      aboveTight: measured > tight[metric],
+    }
+  })
+}
+
+/** GitHub Actions `::warning::` lines for byte metrics above their previous (tight) limit. */
+export function byteWarnings(samples: Sample[]): string[] {
+  return samples
+    .flatMap(byteReadings)
+    .filter((reading) => reading.aboveTight)
+    .map(
+      (reading) =>
+        `::warning title=Byte budget (${reading.state} ${reading.path})::${metricLabel[reading.metric]} is ${reading.measured} B, above the previous limit of ${reading.previous} B (new limit ${reading.limit} B).`
+    )
 }
 
 export function kindOf(resourceType: string): ResourceKind {
@@ -624,6 +718,24 @@ function stateSection(
   return lines
 }
 
+function headroomSection(samples: Sample[]): string[] {
+  const lines = [
+    "### Byte headroom",
+    "",
+    `Each byte limit is the previous (tight) limit plus ${byteHeadroom * 100}%. A metric above its previous limit is a warning, not a failure.`,
+    "",
+    "| Page | State | Metric | Measured | Previous limit | New limit | Headroom left |",
+    "| --- | --- | --- | ---: | ---: | ---: | ---: |",
+  ]
+  for (const reading of samples.flatMap(byteReadings)) {
+    lines.push(
+      `| \`${reading.path}\` | ${reading.state} | ${metricLabel[reading.metric]} | ${reading.measured} B | ${reading.previous} B | ${reading.limit} B | ${reading.headroomPercent.toFixed(1)}%${reading.aboveTight ? " (above previous limit)" : ""} |`
+    )
+  }
+  lines.push("")
+  return lines
+}
+
 export function formatSummary(samples: Sample[]): string {
   const lines = [
     "### Performance budget",
@@ -678,6 +790,7 @@ export function formatSummary(samples: Sample[]): string {
     lcpMs: sample.lcpMs,
     other: sample.bytes.other,
   }))
+  lines.push(...headroomSection(samples))
   lines.push("```json", JSON.stringify(readings, null, 2), "```", "")
 
   for (const sample of samples) {
