@@ -102,7 +102,6 @@ export function mountTesting(
   const seenEnd = { lookStop: false, card: false, bottom: false }
   let moment: UnlockMoment | null = null
   let momentPlayed = false
-  let spring = false
   let editing = false
   let editingSignature = false
   let greet = session.name.length > 0
@@ -345,7 +344,6 @@ export function mountTesting(
     // The spring is a transform, so it must not be on the button while the card
     // is placed. The arrow waits until that spring has finished.
     const motion = motionOn()
-    spring = false
     view = "bar"
     paint(null)
     const button = root.querySelector<HTMLElement>("[data-testing='bar']")
@@ -1038,7 +1036,6 @@ export function mountTesting(
 
   function buildBar(phrases: TestingPhrases): HTMLElement {
     const bar = el(doc, "aside", "testing-surface ui-nest ui-nest--round-start ui-nest--round-end")
-    if (spring) bar.classList.add("is-unlock")
     bar.dataset.testing = "bar"
     bar.dataset.testingSurface = ""
     bar.setAttribute(

@@ -1,19 +1,17 @@
 import { expect, test, type Page } from "@playwright/test"
 
-/** The bar arrives at the end. Dismiss the card, then open the panel. */
-async function openFeedback(page: Page) {
-  const bar = page.locator("[data-testing='bar']")
-  if (!(await bar.isVisible())) {
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-    await expect(bar).toBeVisible()
-  }
-  const card = page.locator("[data-testing='achievement']")
-  if ((await card.count()) > 0) {
-    await card.evaluate((node) => {
-      if (node instanceof HTMLElement) node.click()
-    })
-  }
-  await bar.getByRole("button", { name: "Leave feedback" }).click()
+/** A later visit: welcomed and unlocked, so the button is there without the ceremony. */
+async function seedUnlocked(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem("strm.testing.on", "1")
+    localStorage.setItem("strm.testing.welcomed", "1")
+    localStorage.setItem("strm.testing.unlocked", "1")
+  })
+}
+
+async function openSeededPanel(page: Page) {
+  await page.goto("/?test")
+  await page.locator("[data-testing='bar']").getByRole("button", { name: "Leave feedback" }).click()
 }
 
 const bw = 1
@@ -126,9 +124,8 @@ test.describe("testing layer panel bar", () => {
   })
 
   test("feedback panel corner follows the fold icon and bar padding", async ({ page }) => {
-    await page.goto("/?test")
-    await page.keyboard.press("Escape")
-    await openFeedback(page)
+    await seedUnlocked(page)
+    await openSeededPanel(page)
     const panel = page.locator(".testing-surface[data-testing='panel'].ui-panel")
     await expect(panel).toBeVisible()
     const metrics = await panel.evaluate((root) => {
@@ -198,12 +195,6 @@ test.describe("testing layer panel bar", () => {
     expect(modalGrip.width).toBeGreaterThanOrEqual(32)
     expect(modalGrip.height).toBeGreaterThanOrEqual(32)
     await sideInset("[data-testing='modal']", "[data-testing='move']", "left")
-    await page.keyboard.press("Escape")
-    await openFeedback(page)
-    const fold = await iconBox("[data-testing='panel'] [data-testing='fold']")
-    expect(fold.width).toBeGreaterThanOrEqual(32)
-    expect(fold.height).toBeGreaterThanOrEqual(32)
-    await sideInset("[data-testing='panel']", "[data-testing='fold']", "right")
 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.evaluate(() => {
@@ -216,8 +207,17 @@ test.describe("testing layer panel bar", () => {
     const modalTrack = await page.locator("[data-testing='modal'] .testing-segment").boundingBox()
     if (!modalTrack) throw new Error("the modal segment has no box")
     expect(modalTrack.height).toBeLessThanOrEqual(32)
-    await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
-    await openFeedback(page)
+
+    await seedUnlocked(page)
+    await page.setViewportSize({ width: 1280, height: 820 })
+    await openSeededPanel(page)
+    const fold = await iconBox("[data-testing='panel'] [data-testing='fold']")
+    expect(fold.width).toBeGreaterThanOrEqual(32)
+    expect(fold.height).toBeGreaterThanOrEqual(32)
+    await sideInset("[data-testing='panel']", "[data-testing='fold']", "right")
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openSeededPanel(page)
     const phoneFold = await iconBox("[data-testing='panel'] [data-testing='fold']")
     expect(phoneFold.width).toBeGreaterThanOrEqual(44)
     expect(phoneFold.height).toBeGreaterThanOrEqual(44)
