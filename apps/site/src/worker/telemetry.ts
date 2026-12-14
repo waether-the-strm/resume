@@ -98,7 +98,10 @@ export async function handleTelemetry(
     log(JSON.stringify({ telemetry: event, error: "store_failed" }))
     return text(500, "store")
   }
-  const mail = enqueueFeedbackMail(event, request, env, db, { log, post: options.post })
+  const mail = enqueueFeedbackMail(event, request, env, db, {
+    log,
+    ...(options.post ? { post: options.post } : {}),
+  })
   if (mail) {
     if (options.waitUntil) options.waitUntil(mail)
     else void mail

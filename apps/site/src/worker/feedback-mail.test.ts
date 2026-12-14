@@ -4,7 +4,7 @@ import type { FeedbackSubmittedV2 } from "@strm/feedback"
 import { feedbackSubmitted, sessionStart, type PageContext } from "../scripts/testing/events.ts"
 import worker from "../../worker/index.ts"
 import { DAILY_MAIL_CAP, enqueueFeedbackMail, type MailPost } from "./feedback-mail.ts"
-import { handleTelemetry, type TelemetryDb, type TelemetryEnv } from "./telemetry.ts"
+import { handleTelemetry, type TelemetryEnv } from "./telemetry.ts"
 
 const context: PageContext = {
   sessionId: "session-ada",
@@ -48,11 +48,14 @@ interface MailState {
   fail?: "unique" | "down"
 }
 
-function mailDb(state: MailState): TelemetryDb {
+function mailDb(state: MailState) {
   return {
-    prepare(sql) {
+    prepare(sql: string) {
       return {
-        bind(...values) {
+        async all() {
+          return { results: [] }
+        },
+        bind(...values: unknown[]) {
           return {
             async run() {
               if (sql.includes("INSERT INTO events")) return { meta: { changes: 1 } }
