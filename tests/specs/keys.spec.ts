@@ -199,8 +199,12 @@ test.describe("the arrow keys at 1280", () => {
   test("a feedback bar moved into the bottom right corner stops clear of the keys", async ({
     page,
   }) => {
-    // Welcomed already: the page starts on the bar, with no modal folding into it.
-    await page.addInitScript(() => sessionStorage.setItem("strm.testing.welcomed", "1"))
+    // A later visit: welcomed and unlocked, so the page starts on the bar.
+    await page.addInitScript(() => {
+      localStorage.setItem("strm.testing.on", "1")
+      localStorage.setItem("strm.testing.welcomed", "1")
+      localStorage.setItem("strm.testing.unlocked", "1")
+    })
     await page.goto("/?test")
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await expect(page.locator(".ui-keys")).toBeVisible()
