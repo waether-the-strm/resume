@@ -119,6 +119,13 @@ test("a name drops control characters and stays short", () => {
   assert.ok(noisy.name.length <= 80)
 })
 
+test("a later visit is remembered by the layer, not by the eager gate", () => {
+  const memory = createMemory()
+  assert.equal(testingActive("?tester=Ada", memory), true)
+  assert.equal(memory.getItem(activeKeys.active), "1")
+  assert.equal(testingActive("", createMemory()), false)
+})
+
 test("only a testing address turns the layer on, and the session keeps it on", () => {
   const off = createMemory()
   assert.equal(testingActive("", off), false)
