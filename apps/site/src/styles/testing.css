@@ -15,6 +15,9 @@
 .testing {
   --testing-clear-bottom: calc(var(--blob-bottom) + var(--space-stage));
   --testing-clear-right: calc(var(--rail-inset) + var(--rail-hit) + var(--space-base));
+  /* The inset stays 8px (#221) and the label stays 600 (#222). Read only by this layer. */
+  --feedback-pad: 8px;
+  --feedback-label-weight: 600;
   color: var(--ink);
 }
 
@@ -273,6 +276,11 @@
   padding: var(--panel-bar-pad);
 }
 
+/* The icon size lives here, not in the home sheet. 32px, and 44px on a phone. */
+.testing-surface.ui-panel {
+  --nest-icon-size: 32px;
+}
+
 .testing-title {
   flex: 1;
   min-width: 0;
@@ -367,7 +375,7 @@
   align-items: center;
   box-sizing: border-box;
   /* The fold sets the title-bar height. The track stays at or under that icon. */
-  max-height: var(--panel-icon-size);
+  max-height: var(--nest-icon-size);
   padding: var(--space-hair);
   border: 1px solid var(--line);
   border-radius: calc(var(--radius-mark) + var(--space-hair) + 1px);
@@ -637,7 +645,8 @@
     }
   }
 
-  .testing-surface[data-testing="bar"] {
+  .testing-surface[data-testing="bar"],
+  .testing-surface.ui-panel {
     --nest-icon-size: 44px;
   }
 

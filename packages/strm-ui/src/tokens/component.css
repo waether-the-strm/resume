@@ -219,17 +219,6 @@
   --overlay-from-scale: 0.96;
   --overlay-from-travel: var(--space-tight);
   --overlay-origin: center;
-
-  /*
-   * Feedback button. The inset stays 8px (#221) and the label stays 600 (#222)
-   * until Jan picks the other option. One token each, so the next round changes
-   * a value and not a rule.
-   */
-  --feedback-pad: 8px;
-  --feedback-label-weight: 600;
-
-  /* Panel title-bar icons. The corner stays the soft-square radius, not half this size. */
-  --panel-icon-size: 32px;
 }
 
 /*
@@ -267,7 +256,6 @@
     --tiles-pad: 10px;
     --tiles-size: 16px;
     --panel-pad: 28px 24px 20px;
-    --panel-icon-size: 44px;
     --paths-pad: 18px;
     --work-visual: 150px;
     --blob-size: 12.5px;
