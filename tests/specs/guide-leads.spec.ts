@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { withoutIntro } from "../intro.ts"
 
 // Scenarios H (docs/spec/TEST-SCENARIOS.md): the guide leads (#207). Each of scenes 1 to 3 opens
 // with an arrival, the scene's title alone in the middle; scrolling on hands it over to its
@@ -322,7 +323,7 @@ test.describe("1280×820, the hand-over in time and the titles on a jump", () =>
     { id: "structure-title", step: "2", title: "Same words, given places." },
   ]) {
     test(`H6: a rail jump from the equation to ${to.id} says only its title`, async ({ page }) => {
-      await page.goto("/")
+      await page.goto(withoutIntro("/"))
       await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
       await page.locator('.ui-rail__stop[data-id="equation"]').click()
       await rested(page)
@@ -350,7 +351,7 @@ test.describe("1280×820, the hand-over in time and the titles on a jump", () =>
   test("H6: from a title in the corner, the jump says the destination's alone", async ({
     page,
   }) => {
-    await page.goto("/")
+    await page.goto(withoutIntro("/"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await page.locator('.ui-rail__stop[data-id="words-title"]').click()
     await rested(page)
@@ -366,7 +367,7 @@ test.describe("1280×820, the hand-over in time and the titles on a jump", () =>
   })
 
   test("H7: reduced motion chosen during the tour does not flap", async ({ page }) => {
-    await page.goto("/")
+    await page.goto(withoutIntro("/"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await page.evaluate(() => document.documentElement.setAttribute("data-motion", "reduced"))
     const stop = await record(page)

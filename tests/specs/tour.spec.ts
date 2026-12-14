@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { withoutIntro } from "../intro.ts"
 
 // The tour runs only when motion is allowed.
 test.use({ contextOptions: { reducedMotion: "no-preference" } })
@@ -134,7 +135,7 @@ test.describe("keys and sound", () => {
   }
 
   test("G4: the keys step from stop to stop, forward and back", async ({ page }) => {
-    await page.goto("/")
+    await page.goto(withoutIntro("/"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     const start = await settled(page)
 
@@ -165,7 +166,7 @@ test.describe("keys and sound", () => {
   test("how? stands in the middle for a beat before it moves left, and fades there going back", async ({
     page,
   }) => {
-    await page.goto("/")
+    await page.goto(withoutIntro("/"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await settled(page)
     const equation = page.locator(".equation")
@@ -211,7 +212,7 @@ test.describe("keys and sound", () => {
   })
 
   test("G4: after the last stop the next key lands on the card", async ({ page }) => {
-    await page.goto("/")
+    await page.goto(withoutIntro("/"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await settled(page)
 

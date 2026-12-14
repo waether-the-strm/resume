@@ -96,10 +96,10 @@ function start(): void {
   // A moment frozen by the URL lands with no entrance and no glide: it is a still.
   const animate = frozen.kind !== "moment"
 
-  // The guide's titles and the arrival (`--arrive`) are a module of their own, fetched on the first
-  // scroll: the first title is several screens away, and the home page's script stays small (the
-  // performance budget counts it). Until it is there the guide has said nothing and `--arrive` is
-  // 0; a page that starts scrolled (restored, or a frozen moment) asks for it at once.
+  // The guide's titles and the arrival (`--arrive`) are a module of their own, fetched once the page
+  // has loaded: the first title is several screens away, and the home page's script stays small
+  // (the performance budget counts it). Until it is there the guide has said nothing and
+  // `--arrive` is 0; a page that starts scrolled (restored, or a frozen moment) asks for it at once.
   let titles: Guide | null = null
   let loading: Promise<void> | undefined
   const loadTitles = () =>
@@ -109,7 +109,6 @@ function start(): void {
       titles.paint(state, state)
       titles.say(current)
     }))
-  addEventListener("scroll", () => void loadTitles(), { once: true, passive: true })
 
   const scenes = createScenes({
     clock: {
@@ -216,7 +215,11 @@ function start(): void {
   store.setPosition(read())
   const state = store.get()
   scenes.jump(state.stage, state.t)
+  // The opening question (#236) is in the guide's module and starts when the guide is made, so a
+  // page that starts at the top asks for it once it has loaded: nothing the first paint needs
+  // waits for it, and the first scroll finds it there.
   if (state.position > 0) void loadTitles()
+  else addEventListener("load", loadTitles)
   for (const part of parts) part({ store, track: laid, settle, prefs, onHowMoves })
 }
 

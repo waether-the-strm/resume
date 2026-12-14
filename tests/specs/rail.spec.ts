@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { withoutIntro } from "../intro.ts"
 
 function tickScale(tick: Element): number {
   const raw = getComputedStyle(tick).scale
@@ -227,7 +228,7 @@ test.describe("the rail in the tour", () => {
   test("G5: ticks, dots and arrows go to a stop, and the landed marker animates once", async ({
     page,
   }) => {
-    await page.goto("/")
+    await page.goto(withoutIntro("/"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await expect(page.locator(".ui-rail")).toBeVisible()
 
@@ -304,7 +305,7 @@ test.describe("the rail in the tour", () => {
   test("a chapter tick leads to the scene's title card, and stays current through the scene", async ({
     page,
   }) => {
-    await page.goto("/")
+    await page.goto(withoutIntro("/"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     const ticks = page.locator(".ui-rail__stop.is-chapter")
     await expect(ticks).toHaveCount(4)
@@ -332,7 +333,7 @@ test.describe("the rail in the tour", () => {
 
   test("on a phone the rail is a 44px gutter of ticks", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 })
-    await page.goto("/")
+    await page.goto(withoutIntro("/"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     const box = await page.locator(".ui-rail").boundingBox()
     expect(box).not.toBeNull()

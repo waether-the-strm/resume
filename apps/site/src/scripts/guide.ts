@@ -8,6 +8,8 @@ import entranceCss from "@strm/ui/components/entrance.css?inline"
 import type { Stage, State } from "@strm/narrative"
 import { enter } from "@strm/ui/text-entrance.js"
 
+import { startIntro } from "./intro.ts"
+
 export interface Guide {
   /** Say the title of this scene (0: none). The one leaving goes first. */
   say(step: Stage): void
@@ -52,6 +54,9 @@ export function createGuide(
   animate: boolean,
   glideTo: () => number
 ): Guide {
+  // The opening question (#236) shares this module, so that the page asks for one chunk on its
+  // first frame. It starts only where the page set `data-intro` before its first paint.
+  startIntro()
   /** The reader's arrival, as the last sample said. */
   let latest = 0
   /** What it was before that sample: the title that is leaving stays where it was. */

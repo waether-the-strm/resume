@@ -28,6 +28,10 @@
 [data-tour="pending"] .stage > * {
   visibility: hidden;
 }
+/* The opening question (#236) has the page: nothing else is painted until it lets go. */
+[data-intro] body {
+  visibility: hidden;
+}
 
 /* Scene switches are view transitions: every word flies to its new place. */
 ::view-transition {

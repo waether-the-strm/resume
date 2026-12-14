@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test"
+import { withoutIntro } from "../intro.ts"
 
 // The arrow keys in the corner, the rail's axis and the tldr double arrow (#235). The tour is
 // what shows them, so motion is allowed here.
 test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
 async function tourOn(page: Page, path = "/") {
-  await page.goto(path)
+  await page.goto(withoutIntro(path))
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
   await expect(page.locator(".ui-keys")).toBeVisible()
 }
@@ -412,7 +413,7 @@ test.describe("without the tour", () => {
   test("the keys are not on the finished page, and the blob does not move", async ({ browser }) => {
     const context = await browser.newContext({ reducedMotion: "reduce" })
     const page = await context.newPage()
-    await page.goto("/")
+    await page.goto(withoutIntro("/"))
     await expect(page.locator(".ui-keys")).toBeHidden()
     await expect(page.locator("html")).not.toHaveAttribute("data-keys", /.*/)
     await context.close()

@@ -226,7 +226,9 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
 async function expectFirstScene(page: Page) {
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on", { timeout: 20_000 })
   await expect(page.locator(".stage")).toHaveAttribute("data-scene", "0")
-  await expect(page.locator(".equation")).toBeVisible()
+  // The first scene is on the page, under the opening question (#236): the intro covers it, so it
+  // is laid out and not painted yet. Its display is what the reading below checks as well.
+  await expect(page.locator(".equation")).not.toHaveCSS("display", "none")
 }
 
 type BrowserReading = {
@@ -348,5 +350,7 @@ async function expectFinished(page: Page) {
 async function expectTour(page: Page) {
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
   await expect(page.locator(".stage")).toHaveAttribute("data-scene", "0")
-  await expect(page.locator(".equation")).toBeVisible()
+  // The first scene is on the page, under the opening question (#236): the intro covers it, so it
+  // is laid out and not painted yet. Its display is what the reading below checks as well.
+  await expect(page.locator(".equation")).not.toHaveCSS("display", "none")
 }
