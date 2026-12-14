@@ -106,6 +106,11 @@
   animation: testing-fade var(--motion-enter) var(--ease-out);
 }
 
+/* The welcome dims the page, the same scrim as the lab. A click still starts reading. */
+.testing-backdrop[data-testing="modal-backdrop"] {
+  background: rgb(0 0 0 / 28%);
+}
+
 .testing-surface {
   position: fixed;
   z-index: 31;
@@ -193,15 +198,16 @@
 }
 
 .testing-surface[data-testing="modal"] {
-  /* Centered in the area left of the rail, and kept above the blob. */
-  top: var(--space-base);
-  left: calc((100vw - var(--testing-clear-right)) / 2);
+  /* Centred on the page, as in the lab. Height follows the content. */
+  top: 50%;
+  left: 50%;
   right: auto;
   display: flex;
   flex-direction: column;
-  width: min(35rem, calc(100vw - var(--testing-clear-right) - var(--space-page)));
-  max-height: calc(100svh - var(--testing-clear-bottom) - var(--space-base));
-  translate: -50% 0;
+  width: min(35rem, calc(100vw - 2 * var(--space-page)));
+  height: auto;
+  max-height: calc(100svh - 2 * var(--space-loose));
+  translate: -50% -50%;
 }
 
 .testing-surface[data-testing="modal"] .testing-titlebar {
@@ -896,6 +902,13 @@
   .testing-surface[data-testing="modal"] .testing-shell,
   .testing-surface[data-testing="modal"] .testing-content {
     border-radius: var(--panel-radius) var(--panel-radius) 0 0;
+  }
+
+  .testing-surface[data-testing="modal"],
+  .testing-surface[data-testing="modal"] .testing-shell {
+    border-left-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
   }
 
   .testing-surface[data-testing="panel"] {

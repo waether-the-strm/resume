@@ -184,14 +184,14 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     // Draft for Jan. Replaces "To szkic mojej nowej strony."
     title: "Dzięki za testowanie.",
     // Draft for Jan. Replaces "Hej Ada! Dzięki, że tu jesteś."
-    titleNamed: (name) => `Cześć ${name}, dzięki za testowanie.`,
+    titleNamed: (name) => `Cześć, ${name}. Dzięki za testowanie.`,
     // Draft for Jan.
     eyebrow: "Szkic strm.dev",
     // Draft for Jan.
     beforeLabel: "Zanim zaczniesz",
     // Draft for Jan.
     beforeNote:
-      "Liczy się szczere pierwsze wrażenie, niezależnie od zawodu i tego, jak technicznie podchodzisz. Zostaw stronę po {EN}: dopracowuję teraz tylko angielski tekst.",
+      "Liczy się szczere pierwsze wrażenie, niezależnie od zawodu i technicznego doświadczenia. Zostaw stronę w wersji {EN}: dopracowuję teraz tylko angielski tekst.",
     // Draft for Jan.
     waysLabel: "Dwa sposoby testowania",
     // Draft for Jan.
@@ -225,7 +225,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     back: "Wróć do formularza",
     // Draft for Jan.
     stored:
-      "To, co tu wyślesz (imię, uwagi i to, jak przeglądasz stronę) posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał użyć tego inaczej, najpierw zapytam.",
+      "To, co tu wyślesz (imię i to, jak przeglądasz stronę), wraz z Twoimi uwagami, posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał użyć tego inaczej, najpierw zapytam.",
     nameLabel: "Twoje imię lub ksywka",
     namePlaceholder: "Twoje imię lub ksywka",
     changeName: "To nie Ty? Zmień",

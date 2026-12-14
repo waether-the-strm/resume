@@ -124,6 +124,15 @@ test.describe("the testing layer", () => {
     await expect(page.locator("#testing-modal-title")).toBeFocused()
     const ring = await modal.evaluate((node) => getComputedStyle(node).outlineStyle)
     expect(ring).toBe("none")
+    const dim = await page
+      .locator("[data-testing='modal-backdrop']")
+      .evaluate((node) => getComputedStyle(node).backgroundColor)
+    expect(dim).not.toBe("rgba(0, 0, 0, 0)")
+    const box = await modal.boundingBox()
+    const view = page.viewportSize()
+    if (!box || !view) throw new Error("the welcome has no box")
+    expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(8)
+    expect(Math.abs(box.y + box.height / 2 - view.height / 2)).toBeLessThan(8)
     const face = await modal
       .getByRole("button", { name: "Start reading" })
       .evaluate((node) => getComputedStyle(node).fontFamily)
@@ -310,6 +319,17 @@ test.describe("the testing layer", () => {
     expect(gapBelow).toBeLessThan(2)
     expect(before.y).toBeGreaterThan(80)
     expect(before.height).toBeLessThan(view.height - 80)
+    const sheet = await modal.evaluate((node) => {
+      const style = getComputedStyle(node)
+      return {
+        top: style.borderTopLeftRadius,
+        bottom: style.borderBottomLeftRadius,
+        edge: style.borderBottomWidth,
+      }
+    })
+    expect(Number.parseFloat(sheet.top)).toBeGreaterThan(0)
+    expect(sheet.bottom).toBe("0px")
+    expect(sheet.edge).toBe("0px")
     const title = await modal.locator(".testing-titlebar").boundingBox()
     if (!title) throw new Error("the welcome has no title")
     const x = title.x + 40
