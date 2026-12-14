@@ -206,7 +206,7 @@ test.describe("the arrow keys at 1280", () => {
       localStorage.setItem("strm.testing.welcomed", "1")
       localStorage.setItem("strm.testing.unlocked", "1")
     })
-    await page.goto("/?test")
+    await page.goto(withoutIntro("/?test"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await expect(page.locator(".ui-keys")).toBeVisible()
     const bar = page.locator("[data-testing='bar']")

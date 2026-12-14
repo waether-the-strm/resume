@@ -737,7 +737,7 @@ test.describe("with motion", () => {
   })
 
   test("the tour unlocks at the last stop and the card, not before", async ({ page }) => {
-    await page.goto("/?test")
+    await page.goto(withoutIntro("/?test"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await page.locator("[data-testing='modal']").getByRole("button", { name: "Got it" }).click()
     await expect(page.locator("[data-testing='bar']")).toHaveCount(0)
