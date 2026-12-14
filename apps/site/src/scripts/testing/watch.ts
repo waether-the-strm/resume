@@ -10,6 +10,7 @@ import {
   variantSwitched,
   type PageContext,
 } from "./events.ts"
+import type { EndSignal } from "./end.ts"
 import { copyVariant, testingKeys, type Memory } from "./session.ts"
 import type { TestingLang } from "./copy.ts"
 
@@ -20,14 +21,19 @@ export interface WatchedSession {
   memory: Memory
 }
 
+export interface WatchHooks {
+  /** The end of the page, as the milestones and the engine's last stop report it. */
+  onEnd?(signal: EndSignal): void
+}
+
 const stages = ["equation", "words", "structure", "look"] as const
 
-export function installWatch(doc: Document, session: WatchedSession): void {
+export function installWatch(doc: Document, session: WatchedSession, hooks?: WatchHooks): void {
   const view = doc.defaultView
   if (!view) return
   sendStart(doc, session)
   watchVariant(doc, session)
-  watchScroll(doc, session)
+  watchScroll(doc, session, hooks)
   watchClicks(doc, session)
 }
 
@@ -54,6 +60,9 @@ export function pageContext(doc: Document, session: WatchedSession): PageContext
 }
 
 function sendStart(doc: Document, session: WatchedSession): void {
+  if (!session.memory.getItem(testingKeys.startedAt)) {
+    session.memory.setItem(testingKeys.startedAt, String(Date.now()))
+  }
   if (session.memory.getItem(testingKeys.started) === "1") return
   session.memory.setItem(testingKeys.started, "1")
   postTelemetry(sessionStart(pageContext(doc, session)))
@@ -85,9 +94,10 @@ function watchVariant(doc: Document, session: WatchedSession): void {
   )
 }
 
-function watchScroll(doc: Document, session: WatchedSession): void {
+function watchScroll(doc: Document, session: WatchedSession, hooks?: WatchHooks): void {
   const view = doc.defaultView
   if (!view) return
+  const noteEnd = (signal: EndSignal) => hooks?.onEnd?.(signal)
   const seen = new Set(
     (session.memory.getItem(testingKeys.milestones) ?? "").split(",").filter((item) => item)
   )
@@ -114,13 +124,33 @@ function watchScroll(doc: Document, session: WatchedSession): void {
     return Math.max(0, Math.min(100, Math.round((view.scrollY / full) * 100)))
   }
 
+  const atBottom = () => {
+    const full = doc.documentElement.scrollHeight - view.innerHeight
+    return full <= 4 || view.scrollY >= full - 4
+  }
+
+  const readLook = () => {
+    const rail = doc.querySelector(".ui-rail")
+    const look = doc.querySelector(".ui-rail__stop[data-id='look']")
+    const past =
+      rail?.classList.contains("is-after") === true ||
+      doc.querySelector(".guide")?.hasAttribute("data-after") === true
+    const at =
+      look?.classList.contains("is-nearest") === true ||
+      look?.classList.contains("is-landed") === true
+    if (past || at) noteEnd("look-stop")
+  }
+
   const onScroll = () => {
     const depth = depthNow()
-    if (depth <= maxDepth) return
-    maxDepth = depth
-    for (const mark of [25, 50, 75, 100]) {
-      if (maxDepth >= mark) emit(`depth:${mark}`, "depth")
+    if (depth > maxDepth) {
+      maxDepth = depth
+      for (const mark of [25, 50, 75, 100]) {
+        if (maxDepth >= mark) emit(`depth:${mark}`, "depth")
+      }
     }
+    if (atBottom()) noteEnd("bottom")
+    readLook()
   }
 
   readStage()
@@ -135,18 +165,36 @@ function watchScroll(doc: Document, session: WatchedSession): void {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue
         const id = entry.target.id
-        if (id === "jan") emit("card", "card")
-        if (id === "work") emit("work", "work")
+        if (id === "jan") {
+          noteEnd("card")
+          if (entry.intersectionRatio >= 0.2) emit("card", "card")
+        }
+        if (id === "work" && entry.intersectionRatio >= 0.2) emit("work", "work")
       }
     },
-    { threshold: 0.2 }
+    { threshold: [0, 0.2] }
   )
   const card = doc.getElementById("jan")
   const work = doc.getElementById("work")
   if (card) cards.observe(card)
   if (work) cards.observe(work)
 
+  const rail = doc.querySelector(".ui-rail")
+  if (rail) {
+    const railWatch = new MutationObserver(readLook)
+    railWatch.observe(rail, { attributes: true, attributeFilter: ["class"], subtree: true })
+  }
+  const guide = doc.querySelector(".guide")
+  if (guide) {
+    const guideWatch = new MutationObserver(readLook)
+    guideWatch.observe(guide, { attributes: true, attributeFilter: ["data-after"] })
+  }
+
   view.addEventListener("scroll", onScroll, { passive: true })
+  view.requestAnimationFrame(() => {
+    readLook()
+    if (atBottom()) noteEnd("bottom")
+  })
   view.addEventListener("pagehide", () => {
     maxDepth = Math.max(maxDepth, depthNow())
     if (maxDepth <= 0 || seen.has(`depth:${maxDepth}`)) return
