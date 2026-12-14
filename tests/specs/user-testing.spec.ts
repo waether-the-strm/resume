@@ -101,20 +101,20 @@ test.describe("the testing layer", () => {
     await page.goto("/?test")
     const modal = page.locator("[data-testing='modal']")
     await expect(modal).toBeVisible()
-    await expect(modal).toContainText("A draft of strm.dev")
+    await expect(modal).toContainText("strm.dev redesign")
     await expect(modal).toContainText("Thanks for testing.")
     await expect(modal).toContainText("Before you start")
     await expect(modal).toContainText(/not looking for praise/)
     await expect(modal).toContainText("Two ways to test")
     await expect(modal).toContainText("Quick")
-    await expect(modal).toContainText("1 min")
+    await expect(modal).toContainText("2–3 min")
     await expect(modal).toContainText("Comparative")
-    await expect(modal).toContainText("3 min")
+    await expect(modal).toContainText("5–7 min")
     await expect(modal).toContainText("menu at the bottom")
     await expect(modal).not.toContainText("shrink this feedback bar")
     await expect(modal).not.toContainText("in the corner")
-    await expect(modal).toContainText("When you reach the end")
-    await expect(modal).toContainText("Feedback unlocks at the bottom of the page")
+    await expect(modal).toContainText("Once you've viewed the page")
+    await expect(modal).toContainText("a feedback button will appear")
     await expect(modal).toContainText("Your notes are used only to improve this site.")
     await expect(modal).not.toContainText("how you move through the page")
     const tiles = await modal.locator(".testing-tiles").evaluate((node) => {
@@ -179,7 +179,7 @@ test.describe("the testing layer", () => {
       .click()
     await expect(page.locator("html")).toHaveAttribute("lang", "en")
     await expect(page.locator(".message .headline")).toContainText("clear at a glance")
-    await expect(page.locator("[data-testing='modal']")).toContainText("Szkic strm.dev")
+    await expect(page.locator("[data-testing='modal']")).toContainText("Redesign strm.dev")
     await expect(page.locator("[data-testing='modal']")).toContainText("Zanim zaczniesz")
     await expect(page.locator("[data-testing='modal']")).toContainText("Formularz")
     await expect(page.locator("[data-testing='modal']")).toContainText("menu na dole")
@@ -189,14 +189,14 @@ test.describe("the testing layer", () => {
       .getByRole("button", { name: "EN", exact: true })
       .click()
     await expect(page.locator("html")).toHaveAttribute("lang", "en")
-    await expect(page.locator("[data-testing='modal']")).toContainText("A draft of strm.dev")
+    await expect(page.locator("[data-testing='modal']")).toContainText("strm.dev redesign")
   })
 
   test("a Polish page stays Polish when the testing layer is English", async ({ page }) => {
     await page.goto("/pl/?fl=en")
     await expect(page.locator("html")).toHaveAttribute("lang", "pl")
     await expect(page.locator(".message .headline")).toContainText("zrozumiały")
-    await expect(page.locator("[data-testing='modal']")).toContainText("A draft of strm.dev")
+    await expect(page.locator("[data-testing='modal']")).toContainText("strm.dev redesign")
     await page.keyboard.press("Escape")
     await expect(page.locator("html")).toHaveAttribute("lang", "pl")
     await expect(page.locator("[data-testing='bar']")).toHaveCount(0)
@@ -291,7 +291,7 @@ test.describe("the testing layer", () => {
       return getComputedStyle(node).gridTemplateColumns.split(" ").length
     })
     expect(columns).toBe(2)
-    await expect(modal).toContainText("nothing gets in your way")
+    await expect(modal).toContainText("a feedback button will appear")
     const overlap = await page.evaluate(() => {
       const note = document.querySelector(".testing-end")
       const body = document.querySelector("[data-testing='modal'] .testing-body")
@@ -1075,10 +1075,10 @@ test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)"
     await page.goto("/?tester=Ada")
     const modal = page.locator("[data-testing='modal']")
     await expect(modal.locator("[data-testing='anti-praise']")).toHaveText(
-      "I'm not looking for praise – the most helpful feedback is where something feels unclear, dull, or wouldn't convince you to reach out."
+      "Imagine you don't know me and just landed here for the first time. I'm not looking for praise – honest notes on anything that feels unclear, dull, or wouldn't convince you to reach out are what help most."
     )
-    // Kept from before: the English-only note.
-    await expect(modal).toContainText("only the English text is being worked on")
+    // The note about which language is being worked on.
+    await expect(modal).toContainText("focusing on the EN copy")
     const group = modal.getByRole("radiogroup", { name: /Who you are/ })
     await expect(group.getByRole("radio")).toHaveCount(5)
     for (const name of [
@@ -1202,6 +1202,6 @@ test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)"
     )
     const group = modal.getByRole("radiogroup", { name: /Kim jesteś/ })
     await expect(group.getByRole("radio")).toHaveCount(5)
-    await expect(group.getByRole("radio", { name: "Spoza technologii" })).toBeAttached()
+    await expect(group.getByRole("radio", { name: "Spoza branży IT" })).toBeAttached()
   })
 })

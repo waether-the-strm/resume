@@ -5,7 +5,7 @@
 // personas are F1's: the welcome asks once, and the id travels with `session_start`.
 // Reasons and follow-ups stay empty until F2 and F3 add them; a v2 event naming an id the
 // config does not list is rejected by the Worker. Persona wording (EN) is Jan's from
-// issue #256; the Polish is a draft for him.
+// issue #256; the Polish persona wording is his too, from the 14 Dec 2026 welcome prototype.
 
 import { defineFeedbackConfig } from "@strm/feedback"
 
@@ -91,7 +91,7 @@ export const feedbackConfig = defineFeedbackConfig({
     { id: "founder", label: { en: "Founder / business", pl: "Własna firma / biznes" } },
     { id: "design", label: { en: "Design / product", pl: "Design / produkt" } },
     { id: "tech", label: { en: "Tech / dev", pl: "Tech / programowanie" } },
-    { id: "outside", label: { en: "Outside tech", pl: "Spoza technologii" } },
+    { id: "outside", label: { en: "Outside tech", pl: "Spoza branży IT" } },
   ],
   favoriteReasons: [],
   followups: [],
