@@ -13,9 +13,9 @@ issues; this package is what they will build on.
   scroll milestones, both feedback languages, feature switches. Plain data, checked once for
   duplicate ids and broken references (`configProblems`).
 - **Schema v1** (no `schemaVersion`): the events the first testing layer sends.
-- **Schema v2** (`schemaVersion: 2`): `feedback_submitted` (rated variant, persona, scores
-  `{clarity, level, conviction}`, favourite and reasons, friction, signature, submission id) and
-  `followup_answered` (submission id, question id, chips, text).
+- **Schema v2** (`schemaVersion: 2`): `session_start` (rated variant, persona), `feedback_submitted`
+  (rated variant, persona, scores `{clarity, level, conviction}`, favourite and reasons, friction,
+  signature, submission id) and `followup_answered` (submission id, question id, chips, text).
 - **Validators**: `parseEvent(input, config)` for a request body, `readStored(json, config)` for a
   stored row. Both return a tagged union, `{ version: 1, event } | { version: 2, event }`, or
   `null`. Ids are checked against the config, so a project's variants and milestones are never

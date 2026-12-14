@@ -1,7 +1,9 @@
 // Automatic events: session start, variant changes, scroll milestones, skip and
 // the call to action. The drawer sends its own event when the note is submitted.
+// The session start waits for the welcome to close, so it can carry the persona the
+// tester taps there; a tab that leaves with the welcome still open sends it then.
 
-import type { CopyId, Milestone } from "../../testing/config.ts"
+import type { CopyId, Milestone, PersonaId } from "../../testing/config.ts"
 import {
   clickEvent,
   postTelemetry,
@@ -19,6 +21,9 @@ export interface WatchedSession {
   name: string
   lang: TestingLang
   memory: Memory
+  /** The variant the scales refer to; fixed for the session (session.ts, readRated). */
+  rated: CopyId
+  persona: PersonaId | ""
 }
 
 export interface WatchHooks {
@@ -31,7 +36,10 @@ const stages = ["equation", "words", "structure", "look"] as const
 export function installWatch(doc: Document, session: WatchedSession, hooks?: WatchHooks): void {
   const view = doc.defaultView
   if (!view) return
-  sendStart(doc, session)
+  if (!session.memory.getItem(testingKeys.startedAt)) {
+    session.memory.setItem(testingKeys.startedAt, String(Date.now()))
+  }
+  view.addEventListener("pagehide", () => sendStart(doc, session))
   watchVariant(doc, session)
   watchScroll(doc, session, hooks)
   watchClicks(doc, session)
@@ -51,7 +59,7 @@ export function pageContext(doc: Document, session: WatchedSession): PageContext
     sessionId: session.sessionId,
     testerName: session.name,
     feedbackLang: session.lang,
-    copy: copyVariant(view?.location.search ?? ""),
+    copy: session.rated,
     pageLang,
     viewport: { w: view?.innerWidth ?? 0, h: view?.innerHeight ?? 0 },
     theme,
@@ -59,13 +67,11 @@ export function pageContext(doc: Document, session: WatchedSession): PageContext
   }
 }
 
-function sendStart(doc: Document, session: WatchedSession): void {
-  if (!session.memory.getItem(testingKeys.startedAt)) {
-    session.memory.setItem(testingKeys.startedAt, String(Date.now()))
-  }
+/** Sends `session_start` once per session, with the persona known at that moment. */
+export function sendStart(doc: Document, session: WatchedSession): void {
   if (session.memory.getItem(testingKeys.started) === "1") return
   session.memory.setItem(testingKeys.started, "1")
-  postTelemetry(sessionStart(pageContext(doc, session)))
+  postTelemetry(sessionStart(pageContext(doc, session), session.persona))
 }
 
 function watchVariant(doc: Document, session: WatchedSession): void {

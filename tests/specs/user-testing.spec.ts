@@ -30,6 +30,42 @@ async function finishReading(page: Page) {
   }
 }
 
+test.describe("the guide with the testing layer", () => {
+  // The tour needs motion allowed; the rest of this file runs reduced.
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("the guide's titles show with the testing layer and a copy variant (welcome closed)", async ({
+    page,
+  }) => {
+    // A copy variant rewrote the equation's answers and dropped the nodes the fold needs, so the
+    // guide threw on its first paint and never left its first step. Scene titles stayed hidden.
+    const errors: string[] = []
+    page.on("pageerror", (error) => errors.push(error.message))
+    await page.setViewportSize({ width: 1280, height: 820 })
+    await page.goto("/?tester=Ada&copy=b#start")
+    await page.locator("[data-testing='start']").click()
+    await expect(page.locator("[data-testing='modal']")).toHaveCount(0)
+    await page.mouse.move(640, 400)
+    const guide = page.locator(".guide")
+    for (const [step, selector] of [
+      ["zero", '.guide .step[data-for="zero"] .title'],
+      ["1", '.guide .step[data-for="1"] .title'],
+    ] as const) {
+      await expect
+        .poll(
+          async () => {
+            await page.mouse.wheel(0, 700)
+            return guide.getAttribute("data-step")
+          },
+          { timeout: 30_000, intervals: [2000] }
+        )
+        .toBe(step)
+      await expect(page.locator(selector)).toBeVisible()
+    }
+    expect(errors).toEqual([])
+  })
+})
+
 test.describe("a visitor without a testing address", () => {
   test("sees no layer, sends nothing, and has no copy select", async ({ page }) => {
     const posts: string[] = []
@@ -101,20 +137,20 @@ test.describe("the testing layer", () => {
     await page.goto("/?test")
     const modal = page.locator("[data-testing='modal']")
     await expect(modal).toBeVisible()
-    await expect(modal).toContainText("A draft of strm.dev")
+    await expect(modal).toContainText("strm.dev redesign")
     await expect(modal).toContainText("Thanks for testing.")
     await expect(modal).toContainText("Before you start")
-    await expect(modal).toContainText("honest first impression is what helps")
+    await expect(modal).toContainText(/not looking for praise/)
     await expect(modal).toContainText("Two ways to test")
     await expect(modal).toContainText("Quick")
-    await expect(modal).toContainText("1 min")
+    await expect(modal).toContainText("2–3 min")
     await expect(modal).toContainText("Comparative")
-    await expect(modal).toContainText("3 min")
+    await expect(modal).toContainText("5–7 min")
     await expect(modal).toContainText("menu at the bottom")
     await expect(modal).not.toContainText("shrink this feedback bar")
     await expect(modal).not.toContainText("in the corner")
-    await expect(modal).toContainText("When you reach the end")
-    await expect(modal).toContainText("Feedback unlocks at the bottom of the page")
+    await expect(modal).toContainText("Once you've viewed the page")
+    await expect(modal).toContainText("a feedback button will appear")
     await expect(modal).toContainText("Your notes are used only to improve this site.")
     await expect(modal).not.toContainText("how you move through the page")
     const tiles = await modal.locator(".testing-tiles").evaluate((node) => {
@@ -179,7 +215,7 @@ test.describe("the testing layer", () => {
       .click()
     await expect(page.locator("html")).toHaveAttribute("lang", "en")
     await expect(page.locator(".message .headline")).toContainText("clear at a glance")
-    await expect(page.locator("[data-testing='modal']")).toContainText("Szkic strm.dev")
+    await expect(page.locator("[data-testing='modal']")).toContainText("Redesign strm.dev")
     await expect(page.locator("[data-testing='modal']")).toContainText("Zanim zaczniesz")
     await expect(page.locator("[data-testing='modal']")).toContainText("Formularz")
     await expect(page.locator("[data-testing='modal']")).toContainText("menu na dole")
@@ -189,14 +225,14 @@ test.describe("the testing layer", () => {
       .getByRole("button", { name: "EN", exact: true })
       .click()
     await expect(page.locator("html")).toHaveAttribute("lang", "en")
-    await expect(page.locator("[data-testing='modal']")).toContainText("A draft of strm.dev")
+    await expect(page.locator("[data-testing='modal']")).toContainText("strm.dev redesign")
   })
 
   test("a Polish page stays Polish when the testing layer is English", async ({ page }) => {
     await page.goto("/pl/?fl=en")
     await expect(page.locator("html")).toHaveAttribute("lang", "pl")
     await expect(page.locator(".message .headline")).toContainText("zrozumiały")
-    await expect(page.locator("[data-testing='modal']")).toContainText("A draft of strm.dev")
+    await expect(page.locator("[data-testing='modal']")).toContainText("strm.dev redesign")
     await page.keyboard.press("Escape")
     await expect(page.locator("html")).toHaveAttribute("lang", "pl")
     await expect(page.locator("[data-testing='bar']")).toHaveCount(0)
@@ -291,7 +327,7 @@ test.describe("the testing layer", () => {
       return getComputedStyle(node).gridTemplateColumns.split(" ").length
     })
     expect(columns).toBe(2)
-    await expect(modal).toContainText("nothing gets in your way")
+    await expect(modal).toContainText("a feedback button will appear")
     const overlap = await page.evaluate(() => {
       const note = document.querySelector(".testing-end")
       const body = document.querySelector("[data-testing='modal'] .testing-body")
@@ -303,6 +339,8 @@ test.describe("the testing layer", () => {
       ) {
         return "missing"
       }
+      // The content may scroll inside the sheet; the note must be reachable and clear of the foot.
+      note.scrollIntoView({ block: "end" })
       const words = note.getBoundingClientRect()
       const scroll = body.getBoundingClientRect()
       const bar = foot.getBoundingClientRect()
@@ -318,8 +356,10 @@ test.describe("the testing layer", () => {
     expect(before.width).toBeGreaterThan(view.width - 4)
     const gapBelow = view.height - (before.y + before.height)
     expect(gapBelow).toBeLessThan(2)
-    expect(before.y).toBeGreaterThan(80)
-    expect(before.height).toBeLessThan(view.height - 80)
+    // The sheet may grow almost to the full screen: top >= max(24px, safe area + 16px).
+    // The test browser has no safe area, so the margin is 24px.
+    expect(before.y).toBeGreaterThanOrEqual(24 - 1)
+    expect(before.height).toBeLessThanOrEqual(view.height - 24 + 1)
     const sheet = await modal.evaluate((node) => {
       const style = getComputedStyle(node)
       return {
@@ -349,6 +389,48 @@ test.describe("the testing layer", () => {
     })
     expect(stacked).toBe(1)
   })
+
+  for (const [width, height] of [
+    [390, 844],
+    [360, 640],
+  ] as const) {
+    for (const [route, lang] of [
+      ["/?test", "en"],
+      ["/pl/?test", "pl"],
+    ] as const) {
+      test(`a phone welcome keeps its top margin, scrolls inside and pins Start (${width}x${height} ${lang})`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height })
+        await page.goto(route)
+        const modal = page.locator("[data-testing='modal']")
+        await expect(modal).toBeVisible()
+        await expect(page.locator("html")).toHaveAttribute("lang", lang)
+        const box = await modal.boundingBox()
+        if (!box) throw new Error("the welcome has no box")
+        // Top >= max(24px, safe area + 16px); the test browser has no safe area.
+        expect(box.y).toBeGreaterThanOrEqual(24 - 1)
+        expect(box.y + box.height).toBeLessThanOrEqual(height + 1)
+        // Start is visible without scrolling anything.
+        await expect(modal.locator("[data-testing='start']")).toBeInViewport({ ratio: 1 })
+        // The content scrolls inside the sheet; the foot does not move with it.
+        const body = modal.locator(".testing-body")
+        const scrolls = await body.evaluate((node) => getComputedStyle(node).overflowY)
+        expect(scrolls).toBe("auto")
+        const footBefore = await modal.locator(".testing-foot").boundingBox()
+        await body.evaluate((node) => {
+          node.scrollTop = node.scrollHeight
+        })
+        const footAfter = await modal.locator(".testing-foot").boundingBox()
+        expect(footAfter?.y).toBe(footBefore?.y)
+        await expect(modal.locator("[data-testing='start']")).toBeInViewport({ ratio: 1 })
+        if (height === 640) {
+          const overflow = await body.evaluate((node) => node.scrollHeight - node.clientHeight)
+          expect(overflow).toBeGreaterThan(0)
+        }
+      })
+    }
+  }
 
   test("submitting a note shows thanks, then the bar carries a sent mark", async ({ page }) => {
     await rememberVisit(page)
@@ -1097,3 +1179,151 @@ async function pick(panel: ReturnType<Page["locator"]>, legend: string, value: s
     .getByRole("radio", { name: value, exact: true })
     .click()
 }
+
+/** The JSON bodies posted to the telemetry endpoint, in order. */
+function collectPosts(page: Page): Record<string, unknown>[] {
+  const bodies: Record<string, unknown>[] = []
+  page.on("request", (request) => {
+    if (request.method() !== "POST" || !request.url().endsWith("/api/telemetry")) return
+    bodies.push(JSON.parse(request.postData() ?? "{}") as Record<string, unknown>)
+  })
+  return bodies
+}
+
+test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)", () => {
+  test("the first line asks for what did not work, and the persona is optional", async ({
+    page,
+  }) => {
+    await page.goto("/?tester=Ada")
+    const modal = page.locator("[data-testing='modal']")
+    await expect(modal.locator("[data-testing='anti-praise']")).toHaveText(
+      "Imagine you don't know me and just landed here for the first time. I'm not looking for praise – honest notes on anything that feels unclear, dull, or wouldn't convince you to reach out are what help most."
+    )
+    // The note about which language is being worked on.
+    await expect(modal).toContainText("focusing on the EN copy")
+    const group = modal.getByRole("radiogroup", { name: /Who you are/ })
+    await expect(group.getByRole("radio")).toHaveCount(5)
+    for (const name of [
+      "Hiring / leading a team",
+      "Founder / business",
+      "Design / product",
+      "Tech / dev",
+      "Outside tech",
+    ]) {
+      await expect(group.getByRole("radio", { name })).not.toBeChecked()
+    }
+    await modal.getByRole("button", { name: "Start reading" }).click()
+    await expect(modal).toHaveCount(0)
+  })
+
+  test("the persona is kept for the session and sent with session_start", async ({ page }) => {
+    const posts = collectPosts(page)
+    await page.goto("/?tester=Ada&copy=c")
+    const modal = page.locator("[data-testing='modal']")
+    await modal.getByRole("radio", { name: "Design / product" }).check({ force: true })
+    expect(await page.evaluate(() => sessionStorage.getItem("strm.testing.persona"))).toBe("design")
+    // Nothing is sent while the welcome is open: the start carries what was tapped.
+    expect(posts.filter((post) => post.type === "session_start")).toEqual([])
+    await modal.getByRole("button", { name: "Start reading" }).click()
+    await expect.poll(() => posts.filter((post) => post.type === "session_start").length).toBe(1)
+    const start = posts.find((post) => post.type === "session_start")
+    expect(start).toMatchObject({
+      schemaVersion: 2,
+      type: "session_start",
+      persona: "design",
+      variantRated: "c",
+      testerName: "Ada",
+    })
+    await page.reload()
+    expect(await page.evaluate(() => sessionStorage.getItem("strm.testing.persona"))).toBe("design")
+    await page.waitForLoadState("networkidle")
+    expect(posts.filter((post) => post.type === "session_start")).toHaveLength(1)
+  })
+
+  test("a tester who taps nothing is still counted, with no persona", async ({ page }) => {
+    const posts = collectPosts(page)
+    await page.goto("/?tester=Ada")
+    await page
+      .locator("[data-testing='modal']")
+      .getByRole("button", { name: "Start reading" })
+      .click()
+    await expect.poll(() => posts.filter((post) => post.type === "session_start").length).toBe(1)
+    expect(posts.find((post) => post.type === "session_start")).toMatchObject({
+      schemaVersion: 2,
+      persona: "",
+      variantRated: "",
+    })
+  })
+
+  test("leaving with the welcome still open sends the start once", async ({ page }) => {
+    const posts = collectPosts(page)
+    await page.goto("/?tester=Ada&copy=a")
+    await page
+      .locator("[data-testing='modal']")
+      .getByRole("radio", { name: "Tech / dev" })
+      .check({ force: true })
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("pagehide"))
+      window.dispatchEvent(new Event("pagehide"))
+    })
+    await expect.poll(() => posts.filter((post) => post.type === "session_start").length).toBe(1)
+    expect(posts.find((post) => post.type === "session_start")).toMatchObject({
+      persona: "tech",
+      variantRated: "a",
+    })
+  })
+
+  test("the rated variant is the link's, and survives switching and a reload", async ({ page }) => {
+    const posts = collectPosts(page)
+    await page.goto("/?tester=Ada&copy=b")
+    await page
+      .locator("[data-testing='modal']")
+      .getByRole("button", { name: "Start reading" })
+      .click()
+    await finishReading(page)
+    await page.locator(".ui-blob__title").focus()
+    await page.keyboard.press("Enter")
+    await page.locator("[data-blob='settings']").click()
+    await page.locator("[data-blob='copy'] select").selectOption("a")
+    await expect(page).toHaveURL(/[?&]copy=a(&|$)/)
+    await page.reload()
+
+    await page.getByRole("button", { name: "Leave feedback" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    await expect(panel.locator("[data-testing='variant']")).toContainText("version A")
+    await expect(panel.locator("[data-testing='rated']")).toHaveText(
+      "The scores are about version B, the one you started with."
+    )
+    await pick(panel, "Visuals & flow", "4")
+    await pick(panel, "After scrolling, is it clear what I do?", "5")
+    await pick(panel, "How do the texts read?", "3")
+    // Two variants were on screen, so the favourite is asked; it is not the rating.
+    await panel.getByRole("radio", { name: "Version A" }).check({ force: true })
+    await panel.getByRole("button", { name: "Send the note" }).click()
+    await expect(panel.locator("[data-testing='thanks']")).toBeVisible()
+    const note = posts.find((post) => post.type === "feedback_submitted")
+    expect(note).toMatchObject({ copy: "b", favorite: "a" })
+    const start = posts.find((post) => post.type === "session_start")
+    expect(start).toMatchObject({ variantRated: "b" })
+  })
+
+  test("the rated line is absent while the reader is on the rated variant", async ({ page }) => {
+    await rememberVisit(page)
+    await page.goto("/?tester=Ada&copy=b")
+    await page.getByRole("button", { name: "Leave feedback" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    await expect(panel.locator("[data-testing='variant']")).toContainText("version B")
+    await expect(panel.locator("[data-testing='rated']")).toHaveCount(0)
+  })
+
+  test("Polish has the line and the persona, and no slash-gendered forms", async ({ page }) => {
+    await page.goto("/?tester=Ada&fl=pl")
+    const modal = page.locator("[data-testing='modal']")
+    await expect(modal.locator("[data-testing='anti-praise']")).toContainText(
+      "Nie szukam pochwał – "
+    )
+    const group = modal.getByRole("radiogroup", { name: /Kim jesteś/ })
+    await expect(group.getByRole("radio")).toHaveCount(5)
+    await expect(group.getByRole("radio", { name: "Spoza branży IT" })).toBeAttached()
+  })
+})

@@ -3,7 +3,7 @@
 // packages/narrative/src/url.ts), so that value is never read as a name.
 
 import { cleanName, type FeedbackLang } from "@strm/feedback"
-import type { CopyId } from "../../testing/config.ts"
+import { feedbackConfig, type CopyId, type PersonaId } from "../../testing/config.ts"
 import type { Memory } from "./active.ts"
 
 function parsePlace(raw: string | null): WidgetPlace | null {
@@ -26,6 +26,10 @@ export const testingKeys = {
   /** Epoch ms of the first testing hit in this tab. Elapsed time is measured from here. */
   startedAt: "strm.testing.startedAt",
   variant: "strm.testing.variant",
+  /** The variant the tester is asked to rate. Fixed on the first hit; `-` is the default. */
+  rated: "strm.testing.rated",
+  /** Who the tester said they are, in the welcome. Absent until they tap one. */
+  persona: "strm.testing.persona",
   milestones: "strm.testing.milestones",
   place: "strm.testing.place",
   // Which copy variants this session has actually shown. The single `variant` key
@@ -42,6 +46,10 @@ export interface TestingIdentity {
   name: string
   lang: FeedbackLang
   welcomed: boolean
+  /** The variant the link assigned for rating. Does not follow the reader's switching. */
+  rated: CopyId
+  /** "" until the welcome's one tap. */
+  persona: PersonaId | ""
 }
 
 export function readIdentity(
@@ -74,7 +82,44 @@ export function readIdentity(
     name,
     lang,
     welcomed: memory.getItem(testingKeys.welcomed) === "1",
+    rated: readRated(memory, search),
+    persona: readPersona(memory),
   }
+}
+
+/**
+ * The variant to rate. The first testing address of the session decides it (`?copy=` in
+ * the tester's link; none means the default) and it is stored, so switching variants on
+ * the 3-minute path, or a reload on another one, never changes what the scales refer to.
+ * TODO(#259): the link generator that hands out balanced `?copy=` values lives in the
+ * review page, not here.
+ */
+export function readRated(memory: Memory, search: string): CopyId {
+  const stored = memory.getItem(testingKeys.rated)
+  if (stored !== null) {
+    const id = stored === "-" ? "" : stored
+    if (isCopyId(id)) return id
+  }
+  const rated = copyVariant(search)
+  memory.setItem(testingKeys.rated, rated === "" ? "-" : rated)
+  return rated
+}
+
+export function readPersona(memory: Memory): PersonaId | "" {
+  const stored = memory.getItem(testingKeys.persona)
+  return isPersona(stored) ? stored : ""
+}
+
+export function writePersona(memory: Memory, persona: PersonaId): void {
+  memory.setItem(testingKeys.persona, persona)
+}
+
+export function isPersona(value: string | null): value is PersonaId {
+  return feedbackConfig.personas.some((persona) => persona.id === value)
+}
+
+function isCopyId(value: string): value is CopyId {
+  return feedbackConfig.variants.ids.some((id) => id === value)
 }
 
 export function writeName(memory: Memory, name: string): void {

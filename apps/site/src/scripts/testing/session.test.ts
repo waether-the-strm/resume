@@ -8,6 +8,8 @@ import {
   readIdentity,
   readPanelBox,
   readPanelPlace,
+  readPersona,
+  readRated,
   readPlace,
   readSeen,
   rememberSeen,
@@ -16,6 +18,7 @@ import {
   writeLang,
   writePanelBox,
   writePanelPlace,
+  writePersona,
   writePlace,
   writeWelcomed,
 } from "./session.ts"
@@ -146,4 +149,35 @@ test("the copy select shows after a ?copy= address or while testing", () => {
   assert.equal(copySwitchWanted("?copy=a", sent), true)
   assert.equal(copySwitchWanted("", sent), true)
   assert.equal(copySwitchWanted("?fl=pl", createMemory()), true)
+})
+
+test("the variant to rate is the one in the first address, and switching never changes it", () => {
+  const memory = createMemory()
+  assert.equal(readIdentity("?tester=Ada&copy=c", memory, id).rated, "c")
+  assert.equal(memory.getItem(testingKeys.rated), "c")
+  // The reader switches to another variant: the address changes, the rated one does not.
+  assert.equal(readRated(memory, "?copy=a"), "c")
+  assert.equal(readIdentity("", memory, id).rated, "c")
+})
+
+test("no copy in the first address means the default is rated, and it sticks", () => {
+  const memory = createMemory()
+  assert.equal(readRated(memory, "?tester=Ada"), "")
+  assert.equal(memory.getItem(testingKeys.rated), "-")
+  assert.equal(readRated(memory, "?copy=b"), "")
+})
+
+test("a stored rated variant that is not a variant is ignored", () => {
+  const memory = createMemory({ [testingKeys.rated]: "z" })
+  assert.equal(readRated(memory, "?copy=d"), "d")
+})
+
+test("the persona is kept for the session, and only a listed one", () => {
+  const memory = createMemory()
+  assert.equal(readPersona(memory), "")
+  writePersona(memory, "design")
+  assert.equal(readPersona(memory), "design")
+  assert.equal(readIdentity("", memory, id).persona, "design")
+  memory.setItem(testingKeys.persona, "nobody")
+  assert.equal(readPersona(memory), "")
 })

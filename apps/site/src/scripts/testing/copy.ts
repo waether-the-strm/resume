@@ -2,6 +2,7 @@
 // English is written for the coherent testing UI (#180).
 // Polish that Jan wrote on 23 Nov 2026 is kept where the sentence is still true.
 // Polish that this pass changed is a draft for him: he writes Polish UI copy.
+// The welcome (modal and phone sheet) is his, EN and PL, from his 14 Dec 2026 prototype.
 // The page's own strings stay in i18n/ui.ts. Nothing here is a claim about the work.
 
 import type { CopyId } from "../../testing/config.ts"
@@ -21,6 +22,10 @@ export interface TestingPhrases {
   beforeLabel: string
   /** `{EN}` is drawn as the page-language badge. */
   beforeNote: string
+  /** The welcome's first line: what feedback is wanted, and that praise is not it. */
+  antiPraise: string
+  /** The welcome asks who is reading. The options come from the config's personas. */
+  personaLabel: string
   waysLabel: string
   quickTitle: string
   quickTime: string
@@ -61,6 +66,8 @@ export interface TestingPhrases {
   achievedNote: string
   sentMark: string
   variantSentence: (id: CopyId) => string
+  /** The one line that says the scales refer to the variant from the link, not the one on screen. */
+  ratedSentence: (id: CopyId) => string
   versionName: (id: CopyId) => string
   visuals: string
   visualsLow: string
@@ -75,7 +82,8 @@ export interface TestingPhrases {
   requiredScores: string
   favorite: string
   words: string
-  wordsOptional: string
+  /** Quiet note beside a question the tester may skip. */
+  optional: string
   wordsPlaceholder: string
   signed: (name: string) => string
   /** Visible word in "Signed: Ada · change". */
@@ -104,18 +112,21 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     formLang: "Form",
     title: "Thanks for testing.",
     titleNamed: (name) => `Hi ${name}, thanks for testing.`,
-    eyebrow: "A draft of strm.dev",
+    eyebrow: "strm.dev redesign",
     beforeLabel: "Before you start",
     beforeNote:
-      "An honest first impression is what helps, whatever your job and however technical you are. Keep the page in {EN}: only the English text is being worked on.",
+      "Both English and Polish versions of the site are live, though I'm currently focusing on the {EN} copy – that's the one I'd most love your take on.",
+    antiPraise:
+      "Imagine you don't know me and just landed here for the first time. I'm not looking for praise – honest notes on anything that feels unclear, dull, or wouldn't convince you to reach out are what help most.",
+    personaLabel: "Who you are",
     waysLabel: "Two ways to test",
     quickTitle: "Quick",
-    quickTime: "1 min",
+    quickTime: "2–3 min",
     quickBody: "Read the page as it is. Judge the look and how easy it is to read.",
     comparativeTitle: "Comparative",
-    comparativeTime: "3 min",
+    comparativeTime: "5–7 min",
     comparativeBody:
-      "Switch the five text versions in the menu at the bottom. Tell which one sounds best.",
+      "Switch between the available text versions in the menu at the bottom (three different ones are available right now – I'll pick the best one after gathering feedback) and tell which one sounds best.",
     privacy: "Your notes are used only to improve this site.",
     start: "Start reading",
     howLabel: "How to test",
@@ -138,8 +149,9 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     move: "Move",
     hide: "Hide until the next visit",
     hiddenNote: "Hidden until the next visit. Reload the page to bring it back.",
-    endLabel: "When you reach the end",
-    endNote: "Feedback unlocks at the bottom of the page. Until then nothing gets in your way.",
+    endLabel: "Once you've viewed the page",
+    endNote:
+      "At the bottom of the page, a feedback button will appear – click it to leave your notes. If you close it, it will come back when you reload the page.",
     achieved: "Achievement unlocked",
     achievedTitle: "You made it to the very end!",
     achievedNote: "Feedback is open. Tell me everything.",
@@ -149,6 +161,8 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
         ? "You are reading the default version of the text."
         : `You are reading version ${id.toUpperCase()} of the text.`,
     versionName: versionEn,
+    ratedSentence: (id) =>
+      `The scores are about ${id === "" ? "the default version" : `version ${id.toUpperCase()}`}, the one you started with.`,
     visuals: "Visuals & flow",
     visualsLow: "Hard to look at",
     visualsHigh: "Calm and clear",
@@ -162,7 +176,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     requiredScores: "The three scores are required.",
     favorite: "Which version do you prefer?",
     words: "A few words from you",
-    wordsOptional: "Optional",
+    optional: "Optional",
     wordsPlaceholder: "A sentence or two is enough.",
     signed: (name) => `Signed: ${name}`,
     changeSignature: "change",
@@ -182,32 +196,25 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     // Draft for Jan.
     formLang: "Formularz",
     // Draft for Jan. Replaces "To szkic mojej nowej strony."
-    title: "Dzięki za testowanie.",
-    // Draft for Jan. Replaces "Hej Ada! Dzięki, że tu jesteś."
-    titleNamed: (name) => `Cześć, ${name}. Dzięki za testowanie.`,
-    // Draft for Jan.
-    eyebrow: "Szkic strm.dev",
-    // Draft for Jan.
+    title: "Dzięki za sprawdzenie strony.",
+    titleNamed: (name) => `Hej ${name}! Dzięki, że tu jesteś.`,
+    eyebrow: "Redesign strm.dev",
     beforeLabel: "Zanim zaczniesz",
-    // Draft for Jan.
     beforeNote:
-      "Liczy się szczere pierwsze wrażenie, niezależnie od zawodu i technicznego doświadczenia. Zostaw stronę w wersji {EN}: dopracowuję teraz tylko angielski tekst.",
-    // Draft for Jan.
+      "Strona ma już polską i angielską wersję, ale szlifuję teraz przede wszystkim teksty {EN} i to na ich ocenie najbardziej mi zależy.",
+    antiPraise:
+      "Wyobraź sobie, że mnie nie znasz i trafiasz tu pierwszy raz. Nie szukam pochwał – najbardziej pomogą mi szczere uwagi, gdzie coś jest niejasne, nudne albo nie przekonałoby Cię do napisania.",
+    personaLabel: "Kim jesteś",
     waysLabel: "Dwa sposoby testowania",
-    // Draft for Jan.
     quickTitle: "Szybki",
-    quickTime: "1 min",
-    // Draft for Jan.
-    quickBody: "Przeczytaj stronę tak, jak jest. Oceń wygląd i czytelność.",
-    // Draft for Jan.
+    quickTime: "2–3 min",
+    quickBody:
+      "Przejrzyj stronę tak, jak się otworzyła. Daj znać, jak wygląda i czy dobrze się ją czyta.",
     comparativeTitle: "Porównawczy",
-    comparativeTime: "3 min",
-    // Draft for Jan. The menu sits at the bottom.
+    comparativeTime: "5–7 min",
     comparativeBody:
-      "Przełączaj pięć wersji tekstu w menu na dole. Powiedz, która brzmi najlepiej.",
-    // Draft for Jan.
+      "Przeklikaj dostępne wersje tekstu w menu na dole (obecnie dostępne są trzy różne, po zebraniu opinii wybiorę najlepszą) i wskaż, która brzmi najlepiej.",
     privacy: "Twoje uwagi posłużą wyłącznie do ulepszania tej strony.",
-    // Draft for Jan. Replaces "Jasne".
     start: "Zaczynam czytać",
     // Draft for Jan.
     howLabel: "Jak testować",
@@ -225,7 +232,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     back: "Wróć do formularza",
     // Draft for Jan.
     stored:
-      "To, co tu wyślesz (imię i to, jak przeglądasz stronę), wraz z Twoimi uwagami, posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał użyć tego inaczej, najpierw zapytam.",
+      "To, co wyślesz (imię, uwagi i sposób, w jaki przeglądasz stronę), posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał użyć tego inaczej, najpierw zapytam.",
     nameLabel: "Twoje imię lub ksywka",
     namePlaceholder: "Twoje imię lub ksywka",
     changeName: "To nie Ty? Zmień",
@@ -239,14 +246,13 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     hide: "Ukryj do następnej wizyty",
     // Draft for Jan.
     hiddenNote: "Ukryte do następnej wizyty. Odśwież stronę, żeby wróciło.",
-    // Draft for Jan.
-    endLabel: "Kiedy dojdziesz do końca",
-    // Draft for Jan.
-    endNote: "Formularz odblokuje się na dole strony. Do tego czasu nic nie będzie przeszkadzać.",
+    endLabel: "Kiedy obejrzysz całą stronę",
+    endNote:
+      "Na dole strony pojawi się przycisk formularza opinii – kliknij go, żeby przejść do oceny. Jeśli go zamkniesz, powróci po przeładowaniu strony.",
     // Draft for Jan.
     achieved: "Osiągnięcie odblokowane",
     // Draft for Jan.
-    achievedTitle: "Udało się, cała strona przeczytana!",
+    achievedTitle: "Udało się. Cała strona przeczytana.",
     // Draft for Jan.
     achievedNote: "Formularz otwarty. Mów śmiało.",
     // Draft for Jan.
@@ -256,6 +262,9 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
       id === "" ? "Czytasz domyślną wersję tekstu." : `Czytasz wersję ${id.toUpperCase()} tekstu.`,
     // Draft for Jan.
     versionName: versionPl,
+    // Draft for Jan.
+    ratedSentence: (id) =>
+      `Oceny dotyczą ${id === "" ? "wersji domyślnej" : `wersji ${id.toUpperCase()}`}, od której zaczęła się ta wizyta.`,
     visuals: "Wygląd i wygoda",
     visualsLow: "Męcząco",
     visualsHigh: "Spokojnie i czytelnie",
@@ -270,8 +279,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     requiredScores: "Trzy oceny są wymagane.",
     favorite: "Która wersja najbardziej Ci leży?",
     words: "Kilka słów od siebie",
-    // Draft for Jan.
-    wordsOptional: "Opcjonalne",
+    optional: "Opcjonalnie",
     wordsPlaceholder: "Wystarczy zdanie albo dwa – co przykuło uwagę, a co zgrzyta?",
     // Draft for Jan. His word for the field was "Podpis".
     signed: (name) => `Podpis: ${name}`,

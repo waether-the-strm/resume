@@ -92,7 +92,8 @@
   font-weight: var(--type-body-weight);
 }
 
-.testing-intro {
+.testing-intro,
+.testing-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-tight);
@@ -545,6 +546,11 @@
     "wght" var(--type-micro-weight);
 }
 
+.testing-optional {
+  color: var(--ink-mute);
+  opacity: 0.8;
+}
+
 .testing-label::after {
   content: "";
   flex: 1;
@@ -892,10 +898,12 @@
     right: 0;
     bottom: 0;
     width: auto;
-    /* The sheet hugs its content and sits on the bottom edge. A cap, not a
-       fixed height: min-height 0 lets the body scroll once the cap is hit. */
+    /* The sheet hugs its content and sits on the bottom edge, and may grow almost
+       to the full screen: its top stays at least 24px (or the safe area plus 16px)
+       from the top. A cap, not a fixed height: the body scrolls once the cap is
+       hit and the foot with Start stays pinned at the bottom of the sheet. */
     height: auto;
-    max-height: calc(100svh - var(--space-loose));
+    max-height: calc(100svh - max(24px, env(safe-area-inset-top) + 16px));
     translate: none;
   }
 
@@ -903,6 +911,40 @@
   .testing-surface[data-testing="modal"] .testing-body,
   .testing-surface[data-testing="modal"] .testing-sheet {
     min-height: 0;
+  }
+
+  /* The welcome has to fit one phone screen without scrolling: the persona row made it
+     taller, so the sections sit a step closer and the persona chips are a step lower. */
+  .testing-surface[data-testing="modal"] .testing-body {
+    gap: var(--space-snug);
+    padding-block: var(--space-snug);
+  }
+
+  .testing-surface[data-testing="modal"] .testing-stack {
+    gap: var(--space-tight);
+  }
+
+  /* The lock note is a reminder, not the message: label size on a phone, like the tiles. */
+  .testing-surface[data-testing="modal"] .testing-end p {
+    font-size: var(--type-label-size);
+    line-height: var(--type-label-leading);
+  }
+
+  .testing-surface[data-testing="modal"] .testing-tile {
+    padding-block: var(--space-tight);
+  }
+
+  .testing-surface[data-testing="modal"] .testing-section {
+    gap: var(--space-tight);
+  }
+
+  .testing-surface[data-testing="modal"] .testing-choices.is-wrap {
+    row-gap: var(--space-hair);
+  }
+
+  .testing-surface[data-testing="modal"] .testing-choice span {
+    min-height: calc(var(--space-block) - var(--space-hair));
+    padding: var(--space-hair) var(--space-hair);
   }
 
   .testing-surface[data-testing="modal"],

@@ -34,6 +34,7 @@ export {
   type FeedbackSubmittedV2,
   type FollowupAnswered,
   type ScoresV2,
+  type SessionStartV2,
   type TelemetryEventV2,
 } from "./schema-v2.ts"
 export {

@@ -6,7 +6,7 @@ import styles from "../../styles/testing.css?inline"
 import type { EndSignal } from "./end.ts"
 import { mountTesting } from "./layer.ts"
 import { readIdentity, type Memory } from "./session.ts"
-import { installWatch, type WatchedSession } from "./watch.ts"
+import { installWatch, sendStart, type WatchedSession } from "./watch.ts"
 
 const keptKey = "strm.testing.on"
 
@@ -42,6 +42,6 @@ export function start(memory: Memory): void {
       else queued.push(signal)
     },
   })
-  accept = mountTesting(document, session, durable)
+  accept = mountTesting(document, session, durable, () => sendStart(document, session))
   for (const signal of queued) accept(signal)
 }

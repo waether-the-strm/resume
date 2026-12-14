@@ -1,11 +1,11 @@
 // The site's feedback config: the one place that names this project's copy variants,
 // scroll milestones, scales and languages. @strm/feedback holds none of it.
 //
-// This is the v1 form: the three scales and the favourite question the testing layer asks
-// today. Personas, reasons and follow-ups are empty until F1 to F3 add them; with none
-// listed, the Worker rejects a v2 event instead of guessing. The wording below mirrors
-// scripts/testing/copy.ts (a test keeps them equal); that file stays the source of the
-// UI's text until the form reads from this config (F2).
+// The scales and the favourite question are still the v1 form's (F2 replaces them). The
+// personas are F1's: the welcome asks once, and the id travels with `session_start`.
+// Reasons and follow-ups stay empty until F2 and F3 add them; a v2 event naming an id the
+// config does not list is rejected by the Worker. Persona wording (EN) is Jan's from
+// issue #256; the Polish persona wording is his too, from the 14 Dec 2026 welcome prototype.
 
 import { defineFeedbackConfig } from "@strm/feedback"
 
@@ -83,14 +83,25 @@ export const feedbackConfig = defineFeedbackConfig({
       prompt: { en: "Which version do you prefer?", pl: "Która wersja najbardziej Ci leży?" },
     },
   ],
-  personas: [],
+  personas: [
+    {
+      id: "hiring",
+      label: { en: "Hiring / leading a team", pl: "Rekrutacja / prowadzenie zespołu" },
+    },
+    { id: "founder", label: { en: "Founder / business", pl: "Własna firma / biznes" } },
+    { id: "design", label: { en: "Design / product", pl: "Design / produkt" } },
+    { id: "tech", label: { en: "Tech / dev", pl: "Tech / programowanie" } },
+    { id: "outside", label: { en: "Outside tech", pl: "Spoza branży IT" } },
+  ],
   favoriteReasons: [],
   followups: [],
-  features: { persona: false, followUp: false, languageSwitch: true },
+  features: { persona: true, followUp: false, languageSwitch: true },
 })
 
 export type CopyId = (typeof feedbackConfig.variants.ids)[number]
 export type FavoriteId = (typeof feedbackConfig.variants.favorites)[number]
 export type Milestone = (typeof feedbackConfig.milestones)[number]
+
+export type PersonaId = (typeof feedbackConfig.personas)[number]["id"]
 
 export const milestones = feedbackConfig.milestones
