@@ -858,24 +858,41 @@ test.describe("with motion", () => {
     // hairline sits one pixel under its box, and a 3×3 shot centred a pixel off
     // the padding lands on that line whenever the panel rests on a half pixel.
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 200)
-    // A scene change is a view transition. Its crossfade blends whatever it captured
-    // of the sheet; the sample is the sheet after that transition, with the page
-    // already moved. The titlebar's hairline is one pixel, so the shot is one pixel
-    // in the padding, not a 3×3 centred a pixel off the point.
-    await page.evaluate(async () => {
-      const running = document.getAnimations().filter((animation) => {
-        const effect = animation.effect
-        const pseudo = effect && "pseudoElement" in effect ? effect.pseudoElement : null
-        return typeof pseudo === "string" && pseudo.includes("view-transition")
-      })
-      await Promise.all(running.map((animation) => animation.finished.catch(() => undefined)))
-    })
-    const spot = await page.evaluate(() => {
+    // A scene change is a view transition. Sampling during it reads the page through
+    // the crossfade (a dark word is hundreds away from the fill). The sheet is checked
+    // once the scroll has stopped and that transition has finished. One pixel, in the
+    // padding: a 3×3 centred a pixel off the point lands on the titlebar hairline.
+    const read = await page.evaluate(async () => {
+      const viewTransition = () =>
+        document.getAnimations().filter((animation) => {
+          const effect = animation.effect
+          if (!effect || !("pseudoElement" in effect)) return false
+          const pseudo = effect.pseudoElement
+          return typeof pseudo === "string" && pseudo.includes("view-transition")
+        })
+      const deadline = performance.now() + 4000
+      while (performance.now() < deadline) {
+        const running = viewTransition().filter((animation) => animation.playState === "running")
+        if (running.length === 0) break
+        await Promise.race([
+          ...running.map((animation) => animation.finished.catch(() => undefined)),
+          new Promise((resolve) => setTimeout(resolve, 50)),
+        ])
+      }
+      let last = -1
+      let same = 0
+      while (same < 4) {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+        const y = Math.round(window.scrollY)
+        same = y === last ? same + 1 : 0
+        last = y
+      }
       const node = document.querySelector("[data-testing='panel']")
       const body = node?.querySelector(".testing-scroll, .testing-body")
       if (!(node instanceof HTMLElement) || !(body instanceof HTMLElement)) return null
       const bg = getComputedStyle(node).backgroundColor
       const pad = body.getBoundingClientRect()
+      const box = node.getBoundingClientRect()
       const ink = "p, span, legend, label, button, h2, h3, h4, a, input, textarea"
       const x = Math.round(pad.left + 48)
       const y = Math.round(pad.top + 8)
@@ -886,16 +903,24 @@ test.describe("with motion", () => {
         })
       )
       if (!clear) return null
-      return { x, y, bg }
+      return { x, y, bg, top: box.top }
     })
-    if (!spot) throw new Error("the panel has no fill")
-    expect(spot.bg).not.toBe("transparent")
-    expect(spot.bg).not.toBe("rgba(0, 0, 0, 0)")
+    if (!read) throw new Error("the panel has no fill")
+    expect(read.bg).not.toBe("transparent")
+    expect(read.bg).not.toBe("rgba(0, 0, 0, 0)")
     const shot = await page.screenshot({
-      clip: { x: spot.x, y: spot.y, width: 1, height: 1 },
+      clip: { x: read.x, y: read.y, width: 1, height: 1 },
     })
+    const still = await page.evaluate(() => {
+      const node = document.querySelector("[data-testing='panel']")
+      return node instanceof HTMLElement ? node.getBoundingClientRect().top : null
+    })
+    expect(
+      Math.abs((still ?? 0) - read.top),
+      "the sheet moved between the sample and the shot"
+    ).toBeLessThan(1)
     const pixel = centerPixel(shot)
-    const fill = parseColor(spot.bg)
+    const fill = parseColor(read.bg)
     expect(Math.abs(pixel.r - fill.r)).toBeLessThan(28)
     expect(Math.abs(pixel.g - fill.g)).toBeLessThan(28)
     expect(Math.abs(pixel.b - fill.b)).toBeLessThan(28)
