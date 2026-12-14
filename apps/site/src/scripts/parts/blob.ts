@@ -211,6 +211,8 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
     const current = view.current === "after" ? "after" : String(view.current)
     markStop(blobEl, current)
     blobEl.classList.toggle("is-slim", view.slim)
+    // The arrow keys fade while the blob is folded to one row (keycaps.ts, #235).
+    document.querySelector(".ui-keys")?.classList.toggle("is-away", view.slim)
     if (name) {
       if (view.slim) name.setAttribute("inert", "")
       else name.removeAttribute("inert")

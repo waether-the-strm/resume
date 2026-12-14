@@ -124,7 +124,9 @@ test.describe("the arrow keys at 1280", () => {
     expect(await lit(page, "down")).toBe(1)
   })
 
-  test("a wheel turn over a scroller of its own lights nothing", async ({ page }) => {
+  test("a wheel turn that moves nothing lights nothing (over a scroller of its own)", async ({
+    page,
+  }) => {
     await tourOn(page)
     await page.evaluate(() => {
       const box = document.createElement("div")
