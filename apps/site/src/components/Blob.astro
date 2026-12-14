@@ -355,6 +355,14 @@ const samePage = context === "cv" ? "/cv/" : "/"
   @media (max-width: 760px) {
     :root {
       --edge-side-rest: 14px;
+      /* How far the bottom edge rose above its rest. Zero when there is no inset. */
+      --edge-lift: max(0px, calc(var(--edge-bottom) - var(--blob-bottom-rest)));
+      /* The rail's lower arrow stays clear of the keys. 14svh is the phone's
+         resting place; the lift carries it up with the keys, and a snug gap
+         keeps the two arrows from sitting on each other. */
+      --rail-bottom: calc(14svh + var(--edge-lift) + min(var(--edge-lift), var(--space-snug)));
+      /* The up and down keys. The resting 5px holds until an inset is real. */
+      --key-gap: max(5px, min(var(--edge-lift), var(--space-snug)));
     }
   }
   /* The blob is the screen's navigation; a printed page has none. */

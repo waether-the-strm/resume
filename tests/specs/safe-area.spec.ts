@@ -23,6 +23,28 @@ type Place = {
   viewport: string | null
 }
 
+/** The phone stack: the two key arrows, and the rail's lower arrow above them. */
+async function arrowStack(page: Page) {
+  return page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+    const up = box(".ui-keys__key--up")
+    const down = box(".ui-keys__key--down")
+    const keys = box(".ui-keys")
+    const arrow = box('.ui-rail__arrow[data-dir="1"]')
+    const snug = Number.parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue("--space-snug")
+    )
+    return {
+      keyGap: down.top - up.bottom,
+      railAboveKeys: keys.top - arrow.bottom,
+      arrowBottom: arrow.bottom,
+      keysTop: keys.top,
+      railBottom: innerHeight - arrow.bottom,
+      snug,
+    }
+  })
+}
+
 async function show(page: Page, path: string) {
   await page.goto(withoutIntro(path))
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
@@ -168,6 +190,9 @@ test.describe("no safe area", () => {
     expect(placed.restSide).toBe(14)
     expect(placed.blob.right).toBeLessThan(placed.keys.left)
     expect(Math.abs(placed.keys.bottom - placed.blob.bottom)).toBeLessThan(0.5)
+    const stack = await arrowStack(page)
+    expect(stack.keyGap).toBeCloseTo(5, 0)
+    expect(stack.railBottom).toBeCloseTo(placed.height * 0.14, 0)
   })
 
   test("an explicit zero inset does not move them", async ({ page }) => {
@@ -207,6 +232,15 @@ test.describe("a full-screen phone", () => {
       expect(placed.hit!.bottom).toBeLessThanOrEqual(placed.height + 0.5)
     })
   }
+
+  test("the rail stays above the keys, and the two arrows have a gap", async ({ page }) => {
+    await show(page, "/")
+    await insets(page, { top: 59, left: 0, bottom: 34, right: 0 })
+    const stack = await arrowStack(page)
+    expect(stack.keyGap).toBeCloseTo(stack.snug, 0)
+    expect(stack.railAboveKeys).toBeGreaterThanOrEqual(stack.snug)
+    expect(stack.arrowBottom).toBeLessThan(stack.keysTop)
+  })
 
   test("a side inset pulls the keys in by that inset plus the gap", async ({ page }) => {
     await show(page, "/")
