@@ -76,8 +76,8 @@ test("the personas are listed, in both languages, including a free-text other", 
     feedbackConfig.personas.map((p) => p.id),
     ["hiring", "founder", "design", "tech", "outside", "other"]
   )
-  assert.equal(feedbackConfig.personas.find((p) => p.id === "other")?.label.en, "Something else")
-  assert.equal(feedbackConfig.personas.find((p) => p.id === "other")?.label.pl, "Coś innego")
+  assert.equal(feedbackConfig.personas.find((p) => p.id === "other")?.label.en, "I do something else…")
+  assert.equal(feedbackConfig.personas.find((p) => p.id === "other")?.label.pl, "Robię coś innego…")
   for (const persona of feedbackConfig.personas) {
     for (const lang of feedbackConfig.languages) assert.ok(persona.label[lang].length > 0)
   }

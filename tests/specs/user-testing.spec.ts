@@ -1218,7 +1218,7 @@ test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)"
       "Design / product",
       "Tech / dev",
       "Outside tech",
-      "Something else",
+      "I do something else…",
     ]) {
       await expect(group.getByRole("radio", { name })).not.toBeChecked()
     }
@@ -1336,7 +1336,7 @@ test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)"
     await expect(group.getByRole("radio")).toHaveCount(6)
     await expect(modal.locator("#testing-persona-label")).toHaveText("Kim jesteś (Opcjonalnie)")
     await expect(group.getByRole("radio", { name: "Spoza branży IT" })).toBeAttached()
-    await expect(group.getByRole("radio", { name: "Coś innego" })).toBeAttached()
+    await expect(group.getByRole("radio", { name: "Robię coś innego…" })).toBeAttached()
     await expect(modal.getByRole("button", { name: "Ołkidołki" })).toBeVisible()
     const tiles = modal.locator(".testing-tile__title")
     await expect(tiles).toHaveCount(2)
@@ -1354,25 +1354,41 @@ test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)"
     }
   })
 
-  test("something else opens a short field, and the chips show a hover", async ({ page }) => {
+  test("something else becomes the chip, and the chips show a hover", async ({ page }) => {
     const posts = collectPosts(page)
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto("/?tester=Ada")
     const modal = page.locator("[data-testing='modal']")
-    const field = modal.getByRole("textbox", { name: "Your role, in a few words" })
-    const note = modal.locator("[data-testing='persona-note']")
-    await expect(note).not.toHaveClass(/is-open/)
-    expect(await note.evaluate((node) => node.getBoundingClientRect().height)).toBe(0)
+    const other = modal.locator("[data-testing='persona-other']")
+    const field = modal.getByRole("textbox", { name: "I do something else…" })
+    await expect(other).not.toHaveClass(/is-open/)
+    await expect(field).toBeHidden()
     const chip = modal.locator(".testing-persona .testing-choice", { hasText: "Design / product" })
     const span = chip.locator("span")
     const before = await span.evaluate((node) => getComputedStyle(node).backgroundColor)
     await chip.hover()
     const after = await span.evaluate((node) => getComputedStyle(node).backgroundColor)
     expect(after).not.toBe(before)
-    await modal.getByRole("radio", { name: "Something else" }).click()
-    await expect(field).toBeVisible()
-    await expect(field).toHaveAttribute("placeholder", "A few words")
+    await modal.getByRole("radio", { name: "I do something else…" }).click()
+    await expect(other).toHaveClass(/is-open/)
+    await expect(field).toBeFocused()
+    await expect(field).toHaveAttribute("placeholder", "What I do…")
+    const chipBox = await other.locator(".testing-choice span").boundingBox()
+    const fieldBox = await field.boundingBox()
+    if (!chipBox || !fieldBox) throw new Error("no boxes")
+    expect(Math.abs(fieldBox.height - chipBox.height)).toBeLessThan(2)
     await field.fill("product analyst")
+    await field.blur()
+    await expect(other).toHaveClass(/is-open/)
+    await field.fill("")
+    await field.blur()
+    await expect(other).not.toHaveClass(/is-open/)
+    await modal.getByRole("radio", { name: "I do something else…" }).click()
+    await field.fill("product analyst")
+    await modal.getByRole("radio", { name: "Design / product" }).click()
+    await expect(other).not.toHaveClass(/is-open/)
+    await modal.getByRole("radio", { name: "I do something else…" }).click()
+    await expect(field).toHaveValue("product analyst")
     await modal.getByRole("button", { name: "Start reading" }).click()
     await expect
       .poll(() => posts.find((post) => post.type === "session_start"))
@@ -1381,6 +1397,53 @@ test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)"
         personaNote: "product analyst",
       })
   })
+
+  for (const lang of ["en", "pl"] as const) {
+    for (const width of [390, 1280]) {
+      test(`the other field's focus ring is not clipped (${lang} ${width})`, async ({ page }) => {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+        const path = lang === "pl" ? "/?tester=Ada&fl=pl" : "/?tester=Ada"
+        await page.goto(path)
+        const name = lang === "pl" ? "Robię coś innego…" : "I do something else…"
+        const modal = page.locator("[data-testing='modal']")
+        await modal.getByRole("radio", { name }).click()
+        const field = modal.getByRole("textbox", { name })
+        await expect(field).toBeFocused()
+        const clipped = await field.evaluate((node) => {
+          const ring = 2 + 2
+          const box = node.getBoundingClientRect()
+          const outline = {
+            left: box.left - ring,
+            right: box.right + ring,
+            top: box.top - ring,
+            bottom: box.bottom + ring,
+          }
+          const clippedBy: string[] = []
+          let parent = node.parentElement
+          while (parent) {
+            const style = getComputedStyle(parent)
+            const clips = [style.overflow, style.overflowX, style.overflowY].some(
+              (value) => value !== "visible"
+            )
+            if (clips) {
+              const edge = parent.getBoundingClientRect()
+              if (
+                outline.left < edge.left - 0.5 ||
+                outline.right > edge.right + 0.5 ||
+                outline.top < edge.top - 0.5 ||
+                outline.bottom > edge.bottom + 0.5
+              ) {
+                clippedBy.push(parent.className || parent.tagName)
+              }
+            }
+            parent = parent.parentElement
+          }
+          return clippedBy
+        })
+        expect(clipped, clipped.join(", ")).toEqual([])
+      })
+    }
+  }
 })
 
 /** Contrast ratio of two rgb() strings (WCAG relative luminance). */

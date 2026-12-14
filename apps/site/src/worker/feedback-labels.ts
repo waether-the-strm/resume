@@ -45,7 +45,8 @@ export function personaName(config: FeedbackConfig, id: string): string {
  * An empty phrase is the label alone, with no colon.
  */
 export function personaLine(config: FeedbackConfig, id: string, note = ""): string {
-  const name = personaName(config, id)
+  // The review and the mail keep this short name. The welcome chip says more.
+  const name = id === "other" ? "Something else" : personaName(config, id)
   if (id !== "other") return name
   const phrase = note.trim()
   return phrase.length > 0 ? `${name}: ${phrase}` : name

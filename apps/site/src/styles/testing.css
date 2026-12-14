@@ -825,28 +825,74 @@
   }
 }
 
-.testing-persona-note {
-  display: grid;
-  grid-template-rows: 0fr;
+/* The "other" chip becomes the field in the same place. Nothing here clips a focus ring. */
+.testing-persona-other {
+  position: relative;
+  display: inline-grid;
+  width: max-content;
+  min-width: 0;
+  vertical-align: top;
+  transition: min-width var(--motion-enter) var(--ease-out);
+}
+
+.testing-persona-other.is-open {
+  min-width: 16rem;
+}
+
+.testing-persona-other .testing-choice {
+  grid-area: 1 / 1;
+}
+
+.testing-persona-field {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  box-sizing: border-box;
+  width: auto;
+  margin: 0;
+  padding: var(--space-tight) var(--space-snug);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-leading);
+  letter-spacing: var(--type-micro-tracking);
+  font-variation-settings:
+    "MONO" var(--voice-mono),
+    "wght" var(--type-micro-weight);
+  visibility: hidden;
   opacity: 0;
+  pointer-events: none;
   transition:
-    grid-template-rows var(--motion-enter) var(--ease-out),
-    opacity var(--motion-micro) var(--ease-out);
+    opacity var(--motion-enter) var(--ease-out),
+    visibility 0s linear var(--motion-enter);
 }
 
-.testing-persona-note > div {
-  min-height: 0;
-  overflow: hidden;
+.testing-persona-field::placeholder {
+  color: var(--ink-mute);
 }
 
-.testing-persona-note.is-open {
-  grid-template-rows: 1fr;
+.testing-persona-field:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.testing-persona-other.is-open .testing-persona-field {
+  visibility: visible;
   opacity: 1;
+  pointer-events: auto;
+  transition:
+    opacity var(--motion-enter) var(--ease-out),
+    visibility 0s linear 0s;
 }
 
-.testing-persona-note .testing-field {
-  width: min(100%, 16rem);
-  margin-top: var(--space-tight);
+.testing-persona-other.is-open .testing-choice span {
+  visibility: hidden;
+}
+
+.testing-persona-other.is-open .testing-choice input {
+  pointer-events: none;
 }
 
 .testing-label-row {
@@ -1032,7 +1078,8 @@
     row-gap: var(--space-hair);
   }
 
-  .testing-surface[data-testing="modal"] .testing-choice span {
+  .testing-surface[data-testing="modal"] .testing-choice span,
+  .testing-surface[data-testing="modal"] .testing-persona-field {
     min-height: calc(var(--space-block) - var(--space-hair));
     padding: var(--space-hair) var(--space-hair);
   }

@@ -1171,49 +1171,58 @@ export function mountTesting(
     group.setAttribute("role", "radiogroup")
     group.setAttribute("aria-labelledby", "testing-persona-label")
     group.dataset.testing = "persona"
+    let otherWrap: HTMLElement | null = null
+    let otherField: HTMLInputElement | null = null
+    const openOther = (focus: boolean) => {
+      otherWrap?.classList.add("is-open")
+      if (focus) otherField?.focus()
+    }
     for (const persona of feedbackConfig.personas) {
-      const chip = choice(
-        "persona",
-        persona.id,
-        persona.label[session.lang],
-        session.persona === persona.id
-      )
-      group.append(chip)
+      if (persona.id !== "other") {
+        group.append(
+          choice("persona", persona.id, persona.label[session.lang], session.persona === persona.id)
+        )
+        continue
+      }
+      const label = persona.label[session.lang]
+      const wrap = el(doc, "div", "testing-persona-other")
+      wrap.dataset.testing = "persona-other"
+      const chip = choice("persona", "other", label, session.persona === "other")
+      const field = doc.createElement("input")
+      field.type = "text"
+      field.className = "testing-persona-field"
+      field.maxLength = 80
+      field.placeholder = phrases.personaOtherPlaceholder
+      field.setAttribute("aria-label", label)
+      field.autocomplete = "off"
+      field.value = readPersonaNote(session.memory)
+      field.addEventListener("input", () => writePersonaNote(session.memory, field.value))
+      field.addEventListener("blur", () => {
+        if (field.value.trim() === "") wrap.classList.remove("is-open")
+      })
+      const radio = chip.querySelector("input")
+      radio?.addEventListener("click", () => {
+        if (radio instanceof HTMLInputElement && radio.checked) openOther(true)
+      })
+      if (session.persona === "other" && field.value.trim() !== "") wrap.classList.add("is-open")
+      wrap.append(chip, field)
+      otherWrap = wrap
+      otherField = field
+      group.append(wrap)
     }
-    const note = el(doc, "div", "testing-persona-note")
-    note.dataset.testing = "persona-note"
-    const field = doc.createElement("input")
-    field.type = "text"
-    field.className = "testing-field"
-    field.maxLength = 80
-    field.placeholder = phrases.personaOtherPlaceholder
-    field.setAttribute("aria-label", phrases.personaOtherLabel)
-    field.autocomplete = "off"
-    field.value = readPersonaNote(session.memory)
-    field.addEventListener("input", () => writePersonaNote(session.memory, field.value))
-    const clip = el(doc, "div")
-    clip.append(field)
-    note.append(clip)
-    const showNote = (open: boolean, focus: boolean) => {
-      note.classList.toggle("is-open", open)
-      if (open) note.removeAttribute("inert")
-      else note.setAttribute("inert", "")
-      if (open && focus) field.focus()
-    }
-    showNote(session.persona === "other", false)
     group.addEventListener("change", () => {
-      const picked = group.querySelector<HTMLInputElement>("input:checked")
+      const picked = group.querySelector<HTMLInputElement>("input[type='radio']:checked")
       if (!picked || !isPersona(picked.value)) return
       session.persona = picked.value
       writePersona(session.memory, picked.value)
-      showNote(picked.value === "other", true)
+      if (picked.value === "other") openOther(true)
+      else otherWrap?.classList.remove("is-open")
     })
     const block = section(phrases.personaLabel, group)
-    block.append(note)
-    const label = block.querySelector(".testing-label")
-    if (label) {
-      label.id = "testing-persona-label"
-      label.append(el(doc, "span", "testing-optional", `\u00A0(${phrases.optional})`))
+    const heading = block.querySelector(".testing-label")
+    if (heading) {
+      heading.id = "testing-persona-label"
+      heading.append(el(doc, "span", "testing-optional", `\u00A0(${phrases.optional})`))
     }
     return block
   }

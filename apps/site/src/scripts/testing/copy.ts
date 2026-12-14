@@ -74,10 +74,8 @@ export interface TestingPhrases {
   requiredScores: string
   /** Quiet note beside a question the tester may skip. */
   optional: string
-  /** Placeholder on the welcome's "something else" field. Draft for Jan. */
+  /** Placeholder inside the "other" chip once it is the field. Draft for Jan. */
   personaOtherPlaceholder: string
-  /** Accessible name of that field. The placeholder stays the short hint. Draft for Jan. */
-  personaOtherLabel: string
   signed: (name: string) => string
   /** Visible word in "Signed: Ada · change". */
   changeSignature: string
@@ -168,9 +166,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     requiredScores: "The three scores are required.",
     optional: "Optional",
     // Draft for Jan.
-    personaOtherPlaceholder: "A few words",
-    // Draft for Jan.
-    personaOtherLabel: "Your role, in a few words",
+    personaOtherPlaceholder: "What I do…",
     signed: (name) => `Signed: ${name}`,
     changeSignature: "change",
     changeSignatureLabel: "Change the signature",
@@ -264,9 +260,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     requiredScores: "Zaznacz trzy oceny poniżej.",
     optional: "Opcjonalnie",
     // Draft for Jan.
-    personaOtherPlaceholder: "Kilka słów",
-    // Draft for Jan.
-    personaOtherLabel: "Twoja rola w kilku słowach",
+    personaOtherPlaceholder: "Co robię…",
     // Jan's: "{imię} · zmień".
     signed: (name) => name,
     changeSignature: "zmień",
