@@ -8,8 +8,9 @@
 // Zoho still holds the domain's MX, so this cannot be Cloudflare `send_email` (#172).
 
 import type { TelemetryEventV1, TelemetryEventV2 } from "@strm/feedback"
+import { feedbackConfig } from "../testing/config.ts"
 import { PHONE_MAX_WIDTH } from "./feedback-data.ts"
-import { variantName } from "./feedback-labels.ts"
+import { personaName, variantName } from "./feedback-labels.ts"
 
 type StoredEvent = TelemetryEventV1 | TelemetryEventV2
 
@@ -53,6 +54,10 @@ interface NoteView {
   comment: string
   feedbackLang: string
   pageLang: string
+  /** Set only for a v2 note. */
+  variantRated?: string
+  /** Set only for a v2 note. English label when the config has one, otherwise the id. */
+  persona?: string
   viewport: { w: number; h: number }
   theme: string
 }
@@ -99,6 +104,10 @@ export function noteBody(note: NoteView, reviewUrl: string): string {
     "",
     `Feedback language: ${note.feedbackLang}`,
     `Page language: ${note.pageLang}`,
+    ...(note.variantRated !== undefined
+      ? [`Variant rated: ${variantName(note.variantRated)}`]
+      : []),
+    ...(note.persona !== undefined ? [`Persona: ${note.persona}`] : []),
     `Device: ${device}`,
     `Theme: ${note.theme}`,
     "",
@@ -123,6 +132,8 @@ function noteView(event: StoredEvent): NoteView | null {
         `Conviction: ${event.scores.conviction}`,
       ],
       comment: event.friction,
+      variantRated: event.variantRated,
+      persona: personaName(feedbackConfig, event.persona),
       feedbackLang: event.feedbackLang,
       pageLang: event.pageLang,
       viewport: event.viewport,

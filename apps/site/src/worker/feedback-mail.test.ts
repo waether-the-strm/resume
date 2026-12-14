@@ -345,7 +345,7 @@ test("a v2 note is mailed with its three scores and its written note", async () 
   assert.equal(body?.subject, "[strm.dev feedback] Nowa opinia od Ada (wariant: Only viewed one)")
   assert.match(body?.text ?? "", /Clarity: 4\nLevel: 5\nConviction: 2\nFavourite: Only viewed one/)
   assert.match(body?.text ?? "", /The card arrived late\./)
-  assert.match(body?.text ?? "", /Device: Phone\nTheme: light/)
+  assert.match(body?.text ?? "", /Variant rated: A\nPersona: hiring\nDevice: Phone\nTheme: light/)
 })
 
 test("the worker entry keeps the mail on waitUntil", async () => {
