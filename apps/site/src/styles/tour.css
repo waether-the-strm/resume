@@ -101,18 +101,16 @@
   transition: opacity var(--motion-enter) var(--ease-out);
 }
 /*
- * The corner title may use the screen's width, as it will be on show: the room is
- * measured on screen and divided by the scale, so the grown title of scene 2 (#239) does not
- * wrap at the width it was laid out at. While it is in the middle (--arrive 1) this is the
- * gutter-to-gutter width it always had.
+ * Scene 2's title grows (#239) and rests in the corner at the screen's width, not at the width it
+ * was laid out at (that wrapped it to 5 to 7 lines on a phone). Only at rest: the measure is the
+ * old one the moment the title is in flight (--arrive above a thousandth), so on its way to and
+ * from the middle it is the same box as before and does not reflow while it moves.
  */
-[data-tour] .guide:is([data-how], :not([data-step="0"])) {
-  max-width: calc(
-    (
-        100vw - 2 * var(--guide-corner-x) + (2 * var(--guide-corner-x) - 2 * var(--guide-gutter)) *
-          var(--arrive)
-      ) /
-      var(--s)
+[data-tour] .guide[data-step="2"]:is([data-how], :not([data-step="0"])) {
+  max-width: max(
+    100vw - 2 * var(--guide-gutter),
+    (100vw - 2 * var(--guide-corner-x)) / var(--guide-corner) *
+      (1 - clamp(0, var(--arrive) * 1000, 1))
   );
 }
 .guide .how {

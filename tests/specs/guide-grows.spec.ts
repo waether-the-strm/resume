@@ -289,3 +289,100 @@ test("the added words never start a line with a space", async ({ page }) => {
   await expect(title(page).locator(".ui-entrance__visual")).toHaveCount(0, { timeout: 6000 })
   expect(await title(page).locator(".grow").textContent()).toBe("i z zasadami")
 })
+
+// The flight of each title between the middle and its corner keeps the box it has always had: it
+// never goes left of the corner slot or off the screen, and it does not reflow on the way.
+for (const viewport of [
+  { width: 360, height: 640 },
+  { width: 390, height: 664 },
+  { width: 1280, height: 800 },
+] as const) {
+  for (const path of ["/", "/pl/"] as const) {
+    test(`a title's flight keeps to the screen and does not reflow at ${viewport.width}×${viewport.height} (${path})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport)
+      await page.goto(path)
+      await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+      await page.mouse.move(viewport.width / 2, viewport.height / 2)
+      const stops = await page.evaluate(() => {
+        const data = JSON.parse(document.querySelector<HTMLElement>(".track")!.dataset.track!) as {
+          stops: { id: string; travel: number; hold: number }[]
+        }
+        let end = 0
+        return Object.fromEntries(
+          data.stops.map((stop) => {
+            const from = end + stop.travel
+            end = from + stop.hold
+            return [stop.id, { to: end, travel: stop.travel }]
+          })
+        )
+      })
+      const sample = () =>
+        page.evaluate(() => {
+          const guide = document.querySelector<HTMLElement>(".guide")!
+          const box = guide.getBoundingClientRect()
+          const visible =
+            [...guide.querySelectorAll<HTMLElement>(".step .title")].find(
+              (element) => element.getBoundingClientRect().height > 0
+            ) ?? guide
+          const line = parseFloat(getComputedStyle(visible).lineHeight) || 1
+          const height = visible.getBoundingClientRect().height
+          return {
+            left: box.left,
+            right: box.right,
+            lines: Math.round(height / (line * (box.height / guide.offsetHeight))),
+            arrive: Number(document.documentElement.style.getPropertyValue("--arrive")),
+          }
+        })
+      const goto = (position: number) =>
+        page.evaluate((screens) => {
+          window.dispatchEvent(new Event("touchstart"))
+          const track = document.querySelector<HTMLElement>(".track")!
+          const top = track.getBoundingClientRect().top + window.scrollY
+          window.scrollTo(
+            0,
+            top + screens * document.querySelector<HTMLElement>(".stage")!.offsetHeight
+          )
+        }, position)
+
+      for (const [title, next] of [
+        ["words-title", "words"],
+        ["structure-title", "structure"],
+        ["look-title", "tiles"],
+      ] as const) {
+        const from = stops[title]!.to
+        const over = stops[next]!.travel * 0.4
+        for (const direction of ["in", "out"] as const) {
+          const steps = Array.from({ length: 21 }, (_, index) => index / 20)
+          const order = direction === "in" ? steps : [...steps].reverse()
+          await goto(from + (direction === "in" ? 0 : over))
+          await page.waitForTimeout(1300)
+          const rows: Awaited<ReturnType<typeof sample>>[] = []
+          for (const f of order) {
+            await goto(from + over * f)
+            await page.waitForTimeout(70)
+            rows.push(await sample())
+          }
+          const rest = rows.find((row) => row.arrive === 0)
+          expect(rest, `${title} ${direction}: reaches the corner`).toBeDefined()
+          for (const row of rows) {
+            expect(
+              row.left,
+              `${title} ${direction}: not left of the corner slot`
+            ).toBeGreaterThanOrEqual(Math.min(rest!.left, 20) - 0.5)
+            expect(row.right, `${title} ${direction}: on the screen`).toBeLessThanOrEqual(
+              viewport.width + 0.5
+            )
+          }
+          // In flight (not at rest) the number of lines is the same throughout: no reflow.
+          const flying = rows.filter((row) => row.arrive > 0.002)
+          expect(
+            new Set(flying.map((row) => row.lines)).size,
+            `${title} ${direction}: one line count in flight`
+          ).toBe(1)
+        }
+      }
+    })
+  }
+}

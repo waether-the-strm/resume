@@ -135,7 +135,8 @@ export function createGuide(
     window.clearTimeout(melting)
     // The animation's own end lands it (so a slowed clock is not cut short); the timer only
     // covers an event that never comes.
-    const done = () => {
+    const done = (event: AnimationEvent) => {
+      if (event.target !== gone) return
       gone.removeEventListener("animationend", done)
       if (melting) render(state)
     }
