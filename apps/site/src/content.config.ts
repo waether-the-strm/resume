@@ -56,8 +56,10 @@ const equation = defineCollection({
   }),
 })
 
-// The guide in the corner, per locale: one sentence per scene, and the payoff under the last
-// one. The word that travels there from the equation is notation.
+// The guide in the corner, per locale: one sentence per scene. The payoff under the last one
+// was removed (Jan, 14 Dec 2026): it restated the picture. The field stays so the schema does
+// not drop a key a locale still carries; the page does not render it. The word that travels
+// from the equation is notation.
 const guide = defineCollection({
   loader: glob({ pattern: "*.yaml", base: "./src/content/guide" }),
   schema: z.strictObject({

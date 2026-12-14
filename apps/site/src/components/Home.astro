@@ -66,7 +66,7 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
     })()
   </script>
   <a class="skip" href="#jan">{t(locale, "nav.skip")}</a>
-  <!-- The guide: the title of each scene, and the payoff under the last. Only the tour shows it. -->
+  <!-- The guide: the title of each scene. Only the tour shows it. -->
   <p class="guide type-label" data-step="0">
     <span class="how" lang="en">{story.guide.label}</span>
     {
@@ -80,7 +80,6 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
             >
               {text}
             </span>
-            {index === 2 && <span class="pay">{story.guide.payoff}</span>}
           </span>
         </span>
       ))

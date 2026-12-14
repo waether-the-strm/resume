@@ -41,6 +41,7 @@ function reading(over: Partial<PageReading> & Pick<PageReading, "screens">): Pla
     guideStep: "0",
     guideShown: false,
     pay: false,
+    caption: false,
     payoffOpacity: 0,
     equationHidden: false,
     blockOpacities: [],
@@ -135,7 +136,7 @@ test("G2: a heading over an empty message fails, and a half-shown word fails", (
   assert.ok(problems.some((problem) => problem.includes("half shown")))
 })
 
-test("G2: the finished look must be fully in, including the payoff", () => {
+test("G2: the finished look must be fully in, and it carries no caption", () => {
   const look = at(11)
   look.whoOpacity = 1
   look.callOpacity = 1
@@ -143,7 +144,10 @@ test("G2: the finished look must be fully in, including the payoff", () => {
   look.whoWeights = [800, 400]
   look.pay = false
   const problems = describeHold(look, 11)
-  assert.deepEqual(problems, ["11 look: the payoff is not visible"])
+  assert.deepEqual(problems, ["11 look: the finished look is not marked"])
+  look.pay = true
+  look.caption = true
+  assert.deepEqual(describeHold(look, 11), ["11 look: a payoff caption is under the title"])
 })
 
 test("G2: a mid tile at the tiles hold is a note, not a failure", () => {
@@ -177,6 +181,7 @@ function arrivalReading(over: Partial<PageReading>): PlacedReading {
     guideStep: "1",
     guideShown: true,
     pay: false,
+    caption: false,
     payoffOpacity: 0,
     equationHidden: false,
     blockOpacities: [{ block: "headline", opacity: 1 }],

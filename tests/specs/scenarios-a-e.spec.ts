@@ -802,7 +802,7 @@ for (const viewport of viewports) {
           await expectOpacity(page.locator('.message [data-block="call"]'), 0.56)
         })
 
-        test("D6: the call and the pill, the payoff under the guide", async ({ page }) => {
+        test("D6: the call and the pill, no caption under the guide", async ({ page }) => {
           await openMoment(page, locale.path, 3, 1)
           const message = page.locator(".message")
           await expect(message).toHaveAttribute("data-skin", "look")
@@ -812,8 +812,9 @@ for (const viewport of viewports) {
           const guide = page.locator(".guide")
           await expectFlag(guide, "data-pay", true)
           await expect(guide).toHaveAttribute("data-step", "3")
-          await expectOpacity(guide.locator(".pay"), 1)
-          await expect(guide.locator(".pay")).toContainText(copy.payoff)
+          // The line under the title restated the picture (Jan, 14 Dec 2026).
+          await expect(guide.locator(".pay")).toHaveCount(0)
+          await expect(guide).not.toContainText(copy.payoff)
         })
 
         test("D7: the finished look holds, then the page flows to the card", async ({ page }) => {

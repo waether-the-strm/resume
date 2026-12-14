@@ -105,8 +105,8 @@ for (const viewport of viewports) {
         )
         // Large: the title is rendered big, and wider than the corner's label would be.
         expect(arrival.guide.width).toBeGreaterThan(viewport.width * 0.3)
-        // The payoff is not part of an arrival: it hangs under the title in the corner, at the end.
-        await expect(page.locator(".guide .pay")).toHaveCSS("opacity", "0")
+        // The line under the title is gone (Jan, 14 Dec 2026).
+        await expect(page.locator(".guide .pay")).toHaveCount(0)
       })
 
       test(`H1: the same scene a moment later is read, not an arrival (${scene.id})`, async ({
