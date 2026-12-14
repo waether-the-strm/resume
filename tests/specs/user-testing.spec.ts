@@ -303,6 +303,8 @@ test.describe("the testing layer", () => {
       ) {
         return "missing"
       }
+      // The content may scroll inside the sheet; the note must be reachable and clear of the foot.
+      note.scrollIntoView({ block: "end" })
       const words = note.getBoundingClientRect()
       const scroll = body.getBoundingClientRect()
       const bar = foot.getBoundingClientRect()
@@ -318,8 +320,10 @@ test.describe("the testing layer", () => {
     expect(before.width).toBeGreaterThan(view.width - 4)
     const gapBelow = view.height - (before.y + before.height)
     expect(gapBelow).toBeLessThan(2)
-    expect(before.y).toBeGreaterThan(80)
-    expect(before.height).toBeLessThan(view.height - 80)
+    // The sheet may grow almost to the full screen: top >= max(24px, safe area + 16px).
+    // The test browser has no safe area, so the margin is 24px.
+    expect(before.y).toBeGreaterThanOrEqual(24 - 1)
+    expect(before.height).toBeLessThanOrEqual(view.height - 24 + 1)
     const sheet = await modal.evaluate((node) => {
       const style = getComputedStyle(node)
       return {
@@ -349,6 +353,48 @@ test.describe("the testing layer", () => {
     })
     expect(stacked).toBe(1)
   })
+
+  for (const [width, height] of [
+    [390, 844],
+    [360, 640],
+  ] as const) {
+    for (const [route, lang] of [
+      ["/?test", "en"],
+      ["/pl/?test", "pl"],
+    ] as const) {
+      test(`a phone welcome keeps its top margin, scrolls inside and pins Start (${width}x${height} ${lang})`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height })
+        await page.goto(route)
+        const modal = page.locator("[data-testing='modal']")
+        await expect(modal).toBeVisible()
+        await expect(page.locator("html")).toHaveAttribute("lang", lang)
+        const box = await modal.boundingBox()
+        if (!box) throw new Error("the welcome has no box")
+        // Top >= max(24px, safe area + 16px); the test browser has no safe area.
+        expect(box.y).toBeGreaterThanOrEqual(24 - 1)
+        expect(box.y + box.height).toBeLessThanOrEqual(height + 1)
+        // Start is visible without scrolling anything.
+        await expect(modal.locator("[data-testing='start']")).toBeInViewport({ ratio: 1 })
+        // The content scrolls inside the sheet; the foot does not move with it.
+        const body = modal.locator(".testing-body")
+        const scrolls = await body.evaluate((node) => getComputedStyle(node).overflowY)
+        expect(scrolls).toBe("auto")
+        const footBefore = await modal.locator(".testing-foot").boundingBox()
+        await body.evaluate((node) => {
+          node.scrollTop = node.scrollHeight
+        })
+        const footAfter = await modal.locator(".testing-foot").boundingBox()
+        expect(footAfter?.y).toBe(footBefore?.y)
+        await expect(modal.locator("[data-testing='start']")).toBeInViewport({ ratio: 1 })
+        if (height === 640) {
+          const overflow = await body.evaluate((node) => node.scrollHeight - node.clientHeight)
+          expect(overflow).toBeGreaterThan(0)
+        }
+      })
+    }
+  }
 
   test("submitting a note shows thanks, then the bar carries a sent mark", async ({ page }) => {
     await rememberVisit(page)

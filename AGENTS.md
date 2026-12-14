@@ -141,6 +141,8 @@ Stop and ask on the issue instead:
   `.claude/skills/interaction-coherence/SKILL.md`: one object in several states, close folds rather
   than closes, copy that names a place is true, screenshots of every state in the PR; every change
   of state has a subtle transition timed by `--motion-*` tokens (Motion in the strm-ui skill).
+- Any Polish text (UI, microcopy, testing layer, content) follows `.claude/skills/pl-copy/SKILL.md`;
+  agent-written Polish is a draft for Jan until he reviews it.
 - The server renders the finished page in every language. It must stay complete without JavaScript
   and under `prefers-reduced-motion`. Motion is a layer on top, timed by `--motion-*` tokens.
 
