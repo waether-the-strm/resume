@@ -8,18 +8,34 @@
 // The closed state and `inert` are added by the script. Without JavaScript a note body
 // stays open (`html:not(.js)`), which is how the page read before the disclosure.
 
-import type { FeedbackReport, Note, SilentSession } from "./feedback-data.ts"
+import {
+  nextVariant,
+  summariseVariants,
+  type FeedbackConfig,
+  type VariantSummary,
+} from "@strm/feedback"
+import { feedbackConfig } from "../testing/config.ts"
+import type { FeedbackReport, LegacyNote, Note, SilentSession } from "./feedback-data.ts"
+import { exportJson, exportMarkdown } from "./feedback-export.ts"
+import {
+  FLAG_LABELS,
+  FLAG_RULES_TEXT,
+  SCALE_NAMES,
+  chipName,
+  followupPrompt,
+  personaName,
+  reasonName,
+  variantName,
+} from "./feedback-labels.ts"
 
 export interface PageOptions {
   /** Href of the built strm-ui stylesheet, when the Worker found it. */
   stylesheet?: string | null
-  /** Selected favourite filter: a favourite id, or null for all. */
-  filter?: string | null
+  /** The persona the page is filtered to (an id from the config), or null for everyone. */
+  persona?: string | null
+  /** The feedback config the notes were read with. Defaults to the site's. */
+  config?: FeedbackConfig
 }
-
-const COPY_NAMES: Record<string, string> = { "": "Default", a: "A", b: "B", c: "C", d: "D" }
-const FAVORITE_NAMES: Record<string, string> = { ...COPY_NAMES, one: "Only viewed one" }
-const FILTERS = ["", "a", "b", "c", "d", "one"] as const
 
 const MILESTONE_NAMES: Record<string, string> = {
   equation: "Equation",
@@ -72,10 +88,19 @@ function furthestText(value: { milestone: string; depth: number } | null): strin
 const FALLBACK = `.ui-expand__panel{display:grid;grid-template-rows:0fr}.ui-expand__content{min-height:0;overflow:hidden}.ui-expand:is([open],:has(> .ui-expand__trigger[aria-expanded="true"]))>.ui-expand__panel{grid-template-rows:1fr}`
 
 export function renderPage(report: FeedbackReport, options: PageOptions = {}): string {
-  const filter = options.filter ?? null
-  const shown = filter === null ? report.notes : report.notes.filter((n) => n.favorite === filter)
+  const config = options.config ?? feedbackConfig
+  const persona = options.persona ?? null
+  const shown = persona === null ? report.notes : report.notes.filter((n) => n.persona === persona)
   const link = options.stylesheet ? `<link rel="stylesheet" href="${esc(options.stylesheet)}">` : ""
   const stamp = formatDate(report.generatedAt)
+  const exportOptions = { generatedAt: report.generatedAt, persona, config }
+  const slug = `${persona ?? "all"}-${report.generatedAt.slice(0, 10)}`
+  const dataUrl = (type: string, text: string): string =>
+    `data:${type};charset=utf-8,${encodeURIComponent(text)}`
+  const heading =
+    persona === null
+      ? "Notes, newest first"
+      : `Notes, persona: ${esc(personaName(config, persona))}`
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -95,20 +120,26 @@ ${link}
   <div>
     <p class="fr-eyebrow">Testing notes, private</p>
     <h1 class="fr-title">Feedback review</h1>
-    <p class="fr-meta">Read ${esc(stamp)} (Oslo)</p>
+    <p class="fr-meta">Read ${esc(stamp)} (Oslo) · ${report.summary.notes} ${report.summary.notes === 1 ? "note" : "notes"}, ${report.summary.sessions} ${report.summary.sessions === 1 ? "session" : "sessions"}</p>
   </div>
-  <a class="fr-button" href="/api/feedback-list" download="feedback-${esc(report.generatedAt.slice(0, 10))}.json">Export all as JSON</a>
+  <div class="fr-export" role="group" aria-label="Export the notes shown${persona === null ? "" : ` (${esc(personaName(config, persona))})`}">
+    <a class="fr-button" id="export-json" href="${esc(dataUrl("application/json", exportJson(shown, exportOptions)))}" download="feedback-${esc(slug)}.json">Export JSON</a>
+    <a class="fr-button" id="export-md" href="${esc(dataUrl("text/markdown", exportMarkdown(shown, exportOptions)))}" download="feedback-${esc(slug)}.md">Export Markdown</a>
+  </div>
 </header>
-${renderSummary(report)}
-${renderFilters(report, filter)}
+${renderGenerator(report, config)}
+${renderFilters(report, config, persona)}
+${renderMatrix(shown, config)}
 <section aria-labelledby="notes-h">
   <div class="fr-notes-head">
-    <h2 id="notes-h" class="fr-h2">${filter === null ? "Notes, newest first" : `Notes, favourite: ${esc(FAVORITE_NAMES[filter] ?? filter)}`} <span class="fr-count">${shown.length}</span></h2>
+    <h2 id="notes-h" class="fr-h2">${heading} <span class="fr-count">${shown.length}</span></h2>
     ${shown.length > 1 ? MODE_TOGGLE : ""}
   </div>
-  ${shown.length === 0 ? `<p class="fr-empty">${report.notes.length === 0 ? "No notes yet." : "No notes with this favourite."}</p>` : `<div class="fr-notes" id="notes" data-mode="list">\n${shown.map((note, index) => renderNote(note, noteId(shown, index))).join("\n")}\n</div>${shown.length > 1 ? PAGER(shown.length) : ""}`}
+  ${shown.length === 0 ? `<p class="fr-empty">${report.notes.length === 0 ? "No notes yet." : "No notes from this persona."}</p>` : `<div class="fr-notes" id="notes" data-mode="list">\n${shown.map((note, index) => renderNote(note, noteId(shown, index), config)).join("\n")}\n</div>${shown.length > 1 ? PAGER(shown.length) : ""}`}
 </section>
+${renderLegacy(report.legacy)}
 ${renderSilent(report.silent)}
+<p class="fr-meta fr-foot"><a href="/api/feedback-list" download="feedback-raw-${esc(report.generatedAt.slice(0, 10))}.json">All stored data as raw JSON</a></p>
 <dialog class="fr-dialog ui-overlay" id="confirm" aria-labelledby="confirm-h">
   <form method="dialog">
     <h2 id="confirm-h" class="fr-h2">Delete this session?</h2>
@@ -126,58 +157,161 @@ ${renderSilent(report.silent)}
 `
 }
 
-function renderSummary(report: FeedbackReport): string {
-  const { summary } = report
-  const favorites = FILTERS.map((id) => {
-    const count = summary.favorites[id] ?? 0
-    const width = summary.notes === 0 ? 0 : Math.round((count / summary.notes) * 100)
-    return `<li class="fr-bar"><span class="fr-bar-name">${esc(FAVORITE_NAMES[id] ?? id)}</span><span class="fr-bar-track" aria-hidden="true"><span class="fr-bar-fill" style="width:${width}%"></span></span><span class="fr-bar-num">${count}</span></li>`
-  }).join("")
-  const avg = summary.averages
-  const averages = avg
-    ? [
-        ["Visuals", avg.visuals],
-        ["Clarity", avg.clarity],
-        ["Tone", avg.tone],
-      ]
-        .map(
-          ([name, value]) =>
-            `<div class="fr-stat"><dt>${esc(name)}</dt><dd>${esc(value)}<span class="fr-of"> / 5</span></dd></div>`
-        )
-        .join("")
-    : `<p class="fr-empty">Averages appear with the first note.</p>`
-  return `<section class="fr-summary" aria-labelledby="sum-h">
-  <h2 id="sum-h" class="fr-h2">Summary</h2>
-  <dl class="fr-stats">
-    <div class="fr-stat"><dt>Notes</dt><dd>${summary.notes}</dd></div>
-    <div class="fr-stat"><dt>Sessions</dt><dd>${summary.sessions}</dd></div>
-  </dl>
-  <h3 class="fr-h3">Average scores</h3>
-  <dl class="fr-stats">${averages}</dl>
-  <h3 class="fr-h3">Favourite version</h3>
-  <ul class="fr-bars">${favorites}</ul>
+/** JSON for a script tag: `<` is escaped so a tester's text cannot close the tag. */
+function jsonForScript(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, "\\u003c")
+}
+
+function renderGenerator(report: FeedbackReport, config: FeedbackConfig): string {
+  const order = [...config.variants.ids]
+  const ratedCount: Record<string, number> = {}
+  const ratedNames: Record<string, string[]> = {}
+  for (const id of order) {
+    ratedCount[id] = 0
+    ratedNames[id] = []
+  }
+  for (const note of report.notes) {
+    ratedCount[note.variantRated] = (ratedCount[note.variantRated] ?? 0) + 1
+    ratedNames[note.variantRated]?.push((note.testerName || note.signature).trim().toLowerCase())
+  }
+  const next = nextVariant(ratedCount, order)
+  const data = {
+    order,
+    names: Object.fromEntries(order.map((id) => [id, variantName(id)])),
+    ratedCount,
+    ratedNames,
+  }
+  const counts = order
+    .map(
+      (id) =>
+        `<li data-variant="${esc(id)}"><span class="fr-gen-name">${esc(variantName(id))}</span> <b class="fr-gen-n">${ratedCount[id] ?? 0}</b><span class="fr-gen-wait fr-meta"></span></li>`
+    )
+    .join("")
+  return `<section class="fr-gen" id="fr-gen" aria-labelledby="gen-h">
+  <h2 id="gen-h" class="fr-h2">Tester link</h2>
+  <form class="fr-gen-form" id="fr-gen-form">
+    <label class="fr-gen-label" for="fr-gen-name">Tester name</label>
+    <div class="fr-gen-row">
+      <input class="fr-input" id="fr-gen-name" name="name" type="text" maxlength="80" autocomplete="off" required>
+      <button class="fr-button" type="submit">Make link</button>
+    </div>
+  </form>
+  <p class="fr-meta" id="fr-gen-next">Next variant: <strong>${esc(variantName(next))}</strong></p>
+  <ul class="fr-gen-counts" id="fr-gen-counts" aria-label="Testers per variant">${counts}</ul>
+  <div class="fr-gen-out" id="fr-gen-out" hidden>
+    <label class="fr-gen-label" for="fr-gen-link">Link for <span id="fr-gen-who"></span></label>
+    <div class="fr-gen-row">
+      <input class="fr-input" id="fr-gen-link" type="text" readonly>
+      <button class="fr-button" type="button" id="fr-gen-copy">Copy</button>
+    </div>
+    <p class="fr-meta" id="fr-gen-status" role="status"></p>
+  </div>
+  <script type="application/json" id="fr-gen-data">${jsonForScript(data)}</script>
 </section>`
 }
 
-function renderFilters(report: FeedbackReport, filter: string | null): string {
+function renderFilters(
+  report: FeedbackReport,
+  config: FeedbackConfig,
+  persona: string | null
+): string {
   const chip = (id: string | null, label: string, count: number): string => {
-    const current = id === filter
     const href =
-      id === null ? "/_feedback-review" : `/_feedback-review?favorite=${id === "" ? "default" : id}`
-    return `<a class="fr-chip" href="${href}"${current ? ' aria-current="true"' : ""}>${esc(label)} <span class="fr-count">${count}</span></a>`
+      id === null ? "/_feedback-review" : `/_feedback-review?persona=${encodeURIComponent(id)}`
+    return `<a class="fr-chip" href="${href}"${id === persona ? ' aria-current="true"' : ""}>${esc(label)} <span class="fr-count">${count}</span></a>`
   }
   const chips = [
-    chip(null, "All", report.summary.notes),
-    ...FILTERS.map((id) => chip(id, FAVORITE_NAMES[id] ?? id, report.summary.favorites[id] ?? 0)),
+    chip(null, "All", report.notes.length),
+    ...config.personas.map((p) =>
+      chip(p.id, p.label.en, report.notes.filter((n) => n.persona === p.id).length)
+    ),
   ]
-  return `<nav class="fr-filters" aria-label="Filter by favourite">${chips.join("")}</nav>`
+  return `<nav class="fr-filters" aria-label="Filter by persona">${chips.join("")}</nav>`
 }
 
-function scoreRow(label: string, value: number): string {
-  const marks = [1, 2, 3, 4, 5]
-    .map((n) => `<span class="fr-mark${n <= value ? " is-on" : ""}"></span>`)
+function renderMatrix(notes: Note[], config: FeedbackConfig): string {
+  const summaries = summariseVariants(notes, config)
+  const onlyOne = notes.filter((n) => n.favorite === "one").length
+  const cards = summaries.map((summary) => renderVariant(summary, notes, config)).join("\n")
+  return `<section class="fr-matrix" aria-labelledby="matrix-h">
+  <h2 id="matrix-h" class="fr-h2">Variants <span class="fr-count">${notes.length}</span></h2>
+  <p class="fr-meta fr-matrix-note">Each tester rated one variant. Counts per score; an average appears from 5 notes. Favourite votes count any variant a tester named, rated or not${onlyOne > 0 ? `; ${onlyOne} ${onlyOne === 1 ? "tester" : "testers"} saw only one` : ""}.</p>
+  <div class="fr-variants">
+${cards}
+  </div>
+</section>`
+}
+
+function renderVariant(summary: VariantSummary, notes: Note[], config: FeedbackConfig): string {
+  const name = variantName(summary.variant)
+  const own = notes.filter((n) => n.variantRated === summary.variant)
+  const reasons = summary.reasons.length
+    ? summary.reasons
+        .map((r) => `<span class="fr-tag">${esc(reasonName(config, r.id))} ${r.count}</span>`)
+        .join("")
+    : `<span class="fr-meta">no reasons given</span>`
+  const scales =
+    summary.testers === 0
+      ? ""
+      : summary.scales.map((s) => renderScale(s, summary.testers, config)).join("")
+  const quotes = own.filter((n) => n.friction.trim() !== "")
+  return `<article class="fr-variant" data-variant="${esc(summary.variant)}" aria-labelledby="v-${esc(summary.variant || "default")}-h">
+  <header class="fr-variant-head">
+    <h3 class="fr-h3-plain" id="v-${esc(summary.variant || "default")}-h">${esc(name)}</h3>
+    <p class="fr-meta"><strong class="fr-testers">${summary.testers}</strong> ${summary.testers === 1 ? "tester" : "testers"} rated it</p>
+  </header>
+  <p class="fr-votes"><span>Favourite <strong>${summary.favoriteVotes}</strong></span><span class="fr-tags">${reasons}</span></p>
+  ${summary.testers === 0 ? `<p class="fr-empty">Nobody rated this one yet.</p>` : `<div class="fr-scales">${scales}</div>`}
+  ${quotes.length === 0 ? "" : `<ul class="fr-quotes" aria-label="Friction under ${esc(name)}">${quotes.map((n, i) => renderQuote(n, noteId(notes, notes.indexOf(n)), i)).join("")}</ul>`}
+</article>`
+}
+
+function renderScale(
+  scale: VariantSummary["scales"][number],
+  testers: number,
+  config: FeedbackConfig
+): string {
+  const known = config.scales.find((s) => s.id === scale.scale)
+  const label = SCALE_NAMES[scale.scale] ?? scale.scale
+  const bars = scale.counts
+    .map((count, i) => {
+      const height = testers === 0 ? 0 : Math.round((count / testers) * 100)
+      return `<li><span class="fr-dist-n">${count}</span><span class="fr-dist-track" aria-hidden="true"><span class="fr-dist-fill" style="height:${height}%"></span></span><span class="fr-dist-v">${scale.min + i}</span></li>`
+    })
     .join("")
-  return `<div class="fr-score"><dt>${esc(label)}</dt><dd><span class="fr-marks" aria-hidden="true">${marks}</span><span class="fr-num">${value}<span class="fr-of">/5</span></span></dd></div>`
+  const spoken = scale.counts.map((count, i) => `${scale.min + i}: ${count}`).join(", ")
+  const average =
+    scale.average === null
+      ? `<span class="fr-meta">average from 5 notes</span>`
+      : `<span class="fr-meta">average <strong>${scale.average}</strong></span>`
+  const ends = known ? `${esc(known.anchors.low.en)} to ${esc(known.anchors.high.en)}` : ""
+  return `<div class="fr-scale" data-scale="${esc(scale.scale)}">
+    <p class="fr-scale-head"><span class="fr-scale-name">${esc(label)}</span>${average}</p>
+    <ol class="fr-dist" role="img" aria-label="${esc(label)}, notes per score. ${esc(spoken)}">${bars}</ol>
+    ${ends ? `<p class="fr-meta fr-scale-ends">${ends}</p>` : ""}
+  </div>`
+}
+
+function flagTags(note: Note): string {
+  return note.flags
+    .map(
+      (flag) =>
+        `<span class="fr-flag" data-flag="${esc(flag)}" title="${esc(FLAG_RULES_TEXT[flag])}">${esc(FLAG_LABELS[flag])}</span>`
+    )
+    .join("")
+}
+
+function renderQuote(note: Note, id: string, _index: number): string {
+  const who = note.testerName || note.signature || "Anonymous"
+  return `<li class="fr-quote"><blockquote class="fr-quote-text">${esc(note.friction)}</blockquote><p class="fr-meta fr-quote-by"><a href="#${esc(id)}">${esc(who)}</a> · ${esc(note.persona)}${note.flags.length ? ` ${flagTags(note)}` : ""}</p></li>`
+}
+
+function scoreRow(label: string, value: number, max = 5): string {
+  const marks = Array.from(
+    { length: max },
+    (_, i) => `<span class="fr-mark${i + 1 <= value ? " is-on" : ""}"></span>`
+  ).join("")
+  return `<div class="fr-score"><dt>${esc(label)}</dt><dd><span class="fr-marks" aria-hidden="true">${marks}</span><span class="fr-num">${value}<span class="fr-of">/${max}</span></span></dd></div>`
 }
 
 /** A stable anchor per note: the session id, with a suffix when a session sent two. */
@@ -205,30 +339,43 @@ function firstLine(comment: string): string {
   return line.trim()
 }
 
-function renderNote(note: Note, id: string): string {
+function renderFollowup(note: Note, config: FeedbackConfig): string {
+  const answer = note.followup
+  if (!answer) {
+    return `<div class="fr-followup is-empty"><p class="fr-label">Follow-up</p><p class="fr-empty">No follow-up answer.</p></div>`
+  }
+  const chips = answer.chips
+    .map((id) => `<span class="fr-tag">${esc(chipName(config, answer.questionId, id))}</span>`)
+    .join("")
+  return `<div class="fr-followup"><p class="fr-label">Follow-up</p><p class="fr-meta">${esc(followupPrompt(config, answer.questionId))}</p>${chips ? `<p class="fr-tags">${chips}</p>` : ""}${answer.text ? `<p class="fr-comment">${esc(answer.text)}</p>` : answer.chips.length === 0 ? `<p class="fr-empty">Answered with no content.</p>` : ""}</div>`
+}
+
+function renderNote(note: Note, id: string, config: FeedbackConfig): string {
   const c = note.context
   const switchedText =
     c.switches.length === 0
       ? "none"
-      : c.switches
-          .map((s) => `${esc(COPY_NAMES[s.from] ?? s.from)} to ${esc(COPY_NAMES[s.to] ?? s.to)}`)
-          .join(", ")
+      : c.switches.map((s) => `${esc(variantName(s.from))} to ${esc(variantName(s.to))}`).join(", ")
   const name = note.testerName || note.signature || "Anonymous"
   const signed =
     note.signature && note.signature !== note.testerName ? ` (signed ${esc(note.signature)})` : ""
   const when = esc(formatDate(note.receivedAt))
-  const favourite = esc(FAVORITE_NAMES[note.favorite] ?? note.favorite)
-  const snippet = firstLine(note.comment)
-  const label = `Visuals ${note.scores.visuals}, clarity ${note.scores.clarity}, tone ${note.scores.tone}, out of 5`
-  return `<article class="fr-card ui-expand" id="${esc(id)}" data-session="${esc(note.sessionId)}">
+  const favourite = esc(variantName(note.favorite))
+  const reasons = note.favoriteReasons.map((r) => reasonName(config, r))
+  const snippet = firstLine(note.friction)
+  const { clarity, level, conviction } = note.scores
+  const label = `Clarity ${clarity}, level ${level}, conviction ${conviction}, out of 5`
+  const persona = esc(personaName(config, note.persona))
+  return `<article class="fr-card ui-expand" id="${esc(id)}" data-session="${esc(note.sessionId)}" data-persona="${esc(note.persona)}" data-variant="${esc(note.variantRated)}">
   <button type="button" class="fr-row ui-expand__trigger" aria-controls="${esc(id)}-body">
     <span class="fr-row-top"><span class="fr-name">${esc(name)}</span><span class="fr-meta">${when}</span></span>
     <span class="fr-row-meta">
-      <span class="fr-mini" role="img" aria-label="${esc(label)}"><b>${note.scores.visuals}</b><b>${note.scores.clarity}</b><b>${note.scores.tone}</b></span>
-      <span class="fr-tag">Favourite ${favourite}</span>
-      <span class="fr-tag">${c.device === "phone" ? "Phone" : "Desktop"}</span>
+      <span class="fr-mini" role="img" aria-label="${esc(label)}"><b>${clarity}</b><b>${level}</b><b>${conviction}</b></span>
+      <span class="fr-tag">Variant ${esc(variantName(note.variantRated))}</span>
+      <span class="fr-tag">${persona}</span>
+      ${flagTags(note)}
     </span>
-    <span class="fr-snippet${snippet ? "" : " fr-empty"}">${snippet ? esc(snippet) : "No comment"}</span>
+    <span class="fr-snippet${snippet ? "" : " fr-empty"}">${snippet ? esc(snippet) : "No friction written"}</span>
   </button>
   <div class="ui-expand__panel" id="${esc(id)}-body">
   <div class="ui-expand__content">
@@ -237,24 +384,28 @@ function renderNote(note: Note, id: string): string {
       <h3 class="fr-name-big">${esc(name)}<span class="fr-signed">${signed}</span></h3>
       <time class="fr-meta" datetime="${esc(note.receivedAt)}">${when}</time>
     </header>
+    ${note.friction ? `<p class="fr-comment fr-friction">${esc(note.friction)}</p>` : `<p class="fr-empty">No friction written.</p>`}
+    ${note.flags.length ? `<p class="fr-flags" aria-label="Flags">${flagTags(note)}</p>` : ""}
+    <p class="fr-facts"><span>Rated <strong>${esc(variantName(note.variantRated))}</strong></span><span>Persona <strong>${persona}</strong></span><span>Favourite <strong>${favourite}</strong>${reasons.length ? ` · ${esc(reasons.join(", "))}` : ""}</span></p>
     <dl class="fr-scores">
-      ${scoreRow("Visuals", note.scores.visuals)}
-      ${scoreRow("Clarity", note.scores.clarity)}
-      ${scoreRow("Tone", note.scores.tone)}
+      ${scoreRow("Clarity", clarity)}
+      ${scoreRow("Level", level)}
+      ${scoreRow("Conviction", conviction)}
     </dl>
-    <p class="fr-facts"><span>Favourite <strong>${favourite}</strong></span><span>Saw copy <strong>${esc(COPY_NAMES[note.copy] ?? note.copy)}</strong></span></p>
-    ${note.comment ? `<p class="fr-comment">${esc(note.comment)}</p>` : `<p class="fr-empty">No comment.</p>`}
+    ${renderFollowup(note, config)}
     <details class="fr-context ui-expand">
       <summary class="ui-expand__trigger">Context of this session</summary>
       <div class="ui-expand__panel"><div class="ui-expand__content">
       <dl class="fr-ctx">
-        <div><dt>Device</dt><dd>${c.device === "phone" ? "Phone" : "Desktop"}, ${c.viewport.w} x ${c.viewport.h}</dd></div>
+        <div><dt>Rated variant</dt><dd>${esc(variantName(note.variantRated))}</dd></div>
+        <div><dt>Variants seen</dt><dd>${esc(c.variantsSeen.map(variantName).join(", "))}</dd></div>
         <div><dt>Time to the note</dt><dd>${esc(formatDuration(c.secondsToNote))}</dd></div>
         <div><dt>Furthest point</dt><dd>${esc(furthestText(c.furthest))}</dd></div>
+        <div><dt>Device</dt><dd>${c.device === "phone" ? "Phone" : "Desktop"}, ${c.viewport.w} x ${c.viewport.h}</dd></div>
+        <div><dt>Theme</dt><dd>${esc(c.theme || "unknown")}</dd></div>
         <div><dt>Versions switched</dt><dd>${switchedText}</dd></div>
         <div><dt>Feedback language</dt><dd>${esc(c.feedbackLang || "unknown")}</dd></div>
         <div><dt>Page language</dt><dd>${esc(c.pageLang || "unknown")}</dd></div>
-        <div><dt>Theme</dt><dd>${esc(c.theme || "unknown")}</dd></div>
         <div><dt>Reduced motion</dt><dd>${c.reducedMotion ? "yes" : "no"}</dd></div>
       </dl>
       </div></div>
@@ -266,6 +417,30 @@ function renderNote(note: Note, id: string): string {
   </div>
   </div>
 </article>`
+}
+
+function renderLegacy(legacy: LegacyNote[]): string {
+  if (legacy.length === 0) return ""
+  const rows = legacy
+    .map((n) => {
+      const name = n.testerName || n.signature || "Anonymous"
+      return `<li class="fr-legacy-row" data-session="${esc(n.sessionId)}">
+    <span class="fr-legacy-top"><span class="fr-name">${esc(name)}</span> <span class="fr-meta">${esc(formatDate(n.receivedAt))}</span></span>
+    <span class="fr-row-meta"><span class="fr-tag">Visuals ${n.scores.visuals} · Clarity ${n.scores.clarity} · Tone ${n.scores.tone}</span><span class="fr-tag">Favourite ${esc(variantName(n.favorite))}</span><span class="fr-tag">Saw ${esc(variantName(n.copy))}</span></span>
+    <span class="fr-legacy-text">${n.comment ? esc(n.comment) : '<span class="fr-empty">No comment</span>'}</span>
+    <button class="fr-button fr-quiet" data-delete="${esc(n.sessionId)}" data-label="${esc(name)}">Delete</button>
+  </li>`
+    })
+    .join("")
+  return `<section class="fr-silent fr-legacy" aria-labelledby="legacy-h">
+  <details class="ui-expand">
+    <summary class="ui-expand__trigger" id="legacy-h">Legacy: ${legacy.length} ${legacy.length === 1 ? "note" : "notes"} from the first form (v1)</summary>
+    <div class="ui-expand__panel"><div class="ui-expand__content">
+    <p class="fr-meta">Different scales (visuals, clarity, tone) and one comment. Not in the matrix, the filter or the exports.</p>
+    <ul class="fr-silent-list">${rows}</ul>
+    </div></div>
+  </details>
+</section>`
 }
 
 function renderSilent(silent: SilentSession[]): string {
@@ -309,6 +484,79 @@ dialog.addEventListener("close", async () => {
   if (response.ok) { history.replaceState(null, "", location.pathname + location.search); location.reload() }
   else { target.disabled = false; target.textContent = "Failed, try again" }
 })
+
+// The link generator. The rotation is the package's nextVariant, carried as source.
+// A link that was made here and has no note yet counts as one for its variant, so two links in
+// a row go to two variants. It stops counting when a note arrives under the same name.
+{
+  const form = document.getElementById("fr-gen-form")
+  const dataNode = document.getElementById("fr-gen-data")
+  if (form && dataNode) {
+    const nextVariant = (${nextVariant.toString()})
+    const data = JSON.parse(dataNode.textContent)
+    const KEY = "fr-issued"
+    const field = document.getElementById("fr-gen-name")
+    const out = document.getElementById("fr-gen-out")
+    const linkField = document.getElementById("fr-gen-link")
+    const who = document.getElementById("fr-gen-who")
+    const status = document.getElementById("fr-gen-status")
+    const nextNode = document.getElementById("fr-gen-next")
+    const norm = (value) => value.trim().toLowerCase()
+    const readIssued = () => {
+      try {
+        const list = JSON.parse(localStorage.getItem(KEY) || "[]")
+        return Array.isArray(list) ? list.filter((item) => item && typeof item.n === "string" && typeof item.v === "string") : []
+      } catch { return [] }
+    }
+    const writeIssued = (list) => { try { localStorage.setItem(KEY, JSON.stringify(list.slice(-200))) } catch {} }
+    const waiting = () => readIssued().filter((item) => data.order.includes(item.v) && !(data.ratedNames[item.v] || []).includes(norm(item.n)))
+    function counts() {
+      const total = {}
+      const pending = {}
+      for (const id of data.order) { total[id] = data.ratedCount[id] || 0; pending[id] = 0 }
+      for (const item of waiting()) { total[item.v] += 1; pending[item.v] += 1 }
+      return { total, pending }
+    }
+    function paintCounts() {
+      const { total, pending } = counts()
+      for (const li of document.querySelectorAll("#fr-gen-counts li")) {
+        const id = li.dataset.variant
+        li.querySelector(".fr-gen-n").textContent = String(data.ratedCount[id] || 0)
+        li.querySelector(".fr-gen-wait").textContent = pending[id] ? " + " + pending[id] + " sent" : ""
+      }
+      nextNode.querySelector("strong").textContent = data.names[nextVariant(total, data.order)]
+    }
+    function linkFor(name) {
+      const existing = waiting().find((item) => norm(item.n) === norm(name))
+      const variant = existing ? existing.v : nextVariant(counts().total, data.order)
+      const rest = readIssued().filter((item) => norm(item.n) !== norm(name))
+      writeIssued(rest.concat([{ n: name.trim(), v: variant }]))
+      const params = new URLSearchParams()
+      params.set("tester", name.trim())
+      if (variant) params.set("copy", variant)
+      return { href: location.origin + "/?" + params.toString(), variant }
+    }
+    form.addEventListener("submit", (event) => {
+      event.preventDefault()
+      const name = field.value
+      if (!name.trim()) return
+      const made = linkFor(name)
+      linkField.value = made.href
+      who.textContent = name.trim() + " (variant " + data.names[made.variant] + ")"
+      out.hidden = false
+      status.textContent = ""
+      paintCounts()
+    })
+    document.getElementById("fr-gen-copy").addEventListener("click", async () => {
+      linkField.select()
+      let done = false
+      try { await navigator.clipboard.writeText(linkField.value); done = true } catch {}
+      if (!done) { try { done = document.execCommand("copy") } catch {} }
+      status.textContent = done ? "Copied." : "Select the link and copy it."
+    })
+    paintCounts()
+  }
+}
 
 function motionOn() {
   let stored = null
@@ -695,7 +943,7 @@ if (notes) {
 
 const STYLE = `
 html{overflow-anchor:none}
-.fr{max-inline-size:44rem;margin-inline:auto;padding:var(--space-loose) var(--space-base) var(--space-section)}
+.fr{max-inline-size:62rem;margin-inline:auto;padding:var(--space-loose) var(--space-base) var(--space-section)}
 :where(.fr) :where(h1,h2,h3,p,dl,dd,ul){margin:0;padding:0}
 :where(.fr) :where(ul){list-style:none}
 .fr-head{display:flex;flex-wrap:wrap;gap:var(--space-base);align-items:end;justify-content:space-between;padding-block:var(--space-loose) var(--space-block)}
@@ -758,7 +1006,7 @@ html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-loose)}
 .fr-notes[data-mode="one"] .fr-card-head{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:baseline;justify-content:space-between}
 /* The pressed segment is a colour, which is paint, so it does not fade. The pager is what appears and leaves. */
-.fr-pager{position:sticky;inset-block-end:var(--space-base);display:flex;gap:var(--space-snug);align-items:center;justify-content:space-between;padding:var(--space-tight);background:var(--paper-raised);border-radius:var(--radius-pill);box-shadow:var(--shadow-raised);opacity:0;transition-behavior:allow-discrete;transition-property:opacity,display;transition-duration:var(--overlay-exit);transition-timing-function:var(--ease-out)}
+.fr-pager{position:sticky;z-index:2;max-inline-size:44rem;inset-block-end:var(--space-base);display:flex;gap:var(--space-snug);align-items:center;justify-content:space-between;padding:var(--space-tight);background:var(--paper-raised);border-radius:var(--radius-pill);box-shadow:var(--shadow-raised);opacity:0;transition-behavior:allow-discrete;transition-property:opacity,display;transition-duration:var(--overlay-exit);transition-timing-function:var(--ease-out)}
 .fr-pager:not(.is-on){display:none}
 .fr-pager.is-on{opacity:1;transition-duration:var(--overlay-enter)}
 @starting-style{.fr-pager.is-on{opacity:0}}
@@ -792,5 +1040,53 @@ html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-dialog{border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);padding:var(--space-loose);max-inline-size:min(26rem,calc(100vw - 2 * var(--space-base)));box-shadow:var(--shadow-raised)}
 .fr-dialog::backdrop{background:var(--veil)}
 .fr-actions{display:flex;flex-wrap:wrap;gap:var(--space-snug);justify-content:flex-end;margin-block-start:var(--space-loose)}
+.fr-notes,.fr-notes-head{max-inline-size:44rem}
+.fr-export{display:flex;flex-wrap:wrap;gap:var(--space-snug)}
+.fr-label{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
+.fr-input{font:inherit;font-variation-settings:inherit;flex:1 1 12rem;min-inline-size:0;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--paper);color:var(--ink)}
+.fr-gen{display:grid;gap:var(--space-snug);padding:var(--space-base) var(--space-loose);margin-block-end:var(--space-loose);background:var(--paper-raised);border-radius:var(--radius-panel);max-inline-size:44rem}
+.fr-gen .fr-h2{margin-block-end:0}
+.fr-gen-form,.fr-gen-out{display:grid;gap:var(--space-tight)}
+.fr-gen-label{font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
+.fr-gen-row{display:flex;flex-wrap:wrap;gap:var(--space-snug)}
+.fr-gen-counts{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base)}
+.fr-gen-counts li{white-space:nowrap}
+.fr-gen-n{font-variation-settings:"MONO" var(--voice-mono),"wght" 650}
+.fr-gen-wait{margin-inline-start:var(--space-hair)}
+.fr-matrix{margin-block-end:var(--space-section)}
+.fr-matrix-note{margin-block-end:var(--space-base);max-inline-size:62ch}
+.fr-variants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17.5rem),1fr));gap:var(--space-base)}
+.fr-variant{display:grid;gap:var(--space-snug);align-content:start;padding:var(--space-base) var(--space-loose);background:var(--paper-raised);border-radius:var(--radius-panel)}
+.fr-variant-head{display:flex;flex-wrap:wrap;gap:var(--space-hair) var(--space-base);align-items:baseline;justify-content:space-between}
+.fr-h3-plain{font-size:var(--type-lead-size);line-height:1.2;font-variation-settings:"MONO" var(--voice-sans),"wght" 650}
+.fr-testers,.fr-votes strong{font-variation-settings:"MONO" var(--voice-mono),"wght" 650;color:var(--ink)}
+.fr-votes{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-snug);align-items:baseline}
+.fr-tags{display:flex;flex-wrap:wrap;gap:var(--space-tight)}
+.fr-scales{display:grid;gap:var(--space-snug)}
+.fr-scale{display:grid;gap:var(--space-hair)}
+.fr-scale-head{display:flex;flex-wrap:wrap;gap:var(--space-hair) var(--space-snug);justify-content:space-between;align-items:baseline}
+.fr-scale-name{font-variation-settings:"MONO" var(--voice-sans),"wght" 600}
+.fr-scale-ends{font-size:var(--type-label-size)}
+.fr-dist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-tight);align-items:end}
+.fr-dist li{display:grid;justify-items:center;gap:var(--space-hair);font-size:var(--type-label-size);line-height:var(--type-label-leading)}
+.fr-dist-track{display:flex;align-items:end;inline-size:100%;block-size:2.25rem;background:var(--line);border-radius:var(--radius-mark);overflow:hidden}
+.fr-dist-fill{display:block;inline-size:100%;background:var(--accent);min-block-size:2px}
+.fr-dist-n{font-variation-settings:"MONO" var(--voice-mono),"wght" 650}
+.fr-dist-v{color:var(--ink-mute)}
+.fr-quotes{display:grid;gap:var(--space-snug);padding-block-start:var(--space-tight);border-block-start:1px solid var(--line)}
+.fr-quote{display:grid;gap:var(--space-hair)}
+.fr-quote-text{margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere}
+.fr-quote-by a{color:var(--ink);overflow-wrap:anywhere}
+.fr-quote-by .fr-flag{margin-inline-start:var(--space-tight)}
+.fr-flag{display:inline-block;white-space:nowrap;padding:0 var(--space-snug);border:1px solid var(--ink-mute);border-radius:var(--radius-pill);font-size:var(--type-label-size);line-height:1.6;color:var(--ink)}
+.fr-flags{display:flex;flex-wrap:wrap;gap:var(--space-tight)}
+.fr-friction{font-size:var(--type-lead-size);line-height:1.35}
+.fr-followup{display:grid;gap:var(--space-tight);padding:var(--space-snug) var(--space-base);border:1px dashed var(--line);border-radius:var(--radius-mark)}
+.fr-legacy-row{display:grid;grid-template-columns:1fr auto;gap:var(--space-tight) var(--space-base);align-items:start;padding-block:var(--space-snug);border-block-end:1px solid var(--line)}
+.fr-legacy-row>*{grid-column:1}
+.fr-legacy-row .fr-button{grid-row:1 / span 3;grid-column:2}
+.fr-legacy-text{color:var(--ink);overflow-wrap:anywhere}
+.fr-foot{margin-block-start:var(--space-loose)}
+.fr-foot a{color:var(--ink-mute)}
 @media (max-width:30rem){.fr-scores{gap:var(--space-snug)}.fr-bar{grid-template-columns:7rem 1fr 1.5rem}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}
 `

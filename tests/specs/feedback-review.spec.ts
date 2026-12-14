@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
-import type { FeedbackReport, NoteContext } from "../../apps/site/src/worker/feedback-data.ts"
+import { fixtureConfig } from "../../apps/site/src/worker/feedback-fixture.ts"
+import type { FeedbackReport, Note, NoteContext } from "../../apps/site/src/worker/feedback-data.ts"
 
 // The private review is a Worker page, so these specs serve its HTML on the preview
 // origin and load the built strm-ui sheet from there. The check is the one the lead
@@ -8,6 +9,7 @@ import type { FeedbackReport, NoteContext } from "../../apps/site/src/worker/fee
 
 const context: NoteContext = {
   switches: [],
+  variantsSeen: ["b"],
   secondsToNote: 12,
   furthest: { milestone: "words", depth: 40 },
   device: "desktop",
@@ -18,36 +20,51 @@ const context: NoteContext = {
   reducedMotion: false,
 }
 
+const base: Omit<
+  Note,
+  | "sessionId"
+  | "submissionId"
+  | "receivedAt"
+  | "testerName"
+  | "scores"
+  | "friction"
+  | "variantRated"
+> = {
+  signature: "",
+  persona: "hiring",
+  favorite: "a",
+  favoriteReasons: ["clear"],
+  followup: null,
+  flags: [],
+  context,
+}
+
 const report: FeedbackReport = {
   generatedAt: "2026-12-11T08:04:05.000Z",
-  summary: {
-    notes: 2,
-    sessions: 2,
-    favorites: { a: 1, "": 1 },
-    averages: { visuals: 4, clarity: 4, tone: 4 },
-  },
+  summary: { notes: 2, sessions: 2, legacy: 0 },
   silent: [],
+  legacy: [],
   notes: [
     {
+      ...base,
       sessionId: "session-ada",
+      submissionId: "sub-ada-0001",
       receivedAt: "2026-12-11T08:04:05.000Z",
       testerName: "Ada",
-      signature: "",
-      scores: { visuals: 4, clarity: 5, tone: 3 },
-      favorite: "a",
-      comment: "A tall note so a folded panel would move the next card.\n".repeat(40),
-      copy: "b",
-      context,
+      scores: { clarity: 5, level: 4, conviction: 3 },
+      variantRated: "b",
+      friction: "A tall note so a folded panel would move the next card.\n".repeat(40),
     },
     {
+      ...base,
       sessionId: "session-cy",
+      submissionId: "sub-cy-0001",
       receivedAt: "2026-12-11T09:10:00.000Z",
       testerName: "Cy",
-      signature: "",
-      scores: { visuals: 3, clarity: 3, tone: 4 },
+      scores: { clarity: 3, level: 3, conviction: 4 },
       favorite: "",
-      comment: "A short note.",
-      copy: "",
+      variantRated: "",
+      friction: "A short note.",
       context: { ...context, device: "phone", viewport: { w: 390, h: 844 } },
     },
   ],
@@ -285,7 +302,10 @@ test("without JavaScript each note body is readable", async ({ page, browser }) 
   const origin = new URL(page.url()).origin
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
   const bare = await context.newPage()
-  await bare.route("**/_feedback-review", fulfill(renderPage(report, { stylesheet: href })))
+  await bare.route(
+    "**/_feedback-review",
+    fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
+  )
   await bare.goto("/_feedback-review")
   const panels = bare.locator(".fr-card > .ui-expand__panel")
   await expect(panels).toHaveCount(2)
@@ -306,7 +326,10 @@ test.describe("one by one", () => {
   test("a step fades in place, and the page is closed until the script runs", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" })
     const href = await stylesheet(page)
-    await page.route("**/_feedback-review", fulfill(renderPage(report, { stylesheet: href })))
+    await page.route(
+      "**/_feedback-review",
+      fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
+    )
     await page.goto("/_feedback-review")
     const ada = page.locator("#note-session-ada-body")
     await expect(ada).toHaveAttribute("inert", "")
@@ -426,7 +449,10 @@ test.describe("one by one", () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ reducedMotion: "no-preference" })
     const href = await stylesheet(page)
-    await page.route("**/_feedback-review", fulfill(renderPage(report, { stylesheet: href })))
+    await page.route(
+      "**/_feedback-review",
+      fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
+    )
     await page.goto("/_feedback-review")
     await page.getByRole("button", { name: "One by one" }).click()
     await page.waitForFunction(
@@ -459,7 +485,10 @@ test.describe("one by one", () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ reducedMotion: motion })
     const href = await stylesheet(page)
-    await page.route("**/_feedback-review", fulfill(renderPage(report, { stylesheet: href })))
+    await page.route(
+      "**/_feedback-review",
+      fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
+    )
     await page.goto("/_feedback-review")
     await page.getByRole("button", { name: "One by one" }).click()
     await page.waitForFunction(
@@ -668,7 +697,10 @@ test.describe("one by one", () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.emulateMedia({ reducedMotion: "no-preference" })
     const href = await stylesheet(page)
-    await page.route("**/_feedback-review", fulfill(renderPage(report, { stylesheet: href })))
+    await page.route(
+      "**/_feedback-review",
+      fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
+    )
     await page.goto("/_feedback-review")
     await page.getByRole("button", { name: "One by one" }).click()
     await page.waitForFunction(

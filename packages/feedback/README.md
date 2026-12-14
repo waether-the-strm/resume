@@ -32,7 +32,12 @@ issues; this package is what they will build on.
    `result.event` and reject `null`. Keep the body limit (`bodyWithinLimit`) and the rate limit in
    the handler. `apps/site/src/worker/telemetry.ts` is the reference handler.
 4. Reading: `readStored(row.payload, config)` keeps old rows readable as v1.
-5. The review page comes later (F4); it will read through the same `readStored`.
+5. The review reads through the same `readStored`. The rules it reads a note by are pure functions
+   here, so a project's review and its follow-up (F3) share them: `flagsFor` (understands but not
+   convinced, feels junior, quick scan; `FLAG_RULES` holds the numbers), `summariseVariants` (per
+   variant: testers, favourite votes with reasons, each decision scale as counts, an average only
+   from `MIN_FOR_AVERAGE` notes), `filterByPersona` and `nextVariant` (the balanced rotation of the
+   link generator). The page itself, with its words, is the project's.
 
 Another analytics provider is another `EventSink`; nothing here depends on one.
 
