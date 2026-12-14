@@ -251,18 +251,35 @@ export type BudgetMetric = FinishedMetric | TourMetric
  * stayed inside the margin, so those baselines stay. CSS 6910 and font 49656 did not
  * move. Finished layout shift stayed 0. Finished paint stayed with the ceiling: `/`
  * 1976.3, 1968.9, 2003.2; `/pl/` 1968.9, 1969.6, 1966.2.
+ *
+ * Measured again on 14 Dec 2026, with the opening question (#236) and title 0 with the questions as
+ * sentences (#237), on the base of `rebuild` at 60a9cfe (Document `/` 11059, `/pl/` 11371; script
+ * 18866, which was already 6 B over the budget). Three cold loads each, the same bytes every time.
+ * The tour is now two figures. Script 18852, the scripts the page needs before its `load` event, down
+ * 14 B from the base (the guide primes itself instead of the home script doing it) and under the
+ * budget that was not touched. And `lazy` 7874, what the page asks for once it has loaded: the guide's
+ * module (6381 B: the titles, the intro, the questions' fold and their styles, which are inlined in
+ * it) and the entrance script (1493 B). It has its own limit and is no part of `script` (Jan, option
+ * a, 14 Dec 2026). Document `/` 11429 (+370 on the base) and `/pl/` 11669 (+298): the intro's
+ * pre-paint flag and trigger, the new stop in the track, the rail and the blob, title 0, and
+ * the questions as sentences with their answers (hidden markup, so that the finished page and
+ * the no-JavaScript page stay the signs). Over the old limits by 277 and 212 B, so this is a
+ * rebaseline of the document, from this measurement; CSS 7884 and the font did not move, and the
+ * layout shift of the tour stayed 0 (the intro's own lines move each other after that moment,
+ * 0.005 on `/` and 0.012 on `/pl/`: reported as a note, not budgeted). Finished paint stayed with
+ * the ceiling: `/` 1959.6; `/pl/` 1952.2.
  */
 export const firstMeasurement: {
   finished: Record<PagePath, FinishedSample>
   tour: Record<PagePath, TourSample>
 } = {
   finished: {
-    "/": { finishedPaintMs: 2009, cls: 0, document: 10128, css: 6910, font: 49656 },
-    "/pl/": { finishedPaintMs: 1904, cls: 0, document: 10433, css: 6910, font: 49656 },
+    "/": { finishedPaintMs: 2009, cls: 0, document: 11429, css: 6910, font: 49656 },
+    "/pl/": { finishedPaintMs: 1904, cls: 0, document: 11669, css: 6910, font: 49656 },
   },
   tour: {
-    "/": { cls: 0, script: 17836, lazy: 0 },
-    "/pl/": { cls: 0, script: 17836, lazy: 0 },
+    "/": { cls: 0, script: 17836, lazy: 7874 },
+    "/pl/": { cls: 0, script: 17836, lazy: 7874 },
   },
 }
 

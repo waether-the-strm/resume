@@ -8,7 +8,14 @@
 // guide says it from the arrival until the equation is gone. The questions folding into signs
 // (scripts/fold.ts) is here too, for the same reason.
 import entranceCss from "@strm/ui/components/entrance.css?inline"
-import { defaultThresholds, equationAt, phaseOf, type Stage, type State } from "@strm/narrative"
+import {
+  defaultThresholds,
+  equationAt,
+  phaseOf,
+  type Stage,
+  type State,
+  type Store,
+} from "@strm/narrative"
 import { enter, reducedMotion } from "@strm/ui/text-entrance.js"
 import growCss from "../styles/guide-grows.css?inline"
 import zeroCss from "../styles/guide-zero.css?inline"
@@ -68,7 +75,8 @@ export function createGuide(
   root: HTMLElement,
   animate: boolean,
   glideToStop: () => number,
-  stops: readonly StopRef[]
+  stops: readonly StopRef[],
+  store: Store
 ): Guide {
   const glideTo = () => stops[glideToStop()]?.stage ?? -1
   // The opening question (#236) shares this module, so that the page asks for one chunk on its
@@ -258,7 +266,7 @@ export function createGuide(
     if (wanted >= 0 && wanted === stage) speak(titleFor(wanted as Stage))
   }
 
-  return {
+  const guide: Guide = {
     // A title of the guide leaves before the next one arrives, or before none is left (back to
     // the equation). While it leaves it stays where it was, in the middle or in its corner, so
     // `how` does not jump to the middle on its own. On a glide across several scenes (the rail)
@@ -317,4 +325,10 @@ export function createGuide(
       }
     },
   }
+  // The first frame is the guide's own, so that the page's script does not carry it: it paints
+  // the place the reader is at and says the scene they are in.
+  const now = store.get()
+  guide.paint(now, now)
+  guide.say(now.stage)
+  return guide
 }
