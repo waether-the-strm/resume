@@ -22,6 +22,12 @@ export interface TitleParts {
 export interface StopRef {
   id: string
   stage: number
+  /** Where its hold starts, in screens (the track's placed stops have it). */
+  from?: number
+  /** The scene's title card. */
+  arrival?: boolean | undefined
+  /** Where it stands in its scene (0 to 1). */
+  t?: number
 }
 
 /**

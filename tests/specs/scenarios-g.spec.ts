@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { withoutIntro } from "../intro.ts"
 import {
   driveKeys,
   driveRail,
@@ -92,7 +93,7 @@ async function fontsReady(page: Page) {
 }
 
 async function openTour(page: Page, path: string) {
-  await page.goto(path)
+  await page.goto(withoutIntro(path))
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
   await settle(page)
 }
@@ -532,7 +533,7 @@ test.describe("G13, reduced motion", () => {
   test("a reduced page does not warp", async ({ page }) => {
     // The tour does not run under reduced motion (tour.ts), so the part never
     // starts. Scrolling the finished page must still leave the message alone.
-    await page.goto(live.path)
+    await page.goto(withoutIntro(live.path))
     await page.mouse.move(640, 410)
     const leaving = await burst(page, 140)
     expect(leaving.highest.exit).toBeNull()

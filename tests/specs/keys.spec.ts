@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test"
+import { withoutIntro } from "../intro.ts"
 
 // The arrow keys in the corner, the rail's axis and the tldr double arrow (#235). The tour is
 // what shows them, so motion is allowed here.
 test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
 async function tourOn(page: Page, path = "/") {
-  await page.goto(path)
+  await page.goto(withoutIntro(path))
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
   await expect(page.locator(".ui-keys")).toBeVisible()
 }
@@ -91,12 +92,18 @@ test.describe("the arrow keys at 1280", () => {
     expect(await lit(page, "down")).toBe(1)
     expect(await lit(page, "up")).toBe(0)
     await expect.poll(() => scrollY(page)).toBeGreaterThan(50)
+    // The step has landed before the next key: the first stop is the title card (#237), a shorter
+    // travel than the question it used to be, and a key pressed mid-glide is another gesture.
+    await page.waitForTimeout(1200)
     await page.keyboard.press("ArrowUp")
     expect(await lit(page, "up")).toBeGreaterThan(0)
     await page.mouse.move(640, 400)
     const before = await lit(page, "down")
-    await page.waitForTimeout(400)
-    await page.mouse.wheel(0, 120)
+    await page.waitForTimeout(1200)
+    // 60, not a full notch: a notch from the first hold now ends exactly inside the title card's
+    // hold, where the page has nothing left to move, and the key lights only if it moved after
+    // the notch (keycaps.ts). A shorter turn ends in a travel, and the settle carries it on.
+    await page.mouse.wheel(0, 60)
     await expect.poll(() => lit(page, "down")).toBeGreaterThan(before)
   })
 
@@ -205,7 +212,7 @@ test.describe("the arrow keys at 1280", () => {
       localStorage.setItem("strm.testing.welcomed", "1")
       localStorage.setItem("strm.testing.unlocked", "1")
     })
-    await page.goto("/?test")
+    await page.goto(withoutIntro("/?test"))
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await expect(page.locator(".ui-keys")).toBeVisible()
     const bar = page.locator("[data-testing='bar']")
@@ -412,7 +419,7 @@ test.describe("without the tour", () => {
   test("the keys are not on the finished page, and the blob does not move", async ({ browser }) => {
     const context = await browser.newContext({ reducedMotion: "reduce" })
     const page = await context.newPage()
-    await page.goto("/")
+    await page.goto(withoutIntro("/"))
     await expect(page.locator(".ui-keys")).toBeHidden()
     await expect(page.locator("html")).not.toHaveAttribute("data-keys", /.*/)
     await context.close()

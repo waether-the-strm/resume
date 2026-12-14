@@ -201,6 +201,16 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
       throw new Error(`${path} tour did not show the first scene (${reading.tourStatus})`)
     }
     if (!reading.navigation) throw new Error(`${state} ${path} has no navigation timing`)
+    // The guide's chunk is asked for once the page has loaded and is budgeted on its own (`lazy` in
+    // perf-budget.ts). The reading above is taken first, as it always was (layout shift and paint
+    // are those of the first scene on show); then the page is given the time to fetch the chunk,
+    // and only the resource timings are read again, so the chunk is in them.
+    let late: { resources: RawMeasurement["resources"]; cls: number } | undefined
+    if (state === "tour") {
+      await expect(page.locator(".intro")).toBeVisible({ timeout: 20_000 })
+      await page.waitForLoadState("networkidle")
+      late = await readLate(page)
+    }
     const sample = assemble(
       path,
       {
@@ -209,7 +219,8 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
         fcpMs: reading.fcpMs,
         lcpMs: reading.lcpMs,
         navigation: reading.navigation,
-        resources: reading.resources,
+        loadStartMs: reading.loadStartMs,
+        resources: late?.resources ?? reading.resources,
         responses,
       },
       state
@@ -217,6 +228,13 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
     if (!reading.observed) sample.gaps.push(`${state} ${path} layout-shift observer did not run`)
     sample.notes.push(`${state} ${path} layout-shift entries observed: ${reading.shiftCount}`)
     if (state === "tour") sample.notes.push(`${state} ${path} ${reading.tourStatus}`)
+    if (late) {
+      // The opening question's own lines arrive after that moment and move each other: reported,
+      // not budgeted (the budget is the first scene on show).
+      sample.notes.push(
+        `${state} ${path} layout shift once the opening question has played: ${late.cls.toFixed(4)}`
+      )
+    }
     return sample
   } finally {
     page.off("response", onResponse)
@@ -226,7 +244,26 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
 async function expectFirstScene(page: Page) {
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on", { timeout: 20_000 })
   await expect(page.locator(".stage")).toHaveAttribute("data-scene", "0")
-  await expect(page.locator(".equation")).toBeVisible()
+  // The first scene is on the page, under the opening question (#236): the intro covers it, so it
+  // is laid out and not painted yet. Its display is what the reading below checks as well.
+  await expect(page.locator(".equation")).not.toHaveCSS("display", "none")
+}
+
+/** The resource timings and the layout shift, read again once the guide's chunk has come in. */
+async function readLate(page: Page) {
+  return page.evaluate(() => ({
+    cls: (window as unknown as { __strmCls?: number }).__strmCls ?? 0,
+    resources: performance.getEntriesByType("resource").map((entry) => {
+      const timing = entry as PerformanceResourceTiming
+      return {
+        startMs: timing.startTime,
+        url: timing.name,
+        transferSize: timing.transferSize,
+        encodedBodySize: timing.encodedBodySize,
+        headerDelayMs: timing.responseStart - timing.requestStart,
+      }
+    }),
+  }))
 }
 
 type BrowserReading = {
@@ -241,6 +278,7 @@ type BrowserReading = {
   fcpMs: number | null
   lcpMs: number | null
   navigation: RawMeasurement["navigation"] | null
+  loadStartMs: number
   resources: RawMeasurement["resources"]
 }
 
@@ -271,6 +309,7 @@ async function readPage(page: Page, state: PageState): Promise<BrowserReading> {
     const resources = performance.getEntriesByType("resource").map((entry) => {
       const timing = entry as PerformanceResourceTiming
       return {
+        startMs: timing.startTime,
         url: timing.name,
         transferSize: timing.transferSize,
         encodedBodySize: timing.encodedBodySize,
@@ -306,6 +345,7 @@ async function readPage(page: Page, state: PageState): Promise<BrowserReading> {
             headerDelayMs: navigationEntry.responseStart - navigationEntry.requestStart,
           }
         : null,
+      loadStartMs: navigationEntry?.loadEventStart ?? 0,
       resources,
     }
   }, state)
@@ -319,6 +359,7 @@ function note(sample: Sample) {
     `css ${sample.bytes.css} B`,
     `font ${sample.bytes.font} B`,
     `script ${sample.bytes.script} B`,
+    `after load ${sample.bytes.lazy} B`,
   ]
   test.info().annotations.push({
     type: "measurement",
@@ -348,5 +389,7 @@ async function expectFinished(page: Page) {
 async function expectTour(page: Page) {
   await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
   await expect(page.locator(".stage")).toHaveAttribute("data-scene", "0")
-  await expect(page.locator(".equation")).toBeVisible()
+  // The first scene is on the page, under the opening question (#236): the intro covers it, so it
+  // is laid out and not painted yet. Its display is what the reading below checks as well.
+  await expect(page.locator(".equation")).not.toHaveCSS("display", "none")
 }

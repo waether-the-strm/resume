@@ -28,13 +28,19 @@ export interface EquationView {
 
 /**
  * An answer melts in when it arrives and melts out when it leaves. Landing on a state
- * (direction 0: the first paint, a frozen moment) shows it with no leaving animation.
+ * (direction 0: the first paint, a frozen moment) shows it with no leaving animation, and
+ * without the wait that follows its question.
  */
-function melt(element: Element | null, on: boolean, direction: PhaseDirection): void {
+function melt(element: HTMLElement | null, on: boolean, direction: PhaseDirection): void {
   if (!element) return
-  if (on) element.setAttribute("data-melt", "in")
-  else if (direction === 0) element.removeAttribute("data-melt")
-  else if (element.hasAttribute("data-melt")) element.setAttribute("data-melt", "out")
+  const data = element.dataset
+  if (on) {
+    // Only an answer that arrives as the reader scrolls forward (`wait` 1) waits for its question
+    // to be read; one already in is left alone (a changed delay would restart its animation).
+    if (data.melt !== "in") data.wait = direction + ""
+    data.melt = "in"
+  } else if (direction === 0) delete data.melt
+  else if (data.melt) data.melt = "out"
 }
 
 export function createEquationView(
@@ -98,9 +104,6 @@ export function createEquationView(
   const tracker = createPhaseTracker(defaultThresholds, ({ phase, direction }) => {
     const state = equationAt(phase)
     root.toggleAttribute("data-line", state.line)
-    // The seed's first appearance (a glint, then the seed) is for the reader who has not
-    // scrolled yet. Once the line has been drawn, coming back to the top is quiet.
-    if (state.line) root.setAttribute("data-met", "")
     root.toggleAttribute("data-plus", state.plus)
     root.toggleAttribute("data-pulsed", state.pulsed)
     root.toggleAttribute("data-how", state.how)
@@ -110,10 +113,10 @@ export function createEquationView(
     root.toggleAttribute("data-hidden", state.hidden)
     rows.forEach((row, index) => {
       row.toggleAttribute("data-asked", state.rows[index]?.asked ?? false)
-      melt(row.querySelector(".a"), state.rows[index]?.answered ?? false, direction)
+      melt(row.querySelector<HTMLElement>(".a"), state.rows[index]?.answered ?? false, direction)
     })
     beat(phase, direction)
-    melt(how?.querySelector(".a") ?? null, state.howAnswered, direction)
+    melt(how?.querySelector<HTMLElement>(".a") ?? null, state.howAnswered, direction)
     place(phase, direction)
     // Before the dissolve nothing is dissolved; after it, the phase itself says `alone`.
     if (phase !== WARP_PHASE) {

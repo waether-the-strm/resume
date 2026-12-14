@@ -243,8 +243,22 @@ export function describeHold(row: PlacedReading, index: number): string[] {
     problems.push(`${where}: scene ${row.scene}, the stop is stage ${stop.stage}`)
   }
   if (stop.stage === 0) {
-    if (row.guideStep !== "0" || row.guideShown) {
-      problems.push(`${where}: a scene heading is up during the equation`)
+    // The first stop is empty. From the title card on, title 0 (#237) is the guide's: alone in
+    // the middle at the card (`arrive` 1), in the corner through the questions and the equation.
+    if (index === 0) {
+      if (row.guideStep !== "0" || row.guideShown) {
+        problems.push(`${where}: a scene heading is up before the title card`)
+      }
+    } else {
+      if (row.guideStep !== "zero" || !row.guideShown) {
+        problems.push(`${where}: guide step ${row.guideStep}, title 0 should be up`)
+      }
+      if (stop.arrival === true && row.arrive < ARRIVAL_ON) {
+        problems.push(`${where}: the arrival is at ${row.arrive}, not 1`)
+      }
+      if (stop.arrival !== true && row.arrive > 1 - ARRIVAL_ON) {
+        problems.push(`${where}: the arrival is still at ${row.arrive}`)
+      }
     }
     if (row.equationHidden) problems.push(`${where}: the equation is hidden`)
     if (row.pay) problems.push(`${where}: the payoff is up`)

@@ -4,14 +4,31 @@
 // in (script and styles), are fetched on the first scroll and not with the home page's script,
 // because the first title is several screens away and the performance budget counts that script
 // (scripts/tour.ts loads this, and at once when the page starts on or after the first title).
+// Title 0 (#237) is said by the same engine as the other three: it is scene 0's arrival, and the
+// guide says it from the arrival until the equation is gone. The questions folding into signs
+// (scripts/fold.ts) is here too, for the same reason.
 import entranceCss from "@strm/ui/components/entrance.css?inline"
-import type { Stage, State } from "@strm/narrative"
+import {
+  defaultThresholds,
+  equationAt,
+  phaseOf,
+  type Stage,
+  type State,
+  type Store,
+} from "@strm/narrative"
 import { enter, reducedMotion } from "@strm/ui/text-entrance.js"
 import growCss from "../styles/guide-grows.css?inline"
+import zeroCss from "../styles/guide-zero.css?inline"
+import { createFold, type Fold } from "./fold.ts"
 import { levelsAt, moveBetween, split, type Grow, type StopRef } from "./grow.ts"
 
+import { startIntro } from "./intro.ts"
+
+/** What the guide can say: the title of a scene, title 0 (the questions), or none (0). */
+type Step = Stage | "zero"
+
 export interface Guide {
-  /** Say the title of this scene (0: none). The one leaving goes first. */
+  /** Say the title of this scene (0: none, or title 0 where the reader is). The one leaving goes first. */
   say(step: Stage): void
   /** The reader's place changed: write `--arrive`, and glide when it was cut. */
   paint(state: State, previous: State): void
@@ -20,7 +37,7 @@ export interface Guide {
 // The entrance's styles come with this module and not with the page: only a reader who scrolls
 // to the first title needs them (a stylesheet imported here would be bundled into every page).
 const styles = document.createElement("style")
-styles.textContent = entranceCss + growCss
+styles.textContent = entranceCss + growCss + zeroCss
 document.head.append(styles)
 
 /** A title leaves this long before the next arrives (the prototype's 400 ms; CSS `melt-out`). */
@@ -58,9 +75,22 @@ export function createGuide(
   root: HTMLElement,
   animate: boolean,
   glideToStop: () => number,
-  stops: readonly StopRef[]
+  stops: readonly StopRef[],
+  store: Store
 ): Guide {
   const glideTo = () => stops[glideToStop()]?.stage ?? -1
+  // The opening question (#236) shares this module, so that the page asks for one chunk on its
+  // first frame. It starts only where the page set `data-intro` before its first paint.
+  startIntro()
+  const equation = document.querySelector<HTMLElement>(".equation")
+  const fold: Fold | null = equation ? createFold(equation, animate) : null
+  /** Title 0's card: the arrival of scene 0. Its title stands from there until the equation is gone. */
+  const opening = stops.find((stop) => stop.stage === 0 && stop.arrival)
+  /** The reader is in the stretch of scene 0 that title 0 labels. */
+  let zero = false
+  /** The scene the tour last asked the guide to say (0: none, or title 0 when `zero`). */
+  let asked: Stage = 0
+  const titleFor = (step: Stage): Step => (step === 0 && zero ? "zero" : step)
   /** The reader's arrival, as the last sample said. */
   let latest = 0
   /** What it was before that sample: the title that is leaving stays where it was. */
@@ -68,7 +98,7 @@ export function createGuide(
   let stage = 0
   /** The title of this scene waits for the glide to end (a scene crossed, or the glide stopped). */
   let held = -1
-  let leaveTo: Stage = 0
+  let leaveTo: Step = 0
   let leaving = 0
   let leaves = false
   let gliding = 0
@@ -162,7 +192,7 @@ export function createGuide(
     else if (move === "set") render(next)
   }
 
-  function introduce(step: Stage): void {
+  function introduce(step: Step): void {
     const title = sign.querySelector<HTMLElement>(`.step[data-for="${step}"] .title`)
     if (!title) return
     if (!texts.has(title)) texts.set(title, title.textContent ?? "")
@@ -199,12 +229,12 @@ export function createGuide(
     sign.removeAttribute("data-leaving")
     sign.style.removeProperty("--arrive")
     sign.dataset.step = String(leaveTo)
-    if (leaveTo > 0) introduce(leaveTo)
+    if (leaveTo !== 0) introduce(leaveTo)
     // The title takes its place from where the leaving one stood: the glide is still to run.
     if (root.hasAttribute("data-jump")) glide()
   }
 
-  function speak(step: Stage): void {
+  function speak(step: Step): void {
     const from = sign.dataset.step ?? "0"
     if (from === String(step)) {
       window.clearTimeout(leaving)
@@ -233,16 +263,17 @@ export function createGuide(
     window.clearTimeout(releasing)
     const wanted = held
     held = -1
-    if (wanted >= 0 && wanted === stage) speak(wanted as Stage)
+    if (wanted >= 0 && wanted === stage) speak(titleFor(wanted as Stage))
   }
 
-  return {
+  const guide: Guide = {
     // A title of the guide leaves before the next one arrives, or before none is left (back to
     // the equation). While it leaves it stays where it was, in the middle or in its corner, so
     // `how` does not jump to the middle on its own. On a glide across several scenes (the rail)
     // the scenes crossed say nothing, and the title in the corner leaves at the first of them;
     // the destination speaks as the glide lands.
     say(step) {
+      asked = step
       const to = animate ? glideTo() : -1
       if (to >= 0 && step !== to) {
         held = step
@@ -253,7 +284,7 @@ export function createGuide(
       }
       held = -1
       window.clearTimeout(releasing)
-      speak(step)
+      speak(titleFor(step))
     },
     // A change of scene, or a cut in the hand-over, moves the guide, the content and the chrome
     // with a short glide, once; between those they follow the scroll one to one.
@@ -262,6 +293,19 @@ export function createGuide(
       latest = state.arrive
       stage = state.stage
       root.style.setProperty("--arrive", state.arrive.toFixed(3))
+      // Title 0 comes with its arrival and stays through the questions and the equation. It is a
+      // place in scene 0, not a scene of its own, so the paint says it (the tour's `heading` only
+      // speaks when the scene changes).
+      const labels =
+        opening !== undefined &&
+        state.stage === 0 &&
+        state.position >= (opening.from ?? 0) &&
+        !equationAt(phaseOf(defaultThresholds, state.t)).hidden
+      if (labels !== zero) {
+        zero = labels
+        if (asked === 0 && held < 0) speak(titleFor(0))
+      }
+      fold?.paint(state, previous)
       if (
         animate &&
         (state.stage !== previous.stage || Math.abs(state.arrive - previous.arrive) > CUT_SHARE)
@@ -281,4 +325,16 @@ export function createGuide(
       }
     },
   }
+  // The first frame is the guide's own, so that the page's script does not carry it: it paints
+  // the place the reader is at and says the scene they are in.
+  // A moment frozen at the first stop (`?stage=0&t=0`) would be an empty page: `start` has nothing
+  // on it, and a frozen moment has no intro to show. It is title 0 instead, the stop after it. The
+  // fix lives here, in the lazy module: the home script has no bytes to spare.
+  const first = store.get()
+  if (!animate && opening?.t !== undefined && first.stage === 0 && !first.t)
+    store.freeze({ kind: "moment", stage: 0, t: opening.t })
+  const now = store.get()
+  guide.paint(now, now)
+  guide.say(now.stage)
+  return guide
 }

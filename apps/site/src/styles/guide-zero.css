@@ -1,0 +1,25 @@
+/*
+ * Title 0 (#237) and the dot after every number of the guide. Title 0 is the guide's `data-step`
+ * "zero": `how 0.` and its sentence, in the same slot as the other titles. It comes with the guide's
+ * module (scripts/guide.ts), because no title is on show before that.
+ */
+.guide[data-step="zero"] .step[data-for="zero"] {
+  display: grid;
+}
+.guide[data-step="zero"] .how {
+  opacity: 1;
+}
+.guide .n::after {
+  content: ".";
+}
+/*
+ * Title 0 is the longest title, and rests in the corner at the screen's width like scene 2's
+ * (styles/tour.css): at the width it was laid out at, it wrapped to six lines on a phone.
+ */
+[data-tour] .guide[data-step="zero"]:is([data-how], :not([data-step="0"])) {
+  max-width: max(
+    100vw - 2 * var(--guide-gutter),
+    (100vw - 2 * var(--guide-corner-x)) / var(--guide-corner) *
+      (1 - clamp(0, var(--arrive) * 1000, 1))
+  );
+}
