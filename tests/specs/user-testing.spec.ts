@@ -751,6 +751,17 @@ test.describe("with motion", () => {
     await expect(page.locator("[data-testing='confetti']").first()).toBeAttached()
     await expect(card).toHaveClass(/is-open/, { timeout: 4000 })
     await expect(page.locator("[data-testing='bar']")).toBeVisible()
+    await expect(page.locator("[data-testing='arrow'].is-drawn")).toBeAttached()
+    const gap = await page.evaluate(() => {
+      const bar = document.querySelector("[data-testing='bar']")
+      const path = document.querySelector("[data-testing='arrow'] path")
+      if (!(bar instanceof HTMLElement) || !(path instanceof SVGPathElement)) return null
+      const match = (path.getAttribute("d") ?? "").match(/Q[\d.-]+,[\d.-]+ ([\d.-]+),([\d.-]+)/)
+      if (!match?.[2]) return null
+      return bar.getBoundingClientRect().top - Number(match[2])
+    })
+    expect(gap).toBeGreaterThan(8)
+    expect(gap).toBeLessThan(14)
   })
 
   test("the modal and the panel clear the rail labels", async ({ page }) => {

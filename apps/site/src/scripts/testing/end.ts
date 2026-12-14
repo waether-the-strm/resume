@@ -107,7 +107,7 @@ export const ARROW_TIP_GAP = 10
 /**
  * The curve's ends. The tip sits just above the button's top edge, in from the
  * left corner. The start leaves the card's right side, or its bottom on a phone.
- * `button.top` is the layout edge, not a frame of the arrival spring.
+ * `button.top` is the edge after the arrival spring, not a frame of its scale.
  */
 export function arrowEnds(
   card: { left: number; top: number; width: number; height: number; right: number; bottom: number },

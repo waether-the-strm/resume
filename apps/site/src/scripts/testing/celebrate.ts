@@ -68,30 +68,60 @@ export function mountUnlockMoment(
   const onResize = () => hide()
   view?.addEventListener("resize", onResize)
 
-  const place = () => {
+  const placeCard = () => {
     const width = Math.min(320, doc.documentElement.clientWidth - 32)
     card.style.width = `${width}px`
+    // Before `.is-unlock`. The spring only transforms the button, so this is
+    // where the card sits for the whole moment.
     const box = button.getBoundingClientRect()
     const origin = achievementOrigin(box, width, doc.documentElement.clientWidth, phone)
     card.style.left = `${origin.x}px`
     card.style.top = `${origin.y}px`
+  }
+
+  // The tip is the settled edge, never a frame of `scale: 0.6`. Reduced motion
+  // has no spring, so the arrow is drawn with the card.
+  const drawArrow = () => {
+    if (gone || arrow.classList.contains("is-drawn")) return
+    const box = button.getBoundingClientRect()
     const cardBox = card.getBoundingClientRect()
     const ends = arrowEnds(cardBox, box, phone)
     const curve = arrowCurve(ends.start, ends.tip, ends.bend)
     path.setAttribute("d", curve.d)
     const length = path.getTotalLength()
     arrow.style.setProperty("--arrow-length", `${length}`)
+    arrow.classList.add("is-drawn")
   }
 
-  place()
+  placeCard()
   view?.requestAnimationFrame(() => {
     if (gone) return
     card.classList.add("is-on")
-    arrow.classList.add("is-drawn")
     if (!motion) {
+      drawArrow()
       card.classList.add("is-open")
       return
     }
+    const springOf = () =>
+      button.getAnimations().find((anim) => {
+        return "animationName" in anim && anim.animationName === "testing-spring"
+      }) ?? null
+    const whenSettled = (attempt: number) => {
+      if (gone || !view) return
+      const spring = springOf()
+      if (spring) {
+        spring.finished.then(() => view.requestAnimationFrame(drawArrow)).catch(() => drawArrow())
+        return
+      }
+      // The class lands in the same turn as this moment. Give the animation
+      // one more frame to exist before treating the button as already settled.
+      if (attempt < 1) {
+        view.requestAnimationFrame(() => whenSettled(attempt + 1))
+        return
+      }
+      drawArrow()
+    }
+    whenSettled(0)
     const mark = card.querySelector(".testing-achievement__mark")
     if (mark) burst(doc, root, mark.getBoundingClientRect())
     const body = card.querySelector(".testing-lock__body")

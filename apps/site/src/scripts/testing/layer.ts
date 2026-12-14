@@ -342,8 +342,8 @@ export function mountTesting(
         sessionElapsed(session.memory.getItem(testingKeys.startedAt), Date.now())
       )
     )
-    // Measure the bar before the arrival spring. The spring scales it down on
-    // the first frame, and a tip taken from that box lands inside the pill.
+    // The spring is a transform, so it must not be on the button while the card
+    // is placed. The arrow waits until that spring has finished.
     const motion = motionOn()
     spring = false
     view = "bar"
