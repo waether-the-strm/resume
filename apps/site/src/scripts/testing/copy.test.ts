@@ -8,9 +8,6 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.notEqual(pl.feedback, en.feedback)
   assert.notEqual(pl.changeName, en.changeName)
   assert.notEqual(pl.nameLabel, en.nameLabel)
-  assert.notEqual(pl.clarity, en.clarity)
-  assert.notEqual(pl.tone, en.tone)
-  assert.notEqual(pl.favorite, en.favorite)
   assert.notEqual(pl.fold, en.fold)
   assert.notEqual(pl.hide, en.hide)
   assert.notEqual(pl.hiddenNote, en.hiddenNote)
@@ -94,8 +91,6 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.match(en.comparativeBody, /menu at the bottom/)
   assert.match(pl.comparativeBody, /menu na dole/)
   assert.doesNotMatch(en.reach.join(" "), /corner/)
-  assert.doesNotMatch(pl.favorite, /\//)
-  assert.equal(pl.favorite, "Która wersja najbardziej Ci leży?")
   assert.equal(
     en.antiPraise,
     "I'm not looking for praise – the most helpful feedback is where something feels unclear, dull, or wouldn't convince you to reach out."

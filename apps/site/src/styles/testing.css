@@ -266,33 +266,38 @@
   height: auto;
 }
 
-.testing-toast {
+/* The note that follows "Hide": it takes the button's place (layer.ts sets right and bottom
+   from the button's last rectangle) and is the same family as the sheet: panel fill, hairline,
+   raised shadow. The selector carries .testing so it outranks the surface rule that clears
+   padding (#252: that rule had been winning, and the note had none). */
+.testing .testing-surface.testing-toast {
   top: auto;
-  right: auto;
+  left: auto;
+  right: var(--testing-clear-right);
   bottom: var(--testing-clear-bottom);
-  left: 50%;
-  max-width: min(22rem, calc(100vw - var(--testing-clear-right) - var(--space-base)));
+  box-sizing: border-box;
+  max-width: min(18rem, calc(100vw - var(--testing-clear-right) - var(--space-base)));
   padding: var(--space-snug) var(--space-base);
-  border-radius: var(--radius-control);
-  background: var(--ink);
-  color: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--panel-fill);
+  color: var(--ink);
   box-shadow: var(--shadow-raised);
-  translate: -50% 0;
   transition:
     opacity var(--motion-enter) var(--ease-out),
     translate var(--motion-enter) var(--ease-out);
 }
 
 @starting-style {
-  .testing-toast {
+  .testing .testing-surface.testing-toast {
     opacity: 0;
-    translate: -50% var(--space-tight);
+    translate: 0 var(--space-tight);
   }
 }
 
-.testing-toast.is-leaving {
+.testing .testing-surface.testing-toast.is-leaving {
   opacity: 0;
-  translate: -50% var(--space-tight);
+  translate: 0 var(--space-tight);
 }
 
 .testing-toast p {
@@ -703,6 +708,36 @@
   flex-wrap: wrap;
 }
 
+/* In the form a scale is as wide as the sheet's content, so its two ends have room to sit on
+   one or two lines and every number is a large target. */
+.testing-form .testing-scale {
+  width: 100%;
+}
+
+.testing-scale .testing-choice {
+  flex: 1 1 0;
+}
+
+.testing-scale .testing-choice span {
+  min-height: var(--space-section);
+}
+
+/* The main question: what did not work. Its label is the strongest in the form. */
+.testing-question--main {
+  align-self: stretch;
+}
+
+.testing-question--main label {
+  font-weight: var(--type-title-weight);
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" var(--type-title-weight);
+}
+
+.testing-question--main .testing-field {
+  width: 100%;
+}
+
 .testing-ends {
   display: flex;
   justify-content: space-between;
@@ -952,6 +987,24 @@
     width: auto;
     height: min(72svh, calc(100svh - var(--testing-clear-bottom)));
     max-height: min(72svh, calc(100svh - var(--testing-clear-bottom)));
+  }
+
+  /* The form is one screen: the numbers are 40px targets, and the questions sit a step
+     closer, so the three scales, the words and the signature fit without a long scroll. */
+  .testing-scroll {
+    gap: var(--space-base);
+  }
+
+  .testing-scale .testing-choice span {
+    min-height: calc(var(--space-block) + var(--space-tight));
+  }
+
+  /* The keyboard covers the bottom of the layout viewport (layer.ts measures it). The sheet
+     lifts above it and takes the height that is left, so Send is never behind it. */
+  .testing[data-keyboard] .testing-surface[data-testing="panel"] {
+    bottom: var(--testing-keyboard);
+    height: calc(var(--testing-visible) - var(--space-base));
+    max-height: calc(var(--testing-visible) - var(--space-base));
   }
 
   .testing-surface[data-testing="panel"],

@@ -39,6 +39,8 @@ export interface FeedbackQuestion {
   id: string
   kind: "scale" | "choice" | "text"
   prompt: Localized
+  /** Hint inside an empty text field (`kind: "text"`). */
+  placeholder?: Localized
   /** For `scale`: the id of an entry in `scales`. */
   scale?: string
 }
