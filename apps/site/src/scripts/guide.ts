@@ -5,10 +5,11 @@
 // because the first title is several screens away and the performance budget counts that script
 // (scripts/tour.ts loads this, and at once when the page starts on or after the first title).
 import entranceCss from "@strm/ui/components/entrance.css?inline"
-import type { Stage, State } from "@strm/narrative"
+import { layout, type Stage, type State, type StopDef, type Track } from "@strm/narrative"
 import { enter, reducedMotion } from "@strm/ui/text-entrance.js"
 import growCss from "../styles/guide-grows.css?inline"
 import { levelsAt, moveBetween, split, type Grow, type StopRef } from "./grow.ts"
+import { CUT_SHARE, notchArrive } from "./handover.ts"
 
 export interface Guide {
   /** Say the title of this scene (0: none). The one leaving goes first. */
@@ -25,12 +26,6 @@ document.head.append(styles)
 
 /** A title leaves this long before the next arrives (the prototype's 400 ms; CSS `melt-out`). */
 const LEAVE_MS = 400
-/**
- * The hand-over moves over more than this share between two samples: a wheel notch, a key, the
- * settle, not a finger. Scrolling by hand is under it (a finger at 1000 px/s moves about 0.1 of
- * the hand-over a frame), and follows the scroll one to one. A cut glides (`data-jump`).
- */
-const CUT_SHARE = 0.15
 /** Left on top of the glide's token, so the marker is not taken off in its last frame. */
 const GLIDE_SLACK_MS = 60
 /** The words a title has just gained stay in the accent this long after they land (#239). */
@@ -73,6 +68,11 @@ export function createGuide(
   let leaves = false
   let gliding = 0
   let releasing = 0
+  /**
+   * A notch is in flight: `--arrive` catches the scroll at a limited rate instead of jumping
+   * with whatever frame the browser delivered.
+   */
+  let catching: { shown: number; last: number; until: number } | null = null
   /** The text of each title, read once: while an entrance runs, the element holds it twice. */
   const texts = new Map<HTMLElement, string>()
 
@@ -194,6 +194,74 @@ export function createGuide(
     )
   }
 
+  /**
+   * A full hand-over (arrive 1 → 0) takes `--motion-move`. One frame therefore cannot carry
+   * a quarter of it, and a notch still takes longer than a cut, however the browser spreads
+   * the pixels.
+   */
+  function catchUp(): void {
+    if (!catching) return
+    const now = performance.now()
+    const dur = Math.max(tokenMs("--motion-move"), 1)
+    const cap = Math.max(0, now - catching.last) / dur
+    catching.last = now
+    const delta = latest - catching.shown
+    if (Math.abs(delta) > 0.0005) {
+      catching.shown += Math.sign(delta) * Math.min(Math.abs(delta), cap)
+    }
+    root.style.setProperty("--arrive", catching.shown.toFixed(3))
+    if (now < catching.until || Math.abs(latest - catching.shown) > 0.0005) {
+      requestAnimationFrame(catchUp)
+      return
+    }
+    catching = null
+    root.style.setProperty("--arrive", latest.toFixed(3))
+  }
+
+  function screenPx(): number {
+    const stage = document.querySelector<HTMLElement>(".stage")
+    return stage?.offsetHeight || window.innerHeight
+  }
+
+  function readPosition(screen: number): number {
+    const track = document.querySelector<HTMLElement>(".track")
+    if (!track || screen <= 0) return 0
+    const top = track.getBoundingClientRect().top + window.scrollY
+    return (window.scrollY - top) / screen
+  }
+
+  function readTrack(): Track | null {
+    const raw = document.querySelector<HTMLElement>(".track")?.dataset.track
+    if (!raw) return null
+    const data = JSON.parse(raw) as { stops: StopDef[]; weights: Track["weights"] }
+    return layout(data.stops, data.weights)
+  }
+
+  // One notch, judged on the event. The per-frame check below never sees it: the browser
+  // spreads the pixels out, and each frame stays under the share.
+  window.addEventListener(
+    "wheel",
+    (event) => {
+      if (!animate || reducedMotion()) return
+      const screen = screenPx()
+      const laid = readTrack()
+      if (!laid || screen <= 0) return
+      const delta =
+        event.deltaMode === 1
+          ? event.deltaY * 16
+          : event.deltaMode === 2
+            ? event.deltaY * screen
+            : event.deltaY
+      if (notchArrive(laid, readPosition(screen), delta, screen) === null) return
+      if (catching) return
+      const dur = Math.max(tokenMs("--motion-move"), 1)
+      const now = performance.now()
+      catching = { shown: latest, last: now, until: now + dur }
+      requestAnimationFrame(catchUp)
+    },
+    { passive: true }
+  )
+
   function set(): void {
     leaves = false
     sign.removeAttribute("data-leaving")
@@ -261,12 +329,14 @@ export function createGuide(
       before = previous.arrive
       latest = state.arrive
       stage = state.stage
-      root.style.setProperty("--arrive", state.arrive.toFixed(3))
-      if (
-        animate &&
-        (state.stage !== previous.stage || Math.abs(state.arrive - previous.arrive) > CUT_SHARE)
-      ) {
-        glide()
+      if (!catching) {
+        root.style.setProperty("--arrive", state.arrive.toFixed(3))
+        if (
+          animate &&
+          (state.stage !== previous.stage || Math.abs(state.arrive - previous.arrive) > CUT_SHARE)
+        ) {
+          glide()
+        }
       }
       if (held >= 0 && glideTo() < 0) release()
       // The title of scene 2 follows the stop the reader is at, or is on the way to: a rail jump

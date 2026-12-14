@@ -851,16 +851,34 @@ test.describe("with motion", () => {
     // clip lands on the title, or on the page showing through. The claim here
     // is the arrived sheet, once the page underneath changes.
     await expect(panel).not.toHaveClass(/is-moving/)
+    await page.mouse.move(160, 420)
+    const before = await page.evaluate(() => window.scrollY)
+    await page.mouse.wheel(0, 1400)
+    // The page underneath has changed. The point is taken then: the titlebar's
+    // hairline sits one pixel under its box, and a 3×3 shot centred a pixel off
+    // the padding lands on that line whenever the panel rests on a half pixel.
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 200)
+    // A scene change is a view transition. Its crossfade blends whatever it captured
+    // of the sheet; the sample is the sheet after that transition, with the page
+    // already moved. The titlebar's hairline is one pixel, so the shot is one pixel
+    // in the padding, not a 3×3 centred a pixel off the point.
+    await page.evaluate(async () => {
+      const running = document.getAnimations().filter((animation) => {
+        const effect = animation.effect
+        const pseudo = effect && "pseudoElement" in effect ? effect.pseudoElement : null
+        return typeof pseudo === "string" && pseudo.includes("view-transition")
+      })
+      await Promise.all(running.map((animation) => animation.finished.catch(() => undefined)))
+    })
     const spot = await page.evaluate(() => {
       const node = document.querySelector("[data-testing='panel']")
       const body = node?.querySelector(".testing-scroll, .testing-body")
       if (!(node instanceof HTMLElement) || !(body instanceof HTMLElement)) return null
       const bg = getComputedStyle(node).backgroundColor
       const pad = body.getBoundingClientRect()
-      // The body's padding is fill, clear of the heading and of the rounded corner.
       const ink = "p, span, legend, label, button, h2, h3, h4, a, input, textarea"
-      const x = pad.left + 8
-      const y = pad.top + 8
+      const x = Math.round(pad.left + 48)
+      const y = Math.round(pad.top + 8)
       const clear = [-2, 0, 2].every((dx) =>
         [-2, 0, 2].every((dy) => {
           const near = document.elementFromPoint(x + dx, y + dy)
@@ -873,11 +891,8 @@ test.describe("with motion", () => {
     if (!spot) throw new Error("the panel has no fill")
     expect(spot.bg).not.toBe("transparent")
     expect(spot.bg).not.toBe("rgba(0, 0, 0, 0)")
-    await page.mouse.move(160, 420)
-    await page.mouse.wheel(0, 1400)
-    await page.waitForTimeout(300)
     const shot = await page.screenshot({
-      clip: { x: spot.x, y: spot.y, width: 3, height: 3 },
+      clip: { x: spot.x, y: spot.y, width: 1, height: 1 },
     })
     const pixel = centerPixel(shot)
     const fill = parseColor(spot.bg)
