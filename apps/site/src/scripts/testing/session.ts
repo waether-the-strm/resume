@@ -20,7 +20,11 @@ export const testingKeys = {
   name: "strm.testing.name",
   lang: "strm.testing.lang",
   welcomed: "strm.testing.welcomed",
+  /** Set once the reader has reached the end. Lives in localStorage with `welcomed`. */
+  unlocked: "strm.testing.unlocked",
   started: "strm.testing.started",
+  /** Epoch ms of the first testing hit in this tab. Elapsed time is measured from here. */
+  startedAt: "strm.testing.startedAt",
   variant: "strm.testing.variant",
   milestones: "strm.testing.milestones",
   place: "strm.testing.place",
@@ -83,6 +87,14 @@ export function writeLang(memory: Memory, lang: FeedbackLang): void {
 
 export function writeWelcomed(memory: Memory, welcomed: boolean): void {
   memory.setItem(testingKeys.welcomed, welcomed ? "1" : "0")
+}
+
+export function readUnlocked(memory: Memory): boolean {
+  return memory.getItem(testingKeys.unlocked) === "1"
+}
+
+export function writeUnlocked(memory: Memory, unlocked: boolean): void {
+  memory.setItem(testingKeys.unlocked, unlocked ? "1" : "0")
 }
 
 export interface WidgetPlace {
