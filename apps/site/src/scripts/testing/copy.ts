@@ -27,13 +27,14 @@ export interface TestingPhrases {
   namePlaceholder: string
   changeName: string
   feedback: string
+  /** Folds the panel back into the feedback button. */
   fold: string
-  shrink: string
-  expand: string
+  /** Accessible name of the panel's reference control. The view itself is a later issue. */
+  about: string
   move: string
-  /** Accessible name of hide. Says how the bar comes back. */
+  /** Accessible name of hide. The toast says how the button comes back. */
   hide: string
-  /** The line left on screen once the bar is hidden. */
+  /** The toast once the button is hidden for this visit. */
   hiddenNote: string
   sentMark: string
   variantSentence: (id: CopyId) => string
@@ -97,12 +98,11 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     namePlaceholder: "Your name or nickname",
     changeName: "Not you? Change name",
     feedback: "Leave feedback",
-    fold: "Fold into the bar",
-    shrink: "Shrink to an icon",
-    expand: "Expand",
+    fold: "Fold into the button",
+    about: "About this test",
     move: "Move",
-    hide: "Hide the bar. Reload the page, or open the testing link, to bring it back.",
-    hiddenNote: "Hidden. Reload the page, or open the testing link, to bring it back.",
+    hide: "Hide until the next visit",
+    hiddenNote: "Hidden until the next visit. Reload the page to bring it back.",
     sentMark: "Sent",
     variantSentence: (id) =>
       id === ""
@@ -163,14 +163,14 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     changeName: "To nie Ty? Zmień",
     feedback: "Oceń stronę",
     // Draft for Jan.
-    fold: "Zwiń do paska",
-    shrink: "Zwiń do ikony",
-    expand: "Rozwiń",
+    fold: "Zwiń do przycisku",
+    // Draft for Jan.
+    about: "O tym teście",
     move: "Przesuń",
     // Draft for Jan.
-    hide: "Ukryj pasek. Odśwież stronę albo otwórz link testowy, żeby wrócił.",
+    hide: "Ukryj do następnej wizyty",
     // Draft for Jan.
-    hiddenNote: "Ukryty. Odśwież stronę albo otwórz link testowy, żeby wrócił.",
+    hiddenNote: "Ukryte do następnej wizyty. Odśwież stronę, żeby wróciło.",
     // Draft for Jan.
     sentMark: "Wysłane",
     // Draft for Jan.
