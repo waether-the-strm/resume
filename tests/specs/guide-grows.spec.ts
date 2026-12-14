@@ -78,11 +78,17 @@ test.describe("1280×820", () => {
     await ready(page)
     await restAt(page, "structure")
     await page.mouse.move(640, 400)
+    // Each notch is given once the page has come to rest from the last one.
+    const rested = (id: string) =>
+      expect(page.locator(`.ui-rail__stop[data-id="${id}"]`)).toHaveClass(/is-landed/)
     await page.mouse.wheel(0, 120)
+    await rested("components")
     await expect.poll(() => said(page)).toBe(states[1].text)
     await page.mouse.wheel(0, 120)
+    await rested("tokens")
     await expect.poll(() => said(page)).toBe(states[2].text)
     await page.mouse.wheel(0, -120)
+    await rested("components")
     await expect.poll(() => said(page)).toBe(states[1].text)
   })
 
