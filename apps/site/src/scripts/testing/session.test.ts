@@ -9,6 +9,7 @@ import {
   readPanelBox,
   readPanelPlace,
   readPersona,
+  readPersonaNote,
   readRated,
   readPlace,
   readSeen,
@@ -19,6 +20,7 @@ import {
   writePanelBox,
   writePanelPlace,
   writePersona,
+  writePersonaNote,
   writePlace,
   writeWelcomed,
 } from "./session.ts"
@@ -180,4 +182,13 @@ test("the persona is kept for the session, and only a listed one", () => {
   assert.equal(readIdentity("", memory, id).persona, "design")
   memory.setItem(testingKeys.persona, "nobody")
   assert.equal(readPersona(memory), "")
+})
+
+test("a short phrase for the other persona is kept, and trimmed", () => {
+  const memory = createMemory()
+  assert.equal(readPersonaNote(memory), "")
+  writePersonaNote(memory, "  product analyst  ")
+  assert.equal(readPersonaNote(memory), "product analyst")
+  writePersonaNote(memory, "x".repeat(120))
+  assert.equal(readPersonaNote(memory).length, 80)
 })

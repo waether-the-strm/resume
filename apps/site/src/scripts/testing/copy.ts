@@ -74,6 +74,8 @@ export interface TestingPhrases {
   requiredScores: string
   /** Quiet note beside a question the tester may skip. */
   optional: string
+  /** Placeholder on the welcome's "something else" field. */
+  personaOtherPlaceholder: string
   signed: (name: string) => string
   /** Visible word in "Signed: Ada · change". */
   changeSignature: string
@@ -87,6 +89,15 @@ export interface TestingPhrases {
   thanksNamed: (name: string) => string
   /** The control on the thank-you state. Opens a fresh note. */
   another: string
+}
+
+/**
+ * A duration that stays with its title: a non-breaking space before the minute
+ * figure, and before "min", so neither wraps onto the next line.
+ */
+export function withMinuteSpace(time: string): string {
+  const glued = time.replaceAll(" ", "\u00A0")
+  return glued.startsWith("\u00A0") ? glued : `\u00A0${glued}`
 }
 
 const versionEn = (id: CopyId): string =>
@@ -154,6 +165,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
       `The scores are about ${id === "" ? "the default version" : `version ${id.toUpperCase()}`}, the one you started with.`,
     requiredScores: "The three scores are required.",
     optional: "Optional",
+    personaOtherPlaceholder: "A few words",
     signed: (name) => `Signed: ${name}`,
     changeSignature: "change",
     changeSignatureLabel: "Change the signature",
@@ -191,7 +203,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     comparativeBody:
       "Przeklikaj dostępne wersje tekstu w menu na dole (obecnie dostępne są trzy różne, po zebraniu opinii wybiorę najlepszą) i wskaż, która brzmi najlepiej.",
     privacy: "Twoje uwagi posłużą wyłącznie do ulepszania tej strony.",
-    start: "Zaczynam czytać",
+    start: "Ołkidołki",
     // Draft for Jan.
     howLabel: "Jak testować",
     // Draft for Jan.
@@ -246,6 +258,8 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     // Draft for Jan.
     requiredScores: "Zaznacz trzy oceny poniżej.",
     optional: "Opcjonalnie",
+    // Draft for Jan.
+    personaOtherPlaceholder: "Kilka słów",
     // Jan's: "{imię} · zmień".
     signed: (name) => name,
     changeSignature: "zmień",

@@ -556,6 +556,15 @@
   opacity: 0.8;
 }
 
+/* One word-space before "(optional)". The hairline keeps the section gap. */
+#testing-persona-label {
+  gap: 0;
+}
+
+#testing-persona-label::after {
+  margin-inline-start: var(--space-snug);
+}
+
 .testing-label::after {
   content: "";
   flex: 1;
@@ -596,8 +605,10 @@
 
 .testing-tile__title {
   display: flex;
+  flex-wrap: nowrap;
   align-items: baseline;
-  gap: var(--space-tight);
+  gap: 0;
+  white-space: nowrap;
   margin: 0;
   font-size: var(--type-label-size);
   font-weight: var(--type-title-weight);
@@ -798,6 +809,46 @@
   outline-offset: 2px;
 }
 
+/* Persona chips only. A light hover so they read as clickable. This stays in the
+   testing chunk until the control is a strm-ui primitive (see the pull request). */
+.testing-persona .testing-choice span {
+  cursor: pointer;
+  transition:
+    background var(--motion-micro) var(--ease-out),
+    border-color var(--motion-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .testing-persona .testing-choice:hover:not(:has(input:checked)) span {
+    border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
+    background: color-mix(in oklab, var(--paper-raised) 88%, var(--accent) 12%);
+  }
+}
+
+.testing-persona-note {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--motion-enter) var(--ease-out),
+    opacity var(--motion-micro) var(--ease-out);
+}
+
+.testing-persona-note > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.testing-persona-note.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.testing-persona-note .testing-field {
+  width: min(100%, 16rem);
+  margin-top: var(--space-tight);
+}
+
 .testing-label-row {
   display: flex;
   flex-wrap: wrap;
@@ -857,6 +908,10 @@
   padding: var(--space-snug) var(--space-loose) var(--space-base);
   border-top: 1px solid var(--line);
   background: var(--panel-fill);
+}
+
+.testing-form > .testing-foot > button {
+  align-self: flex-end;
 }
 
 .testing-foot--split {

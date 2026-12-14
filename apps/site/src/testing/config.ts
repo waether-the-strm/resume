@@ -117,6 +117,8 @@ export const feedbackConfig = defineFeedbackConfig({
     { id: "design", label: { en: "Design / product", pl: "Design / produkt" } },
     { id: "tech", label: { en: "Tech / dev", pl: "Tech / programowanie" } },
     { id: "outside", label: { en: "Outside tech", pl: "Spoza branży IT" } },
+    // Jan, 14 Dec 2026: a role that is not listed. The welcome shows a short field.
+    { id: "other", label: { en: "Something else", pl: "Coś innego" } },
   ],
   favoriteReasons: [
     { id: "concrete", label: { en: "Concrete, no fluff", pl: "Konkretnie, bez waty" } },

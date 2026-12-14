@@ -30,6 +30,8 @@ export const testingKeys = {
   rated: "strm.testing.rated",
   /** Who the tester said they are, in the welcome. Absent until they tap one. */
   persona: "strm.testing.persona",
+  /** The short phrase typed when the persona is "other". */
+  personaNote: "strm.testing.personaNote",
   milestones: "strm.testing.milestones",
   place: "strm.testing.place",
   // Which copy variants this session has actually shown. The single `variant` key
@@ -112,6 +114,16 @@ export function readPersona(memory: Memory): PersonaId | "" {
 
 export function writePersona(memory: Memory, persona: PersonaId): void {
   memory.setItem(testingKeys.persona, persona)
+}
+
+const PERSONA_NOTE_MAX = 80
+
+export function readPersonaNote(memory: Memory): string {
+  return cleanName(memory.getItem(testingKeys.personaNote) ?? "")
+}
+
+export function writePersonaNote(memory: Memory, note: string): void {
+  memory.setItem(testingKeys.personaNote, cleanName(note).slice(0, PERSONA_NOTE_MAX))
 }
 
 export function isPersona(value: string | null): value is PersonaId {

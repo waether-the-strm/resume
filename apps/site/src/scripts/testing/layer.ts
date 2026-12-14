@@ -17,7 +17,7 @@ import {
   type ScaleId,
 } from "../../testing/config.ts"
 import { lockIcon, mountUnlockMoment, type UnlockMoment } from "./celebrate.ts"
-import { testingCopy, type TestingLang, type TestingPhrases } from "./copy.ts"
+import { testingCopy, withMinuteSpace, type TestingLang, type TestingPhrases } from "./copy.ts"
 import type { EndSignal } from "./end.ts"
 import { reachedEnd, sessionElapsed } from "./end.ts"
 import {
@@ -38,9 +38,11 @@ import {
   replaceQuery,
   testingKeys,
   isPersona,
+  readPersonaNote,
   writeLang,
   writeName,
   writePersona,
+  writePersonaNote,
   writePanelBox,
   writePanelPlace,
   writePlace,
@@ -1153,7 +1155,10 @@ export function mountTesting(
     ] as const) {
       const card = el(doc, "article", "testing-tile")
       const heading = el(doc, "h4", "testing-tile__title")
-      heading.append(el(doc, "span", undefined, tile[0]), el(doc, "span", undefined, tile[1]))
+      heading.append(
+        el(doc, "span", undefined, tile[0]),
+        el(doc, "span", undefined, withMinuteSpace(tile[1]))
+      )
       card.append(heading, el(doc, "p", undefined, tile[2]))
       grid.append(card)
     }
@@ -1162,7 +1167,7 @@ export function mountTesting(
 
   /** One tap, optional. The choice is kept for the session and goes out with `session_start`. */
   function personaSection(phrases: TestingPhrases): HTMLElement {
-    const group = el(doc, "div", "testing-choices is-wrap")
+    const group = el(doc, "div", "testing-choices is-wrap testing-persona")
     group.setAttribute("role", "radiogroup")
     group.setAttribute("aria-labelledby", "testing-persona-label")
     group.dataset.testing = "persona"
@@ -1175,17 +1180,40 @@ export function mountTesting(
       )
       group.append(chip)
     }
+    const note = el(doc, "div", "testing-persona-note")
+    note.dataset.testing = "persona-note"
+    const field = doc.createElement("input")
+    field.type = "text"
+    field.className = "testing-field"
+    field.maxLength = 80
+    field.placeholder = phrases.personaOtherPlaceholder
+    field.setAttribute("aria-label", phrases.personaOtherPlaceholder)
+    field.autocomplete = "off"
+    field.value = readPersonaNote(session.memory)
+    field.addEventListener("input", () => writePersonaNote(session.memory, field.value))
+    const clip = el(doc, "div")
+    clip.append(field)
+    note.append(clip)
+    const showNote = (open: boolean, focus: boolean) => {
+      note.classList.toggle("is-open", open)
+      if (open) note.removeAttribute("inert")
+      else note.setAttribute("inert", "")
+      if (open && focus) field.focus()
+    }
+    showNote(session.persona === "other", false)
     group.addEventListener("change", () => {
       const picked = group.querySelector<HTMLInputElement>("input:checked")
       if (!picked || !isPersona(picked.value)) return
       session.persona = picked.value
       writePersona(session.memory, picked.value)
+      showNote(picked.value === "other", true)
     })
     const block = section(phrases.personaLabel, group)
+    block.append(note)
     const label = block.querySelector(".testing-label")
     if (label) {
       label.id = "testing-persona-label"
-      label.append(el(doc, "span", "testing-optional", phrases.optional))
+      label.append(el(doc, "span", "testing-optional", `\u00A0(${phrases.optional})`))
     }
     return block
   }
@@ -1619,7 +1647,8 @@ export function mountTesting(
         favoriteReasons: tags,
         friction: note.trim(),
         signature: session.name,
-      }
+      },
+      readPersonaNote(session.memory)
     )
     try {
       const response = await postTelemetryAwait(payload)

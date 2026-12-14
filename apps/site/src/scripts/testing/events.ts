@@ -31,9 +31,20 @@ export interface PageContext {
 }
 
 /** The v2 start of a session. `persona` is "" when the tester did not tap one. */
-export function sessionStart(context: PageContext, persona: PersonaId | ""): SessionStartV2 {
+export function sessionStart(
+  context: PageContext,
+  persona: PersonaId | "",
+  personaNote = ""
+): SessionStartV2 {
   const { copy, ...rest } = context
-  return { schemaVersion: 2, type: "session_start", ...rest, variantRated: copy, persona }
+  return {
+    schemaVersion: 2,
+    type: "session_start",
+    ...rest,
+    variantRated: copy,
+    persona,
+    personaNote: persona === "other" ? personaNote : "",
+  }
 }
 
 export function modalDismissed(sessionId: string, openMs: number): ModalDismissed {
@@ -78,7 +89,8 @@ export function feedbackSubmitted(
   context: PageContext,
   persona: PersonaId | "",
   submissionId: string,
-  answers: Answers
+  answers: Answers,
+  personaNote = ""
 ): FeedbackSubmittedV2 {
   const { copy, ...rest } = context
   return {
@@ -88,6 +100,7 @@ export function feedbackSubmitted(
     submissionId,
     variantRated: copy,
     persona,
+    personaNote: persona === "other" ? personaNote : "",
     ...answers,
   }
 }
