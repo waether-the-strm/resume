@@ -26,6 +26,14 @@
       "migrations_dir": "./migrations",
     },
   ],
+  // Mail for a stored feedback note (#175). ADMIN_EMAIL is the only recipient.
+  // FEEDBACK_FROM is the sender Resend must have verified. The key is the secret
+  // RESEND_API_KEY (`wrangler secret put RESEND_API_KEY`); it is not written here.
+  // Previews do not inherit vars, so the same pair is repeated under `previews`.
+  "vars": {
+    "ADMIN_EMAIL": "jan@strm.dev",
+    "FEEDBACK_FROM": "feedback@strm.dev",
+  },
   // Per-address limits, counted by Cloudflare across isolates: TELEMETRY_LIMIT for
   // POST /api/telemetry, FEEDBACK_LIMIT for credentialed requests to the feedback review (#174).
   // A namespace id is any number unique to this account.
@@ -65,6 +73,10 @@
         "simple": { "limit": 30, "period": 60 },
       },
     ],
+    "vars": {
+      "ADMIN_EMAIL": "jan@strm.dev",
+      "FEEDBACK_FROM": "feedback@strm.dev",
+    },
   },
   // strm.dev, from the production deploy only (a `v*.*.*` tag, deploy.yml). `wrangler preview`
   // does not attach routes. www.strm.dev is attached so it has a certificate and a proxied

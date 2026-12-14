@@ -4,6 +4,7 @@
 
 import { bodyWithinLimit, MAX_BODY, parseEvent, type FeedbackEvent } from "@strm/feedback"
 import { feedbackConfig } from "../testing/config.ts"
+import { enqueueFeedbackMail, type MailEnv, type MailPost } from "./feedback-mail.ts"
 
 export interface TelemetryDb {
   prepare(sql: string): {
@@ -16,7 +17,7 @@ export interface TelemetryLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>
 }
 
-export interface TelemetryEnv {
+export interface TelemetryEnv extends MailEnv {
   TELEMETRY_DB?: TelemetryDb
   TELEMETRY_LIMIT?: TelemetryLimiter
 }
@@ -28,6 +29,10 @@ export interface TelemetryOptions {
   sessionLimit?: number
   ipLimit?: number
   windowMs?: number
+  /** Keeps the mail alive after the response. The Worker passes `ctx.waitUntil`. */
+  waitUntil?: (promise: Promise<unknown>) => void
+  /** Replaces the Resend call in tests. */
+  post?: MailPost
 }
 
 const INSERT = "INSERT INTO events (event, session_id, payload) VALUES (?, ?, ?)"
@@ -92,6 +97,11 @@ export async function handleTelemetry(
   } catch {
     log(JSON.stringify({ telemetry: event, error: "store_failed" }))
     return text(500, "store")
+  }
+  const mail = enqueueFeedbackMail(event, request, env, db, { log, post: options.post })
+  if (mail) {
+    if (options.waitUntil) options.waitUntil(mail)
+    else void mail
   }
   return new Response(null, { status: 200 })
 }
