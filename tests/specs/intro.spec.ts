@@ -202,6 +202,42 @@ test.describe("at 1280", () => {
     await expect(page.locator(".intro__question")).toHaveText("Jak zbudować stronę internetową?")
   })
 
+  test("the feedback bar of a later visit waits behind it, then stands clear of the keys, the blob and the rail", async ({
+    page,
+  }) => {
+    // A later visit, with the bar left in the bottom right corner: where the keys and the blob
+    // will be once the intro has let go, not where they are while it stands.
+    await page.addInitScript(() => {
+      localStorage.setItem("strm.testing.on", "1")
+      localStorage.setItem("strm.testing.welcomed", "1")
+      localStorage.setItem("strm.testing.unlocked", "1")
+      localStorage.setItem("strm.testing.place", "1150,740")
+    })
+    await open(page, "/?test")
+    await expect(page.locator("[data-testing='bar']")).toBeHidden()
+    await land(page)
+    await page.keyboard.press("ArrowDown")
+    await expect(html(page)).not.toHaveAttribute("data-intro", /./, { timeout: 4000 })
+    await expect(page.locator("[data-testing='bar']")).toBeVisible()
+    await page.waitForTimeout(800)
+    const apart = await page.evaluate(() => {
+      const rect = (el: Element) => el.getBoundingClientRect()
+      const bar = rect(document.querySelector("[data-testing='bar']")!)
+      return [".ui-keys", ".ui-blob", ".ui-rail"].map((selector) => {
+        const other = rect(document.querySelector(selector)!)
+        return {
+          selector,
+          apart:
+            bar.right <= other.left ||
+            bar.left >= other.right ||
+            bar.bottom <= other.top ||
+            bar.top >= other.bottom,
+        }
+      })
+    })
+    expect(apart.filter((item) => !item.apart)).toEqual([])
+  })
+
   test("the intro's own words are not in the page's document", async ({ request }) => {
     const document = await (await request.get("/")).text()
     expect(document).not.toContain("How to build a website?")
