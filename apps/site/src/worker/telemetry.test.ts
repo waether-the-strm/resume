@@ -10,7 +10,7 @@ import {
   variantSwitched,
   type PageContext,
 } from "../scripts/testing/events.ts"
-import { parseEvent } from "@strm/feedback"
+import { parseEvent, readStored } from "@strm/feedback"
 import { feedbackConfig } from "../testing/config.ts"
 import { allow, handleTelemetry, type TelemetryDb } from "./telemetry.ts"
 
@@ -42,19 +42,30 @@ test("the client events are the events the worker accepts", () => {
     clickEvent(context.sessionId, "skip_to_card_clicked"),
     clickEvent(context.sessionId, "cta_clicked"),
     feedbackUnlocked(context.sessionId, 12000),
-    feedbackSubmitted(context, { visuals: 4, clarity: 5, tone: 3 }, "one", "  Calm.  ", "Ada"),
+    feedbackSubmitted(context, "design", "submission-1", {
+      scores: { clarity: 5, level: 3, conviction: 4 },
+      favorite: "one",
+      favoriteReasons: [],
+      friction: "  Calm.  ",
+      signature: "Ada",
+    }),
   ]
   for (const event of events) {
     const parsed = parseEvent(event, feedbackConfig)
     assert.ok(parsed, event.type)
-    // The session start is v2 (it carries the persona); the rest are still v1.
-    assert.equal(parsed?.version, event.type === "session_start" ? 2 : 1)
+    // The session start and the note are v2; the other events are still v1.
+    const v2 = event.type === "session_start" || event.type === "feedback_submitted"
+    assert.equal(parsed?.version, v2 ? 2 : 1)
     assert.equal(parsed?.event.type, event.type)
   }
   const note = parseEvent(events[7], feedbackConfig)
   assert.equal(
-    note?.event.type === "feedback_submitted" && note.version === 1 ? note.event.comment : "",
+    note?.event.type === "feedback_submitted" && note.version === 2 ? note.event.friction : "",
     "Calm."
+  )
+  assert.equal(
+    note?.event.type === "feedback_submitted" && note.version === 2 ? note.event.variantRated : "",
+    "b"
   )
 })
 
@@ -99,6 +110,53 @@ test("a bound database receives the validated event", async () => {
   assert.equal(response.status, 200)
   assert.match(bound[0]?.sql ?? "", /INSERT INTO events/)
   assert.deepEqual(bound[0]?.values.slice(0, 2), ["scroll_milestone", "session-1"])
+})
+
+test("a v2 note is stored as sent, and reads back as v2", async () => {
+  const bound: unknown[][] = []
+  const db: TelemetryDb = {
+    prepare() {
+      return {
+        bind(...values) {
+          bound.push(values)
+          return { run: async () => ({ success: true }) }
+        },
+      }
+    },
+  }
+  const note = feedbackSubmitted(context, "founder", "submission-2", {
+    scores: { clarity: 4, level: 2, conviction: 3 },
+    favorite: "a",
+    favoriteReasons: ["concrete", "senior"],
+    friction: "The second screen lost me.",
+    signature: "Ada",
+  })
+  const response = await handleTelemetry(post(note), { TELEMETRY_DB: db }, { hits: new Map() })
+  assert.equal(response.status, 200)
+  assert.deepEqual(bound[0]?.slice(0, 2), ["feedback_submitted", "session-1"])
+  const stored = readStored(String(bound[0]?.[2]), feedbackConfig)
+  assert.equal(stored?.version, 2)
+  assert.deepEqual(stored?.event, note)
+})
+
+test("the worker still accepts a v1 note, as the rows already stored", async () => {
+  const v1 = {
+    type: "feedback_submitted",
+    sessionId: "session-1",
+    testerName: "Ada",
+    feedbackLang: "en",
+    copy: "b",
+    pageLang: "en",
+    viewport: { w: 390, h: 664 },
+    theme: "dark",
+    reducedMotion: false,
+    scores: { visuals: 4, clarity: 5, tone: 3 },
+    favorite: "one",
+    comment: "Calm.",
+    signature: "Ada",
+  }
+  const response = await handleTelemetry(post(v1), {}, { hits: new Map(), log: () => {} })
+  assert.equal(response.status, 200)
 })
 
 test("invalid payloads are refused and not logged", async () => {

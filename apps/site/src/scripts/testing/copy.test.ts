@@ -8,9 +8,6 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.notEqual(pl.feedback, en.feedback)
   assert.notEqual(pl.changeName, en.changeName)
   assert.notEqual(pl.nameLabel, en.nameLabel)
-  assert.notEqual(pl.clarity, en.clarity)
-  assert.notEqual(pl.tone, en.tone)
-  assert.notEqual(pl.favorite, en.favorite)
   assert.notEqual(pl.fold, en.fold)
   assert.notEqual(pl.hide, en.hide)
   assert.notEqual(pl.hiddenNote, en.hiddenNote)
@@ -48,7 +45,7 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(en.variantSentence(""), "You are reading the default version of the text.")
   assert.equal(en.variantSentence("b"), "You are reading version B of the text.")
   assert.equal(pl.variantSentence(""), "Czytasz domyślną wersję tekstu.")
-  assert.equal(pl.signed("Ada"), "Podpis: Ada")
+  assert.equal(pl.signed("Ada"), "Ada")
   assert.equal(en.signed("Ada"), "Signed: Ada")
   assert.equal(en.changeSignature, "change")
   assert.equal(pl.changeSignature, "zmień")
@@ -94,8 +91,6 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.match(en.comparativeBody, /menu at the bottom/)
   assert.match(pl.comparativeBody, /menu na dole/)
   assert.doesNotMatch(en.reach.join(" "), /corner/)
-  assert.doesNotMatch(pl.favorite, /\//)
-  assert.equal(pl.favorite, "Która wersja najbardziej Ci leży?")
   assert.equal(
     en.antiPraise,
     "Imagine you don't know me and just landed here for the first time. I'm not looking for praise – honest notes on anything that feels unclear, dull, or wouldn't convince you to reach out are what help most."

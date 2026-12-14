@@ -1,31 +1,74 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { configProblems } from "@strm/feedback"
-import { testingCopy } from "../scripts/testing/copy.ts"
+import { configProblems, type FeedbackQuestion } from "@strm/feedback"
 import { feedbackConfig } from "./config.ts"
 
 test("the site config is valid", () => {
   assert.deepEqual(configProblems(feedbackConfig), [])
 })
 
-test("the scales match the wording the testing layer shows today", () => {
+const questions: readonly FeedbackQuestion[] = feedbackConfig.questions
+
+test("the form's wording is in the config, in both languages", () => {
+  const form = ["clarity", "level", "conviction", "favorite", "reasons", "friction"]
+  assert.deepEqual(
+    feedbackConfig.questions.map((q) => q.id),
+    form
+  )
   for (const lang of feedbackConfig.languages) {
-    const copy = testingCopy[lang]
-    const scale = (id: string) => feedbackConfig.scales.find((s) => s.id === id)
-    assert.equal(scale("visuals")?.label[lang], copy.visuals)
-    assert.equal(scale("visuals")?.anchors.low[lang], copy.visualsLow)
-    assert.equal(scale("visuals")?.anchors.high[lang], copy.visualsHigh)
-    assert.equal(scale("clarity")?.label[lang], copy.clarity)
-    assert.equal(scale("clarity")?.anchors.low[lang], copy.clarityLow)
-    assert.equal(scale("clarity")?.anchors.high[lang], copy.clarityHigh)
-    assert.equal(scale("tone")?.label[lang], copy.tone)
-    assert.equal(scale("tone")?.anchors.low[lang], copy.toneLow)
-    assert.equal(scale("tone")?.anchors.high[lang], copy.toneHigh)
-    assert.equal(
-      feedbackConfig.questions.find((q) => q.id === "favorite")?.prompt[lang],
-      copy.favorite
-    )
+    for (const question of feedbackConfig.questions) {
+      assert.ok(question.prompt[lang].length > 0, `${question.id} ${lang}`)
+    }
+    for (const scale of feedbackConfig.scales) {
+      assert.ok(scale.label[lang].length > 0 && scale.anchors.low[lang].length > 0)
+      assert.ok(scale.anchors.high[lang].length > 0)
+    }
+    for (const reason of feedbackConfig.favoriteReasons) assert.ok(reason.label[lang].length > 0)
+    assert.ok((questions.find((q) => q.id === "friction")?.placeholder?.[lang] ?? "").length > 0)
   }
+})
+
+test("the English wording is the one Jan accepted in #257", () => {
+  const scale = (id: string) => feedbackConfig.scales.find((s) => s.id === id)
+  assert.equal(scale("clarity")?.label.en, "Do you know what I do, and what you'd come to me for?")
+  assert.deepEqual(scale("clarity")?.anchors.low, { en: "Still guessing", pl: "Nadal zgaduję" })
+  assert.equal(scale("clarity")?.anchors.high.en, "Crystal clear")
+  assert.equal(scale("level")?.label.en, "How senior does this feel?")
+  assert.equal(scale("level")?.anchors.low.en, "Someone who executes")
+  assert.equal(scale("level")?.anchors.high.en, "Someone who shapes the product")
+  assert.equal(scale("conviction")?.label.en, "Would you want to work with me?")
+  assert.equal(scale("conviction")?.anchors.low.en, "Keep looking")
+  assert.equal(scale("conviction")?.anchors.high.en, "I'd reach out now")
+  const question = (id: string) => questions.find((q) => q.id === id)
+  assert.equal(
+    question("friction")?.prompt.en,
+    "What was least clear, or where did your attention drop?"
+  )
+  assert.equal(
+    question("friction")?.placeholder?.en,
+    "A sentence, or a quote from the page that felt off…"
+  )
+  assert.deepEqual(
+    feedbackConfig.favoriteReasons.map((r) => r.label.en),
+    ["Concrete, no fluff", "Human, light tone", "Sounds most senior", "Explains the process best"]
+  )
+})
+
+test("the scale of a question is the question's own wording, once", () => {
+  for (const question of feedbackConfig.questions) {
+    if (question.kind !== "scale") continue
+    const scale = feedbackConfig.scales.find((s) => s.id === question.scale)
+    assert.deepEqual(scale?.label, question.prompt, question.id)
+  }
+})
+
+test("the Polish has no slash-gendered forms", () => {
+  const all = [
+    ...feedbackConfig.questions.map((q) => q.prompt.pl),
+    ...feedbackConfig.scales.flatMap((s) => [s.label.pl, s.anchors.low.pl, s.anchors.high.pl]),
+    ...feedbackConfig.favoriteReasons.map((r) => r.label.pl),
+  ]
+  for (const line of all) assert.doesNotMatch(line, /\w\/\w*(am|a)\b/)
 })
 
 test("the five personas are listed, in both languages", () => {

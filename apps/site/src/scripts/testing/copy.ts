@@ -4,6 +4,8 @@
 // Polish that this pass changed is a draft for him: he writes Polish UI copy.
 // The welcome (modal and phone sheet) is his, EN and PL, from his 14 Dec 2026 prototype.
 // The page's own strings stay in i18n/ui.ts. Nothing here is a claim about the work.
+// The form's questions, scale anchors, personas and reason tags are not here: they are
+// read from testing/config.ts, the single source of that wording.
 
 import type { CopyId } from "../../testing/config.ts"
 
@@ -69,22 +71,9 @@ export interface TestingPhrases {
   /** The one line that says the scales refer to the variant from the link, not the one on screen. */
   ratedSentence: (id: CopyId) => string
   versionName: (id: CopyId) => string
-  visuals: string
-  visualsLow: string
-  visualsHigh: string
-  clarity: string
-  clarityLow: string
-  clarityHigh: string
-  tone: string
-  toneHint: string
-  toneLow: string
-  toneHigh: string
   requiredScores: string
-  favorite: string
-  words: string
   /** Quiet note beside a question the tester may skip. */
   optional: string
-  wordsPlaceholder: string
   signed: (name: string) => string
   /** Visible word in "Signed: Ada · change". */
   changeSignature: string
@@ -163,21 +152,8 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     versionName: versionEn,
     ratedSentence: (id) =>
       `The scores are about ${id === "" ? "the default version" : `version ${id.toUpperCase()}`}, the one you started with.`,
-    visuals: "Visuals & flow",
-    visualsLow: "Hard to look at",
-    visualsHigh: "Calm and clear",
-    clarity: "After scrolling, is it clear what I do?",
-    clarityLow: "I still don't know",
-    clarityHigh: "Clear straight away",
-    tone: "How do the texts read?",
-    toneHint: "This is about the English variants.",
-    toneLow: "Stiff",
-    toneHigh: "Natural",
     requiredScores: "The three scores are required.",
-    favorite: "Which version do you prefer?",
-    words: "A few words from you",
     optional: "Optional",
-    wordsPlaceholder: "A sentence or two is enough.",
     signed: (name) => `Signed: ${name}`,
     changeSignature: "change",
     changeSignatureLabel: "Change the signature",
@@ -259,31 +235,19 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     sentMark: "Wysłane",
     // Draft for Jan.
     variantSentence: (id) =>
-      id === "" ? "Czytasz domyślną wersję tekstu." : `Czytasz wersję ${id.toUpperCase()} tekstu.`,
+      id === ""
+        ? "Czytasz domyślną wersję tekstu."
+        : `Czytasz teraz wersję ${id.toUpperCase()} tekstu.`,
     // Draft for Jan.
     versionName: versionPl,
     // Draft for Jan.
     ratedSentence: (id) =>
       `Oceny dotyczą ${id === "" ? "wersji domyślnej" : `wersji ${id.toUpperCase()}`}, od której zaczęła się ta wizyta.`,
-    visuals: "Wygląd i wygoda",
-    visualsLow: "Męcząco",
-    visualsHigh: "Spokojnie i czytelnie",
-    clarity: "Czy po przewinięciu rozumiesz, czym się zajmuję?",
-    clarityLow: "Nadal nie wiem",
-    clarityHigh: "Wiem od razu",
-    tone: "Jak czyta Ci się te teksty?",
-    toneHint: "Dotyczy wersji angielskich.",
-    toneLow: "Sztucznie",
-    toneHigh: "Naturalnie",
     // Draft for Jan.
-    requiredScores: "Trzy oceny są wymagane.",
-    favorite: "Która wersja najbardziej Ci leży?",
-    words: "Kilka słów od siebie",
+    requiredScores: "Zaznacz trzy oceny poniżej.",
     optional: "Opcjonalnie",
-    wordsPlaceholder: "Wystarczy zdanie albo dwa – co przykuło uwagę, a co zgrzyta?",
-    // Draft for Jan. His word for the field was "Podpis".
-    signed: (name) => `Podpis: ${name}`,
-    // Draft for Jan.
+    // Jan's: "{imię} · zmień".
+    signed: (name) => name,
     changeSignature: "zmień",
     changeSignatureLabel: "Zmień podpis",
     send: "Wyślij opinię",

@@ -7,7 +7,7 @@ import {
   postAndWait,
   type ClickEvent,
   type FeedbackLang,
-  type FeedbackSubmitted,
+  type FeedbackSubmittedV2,
   type FeedbackUnlocked,
   type ModalDismissed,
   type ScrollMilestone,
@@ -16,7 +16,7 @@ import {
   type VariantSwitched,
   type Viewport,
 } from "@strm/feedback"
-import type { CopyId, Milestone, PersonaId } from "../../testing/config.ts"
+import type { CopyId, FavoriteId, Milestone, PersonaId, ReasonId } from "../../testing/config.ts"
 
 export interface PageContext {
   sessionId: string
@@ -65,14 +65,31 @@ export function feedbackUnlocked(sessionId: string, elapsedMs: number): Feedback
   return { type: "feedback_unlocked", sessionId, elapsedMs: Math.max(0, Math.round(elapsedMs)) }
 }
 
+export interface Answers {
+  scores: FeedbackSubmittedV2["scores"]
+  favorite: FavoriteId
+  favoriteReasons: ReasonId[]
+  friction: string
+  signature: string
+}
+
+/** The v2 note. One `submissionId` per send; a follow-up answer points back to it. */
 export function feedbackSubmitted(
   context: PageContext,
-  scores: FeedbackSubmitted["scores"],
-  favorite: FeedbackSubmitted["favorite"],
-  comment: string,
-  signature: string
-): FeedbackSubmitted {
-  return { type: "feedback_submitted", ...context, scores, favorite, comment, signature }
+  persona: PersonaId | "",
+  submissionId: string,
+  answers: Answers
+): FeedbackSubmittedV2 {
+  const { copy, ...rest } = context
+  return {
+    schemaVersion: 2,
+    type: "feedback_submitted",
+    ...rest,
+    submissionId,
+    variantRated: copy,
+    persona,
+    ...answers,
+  }
 }
 
 export const telemetryPath = "/api/telemetry"

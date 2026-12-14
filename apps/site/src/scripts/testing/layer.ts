@@ -9,7 +9,13 @@
 // unchanged. The clip stays: `.ui-overlay` only moves opacity, scale and translate.
 
 import { cleanName } from "@strm/feedback"
-import { feedbackConfig, type CopyId, type FavoriteId } from "../../testing/config.ts"
+import {
+  feedbackConfig,
+  type CopyId,
+  type FavoriteId,
+  type ReasonId,
+  type ScaleId,
+} from "../../testing/config.ts"
 import { lockIcon, mountUnlockMoment, type UnlockMoment } from "./celebrate.ts"
 import { testingCopy, type TestingLang, type TestingPhrases } from "./copy.ts"
 import type { EndSignal } from "./end.ts"
@@ -47,11 +53,10 @@ import { pageContext, type WatchedSession } from "./watch.ts"
 
 type View = "modal" | "bar" | "panel" | "hidden" | "reading" | "gone"
 
-interface Scores {
-  visuals?: number
-  clarity?: number
-  tone?: number
-}
+/** The three scales of the form, in the order they are asked. Wording is in the config. */
+const scaleOrder: readonly ScaleId[] = ["clarity", "level", "conviction"]
+
+type Scores = Partial<Record<ScaleId, number>>
 
 interface Box {
   w: number
@@ -112,7 +117,8 @@ export function mountTesting(
   let openedAt = viewWindow.performance.now()
   let scores: Scores = {}
   let favorite: FavoriteId | null = null
-  let comment = ""
+  let reasons: ReasonId[] = []
+  let friction = ""
   let error = ""
   let thanks = false
   let thanksName = ""
@@ -122,6 +128,7 @@ export function mountTesting(
   let panelPlace = readPanelPlace(places)
   let panelBox: Box | null = readPanelBox(places)
   let modalPlace: WidgetPlace | null = null
+  let toastAnchor: { right: number; bottom: number } | null = null
   let seen = rememberSeen(session.memory, copyVariant(viewWindow.location.search))
   let drag: Drag | null = null
   let clearance: Clearance | null = null
@@ -213,6 +220,29 @@ export function mountTesting(
     settle(surface)
     pin(surface, clamp(surface, stored.x, stored.y))
   })
+  // A phone's keyboard covers the bottom of the layout viewport, and the sheet is anchored
+  // there. The visual viewport says how much; the sheet lifts above it so Send stays on screen.
+  const keyboard = viewWindow.visualViewport
+  const syncKeyboard = () => {
+    if (!keyboard) return
+    const covered = Math.round(viewWindow.innerHeight - keyboard.height - keyboard.offsetTop)
+    if (covered > 120) {
+      root.dataset.keyboard = ""
+      root.style.setProperty("--testing-keyboard", `${covered}px`)
+      root.style.setProperty("--testing-visible", `${Math.round(keyboard.height)}px`)
+      // The sheet just got shorter: bring the field being typed in back into its window.
+      const active = doc.activeElement
+      if (active instanceof HTMLElement && root.contains(active)) {
+        viewWindow.requestAnimationFrame(() => active.scrollIntoView({ block: "nearest" }))
+      }
+      return
+    }
+    delete root.dataset.keyboard
+    root.style.removeProperty("--testing-keyboard")
+    root.style.removeProperty("--testing-visible")
+  }
+  keyboard?.addEventListener("resize", syncKeyboard)
+  keyboard?.addEventListener("scroll", syncKeyboard)
   const refreshClearance = () => {
     if (drag) return
     syncClearance()
@@ -386,6 +416,9 @@ export function mountTesting(
   }
 
   function hideBar(): void {
+    // The note takes the button's place: where the reader left it, or where it sits by default.
+    const was = root.querySelector<HTMLElement>("[data-testing='bar']")?.getBoundingClientRect()
+    toastAnchor = was ? { right: was.right, bottom: was.bottom } : null
     view = "hidden"
     paint("[data-testing='hidden']")
   }
@@ -1088,6 +1121,11 @@ export function mountTesting(
     note.setAttribute("role", "status")
     note.append(el(doc, "p", undefined, phrases.hiddenNote))
     root.append(note)
+    if (toastAnchor) {
+      // Right edge and bottom edge of the button that was here.
+      note.style.right = `${Math.max(0, Math.round(viewWindow.innerWidth - toastAnchor.right))}px`
+      note.style.bottom = `${Math.max(0, Math.round(viewWindow.innerHeight - toastAnchor.bottom))}px`
+    }
     return note
   }
 
@@ -1285,14 +1323,9 @@ export function mountTesting(
       intro.append(rated)
     }
     intro.append(required)
-    scroll.append(
-      intro,
-      scale("visuals", phrases.visuals, undefined, phrases.visualsLow, phrases.visualsHigh),
-      scale("clarity", phrases.clarity, undefined, phrases.clarityLow, phrases.clarityHigh),
-      scale("tone", phrases.tone, phrases.toneHint, phrases.toneLow, phrases.toneHigh)
-    )
-    if (asksFavorite(seen)) scroll.append(favorites(phrases))
-    scroll.append(wordsField(phrases), signatureField(phrases))
+    scroll.append(intro, ...scaleOrder.map((name) => scale(name)))
+    if (asksFavorite(seen)) scroll.append(favorites(phrases), reasonTags(phrases))
+    scroll.append(frictionField(phrases), signatureField(phrases))
     const alert = el(doc, "p", "testing-error")
     alert.id = "testing-error"
     alert.setAttribute("role", "alert")
@@ -1310,31 +1343,40 @@ export function mountTesting(
     return form
   }
 
-  function scale(
-    name: keyof Scores,
-    legend: string,
-    hint: string | undefined,
-    low: string,
-    high: string
-  ): HTMLFieldSetElement {
+  /** The question's words in the feedback language, from the config. */
+  function ask(id: string): string {
+    return (
+      feedbackConfig.questions.find((question) => question.id === id)?.prompt[session.lang] ?? ""
+    )
+  }
+
+  function scale(name: ScaleId): HTMLFieldSetElement {
+    const def = feedbackConfig.scales.find((item) => item.id === name)
     const field = doc.createElement("fieldset")
     field.className = "testing-question"
-    field.setAttribute("aria-describedby", "testing-required")
-    field.append(el(doc, "legend", "type-body", legend))
-    if (hint) field.append(el(doc, "p", "testing-hint", hint))
+    field.dataset.testing = `scale-${name}`
+    field.append(el(doc, "legend", "type-body", def?.label[session.lang] ?? name))
     const wrap = el(doc, "div", "testing-scale")
     const row = el(doc, "div", "testing-choices")
-    for (let value = 1; value <= 5; value += 1) {
+    const min = def?.min ?? 1
+    const max = def?.max ?? 5
+    for (let value = min; value <= max; value += 1) {
       row.append(choice(`${name}`, String(value), String(value), scores[name] === value))
     }
     const ends = el(doc, "p", "testing-ends")
-    ends.append(el(doc, "span", undefined, low), el(doc, "span", undefined, high))
+    ends.id = `testing-ends-${name}`
+    ends.append(
+      el(doc, "span", undefined, def?.anchors.low[session.lang] ?? ""),
+      el(doc, "span", undefined, def?.anchors.high[session.lang] ?? "")
+    )
+    // A screen reader hears the scale's two ends with the group, not only "1" to "5".
+    field.setAttribute("aria-describedby", `testing-required ${ends.id}`)
     wrap.append(row, ends)
     field.append(wrap)
     row.addEventListener("change", () => {
       const selected = field.querySelector<HTMLInputElement>("input:checked")
       const number = Number(selected?.value)
-      if (number >= 1 && number <= 5) scores[name] = number
+      if (number >= min && number <= max) scores[name] = number
     })
     return field
   }
@@ -1342,7 +1384,7 @@ export function mountTesting(
   function favorites(phrases: TestingPhrases): HTMLFieldSetElement {
     const field = doc.createElement("fieldset")
     field.className = "testing-question"
-    field.append(el(doc, "legend", "type-body", phrases.favorite))
+    field.append(el(doc, "legend", "type-body", ask("favorite")))
     const row = el(doc, "div", "testing-choices is-wrap")
     for (const id of versionOrder) {
       if (!seen.includes(id)) continue
@@ -1357,20 +1399,56 @@ export function mountTesting(
     return field
   }
 
-  function wordsField(phrases: TestingPhrases): HTMLElement {
-    const wrap = el(doc, "div", "testing-question")
+  /** Optional tags for why that favourite. Any number, none required. */
+  function reasonTags(phrases: TestingPhrases): HTMLFieldSetElement {
+    const field = doc.createElement("fieldset")
+    field.className = "testing-question"
+    field.dataset.testing = "reasons"
+    const legend = el(doc, "legend", "testing-label-row")
+    legend.append(
+      el(doc, "span", "type-body", ask("reasons")),
+      el(doc, "span", "testing-quiet", phrases.optional)
+    )
+    field.append(legend)
+    const row = el(doc, "div", "testing-choices is-wrap")
+    for (const reason of feedbackConfig.favoriteReasons) {
+      row.append(
+        choice(
+          "reason",
+          reason.id,
+          reason.label[session.lang],
+          reasons.includes(reason.id),
+          "checkbox"
+        )
+      )
+    }
+    row.addEventListener("change", () => {
+      reasons = feedbackConfig.favoriteReasons
+        .map((reason) => reason.id)
+        .filter((id) => row.querySelector<HTMLInputElement>(`input[value="${id}"]`)?.checked)
+    })
+    field.append(row)
+    return field
+  }
+
+  /** The main question: what did not work. A sentence is enough, and it may stay empty. */
+  function frictionField(phrases: TestingPhrases): HTMLElement {
+    const wrap = el(doc, "div", "testing-question testing-question--main")
     const row = el(doc, "div", "testing-label-row")
-    const label = el(doc, "label", "type-body", phrases.words)
-    label.htmlFor = "testing-words"
+    const label = el(doc, "label", "type-body", ask("friction"))
+    label.htmlFor = "testing-friction"
     row.append(label, el(doc, "span", "testing-quiet", phrases.optional))
     const area = doc.createElement("textarea")
-    area.id = "testing-words"
+    area.id = "testing-friction"
     area.className = "testing-field"
     area.maxLength = 2000
-    area.placeholder = phrases.wordsPlaceholder
-    area.value = comment
+    area.placeholder =
+      feedbackConfig.questions.find((question) => question.id === "friction")?.placeholder?.[
+        session.lang
+      ] ?? ""
+    area.value = friction
     area.addEventListener("input", () => {
-      comment = area.value
+      friction = area.value
     })
     wrap.append(row, area)
     return wrap
@@ -1426,11 +1504,17 @@ export function mountTesting(
     return wrap
   }
 
-  function choice(name: string, value: string, label: string, checked: boolean): HTMLLabelElement {
+  function choice(
+    name: string,
+    value: string,
+    label: string,
+    checked: boolean,
+    type: "radio" | "checkbox" = "radio"
+  ): HTMLLabelElement {
     const wrap = doc.createElement("label")
     wrap.className = "testing-choice"
     const input = doc.createElement("input")
-    input.type = "radio"
+    input.type = type
     input.name = `testing-${name}`
     input.value = value
     input.checked = checked
@@ -1479,24 +1563,30 @@ export function mountTesting(
 
   async function submit(form: HTMLFormElement, phrases: TestingPhrases): Promise<void> {
     if (sending) return
-    const visuals = readScore(form, "visuals")
-    const clarity = readScore(form, "clarity")
-    const tone = readScore(form, "tone")
-    const note = (form.querySelector("#testing-words") as HTMLTextAreaElement | null)?.value ?? ""
-    const showError = (message: string) => {
+    const given: Scores = {}
+    for (const name of scaleOrder) {
+      const value = readScore(form, name)
+      if (value !== null) given[name] = value
+    }
+    const clarity = given.clarity
+    const level = given.level
+    const conviction = given.conviction
+    const showError = (message: string, focus: string) => {
       error = message
       const alert = form.querySelector(".testing-error")
       if (alert) alert.textContent = error
+      form.querySelector<HTMLElement>(focus)?.focus()
     }
-    if (visuals === null || clarity === null || tone === null) {
-      showError(phrases.missingScores)
+    if (clarity === undefined || level === undefined || conviction === undefined) {
+      const missing = scaleOrder.find((name) => given[name] === undefined)
+      showError(phrases.missingScores, `[data-testing='scale-${missing}'] input`)
       return
     }
     let chosen: FavoriteId = "one"
     if (asksFavorite(seen)) {
       const picked = form.querySelector<HTMLInputElement>("input[name='testing-favorite']:checked")
       if (!picked || !isFavorite(picked.value) || picked.value === "one") {
-        showError(phrases.missingFavorite)
+        showError(phrases.missingFavorite, "input[name='testing-favorite']")
         return
       }
       chosen = picked.value
@@ -1508,12 +1598,28 @@ export function mountTesting(
     if (button) button.disabled = true
     const signatureInput = form.querySelector("#testing-signature") as HTMLInputElement | null
     if (signatureInput) applyName(signatureInput.value)
+    const note =
+      (form.querySelector("#testing-friction") as HTMLTextAreaElement | null)?.value ?? ""
+    const tags = asksFavorite(seen)
+      ? feedbackConfig.favoriteReasons
+          .map((reason) => reason.id)
+          .filter(
+            (id) =>
+              form.querySelector<HTMLInputElement>(`input[name='testing-reason'][value='${id}']`)
+                ?.checked
+          )
+      : []
     const payload = feedbackSubmitted(
       pageContext(doc, session),
-      { visuals, clarity, tone },
-      chosen,
-      note.trim(),
-      session.name
+      session.persona,
+      crypto.randomUUID(),
+      {
+        scores: { clarity, level, conviction },
+        favorite: chosen,
+        favoriteReasons: tags,
+        friction: note.trim(),
+        signature: session.name,
+      }
     )
     try {
       const response = await postTelemetryAwait(payload)
@@ -1523,14 +1629,15 @@ export function mountTesting(
       sentMark = true
       sending = false
       scores = {}
-      comment = ""
+      friction = ""
       favorite = null
+      reasons = []
       editingSignature = false
       paint("[data-testing-dialog]")
     } catch {
       sending = false
       if (button) button.disabled = false
-      showError(phrases.sendFailed)
+      showError(phrases.sendFailed, "button[type='submit']")
     }
   }
 }
@@ -1554,10 +1661,11 @@ function laidOut(node: HTMLElement): DOMRect {
   return new DOMRect(rect.x - x, rect.y - y, rect.width, rect.height)
 }
 
-function readScore(form: HTMLFormElement, name: string): number | null {
+function readScore(form: HTMLFormElement, name: ScaleId): number | null {
+  const def = feedbackConfig.scales.find((item) => item.id === name)
   const selected = form.querySelector<HTMLInputElement>(`input[name="testing-${name}"]:checked`)
   const value = Number(selected?.value)
-  if (!Number.isInteger(value) || value < 1 || value > 5) return null
+  if (!Number.isInteger(value) || value < (def?.min ?? 1) || value > (def?.max ?? 5)) return null
   return value
 }
 
