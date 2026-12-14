@@ -313,7 +313,9 @@ const samePage = context === "cv" ? "/cv/" : "/"
     right: 0;
     bottom: var(--blob-bottom);
     width: fit-content;
-    max-width: calc(100vw - var(--blob-gutter));
+    /* A page may leave room beside the blob: it sets `--blob-room` (the home page, for the keys). */
+    max-width: calc(100vw - var(--blob-gutter) - var(--blob-room, 0px));
+    translate: calc(var(--blob-room, 0px) / -2) 0;
     margin-inline: auto;
   }
   .blob.is-flow {

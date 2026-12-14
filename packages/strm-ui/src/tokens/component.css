@@ -177,6 +177,10 @@
   --key-h: 27px;
   --key-gap: 5px;
   --key-edge-y: 1.5px;
+  --key-hover: color-mix(in oklab, var(--paper) 92%, var(--accent) 8%);
+  --key-stroke: 1.6;
+  --key-drawn: 0.7;
+  --key-sink: 1px;
   --key-icon: 10px;
   --key-podium-w: 50px;
   --key-podium-h: 45px;
@@ -184,12 +188,11 @@
   --key-podium-edge-y: 2.5px;
   --key-podium-icon: 12px;
   /* The call: the down key breathes, and at the peak its lower edge takes the accent. */
+  --key-call-sink: 2px;
+  --key-call-edge: color-mix(in oklab, var(--accent) 55%, var(--key-edge));
   --key-call-time: calc(var(--motion-scene) * 2.25);
-  /* How long a still page waits before the down key calls. A share of a motion role: 0 when reduced. */
-  --key-call-wait: calc(var(--motion-scene) * 1.75);
-  /* Where the column stands on the home page: the corner, bottoms level with the blob. */
-  --keys-right: 40px;
-  --keys-bottom: var(--blob-bottom);
+  /* How long a still page waits before the down key breathes (the first lap's delay). A share of a motion role: 0 when reduced. */
+  --key-call-wait: calc(var(--motion-scene) * 2.25);
 
   /*
    * A change of state. Open and enter take the enter role; close and exit take
@@ -246,11 +249,6 @@
     --work-visual: 150px;
     --blob-size: 12.5px;
     --blob-bottom: 12px;
-    --keys-right: 14px;
-    /* The blob's right edge moves left by this much: the column, its margin and a gap, less the blob's own. */
-    --keys-room: calc(
-      var(--key-w) + var(--keys-right) + var(--space-snug) - var(--blob-gutter) / 2
-    );
     --blob-strip-row: 44px;
     --blob-strip-gap: 14px;
     --message-gap: 18px;

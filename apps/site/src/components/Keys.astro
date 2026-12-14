@@ -12,12 +12,12 @@ interface Props {
 const { locale } = Astro.props
 ---
 
-<nav class="ui-keys keys-dock" aria-label={t(locale, "keys.label")} hidden>
+<div class="ui-keys keys-dock" role="group" aria-label={t(locale, "rail.label")} hidden>
   <button
     type="button"
     class="ui-keys__key ui-keys__key--up"
     data-step="-1"
-    aria-label={t(locale, "keys.up")}
+    aria-label={t(locale, "rail.previous")}
   >
     <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
   </button>
@@ -25,18 +25,22 @@ const { locale } = Astro.props
     type="button"
     class="ui-keys__key ui-keys__key--down"
     data-step="1"
-    aria-label={t(locale, "keys.down")}
+    aria-label={t(locale, "rail.next")}
   >
     <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
   </button>
-</nav>
+</div>
 
 <style is:global>
+  /* Where the column stands on the home page: the corner, its bottom level with the blob's. */
+  :root {
+    --keys-right: 40px;
+  }
   .keys-dock {
     position: fixed;
     z-index: 4;
     right: var(--keys-right);
-    bottom: var(--keys-bottom);
+    bottom: var(--blob-bottom);
   }
   .keys-dock[hidden] {
     display: none;
@@ -46,12 +50,18 @@ const { locale } = Astro.props
       display: none;
     }
   }
-  /* Room for the keys on a phone: the blob keeps its left edge and gives up its right. */
+  /* Room for the keys on a phone: the blob keeps its left edge and gives up its right
+     (it reads `--blob-room`, Blob.astro). */
   @media (max-width: 760px) {
-    /* Doubled class: the blob's own scoped rule (Blob.astro) is one class stronger than this. */
-    html[data-keys] .blob .ui-blob.ui-blob {
-      max-width: calc(100vw - var(--blob-gutter) - var(--keys-room));
-      translate: calc(var(--keys-room) / -2) 0;
+    :root {
+      --keys-right: 14px;
+      /* The column, its margin and a gap, less what the blob's gutter already leaves. */
+      --keys-room: calc(
+        var(--key-w) + var(--keys-right) + var(--space-snug) - var(--blob-gutter) / 2
+      );
+    }
+    html[data-keys] {
+      --blob-room: var(--keys-room);
     }
   }
 </style>

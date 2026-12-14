@@ -14,15 +14,9 @@ export const WHEEL_GAP_MS = 260
 export const CALL_BELOW = 0.06
 export const CALL_ABOVE = 0.08
 
-/** The step a key press makes, from the engine's registry. 0 when the key steps nowhere. */
-export function pressedDirection(event: {
-  key: string
-  shiftKey: boolean
-  metaKey: boolean
-  ctrlKey: boolean
-  altKey: boolean
-}): 1 | -1 | 0 {
-  if (event.metaKey || event.ctrlKey || event.altKey) return 0
+/** The step a key press makes, from the engine's registry. 0 when the key steps nowhere. A chord never
+ * gets here: the registry does not use it, so the event is not prevented. */
+export function pressedDirection(event: { key: string; shiftKey: boolean }): 1 | -1 | 0 {
   for (const binding of keyBindings) {
     if (binding.action.type !== "step") continue
     const hit = binding.keys.find(
@@ -41,27 +35,16 @@ export function wheelDirection(deltaY: number): 1 | -1 | 0 {
   return deltaY > 0 ? 1 : -1
 }
 
+/** Whether a wheel's target sits inside a scroller other than the page. */
+export function inOwnScroller(node: Element | null): boolean {
+  if (!node || node === document.body) return false
+  const scrolls = /auto|scroll/.test(getComputedStyle(node).overflowY)
+  return (scrolls && node.scrollHeight > node.clientHeight) || inOwnScroller(node.parentElement)
+}
+
 /** Whether the down key should be calling, given where the page is and whether it was already. */
 export function callsAt(position: number, calling: boolean): boolean {
   return position < (calling ? CALL_ABOVE : CALL_BELOW)
-}
-
-/** A computed time: `1.4s`, `1400ms`, or anything that does not parse. */
-export function cssMilliseconds(value: string): number {
-  const trimmed = value.trim()
-  const amount = Number.parseFloat(trimmed)
-  if (!Number.isFinite(amount)) return 0
-  if (trimmed.endsWith("ms")) return amount
-  if (trimmed.endsWith("s")) return amount * 1000
-  return amount
-}
-
-/** `--key-call-wait` is a calc of a custom property. Reading it as a real time resolves it. */
-function readWait(element: HTMLElement): number {
-  element.style.animationDelay = "var(--key-call-wait)"
-  const read = getComputedStyle(element).animationDelay
-  element.style.removeProperty("animation-delay")
-  return cssMilliseconds(read)
 }
 
 export const keycaps: TourPart = ({ store, settle, track }) => {
@@ -83,48 +66,50 @@ export const keycaps: TourPart = ({ store, settle, track }) => {
     key.classList.add("is-pressed")
     window.setTimeout(() => key.classList.remove("is-pressed"), LIT_MS)
   }
-  const keyFor = (direction: 1 | -1) => (direction > 0 ? down : up)
 
-  // The first call, and any later one, stops for good once the reader has used the keys.
-  let used = false
+  // The call stops for good once the reader has used the keys.
   let calling = false
   const setCalling = (on: boolean) => {
     calling = on
     nav.classList.toggle("is-calling", on)
   }
   const use = () => {
-    used = true
     setCalling(false)
   }
 
-  const press = (direction: 1 | -1) => {
+  const light = (direction: 1 | -1) => {
     use()
-    flash(keyFor(direction))
+    flash(direction > 0 ? down : up)
+  }
+  const press = (direction: 1 | -1) => {
+    light(direction)
     stepper.step(direction)
   }
   up.addEventListener("click", () => press(-1))
   down.addEventListener("click", () => press(1))
 
-  addEventListener(
-    "keydown",
-    (event) => {
-      const direction = pressedDirection(event)
-      if (direction === 0) return
-      use()
-      flash(keyFor(direction))
-    },
-    true
-  )
+  // Bubble phase, after `keys` (it starts first): a key lights only when the registry used it
+  // and called `preventDefault`. Typing in a field, or a key on a link, lights nothing.
+  addEventListener("keydown", (event) => {
+    if (!event.defaultPrevented) return
+    const direction = pressedDirection(event)
+    if (direction !== 0) light(direction)
+  })
   let lastWheel = -Infinity
   addEventListener(
     "wheel",
     (event) => {
       const now = performance.now()
       const direction = wheelDirection(event.deltaY)
-      if (direction === 0 || now - lastWheel < WHEEL_GAP_MS) return
+      // A turn over something that scrolls on its own (an overlay, a field) is not the tour's.
+      if (
+        direction === 0 ||
+        now - lastWheel < WHEEL_GAP_MS ||
+        inOwnScroller(event.target as Element)
+      )
+        return
       lastWheel = now
-      use()
-      flash(keyFor(direction))
+      light(direction)
     },
     { passive: true, capture: true }
   )
@@ -148,12 +133,7 @@ export const keycaps: TourPart = ({ store, settle, track }) => {
     follow()
   }
 
-  // A still first frame: after a pause the down key calls. The pause is a motion role, so under
-  // reduced motion it is 0 and the down key never does.
-  const wait = readWait(nav)
-  if (wait > 0) {
-    window.setTimeout(() => {
-      if (!used && callsAt(store.get().position, false)) setCalling(true)
-    }, wait)
-  }
+  // A still first frame: the down key calls. The pause before it breathes is the stylesheet's
+  // `--key-call-wait`, a motion role: under reduced motion the call has no time and shows nothing.
+  setCalling(callsAt(store.get().position, false))
 }

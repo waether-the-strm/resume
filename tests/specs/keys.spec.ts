@@ -90,11 +90,6 @@ test.describe("the arrow keys at 1280", () => {
     await page.keyboard.press("ArrowDown")
     expect(await lit(page, "down")).toBe(1)
     expect(await lit(page, "up")).toBe(0)
-    // Lit means the accent: the fill differs from a key at rest.
-    const pressed = page.locator(".ui-keys__key--down")
-    await page.keyboard.down("ArrowDown")
-    await expect(pressed).toHaveCSS("background-color", /.+/)
-    await page.keyboard.up("ArrowDown")
     await expect.poll(() => scrollY(page)).toBeGreaterThan(50)
     await page.keyboard.press("ArrowUp")
     expect(await lit(page, "up")).toBeGreaterThan(0)
@@ -103,6 +98,73 @@ test.describe("the arrow keys at 1280", () => {
     await page.waitForTimeout(400)
     await page.mouse.wheel(0, 120)
     await expect.poll(() => lit(page, "down")).toBeGreaterThan(before)
+  })
+
+  test("typing in a field lights nothing, and does not step the tour", async ({ page }) => {
+    await tourOn(page)
+    await page.evaluate(() => {
+      const field = document.createElement("textarea")
+      field.id = "probe"
+      field.style.cssText = "position:fixed;top:10px;left:10px;z-index:9"
+      document.body.append(field)
+    })
+    await watchLit(page)
+    await page.locator("#probe").focus()
+    await page.keyboard.type("a b c")
+    expect(await scrollY(page)).toBe(0)
+    // The browser may scroll the page for these in a field; the tour does not, and no key lights.
+    await page.keyboard.press("ArrowDown")
+    await page.keyboard.press("PageDown")
+    expect(await lit(page, "down")).toBe(0)
+    expect(await lit(page, "up")).toBe(0)
+    // Typing is not a use of the keys: the call goes on.
+    await expect(page.locator(".ui-keys")).toHaveClass(/is-calling/)
+    // Out of the field, the same key steps and lights.
+    await page.locator("#probe").evaluate((el) => (el as HTMLElement).blur())
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.keyboard.press("ArrowDown")
+    expect(await lit(page, "down")).toBe(1)
+  })
+
+  test("a wheel turn over a scroller of its own lights nothing", async ({ page }) => {
+    await tourOn(page)
+    await page.evaluate(() => {
+      const box = document.createElement("div")
+      box.id = "scroller"
+      box.style.cssText =
+        "position:fixed;top:10px;left:10px;width:200px;height:100px;overflow:auto;z-index:9"
+      box.innerHTML = "<div style='height:600px'>x</div>"
+      document.body.append(box)
+    })
+    await watchLit(page)
+    await page.locator("#scroller").hover()
+    await page.mouse.wheel(0, 40)
+    await page.waitForTimeout(300)
+    expect(await lit(page, "down")).toBe(0)
+  })
+
+  test("a still first frame calls the down key after 1.8 s, and the call stops for good after a use", async ({
+    page,
+  }) => {
+    await tourOn(page)
+    const keys = page.locator(".ui-keys")
+    const down = page.locator(".ui-keys__key--down")
+    await expect(keys).toHaveClass(/is-calling/)
+    await expect(down).toHaveCSS("animation-name", "ui-keys-call")
+    // The lab's pause: 1.8 s before the first breath.
+    await expect(down).toHaveCSS("animation-delay", "1.8s")
+    await page.keyboard.press("ArrowDown")
+    await expect(keys).not.toHaveClass(/is-calling/)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.waitForTimeout(500)
+    await expect(keys).not.toHaveClass(/is-calling/)
+  })
+
+  test("the disabled up key is not a pointer", async ({ page }) => {
+    await tourOn(page)
+    await expect(page.locator(".ui-keys__key--up")).toBeDisabled()
+    await expect(page.locator(".ui-keys__key--up")).toHaveCSS("cursor", "default")
+    await expect(page.locator(".ui-keys__key--down")).toHaveCSS("cursor", "pointer")
   })
 
   test("a lit key is in the accent, and goes back to rest", async ({ page }) => {
@@ -218,7 +280,8 @@ test.describe("the rail's axis and the tldr double arrow", () => {
     const next = page.locator('.ui-rail__arrow[data-dir="1"]')
     await expect(skip).toBeVisible()
     await expect(skip).toHaveAttribute("href", "#jan")
-    expect(await skip.getAttribute("aria-label")).toContain("tldr")
+    // WCAG 2.5.3: the name contains the visible label.
+    await expect(skip).toHaveAccessibleName("tldr · about me & contact")
     const [skipBox, nextBox] = await Promise.all([skip.boundingBox(), next.boundingBox()])
     expect(skipBox!.y).toBeGreaterThanOrEqual(nextBox!.y + nextBox!.height - 1)
     const label = skip.locator(".ui-rail__label")
@@ -236,11 +299,21 @@ test.describe("the rail's axis and the tldr double arrow", () => {
     await expect(page.locator("#jan")).toBeInViewport()
   })
 
-  test("the Polish page says it in Polish", async ({ page }) => {
+  test("the keys use the rail's words, in a group and not a second landmark", async ({ page }) => {
+    await tourOn(page)
+    const keys = page.locator(".ui-keys")
+    await expect(keys).toHaveAttribute("role", "group")
+    await expect(keys).toHaveAccessibleName("Tour steps")
+    await expect(page.locator(".ui-keys__key--up")).toHaveAccessibleName("previous stop")
+    await expect(page.locator(".ui-keys__key--down")).toHaveAccessibleName("next stop")
+    await expect(page.locator("nav.ui-keys")).toHaveCount(0)
+  })
+
+  test("the Polish page keeps the English label until Jan writes the Polish", async ({ page }) => {
     await tourOn(page, "/pl/")
-    await expect(page.locator(".ui-rail__skip .ui-rail__label")).toHaveText(
-      "tldr · o mnie i kontakt"
-    )
+    const skip = page.locator(".ui-rail__skip")
+    await expect(skip.locator(".ui-rail__label")).toHaveText("tldr · about me & contact")
+    await expect(skip).toHaveAccessibleName("tldr · about me & contact")
   })
 })
 
@@ -270,6 +343,19 @@ test.describe("on a phone", () => {
     expect(Math.abs(placed.keysBottom - placed.blobBottom)).toBeLessThan(0.5)
     expect(placed.blobLeft).toBeGreaterThanOrEqual(0)
     await expect(page.locator(".ui-rail__skip")).toBeHidden()
+  })
+
+  test("the touch areas of the two keys do not overlap", async ({ page }) => {
+    await tourOn(page)
+    const areas = await page.evaluate(() =>
+      [...document.querySelectorAll(".ui-keys__key")].map((key) => {
+        const box = key.getBoundingClientRect()
+        const after = getComputedStyle(key, "::after")
+        const grow = (Number.parseFloat(after.height) - box.height) / 2
+        return { top: box.top - grow, bottom: box.bottom + grow }
+      })
+    )
+    expect(areas[0]!.bottom).toBeLessThanOrEqual(areas[1]!.top + 0.01)
   })
 
   test("a tap steps the tour", async ({ page }) => {
