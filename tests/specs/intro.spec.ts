@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { touchSwipe } from "../rest.ts"
 
 // The opening question (#236): the page starts with it, the first input lands it, the next one
 // lets it go and the tour takes its first step, and a full scroll back to the top brings it back.
@@ -274,19 +275,14 @@ test.describe("at 390, a touch screen", () => {
 
   test("a swipe up lands it, and the next swipe lets it go", async ({ page }) => {
     await open(page)
-    const swipe = async () => {
-      const client = await page.context().newCDPSession(page)
-      await client.send("Input.synthesizeScrollGesture", {
-        x: 195,
-        y: 500,
-        yDistance: -260,
-        gestureSourceType: "touch",
-        speed: 800,
-      })
-      await client.detach()
-    }
+    // A trail of touch events, the repo's one real swipe (rest.ts): `Input.synthesizeScrollGesture`
+    // stops on a page whose stage does not scroll, and on the Linux runner it never reaches the
+    // page's touch handlers at all (it passed on a Mac and failed in CI: "ready" only came from
+    // the intro's own 4.9 s timer).
+    const swipe = () => touchSwipe(page, 260)
     await swipe()
-    await expect(html(page)).toHaveAttribute("data-intro", "ready")
+    // Short on purpose: the intro's own timer lands it by itself at 4.9 s, which must not pass.
+    await expect(html(page)).toHaveAttribute("data-intro", "ready", { timeout: 2500 })
     await page.waitForTimeout(600)
     await swipe()
     await expect(html(page)).toHaveAttribute("data-intro", /leaving|^$/)

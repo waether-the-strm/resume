@@ -290,18 +290,26 @@ export function startIntro(): void {
     },
     { capture: true, passive: false }
   )
+  // One finger down is one gesture, however slowly it travels (a slow drag outlasts the gap).
   let touchFrom = 0
-  addEventListener("touchstart", (event) => (touchFrom = event.touches[0]?.clientY ?? 0), {
-    capture: true,
-    passive: true,
-  })
+  let touchSpent = false
+  addEventListener(
+    "touchstart",
+    (event) => {
+      touchFrom = event.touches[0]?.clientY ?? 0
+      touchSpent = false
+    },
+    { capture: true, passive: true }
+  )
   addEventListener(
     "touchmove",
     (event) => {
       if (phase === "gone") return
       event.preventDefault()
       const to = event.touches[0]?.clientY ?? 0
-      if (Math.abs(touchFrom - to) > 24) gesture(touchFrom - to > 0 ? 1 : -1)
+      if (touchSpent || Math.abs(touchFrom - to) <= 24) return
+      touchSpent = true
+      gesture(touchFrom - to > 0 ? 1 : -1)
     },
     { capture: true, passive: false }
   )
