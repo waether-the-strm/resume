@@ -17,14 +17,35 @@ for (const path of locales) {
       await expect(stage).toHaveAttribute("data-scene", "0")
       const words = await message.locator(".ui-w").count()
 
-      const screen = await page.evaluate(() => innerHeight)
-      // Into the hold of "the words", then of "the structure", then the end of the track.
-      for (const [screens, skin, step] of [
-        [1.9, "words", "1"],
-        [2.4, "structure", "2"],
-        [4.2, "look", "3"],
+      // Into each hold in turn: the arrival of the words, of the structure, of the look, and the
+      // finished look. The stop is found by id in the track, so the test follows the table.
+      for (const [id, skin, step] of [
+        ["words-title", "words", "1"],
+        ["structure-title", "structure", "2"],
+        ["look-title", "look", "3"],
+        ["look", "look", "3"],
       ] as const) {
-        await page.evaluate((y) => scrollTo(0, y), Math.round(screens * screen))
+        await page.evaluate(
+          ([stop]) => {
+            const track = document.querySelector<HTMLElement>(".track")
+            const stops = JSON.parse(track?.dataset.track ?? "{}").stops as {
+              id: string
+              travel: number
+              hold: number
+            }[]
+            let at = 0
+            for (const item of stops) {
+              const from = at + item.travel
+              at = from + item.hold
+              if (item.id === stop) {
+                const top = (track?.getBoundingClientRect().top ?? 0) + scrollY
+                const screen = document.querySelector<HTMLElement>(".stage")?.offsetHeight ?? 0
+                scrollTo(0, top + ((from + at) / 2) * screen)
+              }
+            }
+          },
+          [id] as const
+        )
         await expect(page.locator(".guide")).toHaveAttribute("data-step", step)
         await expect(message).toHaveAttribute("data-skin", skin)
       }
@@ -194,8 +215,8 @@ test.describe("keys and sound", () => {
     await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
     await settled(page)
 
-    // Twelve stops: eleven steps reach the last, one more leaves the tour for the card.
-    for (let step = 0; step < 11; step++) {
+    // Fifteen stops: fourteen steps reach the last, one more leaves the tour for the card.
+    for (let step = 0; step < 14; step++) {
       await page.keyboard.press("ArrowDown")
       await settled(page)
     }

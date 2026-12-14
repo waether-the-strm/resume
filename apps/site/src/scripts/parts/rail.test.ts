@@ -16,7 +16,7 @@ const sample = {
 
 test("G11: the chapter is the stage, and the nearest stop is marked on its own", () => {
   const frame = railFrame(track.stops, sample, track.length, true)
-  assert.equal(track.stops[frame.current]!.id, "structure")
+  assert.equal(track.stops[frame.current]!.id, "structure-title")
   assert.equal(frame.nearest, at("tokens"))
   assert.equal(frame.landed, -1)
   assert.equal(frame.prevOff, false)

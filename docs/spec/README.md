@@ -50,9 +50,13 @@ The ADRs in `docs/adr` win. Known differences, all on purpose:
   product's.
 - The phone scroll hint in casual italic ("pssst… swipe it up") is not ported; the hint will be
   visual, and the font no longer carries those axes.
+- The tour has fifteen stops, not twelve: each of the three scenes opens with an arrival, its title
+  alone in the middle (#207, `docs/design/guide-attention`; `scroll-navigation.md`, item 9). The guide
+  says a title, not a sentence, and the corner is the title's second place, not its only one.
 - The stops are not counted `n/12`, the first is not called `the start`, and the questions are not
   translated. Each stop has a mark (`0`, `+`, `=`, `1`, `2.3`), the first is `w+w+w`, and the four
-  questions are English in every language (ADR 0010, ADR 0011).
+  questions are English in every language (ADR 0010, ADR 0011). With the arrivals the marks of the
+  scenes are `1.1`, `1.2`, `2.1` to `2.4`, `3.1` to `3.3`.
 - The first frame is not empty paper (scenario A1). The equation's line is there as a seed: a
   few pixels at the centre that appear with one glint and breathe sideways until the reader
   scrolls. It is the line itself and it is the scroll hint. Jan's idea, 21 Nov 2026.

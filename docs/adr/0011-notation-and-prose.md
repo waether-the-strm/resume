@@ -32,14 +32,18 @@ the equation is about to add; each of the next three stops opens one of them.
 **The mark of a stop says what the stop is in the story**, and it follows from the track; nobody
 writes it (`lib/stop-mark.ts`).
 
-| Mark           | Stops                              | Reads as                               |
-| -------------- | ---------------------------------- | -------------------------------------- |
-| `0`            | the first stop                     | nothing yet, and where an index starts |
-| `+`            | `what?`, `why?`, `who?`            | a term of the equation                 |
-| `=`            | the equation, and the answer alone | the result                             |
-| `1`            | the words                          | step 1 of the answer                   |
-| `2.1` to `2.3` | the structure, components, tokens  | step 2, and the place in it            |
-| `3.1`, `3.2`   | the tiles, the look                | step 3                                 |
+| Mark           | Stops                                                         | Reads as                               |
+| -------------- | ------------------------------------------------------------- | -------------------------------------- |
+| `0`            | the first stop                                                | nothing yet, and where an index starts |
+| `+`            | `what?`, `why?`, `who?`                                       | a term of the equation                 |
+| `=`            | the equation, and the answer alone                            | the result                             |
+| `1.1`, `1.2`   | the words' title card, the words                              | step 1, and the place in it            |
+| `2.1` to `2.4` | the structure's title card, the structure, components, tokens | step 2, and the place in it            |
+| `3.1` to `3.3` | the look's title card, the tiles, the look                    | step 3                                 |
+
+A scene of one stop would be marked with the bare number (`1`); no scene has one any more, because
+each of the three scenes opens with a title card of its own (#207, ADR 0009). That added a stop to
+each scene, so the tokens, which were `2.3`, are `2.4`, the words are `1.2` and the look `3.3`.
 
 The numbers are the guide's: `how 1`, `how 2`, `how 3`. The question has no number. This closes the
 point ADR 0010 left open.
@@ -49,6 +53,12 @@ in the page's colour on a ground half dissolved into the page (`ui-badge`). It i
 deliberately faint, chosen by Jan from five rendered variants. The rail's ticks and dots carry
 nothing. Because it is decoration it is painted, not written: it is not in the accessibility tree
 and adds nothing to a button's name. What a stop is called is its title.
+
+**A chapter tick on the rail leads to the scene's title card**, the first stop of the scene (`1.1`,
+`2.1`, `3.1`), not to its content stop. A title and its content are one scene, and the card is where
+the scene begins. The tick stays the current one through the whole scene, because the rail's current
+chapter is the stage, not the stop. The equation has no title card, so its tick stays on the
+equation. Decided by Jan on #212 (#229, #231).
 
 ## Rejected
 

@@ -13,8 +13,18 @@ description: The motion doctrine of the page — one DOM, words as the unit of c
 3. **Scroll drives `--t`.** Inside a scene, progress is a CSS variable; everything continuous (font axes via
    Recursive `MONO`/`wght`, sizes, colour via `color-mix`, opacity, staggered entries) derives from `--t` in CSS.
    Reverse scroll must look right because it is the same function evaluated backwards.
-4. **Heading first.** On a scene change the guide heading melts in immediately; the page changes ~480 ms
-   later inside `document.startViewTransition`.
+4. **Heading first.** On a scene change the guide title is given immediately (a split-flap entrance in the
+   middle, `strm-ui` `text-entrance`); the page changes ~340 ms later, once the scene being left has faded out
+   under the arrival, directly and not inside a view transition (nothing is visible to fly; #207; it was
+   480 ms, inside one, when the heading was a small sentence in the corner). The title that leaves keeps its
+   place for 400 ms.
+   **Arrival and hand-over.** Each scene opens on an arrival stop: title alone, large, centred, a veil on the
+   stage, rail/blob/tldr quiet, the content out. Scrolling on, `--arrive` (0 to 1, on `<html>`) falls over the
+   first 40 % of the next travel and everything derives from it: the title scales down to its corner (rendered
+   big, one uniform scale, `translate` and `scale` only), the content rises (opacity and 18 px), the veil lifts,
+   the chrome returns. The scene's own `--t` waits at 0 meanwhile. A change of scene glides once
+   (`html[data-jump]`, 700 ms) so the cut from the corner to the middle is soft; between changes all of it
+   follows the scroll. Reduced motion and no JS: none of it.
 5. **Freeze the edge.** While the heading speaks, the scene still on screen keeps `--t` at the edge it leaves
    from (1 going forward, 0 going back). Only the scene actually shown (`shown`, not `cur`) receives live
    progress. This is the fix for "the previous scene snaps back to its base state".

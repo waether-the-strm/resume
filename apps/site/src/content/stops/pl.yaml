@@ -2,15 +2,18 @@
 names:
   equation: równanie
   answer: sama odpowiedź
+  words-title: słowa, tytuł
   words: słowa
+  structure-title: struktura, tytuł
   structure: struktura
   components: komponenty
   tokens: tokeny
   tiles: kafle
+  look-title: wygląd, tytuł
   look: wygląd
 rail:
   equation: równanie
-  words: słowa
-  structure: struktura
-  look: wygląd
+  words-title: słowa
+  structure-title: struktura
+  look-title: wygląd
 after: wizytówka

@@ -245,6 +245,21 @@ test("half way through a glide is the cubic ease-out, and stopping there does no
   assert.equal(h.store.get().landed, -1)
 })
 
+test("`to` names the stop a glide is on its way to, and -1 when none runs", () => {
+  const h = setup({ position: 0.5 })
+  assert.equal(h.settle.to(), -1)
+  h.settle.goTo(2)
+  h.flush()
+  assert.equal(h.settle.to(), 2)
+  h.advance(2000)
+  h.flush()
+  assert.equal(h.settle.to(), -1)
+  h.settle.goTo(1)
+  h.flush()
+  h.settle.wheel()
+  assert.equal(h.settle.to(), -1)
+})
+
 test("each cancel path stops the glide", () => {
   function running(): Harness {
     const h = setup({ position: 0.5 })

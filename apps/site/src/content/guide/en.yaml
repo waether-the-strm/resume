@@ -1,5 +1,6 @@
+# The title of each scene. No subtitle: the title arrives alone, in the middle (#207).
 scenes:
-  words: First, only words. Read them.
-  structure: Same words, now given places. Each gets a name and a rule.
-  look: Now the look. Read it again.
+  words: First, only words.
+  structure: Same words, given places.
+  look: Now the look.
 payoff: Same words, read twice. The second time took no effort. That is layout.

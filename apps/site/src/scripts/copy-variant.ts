@@ -316,16 +316,10 @@ function setGuide(doc: Document, guide: CopySlots["guide"]): void {
   steps.forEach((txt, index) => {
     const line = lines[index]
     if (line === undefined) return
+    // The title is its own element: the tour plays an entrance on it (#207).
+    setText(txt.querySelector(".title") ?? txt, line)
     const pay = txt.querySelector<HTMLElement>(".pay")
-    if (!pay) {
-      txt.textContent = line
-      return
-    }
-    pay.textContent = guide.payoff
-    for (const node of [...txt.childNodes]) {
-      if (node !== pay) node.remove()
-    }
-    txt.insertBefore(doc.createTextNode(line), pay)
+    if (pay) pay.textContent = guide.payoff
   })
 }
 

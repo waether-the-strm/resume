@@ -52,6 +52,8 @@ function reading(over: Partial<PageReading> & Pick<PageReading, "screens">): Pla
     blobStop: "0",
     blobTitle: "the start",
     nearest: "0",
+    arrive: 0,
+    messageOpacity: 1,
   }
   return placeReading({ ...base, ...over })
 }
@@ -151,4 +153,66 @@ test("G2: a mid tile at the tiles hold is a note, not a failure", () => {
   assert.deepEqual(midTileNotes([tiles]), [
     "tiles: tile 3 opacity 0.72 at t=0.32 (the hold is this frame)",
   ])
+})
+
+// The table of the tour with its arrivals (#207): the first stop of each scene.
+const arrivals: readonly StopDef[] = [
+  { id: "answer", stage: 0, t: 0.78, travel: 0.22, hold: 0.12 },
+  { id: "words-title", stage: 1, t: 0, travel: 0.3, hold: 0.25, arrival: true },
+  { id: "words", stage: 1, t: 1, travel: 0.45, hold: 0.22 },
+]
+
+function arrivalReading(over: Partial<PageReading>): PlacedReading {
+  const laid = layoutStops(arrivals)
+  const stop = laid.stops[1]
+  assert.ok(stop)
+  return placeReading({
+    y: 0,
+    screens: (stop.from + stop.to) / 2,
+    screenHeight: 820,
+    stops: arrivals,
+    scene: "1",
+    skin: "words",
+    progress: "0.000",
+    guideStep: "1",
+    guideShown: true,
+    pay: false,
+    payoffOpacity: 0,
+    equationHidden: false,
+    blockOpacities: [{ block: "headline", opacity: 1 }],
+    note: null,
+    whoOpacity: null,
+    callOpacity: null,
+    tileOpacities: [],
+    whoWeights: [],
+    blobStop: "1",
+    blobTitle: "words, the title",
+    nearest: "1",
+    arrive: 1,
+    messageOpacity: 0,
+    ...over,
+  })
+}
+
+test("G2: an arrival hold is the title alone: message out, arrival on, and that is complete", () => {
+  assert.deepEqual(describeHold(arrivalReading({}), 1), [])
+})
+
+test("G2: an arrival fails when the message shows under the title or the arrival is not on", () => {
+  const shown = describeHold(arrivalReading({ messageOpacity: 0.6 }), 1)
+  assert.equal(shown.length, 1)
+  assert.match(shown[0] ?? "", /the message is on/)
+  const half = describeHold(arrivalReading({ arrive: 0.5 }), 1)
+  assert.equal(half.length, 1)
+  assert.match(half[0] ?? "", /arrival is at 0.5/)
+})
+
+test("G2: a hold after the hand-over needs the message fully in and the arrival gone", () => {
+  const words = arrivalReading({ arrive: 0, messageOpacity: 1, progress: "1.000" })
+  const settled = placeReading({ ...words, screens: layoutStops(arrivals).stops[2]!.from + 0.05 })
+  assert.deepEqual(describeHold(settled, 2), [])
+  const veiled = placeReading({ ...settled, arrive: 0.4 })
+  assert.ok(describeHold(veiled, 2).some((problem) => problem.includes("arrival is still")))
+  const dim = placeReading({ ...settled, messageOpacity: 0.7 })
+  assert.ok(describeHold(dim, 2).some((problem) => problem.includes("not fully in")))
 })
