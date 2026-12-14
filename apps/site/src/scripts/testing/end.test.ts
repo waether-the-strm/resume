@@ -5,6 +5,7 @@ import {
   CONFETTI_COUNT,
   LOCK_OPEN_AT,
   achievementOrigin,
+  ARROW_TIP_GAP,
   arrowCurve,
   arrowEnds,
   lockBeats,
@@ -48,7 +49,8 @@ test("the arrow is one curve whose tip is the button's top edge", () => {
   const card = { left: 40, top: 80, width: 280, height: 90, right: 320, bottom: 170 }
   const button = { left: 500, top: 400, width: 200 }
   const ends = arrowEnds(card, button, false)
-  assert.equal(ends.tip.y, button.top)
+  assert.equal(ends.tip.y, button.top - ARROW_TIP_GAP)
+  assert.equal(ARROW_TIP_GAP, 10)
   assert.ok(ends.tip.x > button.left && ends.tip.x < button.left + button.width)
   const curve = arrowCurve(ends.start, ends.tip, ends.bend)
   assert.equal(curve.tip, ends.tip)
@@ -77,6 +79,6 @@ test("on a phone the card stays on screen and the arrow leaves its bottom", () =
     { left: 180, top: 620, width: 190 },
     true
   )
-  assert.equal(ends.tip.y, 620)
+  assert.equal(ends.tip.y, 620 - ARROW_TIP_GAP)
   assert.ok(ends.start.y > origin.y)
 })

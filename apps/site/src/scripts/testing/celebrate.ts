@@ -48,6 +48,7 @@ export function mountUnlockMoment(
   const hide = () => {
     if (gone) return
     gone = true
+    view?.removeEventListener("resize", onResize)
     for (const id of timers) view?.clearTimeout(id)
     card.classList.remove("is-on")
     arrow.classList.remove("is-drawn")
@@ -64,6 +65,8 @@ export function mountUnlockMoment(
   }
 
   card.addEventListener("click", hide)
+  const onResize = () => hide()
+  view?.addEventListener("resize", onResize)
 
   const place = () => {
     const width = Math.min(320, doc.documentElement.clientWidth - 32)
@@ -211,20 +214,23 @@ function burst(doc: Document, root: HTMLElement, from: DOMRect): void {
     const gy = Math.sin(angle) * speed
     const spin = Math.random() * 540 - 270
     const sway = Math.random() * 40 - 20
+    const opacity = 0.55 + Math.random() * 0.45
+    piece.style.opacity = String(opacity)
     piece
       .animate(
         [
-          { translate: "0 0", rotate: "0deg", opacity: 1 },
+          { translate: "0 0", rotate: "0deg", opacity },
           {
             translate: `${gx}px ${gy}px`,
             rotate: `${spin * 0.4}deg`,
-            opacity: 1,
+            opacity,
             offset: 0.28,
+            easing: "cubic-bezier(0.3, 0.6, 0.4, 1)",
           },
           {
             translate: `${gx + sway}px ${gy + 90}px`,
             rotate: `${spin * 0.7}deg`,
-            opacity: 1,
+            opacity,
             offset: 0.62,
           },
           { translate: `${gx - sway}px ${gy + 190}px`, rotate: `${spin}deg`, opacity: 0 },

@@ -342,21 +342,17 @@ export function mountTesting(
         sessionElapsed(session.memory.getItem(testingKeys.startedAt), Date.now())
       )
     )
-    spring = motionOn()
+    // Measure the bar before the arrival spring. The spring scales it down on
+    // the first frame, and a tip taken from that box lands inside the pill.
+    const motion = motionOn()
+    spring = false
     view = "bar"
     paint(null)
-    spring = false
     const button = root.querySelector<HTMLElement>("[data-testing='bar']")
     if (!button || momentPlayed) return
     momentPlayed = true
-    moment = mountUnlockMoment(
-      doc,
-      root,
-      button,
-      testingCopy[session.lang],
-      motionOn(),
-      !wideSheet()
-    )
+    moment = mountUnlockMoment(doc, root, button, testingCopy[session.lang], motion, !wideSheet())
+    if (motion) button.classList.add("is-unlock")
   }
 
   function foldPanel(): void {
