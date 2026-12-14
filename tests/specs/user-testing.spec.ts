@@ -271,7 +271,9 @@ test.describe("the testing layer", () => {
     const bar = page.locator("[data-testing='bar']")
     await expect(bar).not.toContainText("Tekst")
     await bar.getByRole("button", { name: "Oceń stronę" }).click()
-    await expect(page.locator("[data-testing='variant']")).toContainText("Czytasz wersję B tekstu.")
+    await expect(page.locator("[data-testing='variant']")).toContainText(
+      "Czytasz teraz wersję B tekstu."
+    )
   })
 
   test("a name from the address greets them, and the welcome does not ask again", async ({
@@ -1501,11 +1503,15 @@ test.describe("the form (feedback v2, F2)", () => {
     await page.goto("/?tester=Ada&fl=pl")
     await page.getByRole("button", { name: "Oceń stronę" }).click()
     const panel = page.locator("[data-testing='panel']")
-    const group = panel.getByRole("group", { name: "Jak bardzo seniorsko to wygląda?" })
-    await expect(group).toContainText("Ktoś, kto wykonuje")
-    await expect(group).toContainText("Ktoś, kto kształtuje produkt")
-    await expect(panel.getByRole("group", { name: /z czym można do mnie przyjść/ })).toBeVisible()
-    await expect(panel.getByRole("group", { name: "Czy chcesz ze mną pracować?" })).toBeVisible()
+    const group = panel.getByRole("group", {
+      name: "Jak odbierasz skalę i poziom tego, co oferuję?",
+    })
+    await expect(group).toContainText("Zwykły wykonawca")
+    await expect(group).toContainText("Partner produktowy")
+    await expect(
+      panel.getByRole("group", { name: /z jakim problemem warto się do mnie zgłosić/ })
+    ).toBeVisible()
+    await expect(panel.getByRole("group", { name: /Gdybyś szukał\(a\) teraz kogoś/ })).toBeVisible()
     await expect(panel.getByRole("textbox", { name: /Co było najmniej jasne/ })).toBeVisible()
     expect(await endsFit(panel)).toBe("")
   })

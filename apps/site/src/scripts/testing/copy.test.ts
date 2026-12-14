@@ -45,7 +45,7 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(en.variantSentence(""), "You are reading the default version of the text.")
   assert.equal(en.variantSentence("b"), "You are reading version B of the text.")
   assert.equal(pl.variantSentence(""), "Czytasz domyślną wersję tekstu.")
-  assert.equal(pl.signed("Ada"), "Podpis: Ada")
+  assert.equal(pl.signed("Ada"), "Ada")
   assert.equal(en.signed("Ada"), "Signed: Ada")
   assert.equal(en.changeSignature, "change")
   assert.equal(pl.changeSignature, "zmień")

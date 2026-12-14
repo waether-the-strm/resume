@@ -235,18 +235,19 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     sentMark: "Wysłane",
     // Draft for Jan.
     variantSentence: (id) =>
-      id === "" ? "Czytasz domyślną wersję tekstu." : `Czytasz wersję ${id.toUpperCase()} tekstu.`,
+      id === ""
+        ? "Czytasz domyślną wersję tekstu."
+        : `Czytasz teraz wersję ${id.toUpperCase()} tekstu.`,
     // Draft for Jan.
     versionName: versionPl,
     // Draft for Jan.
     ratedSentence: (id) =>
       `Oceny dotyczą ${id === "" ? "wersji domyślnej" : `wersji ${id.toUpperCase()}`}, od której zaczęła się ta wizyta.`,
     // Draft for Jan.
-    requiredScores: "Trzy oceny są wymagane.",
+    requiredScores: "Zaznacz trzy oceny poniżej.",
     optional: "Opcjonalnie",
-    // Draft for Jan. His word for the field was "Podpis".
-    signed: (name) => `Podpis: ${name}`,
-    // Draft for Jan.
+    // Jan's: "{imię} · zmień".
+    signed: (name) => name,
     changeSignature: "zmień",
     changeSignatureLabel: "Zmień podpis",
     send: "Wyślij opinię",

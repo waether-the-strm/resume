@@ -4,7 +4,7 @@
 // This file is the single source of the form's wording: the form reads its questions,
 // scale anchors, personas and reason tags from here, in both languages (the layer's own
 // copy.ts holds only the chrome around them). English is Jan's from #256 and #257;
-// the Polish is a draft for him, except the personas' and the welcome's, which are his. Follow-ups stay empty until F3; a v2 event naming an id
+// the Polish of the scales and the friction question is his (14 Dec 2026), as are the personas' and the welcome's; the rest is a draft for him. Follow-ups stay empty until F3; a v2 event naming an id
 // the config does not list is rejected by the Worker.
 
 import { defineFeedbackConfig, type Localized } from "@strm/feedback"
@@ -12,15 +12,15 @@ import { defineFeedbackConfig, type Localized } from "@strm/feedback"
 // Each scale's question is its label too; written once.
 const clarityPrompt: Localized = {
   en: "Do you know what I do, and what you'd come to me for?",
-  pl: "Czy wiadomo już, czym się zajmuję i z czym można do mnie przyjść?",
+  pl: "Czy po przeczytaniu strony wiesz, czym się zajmuję i z jakim problemem warto się do mnie zgłosić?",
 }
 const levelPrompt: Localized = {
   en: "How senior does this feel?",
-  pl: "Jak bardzo seniorsko to wygląda?",
+  pl: "Jak odbierasz skalę i poziom tego, co oferuję?",
 }
 const convictionPrompt: Localized = {
   en: "Would you want to work with me?",
-  pl: "Czy chcesz ze mną pracować?",
+  pl: "Gdybyś szukał(a) teraz kogoś do swojego produktu, na ile ta strona zachęca do napisania?",
 }
 
 export const feedbackConfig = defineFeedbackConfig({
@@ -40,7 +40,7 @@ export const feedbackConfig = defineFeedbackConfig({
       label: clarityPrompt,
       anchors: {
         low: { en: "Still guessing", pl: "Nadal zgaduję" },
-        high: { en: "Crystal clear", pl: "Jasne jak słońce" },
+        high: { en: "Crystal clear", pl: "Wiem dokładnie" },
       },
       min: 1,
       max: 5,
@@ -49,8 +49,8 @@ export const feedbackConfig = defineFeedbackConfig({
       id: "level",
       label: levelPrompt,
       anchors: {
-        low: { en: "Someone who executes", pl: "Ktoś, kto wykonuje" },
-        high: { en: "Someone who shapes the product", pl: "Ktoś, kto kształtuje produkt" },
+        low: { en: "Someone who executes", pl: "Zwykły wykonawca" },
+        high: { en: "Someone who shapes the product", pl: "Partner produktowy" },
       },
       min: 1,
       max: 5,
@@ -60,7 +60,7 @@ export const feedbackConfig = defineFeedbackConfig({
       label: convictionPrompt,
       anchors: {
         low: { en: "Keep looking", pl: "Szukam dalej" },
-        high: { en: "I'd reach out now", pl: "Odzywam się od razu" },
+        high: { en: "I'd reach out now", pl: "Piszę od razu" },
       },
       min: 1,
       max: 5,
@@ -100,11 +100,11 @@ export const feedbackConfig = defineFeedbackConfig({
       kind: "text",
       prompt: {
         en: "What was least clear, or where did your attention drop?",
-        pl: "Co było najmniej jasne albo w którym miejscu uwaga Ci siadła?",
+        pl: "Co było najmniej jasne albo gdzie straciłeś(-aś) uwagę?",
       },
       placeholder: {
         en: "A sentence, or a quote from the page that felt off…",
-        pl: "Zdanie albo cytat ze strony, który zgrzytał…",
+        pl: "Wystarczy zdanie albo wklejony cytat ze strony, który Ci nie pasuje…",
       },
     },
   ],
@@ -121,7 +121,7 @@ export const feedbackConfig = defineFeedbackConfig({
   favoriteReasons: [
     { id: "concrete", label: { en: "Concrete, no fluff", pl: "Konkretnie, bez waty" } },
     { id: "human", label: { en: "Human, light tone", pl: "Po ludzku, lekki ton" } },
-    { id: "senior", label: { en: "Sounds most senior", pl: "Brzmi najbardziej seniorsko" } },
+    { id: "senior", label: { en: "Sounds most senior", pl: "Brzmi jak ktoś z doświadczeniem" } },
     {
       id: "process",
       label: { en: "Explains the process best", pl: "Najlepiej tłumaczy proces" },
