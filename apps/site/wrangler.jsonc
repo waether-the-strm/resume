@@ -32,7 +32,7 @@
   // Previews do not inherit vars, so the same pair is repeated under `previews`.
   "vars": {
     "ADMIN_EMAIL": "jan@strm.dev",
-    "FEEDBACK_FROM": "feedback@strm.dev",
+    "FEEDBACK_FROM": "hi+feedback@strm.dev",
   },
   // Per-address limits, counted by Cloudflare across isolates: TELEMETRY_LIMIT for
   // POST /api/telemetry, FEEDBACK_LIMIT for credentialed requests to the feedback review (#174).
@@ -75,7 +75,7 @@
     ],
     "vars": {
       "ADMIN_EMAIL": "jan@strm.dev",
-      "FEEDBACK_FROM": "feedback@strm.dev",
+      "FEEDBACK_FROM": "hi+feedback@strm.dev",
     },
   },
   // strm.dev, from the production deploy only (a `v*.*.*` tag, deploy.yml). `wrangler preview`

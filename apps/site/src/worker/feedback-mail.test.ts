@@ -20,7 +20,7 @@ const context: PageContext = {
 const mailEnv: TelemetryEnv = {
   RESEND_API_KEY: "test-key",
   ADMIN_EMAIL: "jan@strm.dev",
-  FEEDBACK_FROM: "feedback@strm.dev",
+  FEEDBACK_FROM: "hi+feedback@strm.dev",
 }
 
 function requestFor(body: unknown, url = "https://strm.dev/api/telemetry"): Request {
@@ -81,9 +81,10 @@ function mailDb(state: MailState) {
 
 function sentBodies(
   calls: { init: RequestInit }[]
-): { to: string[]; subject: string; text: string }[] {
+): { from: string; to: string[]; subject: string; text: string }[] {
   return calls.map((call) => {
     const body = JSON.parse(String(call.init.body)) as {
+      from: string
       to: string[]
       subject: string
       text: string
@@ -126,6 +127,7 @@ test("a stored note is mailed once, and nothing else is", async () => {
   assert.equal(calls[0]?.url, "https://api.resend.com/emails")
   assert.deepEqual(state.claims[0]?.[1], DAILY_MAIL_CAP)
   const [body] = sentBodies(calls)
+  assert.equal(body?.from, "hi+feedback@strm.dev")
   assert.deepEqual(body?.to, ["jan@strm.dev"])
   assert.equal(body?.subject, "[strm.dev feedback] Nowa opinia od Ada (wariant: A)")
   assert.match(body?.text ?? "", /Visuals: 4\nClarity: 5\nTone: 3\nFavourite: A/)
