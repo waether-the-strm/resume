@@ -35,7 +35,7 @@ function post(body: unknown, ip = "203.0.113.8"): Request {
 
 test("the client events are the events the worker accepts", () => {
   const events = [
-    sessionStart(context),
+    sessionStart(context, "design"),
     modalDismissed(context.sessionId, 1200.4),
     variantSwitched(context.sessionId, "", "a"),
     scrollMilestone(context.sessionId, "card", 40),
@@ -47,7 +47,8 @@ test("the client events are the events the worker accepts", () => {
   for (const event of events) {
     const parsed = parseEvent(event, feedbackConfig)
     assert.ok(parsed, event.type)
-    assert.equal(parsed?.version, 1)
+    // The session start is v2 (it carries the persona); the rest are still v1.
+    assert.equal(parsed?.version, event.type === "session_start" ? 2 : 1)
     assert.equal(parsed?.event.type, event.type)
   }
   const note = parseEvent(events[7], feedbackConfig)
@@ -60,7 +61,7 @@ test("the client events are the events the worker accepts", () => {
 test("a missing binding logs the event and answers 200", async () => {
   const lines: string[] = []
   const response = await handleTelemetry(
-    post(sessionStart(context)),
+    post(sessionStart(context, "")),
     {},
     {
       log: (line) => lines.push(line),

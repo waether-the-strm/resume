@@ -95,6 +95,31 @@ test("a v2 feedback_submitted is accepted and tagged v2", () => {
   }
 })
 
+const v2Start = {
+  schemaVersion: 2,
+  type: "session_start",
+  ...context,
+  variantRated: "b",
+  persona: "client",
+}
+
+test("a v2 session_start carries the rated variant and the persona", () => {
+  const read = parseEvent(v2Start, config)
+  assert.equal(read?.version, 2)
+  if (read?.version === 2 && read.event.type === "session_start") {
+    assert.equal(read.event.variantRated, "b")
+    assert.equal(read.event.persona, "client")
+  }
+  assert.equal(parseEvent({ ...v2Start, persona: "" }, config)?.version, 2)
+  assert.equal(parseEvent({ ...v2Start, persona: "nobody" }, config), null)
+  assert.equal(parseEvent({ ...v2Start, variantRated: "z" }, config), null)
+  assert.equal(parseEvent({ ...v2Start, variantRated: undefined }, config), null)
+})
+
+test("a tester who did not give a persona can still submit", () => {
+  assert.equal(parseEvent({ ...v2Note, persona: "" }, config)?.version, 2)
+})
+
 test("a v2 followup_answered is accepted and tagged v2", () => {
   const read = parseEvent(answer, config)
   assert.equal(read?.version, 2)

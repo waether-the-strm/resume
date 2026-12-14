@@ -67,7 +67,7 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(en.back, "Back to the form")
   assert.equal(pl.back, "Wróć do formularza")
   assert.equal(en.privacy, "Your notes are used only to improve this site.")
-  assert.match(en.beforeNote, /honest first impression is what helps/)
+  assert.match(en.beforeNote, /^Keep the page in/)
   assert.match(en.beforeNote, /\{EN\}/)
   assert.equal(en.quickTitle, "Quick")
   assert.equal(en.quickTime, "1 min")
@@ -96,6 +96,19 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.doesNotMatch(en.reach.join(" "), /corner/)
   assert.doesNotMatch(pl.favorite, /\//)
   assert.equal(pl.favorite, "Która wersja najbardziej Ci leży?")
+  assert.equal(
+    en.antiPraise,
+    "I'm not looking for praise – the most helpful feedback is where something feels unclear, dull, or wouldn't convince you to reach out."
+  )
+  assert.match(pl.antiPraise, /^Nie szukam pochwał – /)
+  assert.equal(en.ratedSentence("b"), "The scores are about version B, the one you started with.")
+  assert.equal(
+    en.ratedSentence(""),
+    "The scores are about the default version, the one you started with."
+  )
+  assert.notEqual(pl.ratedSentence("b"), en.ratedSentence("b"))
+  assert.match(pl.ratedSentence(""), /wersji domyślnej/)
+  assert.doesNotMatch(pl.ratedSentence("b"), /\//)
   const internal = /Tekst ·|Copy ·|Oglądałem\/am|Zamknij/
   for (const phrases of [en, pl]) {
     for (const value of Object.values(phrases)) {

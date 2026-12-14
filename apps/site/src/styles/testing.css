@@ -92,7 +92,8 @@
   font-weight: var(--type-body-weight);
 }
 
-.testing-intro {
+.testing-intro,
+.testing-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-tight);
@@ -545,6 +546,11 @@
     "wght" var(--type-micro-weight);
 }
 
+.testing-optional {
+  color: var(--ink-mute);
+  opacity: 0.8;
+}
+
 .testing-label::after {
   content: "";
   flex: 1;
@@ -903,6 +909,26 @@
   .testing-surface[data-testing="modal"] .testing-body,
   .testing-surface[data-testing="modal"] .testing-sheet {
     min-height: 0;
+  }
+
+  /* The welcome has to fit one phone screen without scrolling: the persona row made it
+     taller, so the sections sit a step closer and the persona chips are a step lower. */
+  .testing-surface[data-testing="modal"] .testing-body {
+    gap: var(--space-snug);
+    padding-block: var(--space-snug);
+  }
+
+  .testing-surface[data-testing="modal"] .testing-section {
+    gap: var(--space-tight);
+  }
+
+  .testing-surface[data-testing="modal"] .testing-choices.is-wrap {
+    row-gap: var(--space-hair);
+  }
+
+  .testing-surface[data-testing="modal"] .testing-choice span {
+    min-height: var(--space-block);
+    padding: var(--space-hair) var(--space-hair);
   }
 
   .testing-surface[data-testing="modal"],

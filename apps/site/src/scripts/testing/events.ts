@@ -11,17 +11,18 @@ import {
   type FeedbackUnlocked,
   type ModalDismissed,
   type ScrollMilestone,
-  type SessionStart,
+  type SessionStartV2,
   type ThemeName,
   type VariantSwitched,
   type Viewport,
 } from "@strm/feedback"
-import type { CopyId, Milestone } from "../../testing/config.ts"
+import type { CopyId, Milestone, PersonaId } from "../../testing/config.ts"
 
 export interface PageContext {
   sessionId: string
   testerName: string
   feedbackLang: FeedbackLang
+  /** The variant the tester rates (assigned in the link), not the one on screen. */
   copy: CopyId
   pageLang: string
   viewport: Viewport
@@ -29,8 +30,10 @@ export interface PageContext {
   reducedMotion: boolean
 }
 
-export function sessionStart(context: PageContext): SessionStart {
-  return { type: "session_start", ...context }
+/** The v2 start of a session. `persona` is "" when the tester did not tap one. */
+export function sessionStart(context: PageContext, persona: PersonaId | ""): SessionStartV2 {
+  const { copy, ...rest } = context
+  return { schemaVersion: 2, type: "session_start", ...rest, variantRated: copy, persona }
 }
 
 export function modalDismissed(sessionId: string, openMs: number): ModalDismissed {

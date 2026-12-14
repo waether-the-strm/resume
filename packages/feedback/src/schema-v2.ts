@@ -1,7 +1,8 @@
-// Schema v2: decision signals. Every v2 object carries `schemaVersion: 2`. Two events are
-// new here: `feedback_submitted` (one rated variant, a persona, three scores, a favourite
-// with reasons) and `followup_answered`. Nothing sends them yet (F1 to F3); the Worker
-// already accepts them, and only the ids the project's config lists.
+// Schema v2: decision signals. Every v2 object carries `schemaVersion: 2`. Three events are
+// new here: `session_start` (the rated variant and the persona, known once the welcome
+// closes), `feedback_submitted` (one rated variant, a persona, three scores, a favourite
+// with reasons) and `followup_answered`. The Worker accepts them, and only the ids the
+// project's config lists. A persona of "" means the tester did not say.
 
 import type { FeedbackConfig, FeedbackLang } from "./config.ts"
 import {
@@ -59,9 +60,26 @@ export interface FollowupAnswered {
   text: string
 }
 
-export type TelemetryEventV2 = FeedbackSubmittedV2 | FollowupAnswered
+/** The v2 start of a session: v1's context, the variant the link assigned, and the persona. */
+export interface SessionStartV2 {
+  schemaVersion: 2
+  type: "session_start"
+  sessionId: string
+  testerName: string
+  feedbackLang: FeedbackLang
+  pageLang: string
+  viewport: Viewport
+  theme: ThemeName
+  reducedMotion: boolean
+  /** The variant this tester is asked to rate; fixed for the session. */
+  variantRated: string
+  /** "" when the tester did not say. */
+  persona: string
+}
 
-export const v2EventNames = ["feedback_submitted", "followup_answered"] as const
+export type TelemetryEventV2 = SessionStartV2 | FeedbackSubmittedV2 | FollowupAnswered
+
+export const v2EventNames = ["session_start", "feedback_submitted", "followup_answered"] as const
 
 const MAX_TEXT = 2_000
 const MAX_CHIPS = 8
@@ -70,9 +88,47 @@ export function parseV2(
   input: Record<string, unknown>,
   config: FeedbackConfig
 ): TelemetryEventV2 | null {
+  if (input.type === "session_start") return started(input, config)
   if (input.type === "feedback_submitted") return submitted(input, config)
   if (input.type === "followup_answered") return followup(input, config)
   return null
+}
+
+function started(input: Record<string, unknown>, config: FeedbackConfig): SessionStartV2 | null {
+  const sessionId = readId(input.sessionId)
+  const testerName = typeof input.testerName === "string" ? cleanName(input.testerName) : null
+  const feedbackLang = readLang(input.feedbackLang)
+  const pageLang = readPageLang(input.pageLang)
+  const viewport = readViewport(input.viewport)
+  const theme = readTheme(input.theme)
+  const variantRated = readOneOf(input.variantRated, config.variants.ids)
+  const persona = readPersona(input.persona, config)
+  if (
+    !sessionId ||
+    testerName === null ||
+    !feedbackLang ||
+    !pageLang ||
+    !viewport ||
+    !theme ||
+    typeof input.reducedMotion !== "boolean" ||
+    variantRated === null ||
+    persona === null
+  ) {
+    return null
+  }
+  return {
+    schemaVersion: SCHEMA_V2,
+    type: "session_start",
+    sessionId,
+    testerName,
+    feedbackLang,
+    pageLang,
+    viewport,
+    theme,
+    reducedMotion: input.reducedMotion,
+    variantRated,
+    persona,
+  }
 }
 
 function submitted(
@@ -87,10 +143,7 @@ function submitted(
   const viewport = readViewport(input.viewport)
   const theme = readTheme(input.theme)
   const variantRated = readOneOf(input.variantRated, config.variants.ids)
-  const persona = readOneOf(
-    input.persona,
-    config.personas.map((p) => p.id)
-  )
+  const persona = readPersona(input.persona, config)
   const scores = readScores(input.scores, config)
   const favorite = readOneOf(input.favorite, config.variants.favorites)
   const favoriteReasons = readChips(
@@ -159,6 +212,11 @@ function followup(input: Record<string, unknown>, config: FeedbackConfig): Follo
     chips,
     text,
   }
+}
+
+/** One of the config's personas, or "" for a tester who did not say. */
+function readPersona(value: unknown, config: FeedbackConfig): string | null {
+  return readOneOf(value, ["", ...config.personas.map((p) => p.id)])
 }
 
 function readScores(value: unknown, config: FeedbackConfig): ScoresV2 | null {

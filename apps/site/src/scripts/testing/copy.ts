@@ -21,6 +21,10 @@ export interface TestingPhrases {
   beforeLabel: string
   /** `{EN}` is drawn as the page-language badge. */
   beforeNote: string
+  /** The welcome's first line: what feedback is wanted, and that praise is not it. */
+  antiPraise: string
+  /** The welcome asks who is reading. The options come from the config's personas. */
+  personaLabel: string
   waysLabel: string
   quickTitle: string
   quickTime: string
@@ -61,6 +65,8 @@ export interface TestingPhrases {
   achievedNote: string
   sentMark: string
   variantSentence: (id: CopyId) => string
+  /** The one line that says the scales refer to the variant from the link, not the one on screen. */
+  ratedSentence: (id: CopyId) => string
   versionName: (id: CopyId) => string
   visuals: string
   visualsLow: string
@@ -75,7 +81,8 @@ export interface TestingPhrases {
   requiredScores: string
   favorite: string
   words: string
-  wordsOptional: string
+  /** Quiet note beside a question the tester may skip. */
+  optional: string
   wordsPlaceholder: string
   signed: (name: string) => string
   /** Visible word in "Signed: Ada · change". */
@@ -106,8 +113,10 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     titleNamed: (name) => `Hi ${name}, thanks for testing.`,
     eyebrow: "A draft of strm.dev",
     beforeLabel: "Before you start",
-    beforeNote:
-      "An honest first impression is what helps, whatever your job and however technical you are. Keep the page in {EN}: only the English text is being worked on.",
+    beforeNote: "Keep the page in {EN}: only the English text is being worked on.",
+    antiPraise:
+      "I'm not looking for praise – the most helpful feedback is where something feels unclear, dull, or wouldn't convince you to reach out.",
+    personaLabel: "Who you are",
     waysLabel: "Two ways to test",
     quickTitle: "Quick",
     quickTime: "1 min",
@@ -149,6 +158,8 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
         ? "You are reading the default version of the text."
         : `You are reading version ${id.toUpperCase()} of the text.`,
     versionName: versionEn,
+    ratedSentence: (id) =>
+      `The scores are about ${id === "" ? "the default version" : `version ${id.toUpperCase()}`}, the one you started with.`,
     visuals: "Visuals & flow",
     visualsLow: "Hard to look at",
     visualsHigh: "Calm and clear",
@@ -162,7 +173,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     requiredScores: "The three scores are required.",
     favorite: "Which version do you prefer?",
     words: "A few words from you",
-    wordsOptional: "Optional",
+    optional: "Optional",
     wordsPlaceholder: "A sentence or two is enough.",
     signed: (name) => `Signed: ${name}`,
     changeSignature: "change",
@@ -190,8 +201,12 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     // Draft for Jan.
     beforeLabel: "Zanim zaczniesz",
     // Draft for Jan.
-    beforeNote:
-      "Liczy się szczere pierwsze wrażenie, niezależnie od zawodu i technicznego doświadczenia. Zostaw stronę w wersji {EN}: dopracowuję teraz tylko angielski tekst.",
+    beforeNote: "Zostaw stronę w wersji {EN}: dopracowuję teraz tylko angielski tekst.",
+    // Draft for Jan, from issue #256.
+    antiPraise:
+      "Nie szukam pochwał – najbardziej pomogą mi miejsca, gdzie coś jest niejasne, nudne albo nie przekonuje Cię do napisania.",
+    // Draft for Jan.
+    personaLabel: "Kim jesteś",
     // Draft for Jan.
     waysLabel: "Dwa sposoby testowania",
     // Draft for Jan.
@@ -256,6 +271,9 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
       id === "" ? "Czytasz domyślną wersję tekstu." : `Czytasz wersję ${id.toUpperCase()} tekstu.`,
     // Draft for Jan.
     versionName: versionPl,
+    // Draft for Jan.
+    ratedSentence: (id) =>
+      `Oceny dotyczą ${id === "" ? "wersji domyślnej" : `wersji ${id.toUpperCase()}`}, od której zaczęła się ta wizyta.`,
     visuals: "Wygląd i wygoda",
     visualsLow: "Męcząco",
     visualsHigh: "Spokojnie i czytelnie",
@@ -271,7 +289,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     favorite: "Która wersja najbardziej Ci leży?",
     words: "Kilka słów od siebie",
     // Draft for Jan.
-    wordsOptional: "Opcjonalne",
+    optional: "Opcjonalne",
     wordsPlaceholder: "Wystarczy zdanie albo dwa – co przykuło uwagę, a co zgrzyta?",
     // Draft for Jan. His word for the field was "Podpis".
     signed: (name) => `Podpis: ${name}`,

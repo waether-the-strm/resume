@@ -9,7 +9,7 @@
 // unchanged. The clip stays: `.ui-overlay` only moves opacity, scale and translate.
 
 import { cleanName } from "@strm/feedback"
-import type { CopyId, FavoriteId } from "../../testing/config.ts"
+import { feedbackConfig, type CopyId, type FavoriteId } from "../../testing/config.ts"
 import { lockIcon, mountUnlockMoment, type UnlockMoment } from "./celebrate.ts"
 import { testingCopy, type TestingLang, type TestingPhrases } from "./copy.ts"
 import type { EndSignal } from "./end.ts"
@@ -31,8 +31,10 @@ import {
   rememberSeen,
   replaceQuery,
   testingKeys,
+  isPersona,
   writeLang,
   writeName,
+  writePersona,
   writePanelBox,
   writePanelPlace,
   writePlace,
@@ -81,7 +83,9 @@ const versionOrder: readonly CopyId[] = ["", "a", "b", "c", "d"]
 export function mountTesting(
   doc: Document,
   session: WatchedSession,
-  durable?: Memory
+  durable?: Memory,
+  /** Called once the welcome is done with, or at once when there is none to wait for. */
+  begin: () => void = () => {}
 ): (signal: EndSignal) => void {
   if (doc.querySelector("[data-testing-root]")) return () => {}
   const candidate = doc.defaultView
@@ -232,6 +236,7 @@ export function mountTesting(
     })
   }
   paint(view === "modal" ? "#testing-modal-title" : null)
+  if (view !== "modal") begin()
   return noteEnd
 
   function render(phrases: TestingPhrases): HTMLElement | null {
@@ -265,6 +270,7 @@ export function mountTesting(
     postTelemetry(modalDismissed(session.sessionId, elapsed))
     writeWelcomed(places, true)
     writeWelcomed(session.memory, true)
+    begin()
     view = unlocked ? "bar" : "reading"
     const leaving = root.querySelector<HTMLElement>("[data-testing='modal']")
     if (leaving && moves()) {
@@ -1116,6 +1122,36 @@ export function mountTesting(
     return grid
   }
 
+  /** One tap, optional. The choice is kept for the session and goes out with `session_start`. */
+  function personaSection(phrases: TestingPhrases): HTMLElement {
+    const group = el(doc, "div", "testing-choices is-wrap")
+    group.setAttribute("role", "radiogroup")
+    group.setAttribute("aria-labelledby", "testing-persona-label")
+    group.dataset.testing = "persona"
+    for (const persona of feedbackConfig.personas) {
+      const chip = choice(
+        "persona",
+        persona.id,
+        persona.label[session.lang],
+        session.persona === persona.id
+      )
+      group.append(chip)
+    }
+    group.addEventListener("change", () => {
+      const picked = group.querySelector<HTMLInputElement>("input:checked")
+      if (!picked || !isPersona(picked.value)) return
+      session.persona = picked.value
+      writePersona(session.memory, picked.value)
+    })
+    const block = section(phrases.personaLabel, group)
+    const label = block.querySelector(".testing-label")
+    if (label) {
+      label.id = "testing-persona-label"
+      label.append(el(doc, "span", "testing-optional", phrases.optional))
+    }
+    return block
+  }
+
   function endSection(phrases: TestingPhrases): HTMLElement {
     const row = el(doc, "div", "testing-end")
     row.append(lockIcon(doc), el(doc, "p", "type-body", phrases.endNote))
@@ -1133,9 +1169,14 @@ export function mountTesting(
       "testing-greet",
       greet && session.name ? phrases.titleNamed(session.name) : phrases.title
     )
+    const before = el(doc, "div", "testing-stack")
+    const praise = el(doc, "p", "type-body", phrases.antiPraise)
+    praise.dataset.testing = "anti-praise"
+    before.append(praise, marked("type-body", phrases.beforeNote))
     body.append(
       greeting,
-      section(phrases.beforeLabel, marked("type-body", phrases.beforeNote)),
+      section(phrases.beforeLabel, before),
+      personaSection(phrases),
       section(phrases.waysLabel, tiles(phrases)),
       endSection(phrases)
     )
@@ -1236,7 +1277,14 @@ export function mountTesting(
     const required = el(doc, "p", "testing-quiet", phrases.requiredScores)
     required.id = "testing-required"
     const intro = el(doc, "div", "testing-intro")
-    intro.append(reading, required)
+    intro.append(reading)
+    if (session.rated !== copyVariant(viewWindow.location.search)) {
+      // The scales are about the variant from the link, however the reader has switched.
+      const rated = el(doc, "p", "type-body", phrases.ratedSentence(session.rated))
+      rated.dataset.testing = "rated"
+      intro.append(rated)
+    }
+    intro.append(required)
     scroll.append(
       intro,
       scale("visuals", phrases.visuals, undefined, phrases.visualsLow, phrases.visualsHigh),
@@ -1314,7 +1362,7 @@ export function mountTesting(
     const row = el(doc, "div", "testing-label-row")
     const label = el(doc, "label", "type-body", phrases.words)
     label.htmlFor = "testing-words"
-    row.append(label, el(doc, "span", "testing-quiet", phrases.wordsOptional))
+    row.append(label, el(doc, "span", "testing-quiet", phrases.optional))
     const area = doc.createElement("textarea")
     area.id = "testing-words"
     area.className = "testing-field"

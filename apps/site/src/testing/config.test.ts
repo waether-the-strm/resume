@@ -28,7 +28,32 @@ test("the scales match the wording the testing layer shows today", () => {
   }
 })
 
-test("v2 events are rejected until the site lists personas and reasons", async () => {
+test("the five personas are listed, in both languages", () => {
+  assert.deepEqual(
+    feedbackConfig.personas.map((p) => p.id),
+    ["hiring", "founder", "design", "tech", "outside"]
+  )
+  for (const persona of feedbackConfig.personas) {
+    for (const lang of feedbackConfig.languages) assert.ok(persona.label[lang].length > 0)
+  }
+})
+
+test("a v2 session_start validates against the site config", async () => {
   const { parseEvent } = await import("@strm/feedback")
+  const start = {
+    schemaVersion: 2,
+    type: "session_start",
+    sessionId: "session-1",
+    testerName: "Ada",
+    feedbackLang: "en",
+    pageLang: "en",
+    viewport: { w: 390, h: 800 },
+    theme: "light",
+    reducedMotion: false,
+    variantRated: "c",
+    persona: "design",
+  }
+  assert.equal(parseEvent(start, feedbackConfig)?.version, 2)
+  assert.equal(parseEvent({ ...start, persona: "nobody" }, feedbackConfig), null)
   assert.equal(parseEvent({ schemaVersion: 2, type: "followup_answered" }, feedbackConfig), null)
 })
