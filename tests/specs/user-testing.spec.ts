@@ -30,6 +30,42 @@ async function finishReading(page: Page) {
   }
 }
 
+test.describe("the guide with the testing layer", () => {
+  // The tour needs motion allowed; the rest of this file runs reduced.
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("the guide's titles show with the testing layer and a copy variant (welcome closed)", async ({
+    page,
+  }) => {
+    // A copy variant rewrote the equation's answers and dropped the nodes the fold needs, so the
+    // guide threw on its first paint and never left its first step. Scene titles stayed hidden.
+    const errors: string[] = []
+    page.on("pageerror", (error) => errors.push(error.message))
+    await page.setViewportSize({ width: 1280, height: 820 })
+    await page.goto("/?tester=Ada&copy=b#start")
+    await page.locator("[data-testing='start']").click()
+    await expect(page.locator("[data-testing='modal']")).toHaveCount(0)
+    await page.mouse.move(640, 400)
+    const guide = page.locator(".guide")
+    for (const [step, selector] of [
+      ["zero", '.guide .step[data-for="zero"] .title'],
+      ["1", '.guide .step[data-for="1"] .title'],
+    ] as const) {
+      await expect
+        .poll(
+          async () => {
+            await page.mouse.wheel(0, 700)
+            return guide.getAttribute("data-step")
+          },
+          { timeout: 30_000, intervals: [2000] }
+        )
+        .toBe(step)
+      await expect(page.locator(selector)).toBeVisible()
+    }
+    expect(errors).toEqual([])
+  })
+})
+
 test.describe("a visitor without a testing address", () => {
   test("sees no layer, sends nothing, and has no copy select", async ({ page }) => {
     const posts: string[] = []

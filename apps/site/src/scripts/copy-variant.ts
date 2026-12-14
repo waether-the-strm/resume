@@ -310,6 +310,13 @@ function setText(node: Element | null, text: string): void {
   if (node) node.textContent = text
 }
 
+/** An answer of the equation holds `.a-s` and `.a-n` (scripts/fold.ts needs both): the variant's one line goes in each. */
+function setAnswer(node: Element | null, text: string): void {
+  const parts = node?.querySelectorAll(".a-s, .a-n")
+  if (!parts?.length) return setText(node ?? null, text)
+  parts.forEach((part) => setText(part, text))
+}
+
 function setGuide(doc: Document, guide: CopySlots["guide"]): void {
   const lines = [guide.words, guide.structure, guide.look]
   const steps = [...doc.querySelectorAll<HTMLElement>(".guide .step .txt")]
@@ -341,10 +348,10 @@ export function applyCopyVariant(
   const slots = slotsFor(id)
 
   const answers = [...doc.querySelectorAll(".equation .above .a")]
-  setText(answers[0] ?? null, slots.equation.what)
-  setText(answers[1] ?? null, slots.equation.why)
-  setText(answers[2] ?? null, slots.equation.who)
-  setText(doc.querySelector(".equation .how .a"), slots.equation.how)
+  setAnswer(answers[0] ?? null, slots.equation.what)
+  setAnswer(answers[1] ?? null, slots.equation.why)
+  setAnswer(answers[2] ?? null, slots.equation.who)
+  setAnswer(doc.querySelector(".equation .how .a"), slots.equation.how)
   setGuide(doc, slots.guide)
 
   const message = slots.message
