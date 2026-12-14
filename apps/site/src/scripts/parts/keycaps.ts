@@ -43,16 +43,16 @@ export function callsAt(position: number, calling: boolean): boolean {
 }
 
 export const keycaps: TourPart = ({ store, settle, track }) => {
-  const nav = document.querySelector<HTMLElement>(".ui-keys")
-  const [up, down] = (nav?.children ?? []) as unknown as HTMLButtonElement[]
+  const group = document.querySelector<HTMLElement>(".ui-keys")
+  const [up, down] = (group?.children ?? []) as unknown as HTMLButtonElement[]
   // A moment frozen by the URL has nothing to step: the keys are not on that page.
-  if (!nav || !up || !down || !settle) {
-    nav?.remove()
+  if (!group || !up || !down || !settle) {
+    group?.remove()
     return
   }
   const stepper = settle
   document.documentElement.setAttribute("data-keys", "")
-  nav.hidden = false
+  group.hidden = false
 
   const flash = (key: HTMLElement) => {
     key.classList.remove("is-pressed")
@@ -62,7 +62,7 @@ export const keycaps: TourPart = ({ store, settle, track }) => {
   }
 
   // The call stops for good once the reader has used the keys.
-  const setCalling = (on: boolean) => nav.classList.toggle("is-calling", on)
+  const setCalling = (on: boolean) => group.classList.toggle("is-calling", on)
 
   const light = (direction: 1 | -1) => {
     setCalling(false)
@@ -103,7 +103,7 @@ export const keycaps: TourPart = ({ store, settle, track }) => {
   const atTop = () => store.get().position <= (first ? first.to : 0) + 0.01
   const sync = () => {
     up.disabled = atTop()
-    if (nav.classList.contains("is-calling") && !callsAt(store.get().position, true))
+    if (group.classList.contains("is-calling") && !callsAt(store.get().position, true))
       setCalling(false)
   }
   store.subscribe(sync)

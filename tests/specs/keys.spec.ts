@@ -196,6 +196,35 @@ test.describe("the arrow keys at 1280", () => {
     await expect.poll(() => keys.evaluate((el) => getComputedStyle(el).opacity)).toBe("1")
   })
 
+  test("a feedback bar moved into the bottom right corner stops clear of the keys", async ({
+    page,
+  }) => {
+    // Welcomed already: the page starts on the bar, with no modal folding into it.
+    await page.addInitScript(() => sessionStorage.setItem("strm.testing.welcomed", "1"))
+    await page.goto("/?test")
+    await expect(page.locator("html")).toHaveAttribute("data-tour", "on")
+    await expect(page.locator(".ui-keys")).toBeVisible()
+    const bar = page.locator("[data-testing='bar']")
+    await expect(bar).toBeVisible()
+    const start = await bar.boundingBox()
+    await bar.getByRole("button", { name: "Move" }).focus()
+    for (let i = 0; i < 12; i += 1) await page.keyboard.press("Shift+ArrowRight")
+    for (let i = 0; i < 12; i += 1) await page.keyboard.press("Shift+ArrowDown")
+    const [moved, keys] = await Promise.all([
+      bar.boundingBox(),
+      page.locator(".ui-keys").boundingBox(),
+    ])
+    if (!moved || !keys || !start) throw new Error("no box")
+    // It moved towards the corner, and it does not touch the keys.
+    expect(moved.x).toBeGreaterThan(start.x + 40)
+    const apart =
+      moved.x + moved.width <= keys.x ||
+      moved.x >= keys.x + keys.width ||
+      moved.y + moved.height <= keys.y ||
+      moved.y >= keys.y + keys.height
+    expect(apart, JSON.stringify({ moved, keys })).toBe(true)
+  })
+
   test("the blob keeps its corners: 22px closed, the panel radius open", async ({ page }) => {
     await tourOn(page)
     const radius = () =>

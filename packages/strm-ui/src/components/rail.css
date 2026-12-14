@@ -14,7 +14,7 @@
  *       <span class="ui-rail__dot" aria-hidden="true"></span>
  *     </button>
  *     <button type="button" class="ui-rail__arrow" data-dir="1" aria-label="next stop"></button>
- *     <a class="ui-rail__arrow ui-rail__skip" href="#jan" aria-label="tldr, go to the card">
+ *     <a class="ui-rail__arrow ui-rail__skip" href="#jan">
  *       <span class="ui-rail__label"><span>tldr · about me &amp; contact</span></span>
  *     </a>
  *   </nav>

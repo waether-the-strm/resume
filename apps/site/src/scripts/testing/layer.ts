@@ -406,7 +406,7 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
   function obstacles(): DOMRect[] {
     const found: DOMRect[] = []
     const nodes = [
-      ...doc.querySelectorAll(".ui-blob, .ui-blob__tldr, .ui-rail"),
+      ...doc.querySelectorAll(".ui-blob, .ui-keys, .ui-rail"),
       ...doc.querySelectorAll(".ui-rail__label"),
     ]
     for (const node of nodes) {
@@ -455,16 +455,25 @@ export function mountTesting(doc: Document, session: WatchedSession): void {
           continue
         }
         hit = true
+        // Each way out, as the screen allows it: a move off the edge is clamped, and may land
+        // back on the obstacle. Take the shortest way that ends clear of it.
         const options = [
           { dx: 0, dy: -(box.bottom - ob.top) },
           { dx: -(box.right - ob.left), dy: 0 },
           { dx: 0, dy: ob.bottom - box.top },
           { dx: ob.right - box.left, dy: 0 },
-        ].sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy))
+        ]
+          .map((option) => {
+            const nx = Math.round(Math.min(maxX, Math.max(minX, px + option.dx)))
+            const ny = Math.round(Math.min(maxY, Math.max(minY, py + option.dy)))
+            const clear = nx + w <= ob.left || nx >= ob.right || ny + h <= ob.top || ny >= ob.bottom
+            return { nx, ny, clear, moved: Math.hypot(nx - px, ny - py) }
+          })
+          .sort((a, b) => Number(b.clear) - Number(a.clear) || a.moved - b.moved)
         const step = options[0]
         if (!step) break
-        px = Math.round(Math.min(maxX, Math.max(minX, px + step.dx)))
-        py = Math.round(Math.min(maxY, Math.max(minY, py + step.dy)))
+        px = step.nx
+        py = step.ny
         break
       }
       if (!hit) break
