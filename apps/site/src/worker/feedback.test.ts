@@ -1,80 +1,27 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { buildReport, type FeedbackDb, type Row } from "./feedback-data.ts"
+import { exportJson, exportMarkdown } from "./feedback-export.ts"
 import { handleFeedback, type FeedbackEnv } from "./feedback.ts"
+import { fixtureConfig, fixtureRows } from "./feedback-fixture.ts"
 import { renderPage } from "./feedback-page.ts"
 
 const PASSWORD = "correct horse"
 const basic = (password: string, user = "jan"): string => `Basic ${btoa(`${user}:${password}`)}`
 
-function row(id: number, at: string, event: string, session: string, payload: object): Row {
-  return {
-    id,
-    received_at: at,
-    event,
-    session_id: session,
-    payload: JSON.stringify({ type: event, sessionId: session, ...payload }),
-  }
-}
+const ROWS: Row[] = fixtureRows()
+const NOW = new Date("2026-12-14T09:00:00Z")
+const report = () => buildReport(ROWS, NOW, fixtureConfig)
 
-const context = {
-  testerName: "Ada",
-  feedbackLang: "pl",
-  copy: "b",
-  pageLang: "en",
-  viewport: { w: 390, h: 664 },
-  theme: "dark",
-  reducedMotion: true,
+/** A tester's v2 submission, changed field by field, for the one-off cases below. */
+function withNote(change: (payload: Record<string, unknown>) => void): Row[] {
+  return ROWS.map((r) => {
+    if (r.session_id !== "fixture-ada" || r.event !== "feedback_submitted") return r
+    const payload = JSON.parse(r.payload) as Record<string, unknown>
+    change(payload)
+    return { ...r, payload: JSON.stringify(payload) }
+  })
 }
-
-const ROWS: Row[] = [
-  row(1, "2026-12-11 08:00:00", "session_start", "session-ada", context),
-  row(2, "2026-12-11 08:00:20", "modal_dismissed", "session-ada", { openMs: 900 }),
-  row(3, "2026-12-11 08:01:00", "variant_switched", "session-ada", { from: "", to: "a" }),
-  row(4, "2026-12-11 08:01:30", "scroll_milestone", "session-ada", {
-    milestone: "words",
-    depth: 20,
-  }),
-  row(5, "2026-12-11 08:02:30", "scroll_milestone", "session-ada", {
-    milestone: "work",
-    depth: 71,
-  }),
-  row(6, "2026-12-11 08:03:00", "scroll_milestone", "session-ada", {
-    milestone: "card",
-    depth: 55,
-  }),
-  row(7, "2026-12-11 08:04:05", "feedback_submitted", "session-ada", {
-    ...context,
-    scores: { visuals: 4, clarity: 5, tone: 3 },
-    favorite: "a",
-    comment: "<script>alert(1)</script> Calm & clear.",
-    signature: "Ada <b>L.</b>",
-  }),
-  row(8, "2026-12-11 09:00:00", "session_start", "session-bo", {
-    ...context,
-    testerName: "Bo",
-    viewport: { w: 1280, h: 800 },
-  }),
-  row(9, "2026-12-11 09:00:40", "scroll_milestone", "session-bo", {
-    milestone: "structure",
-    depth: 33,
-  }),
-  row(10, "2026-12-11 10:00:00", "session_start", "session-cy", {
-    ...context,
-    testerName: "Cy",
-    viewport: { w: 1280, h: 800 },
-  }),
-  row(11, "2026-12-11 10:05:00", "feedback_submitted", "session-cy", {
-    ...context,
-    testerName: "Cy",
-    viewport: { w: 1280, h: 800 },
-    copy: "",
-    scores: { visuals: 2, clarity: 3, tone: 4 },
-    favorite: "",
-    comment: "Fine.",
-    signature: "Cy",
-  }),
-]
 
 /** A fake D1 that serves the rows and records what it is asked to delete. */
 function fakeDb(rows: Row[] = ROWS): FeedbackDb & { deleted: string[] } {
@@ -111,7 +58,7 @@ function get(path: string, authorization?: string, host = "strm.dev"): Request {
   })
 }
 
-const opts = () => ({ hits: new Map<string, number[]>() })
+const opts = () => ({ hits: new Map<string, number[]>(), config: fixtureConfig })
 
 test("no credentials is 401 with a Basic challenge", async () => {
   const response = await handleFeedback(get("/_feedback-review"), env(), opts())
@@ -215,104 +162,184 @@ test("every answer is private", async () => {
   }
 })
 
+test("twenty v2 notes, two v1 notes and two silent sessions are told apart", () => {
+  const r = report()
+  assert.equal(r.notes.length, 20)
+  assert.equal(r.legacy.length, 2)
+  assert.equal(r.silent.length, 2)
+  assert.equal(r.summary.sessions, 24)
+  // Newest first.
+  assert.equal(r.notes[0]?.testerName, "Tess")
+  assert.equal(r.notes.at(-1)?.testerName, "Ada")
+})
+
 test("the derived context of a note", () => {
-  const report = buildReport(ROWS, new Date("2026-12-11T12:00:00Z"))
-  assert.equal(report.notes.length, 2)
-  assert.equal(report.summary.sessions, 3)
-  // Newest first: Cy's note came after Ada's.
-  assert.deepEqual(
-    report.notes.map((n) => n.testerName),
-    ["Cy", "Ada"]
-  )
-  const ada = report.notes[1]
+  const ada = report().notes.find((n) => n.testerName === "Ada")
   assert.ok(ada)
-  assert.equal(ada.context.device, "phone")
-  assert.equal(ada.context.secondsToNote, 245)
-  assert.deepEqual(ada.context.furthest, { milestone: "work", depth: 71 })
-  assert.deepEqual(ada.context.switches, [{ from: "", to: "a" }])
-  assert.equal(ada.context.feedbackLang, "pl")
-  assert.equal(ada.context.pageLang, "en")
-  assert.equal(ada.context.theme, "dark")
-  assert.equal(ada.context.reducedMotion, true)
-  assert.equal(report.notes[0]?.context.device, "desktop")
-  assert.equal(report.notes[0]?.context.furthest, null)
-  assert.equal(report.notes[0]?.context.secondsToNote, 300)
+  assert.equal(ada.variantRated, "a")
+  assert.equal(ada.persona, "hiring")
+  assert.equal(ada.context.device, "desktop")
+  assert.equal(ada.context.secondsToNote, 410)
+  assert.deepEqual(ada.context.furthest, { milestone: "work", depth: 92 })
+  assert.deepEqual(ada.context.variantsSeen, ["a"])
+  const fay = report().notes.find((n) => n.testerName === "Fay")
+  assert.deepEqual(fay?.context.switches, [{ from: "a", to: "" }])
+  assert.deepEqual(fay?.context.variantsSeen, ["a", ""])
+  const cy = report().notes.find((n) => n.testerName === "Cy")
+  assert.equal(cy?.context.device, "phone")
 })
 
-test("the summary and the sessions that sent no note", () => {
-  const report = buildReport(ROWS)
-  assert.deepEqual(report.summary.favorites, { "": 1, a: 1, b: 0, c: 0, d: 0, one: 0 })
-  assert.deepEqual(report.summary.averages, { visuals: 3, clarity: 4, tone: 3.5 })
-  assert.equal(report.silent.length, 1)
-  assert.equal(report.silent[0]?.sessionId, "session-bo")
-  assert.deepEqual(report.silent[0]?.furthest, { milestone: "structure", depth: 33 })
-  assert.equal(report.silent[0]?.device, "desktop")
-  const empty = buildReport([])
-  assert.equal(empty.summary.averages, null)
+test("flags are computed from the scores, the time and the depth", () => {
+  const flags = Object.fromEntries(report().notes.map((n) => [n.testerName, n.flags]))
+  assert.deepEqual(flags.Ada, ["not-convinced"])
+  assert.deepEqual(flags.Cy, ["feels-junior"])
+  assert.deepEqual(flags.Noa, ["not-convinced", "feels-junior"])
+  assert.deepEqual(flags.Kai, ["quick-scan"])
+  assert.deepEqual(flags.Eli, ["quick-scan"], "depth 45 is under half")
+  assert.deepEqual(flags.Oli, [])
 })
 
-test("a row with a broken payload is skipped, not fatal", () => {
+test("a follow-up answer is attached to its submission, and is empty without one", () => {
+  const notes = report().notes
+  const ada = notes.find((n) => n.testerName === "Ada")
+  assert.deepEqual(ada?.followup, {
+    questionId: "convince-gap",
+    chips: ["proof"],
+    text: "I wanted one finished project.",
+  })
+  assert.equal(notes.find((n) => n.testerName === "Bo")?.followup, null)
+})
+
+test("a v2 row the config does not accept is dropped, a row that is not JSON too", () => {
   const broken: Row = {
-    id: 99,
+    id: 999,
     received_at: "x",
     event: "session_start",
     session_id: "s-broken-1",
     payload: "{",
   }
-  assert.equal(buildReport([...ROWS, broken]).summary.sessions, 3)
+  assert.equal(buildReport([...ROWS, broken], NOW, fixtureConfig).summary.sessions, 24)
+  const foreign = withNote((p) => {
+    p.persona = "astronaut"
+  })
+  assert.equal(buildReport(foreign, NOW, fixtureConfig).notes.length, 19)
 })
 
 test("the page escapes every tester string", async () => {
+  const rows = withNote((p) => {
+    p.friction = "<script>alert(1)</script> Calm & clear."
+    p.testerName = '"><img src=x onerror=alert(1)>'
+  })
+  const html = renderPage(buildReport(rows, NOW, fixtureConfig), { config: fixtureConfig })
+  assert.ok(!html.includes("<script>alert(1)</script>"))
+  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt; Calm &amp; clear."))
+  assert.ok(!html.includes("<img"))
+  assert.ok(html.includes("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;"))
+  // The generator's data sits in a script tag; a name cannot close it.
+  const data = html.slice(html.indexOf('id="fr-gen-data"'))
+  const body = data.slice(0, data.indexOf("</script>"))
+  assert.ok(!body.includes("<img") && body.includes("\\u003cimg"))
+})
+
+test("the page gives the page of a signed-in reader and links the raw data", async () => {
   const response = await handleFeedback(get("/_feedback-review", basic(PASSWORD)), env(), opts())
   assert.equal(response.status, 200)
   const html = await response.text()
-  assert.ok(!html.includes("<script>alert(1)</script>"))
-  assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt; Calm &amp; clear."))
-  assert.ok(!html.includes("<b>L.</b>"))
-  assert.ok(html.includes("Ada"))
-  assert.ok(html.includes("1 session without a note"))
-  // Oslo is UTC+1 in December: 08:04 UTC is 09:04.
-  assert.ok(html.includes("09:04"))
+  assert.ok(html.includes("Ada") && html.includes("Feels junior"))
+  // Oslo is UTC+1 in December: 08:00 UTC is 09:00, and Ada's note came 410 s after.
+  assert.ok(html.includes("09:06"))
+  assert.ok(html.includes("2 sessions without a note"))
+  assert.ok(html.includes("Legacy: 2 notes"))
   assert.ok(html.includes("/api/feedback-list"))
 })
 
-test("a hostile name cannot break out of an attribute", () => {
-  const hostile = '"><img src=x onerror=alert(1)>'
-  const rows = ROWS.map((r) =>
-    r.id === 7
-      ? { ...r, payload: JSON.stringify({ ...JSON.parse(r.payload), testerName: hostile }) }
-      : r
-  )
-  const html = renderPage(buildReport(rows))
-  assert.ok(!html.includes("<img"))
-  assert.ok(html.includes("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;"))
-})
-
-test("the filter keeps only the chosen favourite", async () => {
+test("the persona filter narrows the notes, the matrix and the exports, and ignores an unknown id", async () => {
   const page = async (query: string): Promise<string> =>
     (await handleFeedback(get(`/_feedback-review${query}`, basic(PASSWORD)), env(), opts())).text()
-  const a = await page("?favorite=a")
-  assert.ok(a.includes("Ada") && !a.includes('<span class="fr-name">Cy'))
-  const standard = await page("?favorite=default")
-  assert.ok(standard.includes("Cy") && !standard.includes('<span class="fr-name">Ada'))
-  const unknown = await page("?favorite=zzz")
-  assert.ok(unknown.includes("Ada") && unknown.includes("Cy"))
+  const hiring = await page("?persona=hiring")
+  assert.equal(hiring.match(/<article class="fr-card /g)?.length, 5)
+  assert.ok(hiring.includes("Notes, persona: Hiring"))
+  assert.ok(!hiring.includes('<span class="fr-name">Bo</span>'))
+  assert.ok(hiring.includes('aria-current="true">Hiring'))
+  const unknown = await page("?persona=zzz")
+  assert.equal(unknown.match(/<article class="fr-card /g)?.length, 20)
+})
+
+test("the matrix counts testers per variant and shows an average only from five", () => {
+  const html = renderPage(report(), { config: fixtureConfig })
+  const variant = (id: string): string => {
+    const start = html.indexOf(`<article class="fr-variant" data-variant="${id}"`)
+    return html.slice(start, html.indexOf("</article>", start))
+  }
+  assert.match(variant("a"), /<strong class="fr-testers">5<\/strong> testers rated it/)
+  assert.match(variant("a"), /average <strong>/)
+  assert.match(variant("b"), /<strong class="fr-testers">3<\/strong>/)
+  assert.ok(!variant("b").includes("average <strong>"))
+  assert.ok(variant("b").includes("average from 5 notes"))
+  // The friction sits under the variant it was written about.
+  assert.ok(variant("b").includes("The first screen is bold"))
+  assert.ok(!variant("a").includes("The first screen is bold"))
+})
+
+test("the export holds the filtered set, friction first, with flags", () => {
+  const hiring = report().notes.filter((n) => n.persona === "hiring")
+  const options = { generatedAt: NOW.toISOString(), persona: "hiring", config: fixtureConfig }
+  const json = JSON.parse(exportJson(hiring, options)) as {
+    count: number
+    filter: { persona: string }
+    notes: { tester: string; flags: string[]; friction: string }[]
+  }
+  assert.equal(json.count, 5)
+  assert.equal(json.filter.persona, "Hiring")
+  assert.deepEqual(json.notes.map((n) => n.tester).sort(), ["Ada", "Fay", "Jun", "Noa", "Ray"])
+  assert.deepEqual(json.notes.find((n) => n.tester === "Noa")?.flags, [
+    "Understands but not convinced",
+    "Feels junior",
+  ])
+  const md = exportMarkdown(hiring, options)
+  assert.ok(md.startsWith("# Feedback notes: strm.dev"))
+  assert.ok(md.includes("Filter: Hiring. 5 notes."))
+  assert.ok(md.includes("### Noa (Hiring): Understands but not convinced, Feels junior"))
+  assert.ok(!md.includes("### Bo"))
+  assert.ok(md.indexOf("> Clear and not convincing") < md.indexOf("Scores: clarity 4, level 2"))
+  assert.ok(md.includes("Follow-up"))
+})
+
+test("the page carries the two downloads, built from the filtered set", () => {
+  const html = renderPage(report(), { config: fixtureConfig, persona: "founder" })
+  const json = /id="export-json" href="data:application\/json;charset=utf-8,([^"]+)"/.exec(html)
+  assert.ok(json?.[1])
+  const parsed = JSON.parse(decodeURIComponent(json[1])) as { count: number }
+  assert.equal(parsed.count, 4)
+  assert.ok(html.includes('download="feedback-founder-2026-12-14.md"'))
+})
+
+test("the generator carries the counts and the next variant", () => {
+  const html = renderPage(report(), { config: fixtureConfig })
+  assert.ok(html.includes('id="fr-gen-form"'))
+  // Counts: default 4, A 5, B 3, C 4, D 4. The next link goes to B.
+  assert.ok(html.includes("Next variant: <strong>B</strong>"))
+  assert.match(html, /"ratedCount":\{"":4,"a":5,"b":3,"c":4,"d":4\}/)
+  assert.ok(html.includes("function nextVariant"))
 })
 
 test("the list is the same data as JSON", async () => {
   const response = await handleFeedback(get("/api/feedback-list", basic(PASSWORD)), env(), opts())
   const body = (await response.json()) as ReturnType<typeof buildReport>
-  assert.equal(body.notes.length, 2)
-  assert.equal(body.summary.notes, 2)
-  assert.equal(body.silent.length, 1)
+  assert.equal(body.notes.length, 20)
+  assert.equal(body.legacy.length, 2)
+  assert.equal(body.silent.length, 2)
 })
 
 test("a missing stylesheet still closes a row, and loses to strm-ui when the link is present", () => {
-  const html = renderPage(buildReport(ROWS), { stylesheet: "/_astro/Base.abc123.css" })
+  const html = renderPage(report(), {
+    config: fixtureConfig,
+    stylesheet: "/_astro/Base.abc123.css",
+  })
   const fallback = html.indexOf("grid-template-rows:0fr")
   const link = html.indexOf('href="/_astro/Base.abc123.css"')
   assert.ok(fallback !== -1 && link !== -1 && fallback < link)
-  const bare = renderPage(buildReport(ROWS))
+  const bare = renderPage(report(), { config: fixtureConfig })
   assert.ok(bare.includes("grid-template-rows:0fr") && !bare.includes('rel="stylesheet"'))
 })
 
@@ -337,16 +364,16 @@ test("delete removes one session and only that", async () => {
       method: "DELETE",
       headers: { authorization: basic(PASSWORD), ...headers },
     })
-  const ok = await handleFeedback(request("session-ada"), env({ TELEMETRY_DB: db }), opts())
+  const ok = await handleFeedback(request("fixture-ada"), env({ TELEMETRY_DB: db }), opts())
   assert.equal(ok.status, 200)
-  assert.deepEqual(await ok.json(), { deleted: 7 })
-  assert.deepEqual(db.deleted, ["session-ada"])
-  const missing = await handleFeedback(request("session-zed"), env({ TELEMETRY_DB: db }), opts())
+  assert.deepEqual(await ok.json(), { deleted: 4 })
+  assert.deepEqual(db.deleted, ["fixture-ada"])
+  const missing = await handleFeedback(request("fixture-zed"), env({ TELEMETRY_DB: db }), opts())
   assert.equal(missing.status, 404)
   const invalid = await handleFeedback(request("x%20y"), env({ TELEMETRY_DB: db }), opts())
   assert.equal(invalid.status, 400)
   const cross = await handleFeedback(
-    request("session-ada", { origin: "https://evil.example" }),
+    request("fixture-ada", { origin: "https://evil.example" }),
     env({ TELEMETRY_DB: db }),
     opts()
   )
@@ -357,7 +384,7 @@ test("delete removes one session and only that", async () => {
 test("delete without credentials touches nothing", async () => {
   const db = fakeDb()
   const response = await handleFeedback(
-    new Request("https://strm.dev/api/feedback/session-ada", { method: "DELETE" }),
+    new Request("https://strm.dev/api/feedback/fixture-ada", { method: "DELETE" }),
     env({ TELEMETRY_DB: db }),
     opts()
   )
@@ -370,29 +397,23 @@ test("each note is a compact button row with an expandable body", async () => {
   const html = await response.text()
   assert.equal(
     html.match(/<button type="button" class="fr-row ui-expand__trigger" aria-controls="/g)?.length,
-    2
+    20
   )
-  assert.ok(html.includes('class="ui-expand__panel" id="note-session-ada-body"'))
-  assert.ok(!html.includes('id="note-session-ada-body" inert'))
+  assert.ok(html.includes('class="ui-expand__panel" id="note-fixture-ada-body"'))
+  assert.ok(!html.includes('id="note-fixture-ada-body" inert'))
   assert.ok(html.includes('panel.setAttribute("inert", "")'))
   assert.ok(html.includes('classList.add("is-leaving")'))
   assert.ok(html.includes("position:absolute"))
   assert.ok(!html.includes('scroll(notes, "start")'))
   assert.ok(html.includes('behavior: "instant"'))
   assert.ok(html.includes("requestAnimationFrame"))
-  assert.ok(!html.includes("height - 8"))
-  assert.ok(!html.includes("Math.sign(remaining)"))
   assert.ok(html.includes('addEventListener("wheel"'))
   assert.ok(html.includes('addEventListener("touchmove"'))
   assert.ok(html.includes("contextOpen"))
   assert.ok(html.includes("is-kept"))
   assert.ok(html.includes('getPropertyValue("--ease-out")'))
   assert.ok(html.includes('getPropertyValue("--motion-move")'))
-  assert.ok(
-    html.includes('id = "fr-scroll-hold"') ||
-      html.includes('id="fr-scroll-hold"') ||
-      html.includes("fr-scroll-hold")
-  )
+  assert.ok(html.includes("fr-scroll-hold"))
   assert.ok(html.includes('card.removeAttribute("id")'))
   assert.ok(html.includes("history.replaceState"))
   assert.ok(html.includes("transition:height var(--motion-move) var(--ease-out)"))
@@ -402,30 +423,28 @@ test("each note is a compact button row with an expandable body", async () => {
   assert.ok(html.includes("notes.dataset.dir"))
   assert.ok(html.includes('behavior: motionOn() ? "smooth" : "auto"'))
   assert.ok(!html.includes("body.hidden") && !html.includes("card.hidden"))
-  assert.ok(html.includes('aria-controls="note-session-ada-body"'))
-  // The snippet is the first line of the comment, escaped.
-  assert.ok(
-    html.includes(
-      '<span class="fr-snippet">&lt;script&gt;alert(1)&lt;/script&gt; Calm &amp; clear.</span>'
-    )
-  )
-  // Both modes are offered, with the pager and a state the buttons report.
+  // The row's snippet is the first line of the friction.
+  assert.ok(html.includes('<span class="fr-snippet">Line 1: the introduction promises'))
   assert.ok(html.includes('data-mode="one" aria-pressed="false"'))
-  assert.ok(html.includes('id="pager"') && html.includes("1 / 2"))
-  // The filter leaves one note: no mode toggle, no pager.
-  const single = await (
-    await handleFeedback(get("/_feedback-review?favorite=a", basic(PASSWORD)), env(), opts())
-  ).text()
+  assert.ok(html.includes('id="pager"') && html.includes("1 / 20"))
+  // The pager sits above a card's content, so the card cannot cover it (#243).
+  assert.match(html, /\.fr-pager\{position:sticky;z-index:2;/)
+  // A filter that leaves one note: no mode toggle, no pager.
+  const one = buildReport(
+    ROWS.filter((r) => !/^fixture-(?!ada)/.test(r.session_id) || r.session_id.endsWith("-v1")),
+    NOW,
+    fixtureConfig
+  )
+  const single = renderPage(one, { config: fixtureConfig })
   assert.ok(!single.includes('id="pager"') && !single.includes('class="fr-mode"'))
 })
 
 test("without JavaScript a note body is open and not inert", () => {
-  const html = renderPage(buildReport(ROWS))
+  const html = renderPage(report(), { config: fixtureConfig })
   const boot = html.indexOf('classList.add("js")')
   const fallback = html.indexOf("grid-template-rows:0fr")
   assert.ok(boot !== -1 && fallback !== -1 && boot < fallback)
   assert.match(html, /html:not\(\.js\) \.fr-card>\.ui-expand__panel\{grid-template-rows:1fr\}/)
-  assert.ok(!html.includes('id="note-session-ada-body" inert'))
-  assert.match(html, /id="note-session-ada-body"/)
-  assert.match(html, /Calm &amp; clear\./)
+  assert.ok(!html.includes('id="note-fixture-ada-body" inert'))
+  assert.match(html, /id="note-fixture-ada-body"/)
 })

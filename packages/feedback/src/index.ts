@@ -45,3 +45,18 @@ export {
   type SinkEvent,
 } from "./sink.ts"
 export { cleanName } from "./text.ts"
+export {
+  DECISION_SCALES,
+  FLAG_RULES,
+  MIN_FOR_AVERAGE,
+  filterByPersona,
+  flagIds,
+  flagsFor,
+  nextVariant,
+  summariseVariants,
+  type FlagId,
+  type FlagInput,
+  type ScaleDistribution,
+  type SummaryInput,
+  type VariantSummary,
+} from "./review.ts"
