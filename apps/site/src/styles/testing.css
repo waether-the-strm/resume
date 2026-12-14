@@ -918,6 +918,20 @@
     padding-block: var(--space-snug);
   }
 
+  .testing-surface[data-testing="modal"] .testing-stack {
+    gap: var(--space-tight);
+  }
+
+  /* The lock note is a reminder, not the message: label size on a phone, like the tiles. */
+  .testing-surface[data-testing="modal"] .testing-end p {
+    font-size: var(--type-label-size);
+    line-height: var(--type-label-leading);
+  }
+
+  .testing-surface[data-testing="modal"] .testing-tile {
+    padding-block: var(--space-tight);
+  }
+
   .testing-surface[data-testing="modal"] .testing-section {
     gap: var(--space-tight);
   }
@@ -927,7 +941,7 @@
   }
 
   .testing-surface[data-testing="modal"] .testing-choice span {
-    min-height: var(--space-block);
+    min-height: calc(var(--space-block) - var(--space-hair));
     padding: var(--space-hair) var(--space-hair);
   }
 
