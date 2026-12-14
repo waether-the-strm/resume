@@ -79,8 +79,6 @@ test("the blob keeps the prototype spring, and a hide no longer skips its fade",
     css,
     /\.ui-blob__settings \{[^}]*grid-template-rows var\(--motion-move\) var\(--ease-spring\)/
   )
-  assert.match(css, /\.ui-blob__tldr \{[^}]*visibility var\(--motion-move\)/)
-  assert.match(css, /\.ui-blob__tldr\[data-after\] \{[^}]*opacity: 0/)
   assert.match(css, /\.ui-blob__id \{[^}]*visibility var\(--motion-move\)/)
   assert.match(css, /\.ui-blob\.is-slim \.ui-blob__id \{[^}]*visibility: hidden/)
 })

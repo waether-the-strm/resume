@@ -3,7 +3,8 @@
 // the server from the narrative, in the page's language. scripts/parts/rail.ts marks
 // the chapter and the nearest stop; it does not build markup. Only the tour shows it
 // (`html[data-tour]`, ADR 0009). A stop's mark sits left of its title as a faint badge;
-// the ticks and dots carry nothing (ADR 0011). A title that is notation is marked as English.
+// the ticks and dots carry nothing (ADR 0011). Under the arrows, the tldr link: a double arrow
+// to the card, with its words on hover and focus. A title that is notation is marked as English.
 import type { Locale } from "../i18n/locales"
 import { narrative } from "../i18n/content"
 import { t } from "../i18n/ui"
@@ -49,4 +50,9 @@ const nextStop = t(locale, "rail.next")
     })
   }
   <button type="button" class="ui-rail__arrow" data-dir="1" aria-label={nextStop}></button>
+  <a class="ui-rail__arrow ui-rail__skip" href="#jan">
+    <span class="ui-rail__label">
+      <span>{t(locale, "rail.tldr")}</span>
+    </span>
+  </a>
 </nav>

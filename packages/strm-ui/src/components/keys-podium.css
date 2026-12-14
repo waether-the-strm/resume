@@ -1,0 +1,35 @@
+/*
+ * Keys, podium form: the keyboard's inverted T, larger than the column. Not part of the home
+ * page's styles: a page that shows the podium imports this file after keys.css (the /ui page).
+ * Left and right are drawn dashed, as `<span class="ui-keys__key ui-keys__key--left"
+ * aria-hidden="true">`, because nothing on the page answers them.
+ */
+
+/* The podium's left and right: drawn, not pressed. They exist only in that form. */
+.ui-keys__key--left,
+.ui-keys__key--right {
+  grid-row: 2;
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-soft);
+  box-shadow: none;
+  opacity: var(--key-drawn);
+}
+
+/* Left has only its row: it takes the first column, the right key is set to the third. */
+.ui-keys__key--right {
+  grid-column: 3;
+}
+
+/* The podium is the keys larger, so it only changes what the keys read. */
+.ui-keys.is-podium {
+  --key-edge-y: var(--key-podium-edge-y);
+  --key-icon: var(--key-podium-icon);
+  grid-template-columns: repeat(3, var(--key-podium-w));
+  grid-template-rows: repeat(2, var(--key-podium-h));
+  gap: var(--key-podium-gap);
+}
+
+.ui-keys.is-podium :is(.ui-keys__key--up, .ui-keys__key--down) {
+  grid-column: 2;
+}

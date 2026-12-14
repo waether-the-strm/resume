@@ -191,7 +191,6 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
   const strip = root?.querySelector<HTMLElement>(".ui-blob__settings")
   const start = root?.querySelector<HTMLButtonElement>("[data-blob='start']")
   const name = root?.querySelector<HTMLAnchorElement>(".ui-blob__id")
-  const tldr = document.querySelector<HTMLAnchorElement>(".ui-blob__tldr")
   // What a page holds is declared in lib/blob-contents.ts, so most controls are optional:
   // each is bound only where the server rendered it.
   if (!root || !title || !menu) return
@@ -212,11 +211,12 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
     const current = view.current === "after" ? "after" : String(view.current)
     markStop(blobEl, current)
     blobEl.classList.toggle("is-slim", view.slim)
+    // The arrow keys fade while the blob is folded to one row (keycaps.ts, #235).
+    document.querySelector(".ui-keys")?.classList.toggle("is-away", view.slim)
     if (name) {
       if (view.slim) name.setAttribute("inert", "")
       else name.removeAttribute("inert")
     }
-    tldr?.toggleAttribute("data-after", state.after)
   }
 
   /** Marks which of a setting's rendered values is the one on show. */

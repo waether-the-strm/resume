@@ -1,0 +1,123 @@
+/*
+ * Keys: the up and down arrow keys as keycaps, painted on the page. No tray: the keys are clear
+ * enough on the page itself. They have a fixed size and never take it from what is beside
+ * them. The page places them (position, offset); this file draws them.
+ *
+ *   <div class="ui-keys" role="group" aria-label="Tour steps">
+ *     <button type="button" class="ui-keys__key ui-keys__key--up" aria-label="previous stop">
+ *       <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5 5 1l4 4"></path></svg>
+ *     </button>
+ *     <button type="button" class="ui-keys__key ui-keys__key--down" aria-label="next stop">
+ *       <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"></path></svg>
+ *     </button>
+ *   </div>
+ *
+ * Two forms. The column (above) is up over down. The podium, `ui-keys is-podium`, is the keyboard's
+ * inverted T, in `keys-podium.css`: a page that shows it imports that file as well; the home page
+ * does not, so it does not ship the rules. Its left and right keys are
+ * drawn dashed, not buttons, because nothing on the page answers them.
+ *
+ * States, written by the page:
+ *   `is-pressed` on a key lights it in the accent (a key press, the wheel, a click or a tap);
+ *   `is-calling` on the nav makes the down key breathe after `--key-call-wait`, its lower edge taking the accent
+ *     at the peak (both times are motion roles, so reduced motion stops it);
+ *   `is-away` on the nav fades it out and takes it out of the tab order, and back again.
+ */
+.ui-keys {
+  display: grid;
+  grid-template-columns: var(--key-w);
+  grid-template-rows: repeat(2, var(--key-h));
+  gap: var(--key-gap);
+  transition: var(--motion-enter) var(--ease-out);
+  transition-property: opacity, translate, visibility;
+}
+
+.ui-keys.is-away {
+  opacity: 0;
+  translate: 0 var(--space-tight);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ui-keys__key {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--key-line);
+  border-radius: var(--key-radius);
+  background: var(--key-fill);
+  color: var(--key-ink);
+  box-shadow: 0 var(--key-edge-y) 0 var(--key-edge);
+  transition: var(--motion-micro) var(--ease-out);
+  transition-property: background, color, border-color, translate, box-shadow;
+}
+
+.ui-keys__key svg {
+  width: var(--key-icon);
+  height: var(--key-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--key-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+button.ui-keys__key {
+  position: relative;
+  cursor: pointer;
+}
+
+/* A thumb is bigger than a key: the hit area grows past the drawn edge, sideways by a gap and
+   up and down by half of one, so the two keys' areas meet and do not overlap. */
+@media (pointer: coarse), (max-width: 760px) {
+  button.ui-keys__key::after {
+    content: "";
+    position: absolute;
+    inset: calc(var(--key-gap) / -2) calc(var(--key-gap) * -1);
+  }
+}
+
+@media (hover: hover) {
+  button.ui-keys__key:hover:not(:disabled) {
+    background: var(--key-hover);
+  }
+}
+
+button.ui-keys__key:disabled {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+/* Pressed: in the accent, sunk into its own edge. Always bright; never dimmed by a state. */
+.ui-keys__key.is-pressed,
+button.ui-keys__key:active:not(:disabled) {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--on-accent);
+  translate: 0 var(--key-sink);
+  box-shadow: 0 0.5px 0 var(--line);
+}
+
+button.ui-keys__key:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.ui-keys.is-calling .ui-keys__key--down {
+  animation: ui-keys-call var(--key-call-time) var(--ease-in-out) var(--key-call-wait) infinite;
+}
+
+@keyframes ui-keys-call {
+  0%,
+  100% {
+    translate: none;
+    color: var(--key-ink);
+  }
+  40% {
+    translate: 0 var(--key-call-sink);
+    color: var(--accent-text);
+    border-color: var(--accent);
+    box-shadow: 0 var(--key-edge-y) 0 var(--key-call-edge);
+  }
+}

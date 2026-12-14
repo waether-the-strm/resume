@@ -44,12 +44,11 @@
  *     </button>
  *     <a class="ui-blob__id" href="#jan"><span class="ui-blob__id-clip"><span><b>Jan Mirecki</b> · design engineer · Oslo</span></span></a>
  *   </div>
- *   <a class="ui-blob__tldr" href="#jan">tldr</a>
  *   </nav>
  *
  * A grid with more cells than two rows takes `is-rows`. Open is `is-open`. The strip is unfolded with `is-settings`. The name row folds with
  * `is-slim`. The current stop is `is-current`. A value shows the option marked `is-on`.
- * `data-sound="off"` quiets the note. `data-after` on the tldr link hides it.
+ * `data-sound="off"` quiets the note.
  */
 .ui-blob {
   display: grid;
@@ -411,31 +410,4 @@
 .ui-blob.is-slim .ui-blob__id-clip {
   padding-block: 0;
   border-top-color: transparent;
-}
-
-.ui-blob__tldr {
-  font-size: var(--blob-size);
-  line-height: var(--type-label-leading);
-  color: var(--ink-mute);
-  text-decoration: none;
-  border-bottom: 1px solid var(--line);
-  font-variation-settings:
-    "MONO" var(--voice-mono),
-    "wght" 400;
-  transition:
-    opacity var(--motion-move) var(--ease-out),
-    visibility var(--motion-move) linear;
-}
-/* The prototype fades this link (skip, line 114 and 218). visibility steps
-   at the end of that fade. Hiding it at once made the opacity transition a no-op. */
-.ui-blob__tldr[data-after] {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-@media (max-width: 760px) {
-  .ui-blob__tldr {
-    display: none;
-  }
 }

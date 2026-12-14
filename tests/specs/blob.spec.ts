@@ -243,7 +243,6 @@ test.describe("the blob on the tour", () => {
     await expect(after.locator(".ui-blob__label")).toHaveText("the card")
     await expect(after.locator(".ui-blob__num")).toHaveCount(0)
     await expect(page.locator(".ui-blob")).toHaveClass(/is-slim/)
-    await expect(page.locator(".ui-blob__tldr")).toHaveAttribute("data-after", "")
   })
 
   test("the name's accessible name contains the signature and says where it goes", async ({
@@ -262,37 +261,6 @@ test.describe("the blob on the tour", () => {
     const polish = await page.locator(".ui-blob__id").getAttribute("aria-label")
     expect(polish).toContain("Jan Mirecki · design engineer · Oslo")
     expect(polish).toContain("wizytówka")
-  })
-
-  test("tldr is a visible link to the card, and its name contains the visible text", async ({
-    page,
-  }) => {
-    await page.goto("/?stage=0&t=0")
-    const tldr = page.locator(".ui-blob__tldr")
-    await expect(tldr).toBeVisible()
-    await expect(tldr).toHaveText("tldr")
-    await expect(tldr).toHaveAttribute("href", "#jan")
-    const label = await tldr.getAttribute("aria-label")
-    expect(label).toContain("tldr")
-    expect(label).toContain("card")
-
-    await page.goto("/pl/?stage=0&t=0")
-    const polish = page.locator(".ui-blob__tldr")
-    await expect(polish).toHaveText("tldr")
-    const polishLabel = await polish.getAttribute("aria-label")
-    expect(polishLabel).toContain("tldr")
-    expect(polishLabel).toContain("wizytówki")
-  })
-
-  test("tldr is visible at the desktop widths and hidden at 390", async ({ page }) => {
-    const tldr = page.locator(".ui-blob__tldr")
-    await page.setViewportSize({ width: 1280, height: 820 })
-    await page.goto("/")
-    await expect(tldr).toBeVisible()
-    await page.setViewportSize({ width: 1280, height: 700 })
-    await expect(tldr).toBeVisible()
-    await page.setViewportSize({ width: 390, height: 664 })
-    await expect(tldr).toBeHidden()
   })
 
   test("G12: the grid leads somewhere, sound is the preference, and the menu folds back", async ({
