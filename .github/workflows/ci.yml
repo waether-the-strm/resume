@@ -78,7 +78,9 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @strm/tests exec playwright install --with-deps chromium
       - name: Playwright
-        run: pnpm --filter @strm/tests e2e --shard=${{ matrix.shard }}/3
+        # The performance project depends on the other two, and Playwright keeps a project and
+        # its dependencies in one shard, so it runs in its own job below.
+        run: pnpm --filter @strm/tests e2e --project=chromium --project=scenarios-g --shard=${{ matrix.shard }}/3
       - name: Upload blob report
         if: always()
         uses: actions/upload-artifact@v7
@@ -96,12 +98,50 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The timed cold load. Alone on its own machine, after nothing else, as it was meant to run.
+  perf:
+    name: e2e (performance)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Install Chromium
+        run: pnpm --filter @strm/tests exec playwright install --with-deps chromium
+      - name: Playwright
+        run: pnpm --filter @strm/tests e2e --project=performance --no-deps
+      - name: Upload blob report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-report-performance
+          path: tests/blob-report
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload Playwright diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-diagnostics-performance
+          path: tests/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Joins the shards: one HTML report, and the performance budget summary from whichever
   # shard ran perf-budget.spec.
   merge:
     name: merge reports
-    needs: e2e
-    if: always() && needs.e2e.result != 'skipped'
+    needs: [changes, e2e, perf]
+    if: always() && needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -149,7 +189,7 @@ jobs:
   # The required check. Passes when the e2e jobs passed or were skipped because only docs
   # changed; fails otherwise, so a path-filtered run never leaves it pending.
   playwright:
-    needs: [changes, e2e, merge]
+    needs: [changes, e2e, perf, merge]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -158,15 +198,16 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           E2E: ${{ needs.e2e.result }}
+          PERF: ${{ needs.perf.result }}
           MERGE: ${{ needs.merge.result }}
           RUN_E2E: ${{ needs.changes.outputs.e2e }}
         run: |
-          echo "changes=$CHANGES e2e=$E2E merge=$MERGE run_e2e=$RUN_E2E"
+          echo "changes=$CHANGES e2e=$E2E perf=$PERF merge=$MERGE run_e2e=$RUN_E2E"
           if [ "$CHANGES" != "success" ]; then exit 1; fi
           if [ "$RUN_E2E" = "true" ]; then
-            [ "$E2E" = "success" ] && [ "$MERGE" = "success" ]
+            [ "$E2E" = "success" ] && [ "$PERF" = "success" ] && [ "$MERGE" = "success" ]
           else
-            [ "$E2E" = "skipped" ] && [ "$MERGE" = "skipped" ]
+            [ "$E2E" = "skipped" ] && [ "$PERF" = "skipped" ] && [ "$MERGE" = "skipped" ]
           fi
 
   # A failing full run on rebuild must not wait a day to be noticed.
