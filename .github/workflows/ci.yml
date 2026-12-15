@@ -48,6 +48,8 @@ jobs:
       - uses: dorny/paths-filter@v4
         id: filter
         with:
+          # Every pattern must match, so the exclusions below really exclude.
+          predicate-quantifier: every
           filters: |
             e2e:
               - '**'
