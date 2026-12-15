@@ -57,6 +57,7 @@ async function route(
     const report = await loadReport(db, new Date(), config)
     const html = renderPage(report, {
       persona,
+      focus: url.searchParams.get("note"),
       config,
       stylesheet: await findStylesheet(request, env),
     })

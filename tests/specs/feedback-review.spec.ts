@@ -314,10 +314,10 @@ test("without JavaScript each note body is readable", async ({ page, browser }) 
     await expect(panel).not.toHaveAttribute("inert", "")
     expect(await panel.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThan(40)
   }
-  const body = bare.locator("#note-session-ada-body")
+  const body = bare.locator("#note-sub-ada-0001-body")
   await expect(body.locator(".fr-comment")).toBeVisible()
   await expect(body.getByRole("button", { name: "Delete session" })).toBeVisible()
-  await expect(bare.locator("#note-session-cy-body .fr-comment")).toHaveText("A short note.")
+  await expect(bare.locator("#note-sub-cy-0001-body .fr-comment")).toHaveText("A short note.")
   await context.close()
 })
 
@@ -332,7 +332,7 @@ test.describe("one by one", () => {
       fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
     )
     await page.goto("/_feedback-review")
-    const ada = page.locator("#note-session-ada-body")
+    const ada = page.locator("#note-sub-ada-0001-body")
     await expect(ada).toHaveAttribute("inert", "")
     const closed = await ada.evaluate((panel) => ({
       height: panel.getBoundingClientRect().height,
@@ -343,14 +343,14 @@ test.describe("one by one", () => {
 
     await page.locator(".fr-row").nth(1).click()
     await page.waitForFunction(() => {
-      const panel = document.querySelector("#note-session-cy-body")
+      const panel = document.querySelector("#note-sub-cy-0001-body")
       if (!panel) return false
       const now = panel.getBoundingClientRect().height
       const previous = Number(panel.getAttribute("data-stable") ?? "-1")
       panel.setAttribute("data-stable", String(Math.round(now)))
       return now > 40 && previous === Math.round(now)
     })
-    const openPanel = await panelHeight(page, "#note-session-cy-body")
+    const openPanel = await panelHeight(page, "#note-sub-cy-0001-body")
     const scrollBefore = await page.evaluate(() => window.scrollY)
 
     const intoOne = await whileLeaving(page, () =>
@@ -404,7 +404,7 @@ test.describe("one by one", () => {
     expect(placed?.margin).toBe(12)
     expect(placed?.space).toBeGreaterThanOrEqual(12)
     expect(placed?.space).toBeLessThan(24)
-    await expect(page).toHaveURL(/#note-session-cy$/)
+    await expect(page).toHaveURL(/#note-sub-cy-0001$/)
 
     // Cy is the open note, so the first step is back to Ada. Next would be disabled.
     for (const label of ["Previous", "Next"] as const) {
@@ -435,7 +435,7 @@ test.describe("one by one", () => {
       expect(stray, `pager moved ${stray}px beyond the height glide`).toBeLessThan(16)
       expect(maxStep(samples.map((frame) => frame.y))).toBeLessThan(2)
       await expect(page).toHaveURL(
-        label === "Previous" ? /#note-session-ada$/ : /#note-session-cy$/
+        label === "Previous" ? /#note-sub-ada-0001$/ : /#note-sub-cy-0001$/
       )
       await page.waitForFunction(
         () =>
@@ -479,7 +479,7 @@ test.describe("one by one", () => {
     expect(Math.abs(mid.otherTop - mid.currentTop)).toBeLessThan(12)
     expect(Math.abs(mid.otherPanel - beforePanel)).toBeLessThan(2)
     expect(mid.scrollY).toBe(beforeScroll)
-    await expect(page).toHaveURL(/#note-session-cy$/)
+    await expect(page).toHaveURL(/#note-sub-cy-0001$/)
   })
 
   async function showOne(page: Page, motion: "no-preference" | "reduce") {
@@ -588,7 +588,7 @@ test.describe("one by one", () => {
     expect(mid).toBeLessThan(before.y - 15)
     expect(mid).toBeGreaterThan(end.y + 15)
     await staysStill(page, end.y)
-    await expect(page).toHaveURL(/#note-session-cy$/)
+    await expect(page).toHaveURL(/#note-sub-cy-0001$/)
   })
 
   test("reduced motion puts the next note's top in view at once", async ({ page }) => {
@@ -646,7 +646,7 @@ test.describe("one by one", () => {
         ).toBeGreaterThanOrEqual(previous - 1)
       }
       await press(page, "Previous")
-      await page.waitForFunction(() => location.hash === "#note-session-ada")
+      await page.waitForFunction(() => location.hash === "#note-sub-ada-0001")
       await page.waitForFunction(
         () => {
           const notes = document.querySelector(".fr-notes")
@@ -682,7 +682,7 @@ test.describe("one by one", () => {
       const later = await page.evaluate(() => window.scrollY)
       expect(Math.abs(later - parked.y), input).toBeLessThan(2)
       await press(page, "Previous")
-      await page.waitForFunction(() => location.hash === "#note-session-ada")
+      await page.waitForFunction(() => location.hash === "#note-sub-ada-0001")
       await page.waitForFunction(
         () => {
           const notes = document.querySelector(".fr-notes")
@@ -725,5 +725,69 @@ test.describe("one by one", () => {
       "open",
       false
     )
+  })
+})
+
+// The mail links to one note (#273): `?note=<id>` and `#note-<id>` both open it and scroll to it.
+test.describe("the mail link opens the note itself", () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  const target = "sub-last-0001"
+  const long: FeedbackReport = {
+    ...report,
+    summary: { notes: 14, sessions: 14, legacy: 0 },
+    notes: [
+      ...report.notes,
+      ...Array.from({ length: 11 }, (_, i): Note => {
+        const first = report.notes[1] as Note
+        return {
+          ...first,
+          sessionId: `session-pad-${i}`,
+          submissionId: `sub-pad-${i}-0001`,
+          testerName: `Pad ${i}`,
+        }
+      }),
+      {
+        ...(report.notes[1] as Note),
+        sessionId: "session-last",
+        submissionId: target,
+        testerName: "Last",
+        friction: "The note the mail points at.",
+      },
+    ],
+  }
+
+  async function open(page: Page, path: string): Promise<void> {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const href = await stylesheet(page)
+    await page.route(
+      "**/_feedback-review**",
+      fulfill(renderPage(long, { stylesheet: href, config: fixtureConfig }))
+    )
+    await page.goto(path)
+  }
+
+  for (const path of [`/_feedback-review#note-${target}`, `/_feedback-review?note=${target}`]) {
+    test(`${path.includes("?") ? "the query" : "the hash"} opens and scrolls to the note`, async ({
+      page,
+    }) => {
+      await open(page, path)
+      const card = page.locator(`#note-${target}`)
+      await expect(card.locator(".fr-row")).toHaveAttribute("aria-expanded", "true")
+      await expect(card.locator(".fr-comment")).toHaveText("The note the mail points at.")
+      await expect(card).toBeInViewport()
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200)
+      // The first note stays closed.
+      await expect(page.locator("#note-sub-ada-0001 .fr-row")).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      )
+    })
+  }
+
+  test("an id that matches no note leaves the page at the top", async ({ page }) => {
+    await open(page, "/_feedback-review?note=sub-nobody-0001")
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    await expect(page.locator(".fr-row[aria-expanded='true']")).toHaveCount(0)
   })
 })

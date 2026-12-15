@@ -295,6 +295,17 @@ test("the persona filter narrows the notes, the matrix and the exports, and igno
   assert.equal(unknown.match(/<article class="fr-card /g)?.length, 20)
 })
 
+test("?note= shows its note even when the persona filter would hide it, with an anchor per submission", async () => {
+  const page = async (query: string): Promise<string> =>
+    (await handleFeedback(get(`/_feedback-review${query}`, basic(PASSWORD)), env(), opts())).text()
+  const filtered = await page("?persona=hiring&note=sub-bo-0001")
+  assert.equal(filtered.match(/<article class="fr-card /g)?.length, 20)
+  assert.ok(filtered.includes('<article class="fr-card ui-expand" id="note-sub-bo-0001"'))
+  // An unknown id changes nothing.
+  const unknown = await page("?persona=hiring&note=sub-nobody")
+  assert.equal(unknown.match(/<article class="fr-card /g)?.length, 5)
+})
+
 test("the matrix counts testers per variant and shows an average only from five", () => {
   const html = renderPage(report(), { config: fixtureConfig })
   const variant = (id: string): string => {
@@ -429,8 +440,8 @@ test("each note is a compact button row with an expandable body", async () => {
     html.match(/<button type="button" class="fr-row ui-expand__trigger" aria-controls="/g)?.length,
     20
   )
-  assert.ok(html.includes('class="ui-expand__panel" id="note-fixture-ada-body"'))
-  assert.ok(!html.includes('id="note-fixture-ada-body" inert'))
+  assert.ok(html.includes('class="ui-expand__panel" id="note-sub-ada-0001-body"'))
+  assert.ok(!html.includes('id="note-sub-ada-0001-body" inert'))
   assert.ok(html.includes('panel.setAttribute("inert", "")'))
   assert.ok(html.includes('classList.add("is-leaving")'))
   assert.ok(html.includes("position:absolute"))
@@ -475,6 +486,6 @@ test("without JavaScript a note body is open and not inert", () => {
   const fallback = html.indexOf("grid-template-rows:0fr")
   assert.ok(boot !== -1 && fallback !== -1 && boot < fallback)
   assert.match(html, /html:not\(\.js\) \.fr-card>\.ui-expand__panel\{grid-template-rows:1fr\}/)
-  assert.ok(!html.includes('id="note-fixture-ada-body" inert'))
-  assert.match(html, /id="note-fixture-ada-body"/)
+  assert.ok(!html.includes('id="note-sub-ada-0001-body" inert'))
+  assert.match(html, /id="note-sub-ada-0001-body"/)
 })

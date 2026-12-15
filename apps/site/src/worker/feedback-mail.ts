@@ -10,7 +10,8 @@
 import type { TelemetryEventV1, TelemetryEventV2 } from "@strm/feedback"
 import { feedbackConfig } from "../testing/config.ts"
 import { PHONE_MAX_WIDTH } from "./feedback-data.ts"
-import { personaLine, variantName } from "./feedback-labels.ts"
+import { personaLine, reasonName, variantName } from "./feedback-labels.ts"
+import { noteHtml } from "./feedback-mail-html.ts"
 
 type StoredEvent = TelemetryEventV1 | TelemetryEventV2
 
@@ -50,10 +51,13 @@ interface NoteView {
   sessionId: string
   testerName: string
   favorite: string
-  scores: string[]
+  scores: { label: string; value: number }[]
+  favoriteReasons: string[]
   comment: string
   feedbackLang: string
   pageLang: string
+  /** Set only for a v2 note. Names the note on the review page. */
+  submissionId?: string
   /** Set only for a v2 note. */
   variantRated?: string
   /** Set only for a v2 note. English label when the config has one, otherwise the id. */
@@ -93,12 +97,19 @@ export function noteSubject(note: NoteView): string {
   return `[strm.dev feedback] Nowa opinia ${who}(wariant: ${variant})`
 }
 
+function deviceName(note: NoteView): string {
+  return note.viewport.w > 0 && note.viewport.w <= PHONE_MAX_WIDTH ? "Phone" : "Desktop"
+}
+
 export function noteBody(note: NoteView, reviewUrl: string): string {
-  const device = note.viewport.w > 0 && note.viewport.w <= PHONE_MAX_WIDTH ? "Phone" : "Desktop"
+  const device = deviceName(note)
   const comment = note.comment.length > 0 ? note.comment : "No comment."
   return [
-    ...note.scores,
+    ...note.scores.map((score) => `${score.label}: ${score.value}`),
     `Favourite: ${variantName(note.favorite)}`,
+    ...(note.favoriteReasons.length > 0
+      ? [`Reasons: ${note.favoriteReasons.map((id) => reasonName(feedbackConfig, id)).join(", ")}`]
+      : []),
     "",
     comment,
     "",
@@ -115,8 +126,40 @@ export function noteBody(note: NoteView, reviewUrl: string): string {
   ].join("\n")
 }
 
-export function reviewLink(request: Request): string {
-  return new URL("/_feedback-review", request.url).href
+/**
+ * Where the mail sends Jan. A v2 note links to the note itself: `?note=<id>` for the server and
+ * `#note-<id>` for the browser. The query is what survives a login redirect (Access drops a
+ * fragment), and the server can use it to show a note a persona filter would hide. A v1 note has
+ * no id and links to the review.
+ */
+export function reviewLink(request: Request, submissionId?: string): string {
+  const url = new URL("/_feedback-review", request.url)
+  if (submissionId === undefined) return url.href
+  url.searchParams.set("note", submissionId)
+  url.hash = `note-${submissionId}`
+  return url.href
+}
+
+/** The HTML part: the same facts as `noteBody`, set in the site's look. */
+export function noteMarkup(note: NoteView, reviewUrl: string): string {
+  const v2 = note.submissionId !== undefined
+  return noteHtml(
+    {
+      testerName: note.testerName,
+      persona: note.persona,
+      variantRated: note.variantRated !== undefined ? variantName(note.variantRated) : undefined,
+      scores: note.scores,
+      favorite: variantName(note.favorite),
+      reasons: note.favoriteReasons.map((id) => reasonName(feedbackConfig, id)),
+      comment: note.comment,
+      device: deviceName(note),
+      theme: note.theme,
+      feedbackLang: note.feedbackLang,
+      pageLang: note.pageLang,
+    },
+    reviewUrl,
+    v2 ? "Open the note" : "Open the review"
+  )
 }
 
 function noteView(event: StoredEvent): NoteView | null {
@@ -127,11 +170,13 @@ function noteView(event: StoredEvent): NoteView | null {
       testerName: event.testerName,
       favorite: event.favorite,
       scores: [
-        `Clarity: ${event.scores.clarity}`,
-        `Level: ${event.scores.level}`,
-        `Conviction: ${event.scores.conviction}`,
+        { label: "Clarity", value: event.scores.clarity },
+        { label: "Level", value: event.scores.level },
+        { label: "Conviction", value: event.scores.conviction },
       ],
+      favoriteReasons: event.favoriteReasons,
       comment: event.friction,
+      submissionId: event.submissionId,
       variantRated: event.variantRated,
       persona: personaLine(feedbackConfig, event.persona, event.personaNote),
       feedbackLang: event.feedbackLang,
@@ -145,10 +190,11 @@ function noteView(event: StoredEvent): NoteView | null {
     testerName: event.testerName,
     favorite: event.favorite,
     scores: [
-      `Visuals: ${event.scores.visuals}`,
-      `Clarity: ${event.scores.clarity}`,
-      `Tone: ${event.scores.tone}`,
+      { label: "Visuals", value: event.scores.visuals },
+      { label: "Clarity", value: event.scores.clarity },
+      { label: "Tone", value: event.scores.tone },
     ],
+    favoriteReasons: [],
     comment: event.comment,
     feedbackLang: event.feedbackLang,
     pageLang: event.pageLang,
@@ -171,6 +217,7 @@ async function deliver(
       log(JSON.stringify({ mail: "skipped", reason: "cap", sessionId: note.sessionId }))
       return
     }
+    const reviewUrl = reviewLink(request, note.submissionId)
     const response = await post(RESEND_URL, {
       method: "POST",
       headers: {
@@ -181,7 +228,8 @@ async function deliver(
         from: mail.from,
         to: [mail.to],
         subject: noteSubject(note),
-        text: noteBody(note, reviewLink(request)),
+        text: noteBody(note, reviewUrl),
+        html: noteMarkup(note, reviewUrl),
       }),
     })
     await response.body?.cancel()
