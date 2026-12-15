@@ -126,3 +126,5 @@ Everything is on the board under `who:Jan`:
 2. Land the guide (#212), then analytics (#49, #152).
 3. Prepare the quiet launch for 28 Dec: the runbook on #6, the device check (#46), the release issue
    (#47), the tag `v2.0.0`.
+
+CI probe line, to be discarded.
