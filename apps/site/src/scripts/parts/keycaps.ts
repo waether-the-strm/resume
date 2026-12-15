@@ -51,8 +51,12 @@ export const keycaps: TourPart = ({ store, settle, track }) => {
     return
   }
   const stepper = settle
-  document.documentElement.setAttribute("data-keys", "")
+  const root = document.documentElement
+  root.setAttribute("data-keys", "")
   group.hidden = false
+  // The blob glides when the keys go and come back (Keys.astro, #262), not when they first arrive:
+  // the glide is switched on after the first frame, so the page opens with the blob in its place.
+  requestAnimationFrame(() => requestAnimationFrame(() => root.setAttribute("data-keys-glide", "")))
 
   const flash = (key: HTMLElement) => {
     key.classList.remove("is-pressed")

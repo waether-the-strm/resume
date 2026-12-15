@@ -1,6 +1,6 @@
 ---
 // The arrow keys in the corner (#235): the `ui-keys` column, up over down, bottoms level with the
-// blob's. The server renders it hidden; scripts/parts/keycaps.ts shows it where the tour runs,
+// blob's (a phone: tops too). The server renders it hidden; scripts/parts/keycaps.ts shows it where the tour runs,
 // steps the tour with it, lights a key when the reader presses one, and fades it while the blob
 // is folded to one row. Where the column stands is the page's decision, so it is here.
 import type { Locale } from "../i18n/locales"
@@ -47,17 +47,30 @@ const { locale } = Astro.props
       display: none;
     }
   }
-  /* Room for the keys on a phone: the blob keeps its left edge and gives up its right
-     (it reads `--blob-room`, Blob.astro). */
+  /* On a phone the keys stand beside the blob, and the pair is one group (#262): the column is
+     the blob's height at rest, bottoms and tops level; the blob keeps `--edge-side` on its left,
+     as the column keeps it on its right, and a snug gap lies between them. While the keys are
+     away (the blob folded to one row) the room is given back and the blob glides to the centre,
+     over the keys' own exit (same duration and easing); it moves out again with them. The glide is
+     switched on by the script after the first frame (`data-keys-glide`), so it does not play on load. */
   @media (max-width: 760px) {
     :root {
-      /* The column, its margin and a gap, less what the blob's gutter already leaves. */
-      --keys-room: calc(
-        var(--key-w) + var(--edge-side) + var(--space-snug) - var(--blob-gutter) / 2
-      );
+      --keys-run: calc(var(--key-w) + var(--space-snug));
     }
-    html[data-keys] {
-      --blob-room: var(--keys-room);
+    .keys-dock {
+      grid-template-rows: 1fr 1fr;
+      height: var(--blob-rest-h);
+    }
+    html[data-keys]:not(:has(.ui-keys.is-away)) {
+      --blob-room: calc(var(--keys-run) + 2 * var(--edge-side) - var(--blob-gutter));
+      --blob-shift: calc(var(--keys-run) / -2);
+    }
+    html[data-keys-glide] .ui-blob {
+      transition:
+        box-shadow var(--motion-enter) var(--ease-out),
+        border-radius var(--motion-move) var(--ease-out),
+        max-width var(--motion-enter) var(--ease-out),
+        translate var(--motion-enter) var(--ease-out);
     }
   }
 </style>
