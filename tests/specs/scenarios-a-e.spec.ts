@@ -451,43 +451,54 @@ for (const viewport of viewports) {
             // Every place `how` was seen in the guide over the last frames: with the title arriving
             // in the middle, the guide is gliding when `how` leaves it going back (#207).
             const trail: { x: number; y: number }[] = []
-            const last: Record<"equation" | "corner", { x: number; y: number } | null> = {
-              equation: null,
-              corner: null,
-            }
-            const look = (selector: string) => {
+            let corner: { x: number; y: number } | null = null
+            // Same empty check as the spark (`centreOf`): a box with no area is not a place.
+            const placed = (selector: string) => {
               const box = document.querySelector(selector)?.getBoundingClientRect()
-              return box && box.width > 0
-                ? { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-                : null
+              if (!box || (box.width === 0 && box.height === 0)) return null
+              return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+            }
+            const noteGuide = () => {
+              if (!document.querySelector(".guide")?.hasAttribute("data-how")) return
+              const next = placed(".guide .how")
+              if (!next) return
+              corner = next
+              trail.push(next)
+              if (trail.length > 90) trail.shift()
             }
             const frame = () => {
-              last.equation = look(".equation .how .q") ?? last.equation
-              if (document.querySelector(".guide")?.hasAttribute("data-how")) {
-                last.corner = look(".guide .how") ?? last.corner
-                if (last.corner) trail.push(last.corner)
-                if (trail.length > 90) trail.shift()
-              }
+              noteGuide()
               requestAnimationFrame(frame)
             }
             frame()
-            new MutationObserver((records) => {
-              for (const node of records.flatMap((record) => [...record.addedNodes])) {
+            // The engine remembers the corner on scroll, which is also when a glide writes.
+            // A frame loop alone misses that place when frames are late, and the spark then
+            // sits outside the path the frames did catch.
+            addEventListener("scroll", noteGuide, { passive: true })
+            // One scroll can cross several phases. The spark is measured in the phase where
+            // `how` crosses; a later phase in that same turn takes the equation off the page
+            // or slides the word. A mutation observer runs after the whole turn, so it would
+            // sample the later place and miss. `append` runs in the crossing phase.
+            const append = document.body.append
+            document.body.append = (...nodes: (Node | string)[]) => {
+              append.apply(document.body, nodes)
+              for (const node of nodes) {
                 if (!(node instanceof HTMLElement) || !node.classList.contains("ui-spark")) continue
+                const here = placed(".guide .how") ?? corner
                 seen.push({
                   hidden: node.getAttribute("aria-hidden"),
                   text: node.textContent,
                   late: node.classList.contains("is-late"),
                   x: parseFloat(node.style.getPropertyValue("--spark-x")),
                   y: parseFloat(node.style.getPropertyValue("--spark-y")),
-                  equation: last.equation,
+                  equation: placed(".equation .how .q"),
                   // Where `how` stands as the spark is added; if the guide is already off the
                   // page (going back), where it was last seen.
-                  corner: look(".guide .how") ?? last.corner,
-                  trail: [...trail],
+                  corner: here,
+                  trail: here ? [...trail, here] : [...trail],
                 })
               }
-            }).observe(document.body, { childList: true })
+            }
             ;(window as unknown as { sparksSeen: unknown[] }).sparksSeen = seen
           })
           type Seen = {
@@ -549,10 +560,6 @@ for (const viewport of viewports) {
           await expect.poll(async () => (await seen()).length).toBe(4)
           const back = (await seen()).slice(2)
           expect(back.map((spark) => spark.late)).toEqual([false, true])
-          const equationNow = await page.locator(".equation .how .q").evaluate((element) => {
-            const box = element.getBoundingClientRect()
-            return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-          })
           // The guide may be gliding as `how` leaves it (the next scene's title was in the middle),
           // so the spark is on the path `how` was seen on in the last frames, not at one corner.
           const path = back[0]?.trail ?? []
@@ -571,7 +578,11 @@ for (const viewport of viewports) {
               ),
             "back, first: where how was seen in the guide"
           ).toBe(true)
-          expect(near(back[1] as Seen, equationNow), "back, second: the equation").toBe(true)
+          // The equation as the spark was added, not where it stands after the wheel has gone on.
+          expect(
+            near(back[1] as Seen, back[1]?.equation ?? null),
+            "back, second: the equation"
+          ).toBe(true)
           await expect(page.locator(".ui-spark")).toHaveCount(0)
         })
 
