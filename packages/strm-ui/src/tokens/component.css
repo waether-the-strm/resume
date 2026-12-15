@@ -145,6 +145,12 @@
   /* Resting offset. The page folds the safe area into `--blob-bottom` (#253). */
   --blob-bottom-rest: 22px;
   --blob-gutter: var(--space-loose);
+  /* The blob's height at rest (two rows, nothing open), so a page can stand something level
+     with it: the surface's two borders and the rule, the title row (its type and 8 + 6px of
+     padding) and the name row (its type and 6 + 9px). A test holds it to the rendered blob. */
+  --blob-rest-h: calc(
+    3px + (var(--blob-title-size) + var(--blob-size)) * var(--type-label-leading) + 29px
+  );
   --blob-row: 44px;
   --blob-row-pad: 10px;
   --blob-title-pad: 8px 10px 6px;
@@ -166,7 +172,7 @@
   /*
    * Keys: the arrow keys as keycaps, painted on the page with no tray. Both themes come from
    * the semantic roles. A key has a fixed size and never takes it from the blob. The column is
-   * two keys, up over down (59px, the height of the blob's two rows); the podium is the keyboard's
+   * two keys, up over down (a page stands it level with the blob: `--blob-rest-h`); the podium is the keyboard's
    * inverted T, larger. The lower edge is the key's thickness; a pressed key sinks into it.
    */
   --key-fill: var(--paper-raised);
