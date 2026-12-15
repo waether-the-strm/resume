@@ -13,6 +13,10 @@ const en = {
   "nav.paths": "Ways in",
   "nav.language": "Language",
   "work.heading": "Selected work",
+  // Draft for Jan. The section is built only on previews; these say what it will hold.
+  "work.note": "This part is still being built. It will show examples of my work and projects.",
+  "work.placeholder.title": "Example",
+  "work.placeholder.text": "A project goes here, with what I did and why.",
   "notFound.title": "Page not found",
   "notFound.lead": "This address is not a page.",
   "notFound.home": "Back to the start",
@@ -66,6 +70,10 @@ const pl: Record<UiKey, string> = {
   "nav.language": "Język",
   // DRAFT for Jan: English repeated until the Polish is written.
   "work.heading": "Wybrane prace",
+  // Draft for Jan.
+  "work.note": "Ta część jest jeszcze w budowie. Pokażę tu przykłady mojej pracy i projektów.",
+  "work.placeholder.title": "Przykład",
+  "work.placeholder.text": "Tu będzie projekt: co zrobiłem i dlaczego.",
   "notFound.title": "Nie ma takiej strony",
   "notFound.lead": "Pod tym adresem nie ma strony.",
   "notFound.home": "Wróć na początek",

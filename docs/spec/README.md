@@ -60,5 +60,8 @@ The ADRs in `docs/adr` win. Known differences, all on purpose:
 - The first frame is not empty paper (scenario A1). The equation's line is there as a seed: a
   few pixels at the centre that appear with one glint and breathe sideways until the reader
   scrolls. It is the line itself and it is the scroll hint. Jan's idea, 21 Nov 2026.
+- Selected work (scenario E3) is not three project cards with a hover lift. Until the case studies
+  are written (#42), previews show three wireframe places under a note that the section is being
+  built: no links, no lift (#182, PR 281). Production builds no section.
 - Known defects to fix, not copy: the equation's frozen frame at `t=0.9`; the exit warp is
   unverified on iOS.
