@@ -226,7 +226,7 @@ test.describe("the decision review", () => {
     )
     await plain.goto("/_feedback-review")
     await expect(plain.locator(".fr-variant")).toHaveCount(5)
-    await expect(plain.locator("#note-fixture-ada-body .fr-friction")).toBeVisible()
+    await expect(plain.locator("#note-sub-ada-0001-body .fr-friction")).toBeVisible()
     await bare.close()
   })
 })
@@ -254,7 +254,7 @@ test.describe("at 390", () => {
     await page.getByRole("button", { name: "One by one" }).click()
     // Ada has the longest friction and a context disclosure; Bo is the note before her.
     await page.evaluate(() => {
-      location.hash = "#note-fixture-ada"
+      location.hash = "#note-sub-ada-0001"
     })
     await expect(page.locator(".fr-card.is-current")).toHaveAttribute("data-session", "fixture-ada")
     await expect(page.getByRole("button", { name: "Previous" })).toBeEnabled()
@@ -283,7 +283,7 @@ test.describe("at 390", () => {
     expect(covered.hitIsButton).toBe(true)
 
     await page.getByRole("button", { name: "Previous" }).tap()
-    await expect(page).toHaveURL(/#note-fixture-bo$/)
+    await expect(page).toHaveURL(/#note-sub-bo-0001$/)
     await expect(page.locator(".fr-card.is-current")).toHaveAttribute("data-session", "fixture-bo")
   })
 })

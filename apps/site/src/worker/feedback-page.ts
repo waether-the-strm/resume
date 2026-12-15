@@ -34,6 +34,8 @@ export interface PageOptions {
   stylesheet?: string | null
   /** The persona the page is filtered to (an id from the config), or null for everyone. */
   persona?: string | null
+  /** A `submissionId` from `?note=`. Its note is shown even when the persona filter would hide it. */
+  focus?: string | null
   /** The feedback config the notes were read with. Defaults to the site's. */
   config?: FeedbackConfig
 }
@@ -90,7 +92,8 @@ const FALLBACK = `.ui-expand__panel{display:grid;grid-template-rows:0fr}.ui-expa
 
 export function renderPage(report: FeedbackReport, options: PageOptions = {}): string {
   const config = options.config ?? feedbackConfig
-  const persona = options.persona ?? null
+  const focused = report.notes.some((n) => n.submissionId === options.focus)
+  const persona = focused ? null : (options.persona ?? null)
   const shown = persona === null ? report.notes : report.notes.filter((n) => n.persona === persona)
   const link = options.stylesheet ? `<link rel="stylesheet" href="${esc(options.stylesheet)}">` : ""
   const stamp = formatDate(report.generatedAt)
@@ -315,12 +318,12 @@ function scoreRow(label: string, value: number, max = 5): string {
   return `<div class="fr-score"><dt>${esc(label)}</dt><dd><span class="fr-marks" aria-hidden="true">${marks}</span><span class="fr-num">${value}<span class="fr-of">/${max}</span></span></dd></div>`
 }
 
-/** A stable anchor per note: the session id, with a suffix when a session sent two. */
+/** A stable anchor per note, from its `submissionId`. The mail links to it (#273). */
 function noteId(notes: Note[], index: number): string {
   const note = notes[index]
   if (!note) return "note"
-  const earlier = notes.slice(0, index).filter((n) => n.sessionId === note.sessionId).length
-  return `note-${note.sessionId}${earlier === 0 ? "" : `-${earlier + 1}`}`
+  const earlier = notes.slice(0, index).filter((n) => n.submissionId === note.submissionId).length
+  return `note-${note.submissionId}${earlier === 0 ? "" : `-${earlier + 1}`}`
 }
 
 const MODE_TOGGLE = `<div class="fr-mode" role="group" aria-label="View">
@@ -586,7 +589,13 @@ if (notes) {
   let probeNode = null
   const saved = () => { try { return localStorage.getItem("fr-mode") } catch { return null } }
   const keep = (value) => { try { localStorage.setItem("fr-mode", value) } catch {} }
-  const fromHash = () => cards.findIndex((card) => "#" + card.id === location.hash)
+  // The note is named by the hash, or by ?note=<id> (a login redirect can drop the hash).
+  const fromHash = () => {
+    const byHash = cards.findIndex((card) => "#" + card.id === location.hash)
+    if (byHash >= 0 || location.hash) return byHash
+    const wanted = new URLSearchParams(location.search).get("note")
+    return wanted ? cards.findIndex((card) => card.id === "note-" + wanted) : -1
+  }
 
   function paint() {
     notes.dataset.mode = mode
@@ -891,7 +900,13 @@ if (notes) {
   mode = saved() === "one" ? "one" : "list"
   if (start >= 0) { current = start; open = start }
   paint()
-  if (start >= 0 && mode === "list") scroll(cards[start], "center")
+  if (start >= 0) {
+    // A note inside a folded group is opened first, so there is something to scroll to.
+    for (let el = cards[start].parentElement; el; el = el.parentElement) {
+      if (el instanceof HTMLDetailsElement) el.open = true
+    }
+    if (mode === "list") scroll(cards[start], "center")
+  }
 
   notes.addEventListener("click", (event) => {
     const summary = event.target instanceof Element ? event.target.closest("summary") : null
