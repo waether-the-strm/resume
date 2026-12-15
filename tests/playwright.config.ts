@@ -14,7 +14,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  reporter: process.env.CI ? [["github"], ["list"]] : [["list"]],
+  reporter: process.env.CI ? [["github"], ["list"], ["blob"]] : [["list"]],
   use: {
     baseURL: `http://${host}:${port}`,
     trace: "retain-on-failure",
