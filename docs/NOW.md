@@ -106,8 +106,8 @@ watcher for new ones. Brief Jan before each batch.
 
 ## In progress
 
-- **Tester links go out on 16 Dec**, with the quiet start: #46 the device check, #260 wipe the
-  test data, #6 the domain switch, tag `v2.0.0` (#47), then links from the generator in
+- **Tester links go out on 16 Dec**, with the quiet start: #46 the device check, #260 wipe the test
+  data, #6 the domain switch, tag `v2.0.0` (#47), then links from the generator in
   `/_feedback-review`. The day-by-day status is on the review issue #271.
 - Merged on 15 Dec: #281 Selected work as wireframe places (previews only), #280 and #285 the G6 and
   A13 flakes, #283 the gap after the hyphen in "staff-level" (a font mapping), #284 the blob on a
