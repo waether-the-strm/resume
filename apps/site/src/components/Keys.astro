@@ -1,6 +1,6 @@
 ---
 // The arrow keys in the corner (#235): the `ui-keys` column, up over down, bottoms level with the
-// blob's (a phone: tops too). The server renders it hidden; scripts/parts/keycaps.ts shows it where the tour runs,
+// blob's. The server renders it hidden; scripts/parts/keycaps.ts shows it where the tour runs,
 // steps the tour with it, lights a key when the reader presses one, and fades it while the blob
 // is folded to one row. Where the column stands is the page's decision, so it is here.
 import type { Locale } from "../i18n/locales"
@@ -47,30 +47,29 @@ const { locale } = Astro.props
       display: none;
     }
   }
-  /* On a phone the keys stand beside the blob, and the pair is one group (#262): the column is
-     the blob's height at rest, bottoms and tops level; the blob keeps `--edge-side` on its left,
-     as the column keeps it on its right, and a snug gap lies between them. While the keys are
-     away (the blob folded to one row) the room is given back and the blob glides to the centre,
-     over the keys' own exit (same duration and easing); it moves out again with them. The glide is
-     switched on by the script after the first frame (`data-keys-glide`), so it does not play on load. */
+  /* On a phone the blob and the column are one group (#262), centred, a snug gap between them
+     and the side edge on both sides. The blob gives up the column and the gap (`--blob-room`,
+     Blob.astro) and stands left by half of them while the keys are there; when they go it glides
+     back to the centre, timed like their exit (blob.css). From the first frame of a tour, not
+     from when the script shows the keys, so the page does not open with a glide. */
   @media (max-width: 760px) {
+    /* The column is the blob's height at rest, its two rows: 32px of borders, the rule and the
+       rows' padding (blob.css), and a line of each row's type. */
     :root {
-      --keys-run: calc(var(--key-w) + var(--space-snug));
+      --key-h: calc(
+        (
+            32px + (var(--blob-title-size) + var(--blob-size)) * var(--type-label-leading) -
+              var(--key-gap)
+          ) /
+          2
+      );
     }
-    .keys-dock {
-      grid-template-rows: 1fr 1fr;
-      height: var(--blob-rest-h);
+    html[data-tour]:has(.keys-dock) {
+      --keys-span: calc(var(--key-w) + var(--space-snug));
+      --blob-room: calc(2 * var(--edge-side) - var(--blob-gutter) + var(--keys-span));
     }
-    html[data-keys]:not(:has(.ui-keys.is-away)) {
-      --blob-room: calc(var(--keys-run) + 2 * var(--edge-side) - var(--blob-gutter));
-      --blob-shift: calc(var(--keys-run) / -2);
-    }
-    html[data-keys-glide] .ui-blob {
-      transition:
-        box-shadow var(--motion-enter) var(--ease-out),
-        border-radius var(--motion-move) var(--ease-out),
-        max-width var(--motion-enter) var(--ease-out),
-        translate var(--motion-enter) var(--ease-out);
+    html[data-tour]:has(.keys-dock:not(.is-away)) {
+      --blob-shift: calc(var(--keys-span) / -2);
     }
   }
 </style>
