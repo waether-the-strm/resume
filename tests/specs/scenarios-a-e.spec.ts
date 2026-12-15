@@ -29,7 +29,8 @@ const guideCopy = {
     how: "how?",
     label: "how",
     who: "someone deciding whether to build with me.",
-    titles: ["LetsReg sign-in", "GSR", "One design system, both products"],
+    place: "Example",
+    note: "This part is still being built.",
   },
   "/pl/": {
     words: "Najpierw same słowa.",
@@ -39,7 +40,8 @@ const guideCopy = {
     how: "how?",
     label: "how",
     who: "ktoś, kto decyduje, czy ze mną budować.",
-    titles: ["Logowanie LetsReg", "GSR", "Jeden design system, oba produkty"],
+    place: "Przykład",
+    note: "Ta część jest jeszcze w budowie.",
   },
 } as const
 
@@ -915,31 +917,30 @@ for (const viewport of viewports) {
           expect(own).toBe("0px")
         })
 
-        test("E3: three project cards, a visual each, hover lifts one", async ({ page }) => {
+        // E3 differs from the prototype on purpose: until the work is written, the three cards
+        // are wireframe places for testers (#182). Not links, so nothing lifts on hover.
+        test("E3: three wireframe places under a note, a crossed visual each, nothing lifts", async ({
+          page,
+        }) => {
           await openCard(page, locale.path)
+          await expect(page.locator(".work-note")).toContainText(copy.note)
           const cards = page.locator("ul.ui-work > li")
           await expect(cards).toHaveCount(3)
-          for (const [index, title] of copy.titles.entries()) {
+          for (const index of [0, 1, 2]) {
             const card = cards.nth(index)
+            await expect(card).toHaveClass(/is-placeholder/)
             await expect(card.locator(".ui-work__visual")).toBeVisible()
             const height = await card
               .locator(".ui-work__visual")
               .evaluate((el) => el.getBoundingClientRect().height)
             expect(height).toBeGreaterThan(80)
-            await expect(card).toContainText(title)
+            await expect(card.locator("b")).toHaveText(`${copy.place} ${index + 1}`)
+            await expect(card).toHaveCSS("border-top-style", "dashed")
           }
           const card = cards.first()
           await card.hover()
-          await expect
-            .poll(async () =>
-              card.evaluate((el) => {
-                const value = getComputedStyle(el).translate
-                if (!value || value === "none") return 0
-                const parts = value.split(" ").map((part) => Number.parseFloat(part))
-                return parts.length > 1 ? (parts[1] ?? 0) : 0
-              })
-            )
-            .toBeLessThan(0)
+          await expect(card).toHaveCSS("translate", "none")
+          await expect(card).toHaveCSS("cursor", "auto")
         })
 
         test("E4: the guide is gone and the card is what is on screen", async ({ page }) => {
