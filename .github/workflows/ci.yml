@@ -54,8 +54,11 @@ jobs:
             e2e:
               - '**'
               - '!docs/**'
-              - '!**/*.md'
               - '!.claude/**'
+              # Notes at the root and in .github only: site content can be markdown too
+              # (apps/site/src/content/projects/**/*.md).
+              - '!*.md'
+              - '!.github/*.md'
 
   e2e:
     name: e2e (${{ matrix.shard }}/3)
