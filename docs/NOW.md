@@ -1,6 +1,6 @@
 # NOW
 
-Updated 13 Dec 2026.
+Updated 15 Dec 2026.
 
 ## Goal
 
@@ -106,23 +106,26 @@ watcher for new ones. Brief Jan before each batch.
 
 ## In progress
 
-- The testing layer with Cursor (#205, #209, #213, #214, #218); the guide and the new start of the
-  page with Claude agents (#212, #235 to #237). Batch: #96.
+- **Tester links go out on 16 Dec**, with the quiet start: #46 the device check, #260 wipe the test
+  data, #6 the domain switch, tag `v2.0.0` (#47), then links from the generator in
+  `/_feedback-review`. The day-by-day status is on the review issue #271.
+- Merged on 15 Dec: #281 Selected work as wireframe places (previews only), #280 and #285 the G6 and
+  A13 flakes, #283 the gap after the hyphen in "staff-level" (a font mapping), #284 the blob on a
+  phone lines up with the keys and returns to the centre. CI on `rebuild` is green again (#279).
+- #272 (welcome and form, Cursor) is green and reviewed; it waits for Jan's EN drafts.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
 
-Everything is on the board under `who:Jan`:
-
-- Decisions: #221, #222, #224, #230.
-- Writing: #227, #233.
-- #234: the premiere date.
-- Still open from before: #46 the device check; #6 the domain switch, at the DNS.
-- "staff-level" on the card renders with a gap after the hyphen; still not investigated.
+- **#249: pick three of the five copy variants** (side-by-side table on the issue). The welcome
+  already says "three".
+- #272: the EN drafts ("I do something else…" and the placeholder), then "merge 272".
+- #284 follow-up, a look question: on the way back the blob overlaps the keys for about 0.25 s.
+- #46 the device check; #6 the domain switch, at the DNS.
+- Writing: #227, #233. #234: the premiere date.
 
 ## Next step
 
-1. Review and merge the testing-layer PRs and the three page-start PRs (#235 to #237) on the render.
-2. Land the guide (#212), then analytics (#49, #152).
-3. Prepare the quiet launch for 28 Dec: the runbook on #6, the device check (#46), the release issue
-   (#47), the tag `v2.0.0`.
+1. Jan: #249 and #272. Then #46 on devices.
+2. #260 → #6 → tag `v2.0.0` (#47) → tester links.
+3. Cursor's queue after the links: #242 (a flick skips a title card), #273 (the feedback mail).
