@@ -68,7 +68,8 @@
     "wght" 400;
   transition:
     box-shadow var(--motion-enter) var(--ease-out),
-    border-radius var(--motion-move) var(--ease-out);
+    border-radius var(--motion-move) var(--ease-out),
+    translate var(--motion-enter) var(--ease-out);
 }
 /* Open corner: named --radius-panel; no child meets that corner (settings strip is lower). */
 .ui-blob.is-open {
@@ -281,14 +282,14 @@
 .ui-blob__strip > *:hover .ui-blob__value {
   color: var(--accent-text);
 }
-/* Where the language link goes: in its name, not on show. */
+/* Where the language link goes: in its name, not on show. It keeps to one line by the
+   blob's `white-space`. */
 .ui-blob__next {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* Two classes, so the row keeps its padding over the reset of the blob's buttons and

@@ -425,3 +425,103 @@ test.describe("without the tour", () => {
     await context.close()
   })
 })
+
+// Jan's phone (#262): the blob and the column are one group. Its edges and its centre are checked
+// within half a pixel, the width of a hairline on a 2x screen.
+const PX = 0.5
+
+async function group(page: Page) {
+  return page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect()
+    const blob = box(".ui-blob")
+    const keys = box(".ui-keys")
+    const root = getComputedStyle(document.documentElement)
+    return {
+      blob: { left: blob.left, right: blob.right, top: blob.top, bottom: blob.bottom },
+      keys: { left: keys.left, right: keys.right, top: keys.top, bottom: keys.bottom },
+      width: innerWidth,
+      snug: Number.parseFloat(root.getPropertyValue("--space-snug")),
+    }
+  })
+}
+
+/** How far the group is from lined up: the worst of its four checks, in px. */
+function offLine(placed: Awaited<ReturnType<typeof group>>) {
+  const { blob, keys, width, snug } = placed
+  return Math.max(
+    Math.abs(keys.top - blob.top),
+    Math.abs(keys.bottom - blob.bottom),
+    Math.abs(keys.left - blob.right - snug),
+    Math.abs(blob.left - (width - keys.right))
+  )
+}
+
+const blobCentreOff = (page: Page) =>
+  page.evaluate(() => {
+    const blob = document.querySelector(".ui-blob")!.getBoundingClientRect()
+    return Math.abs(blob.left + blob.width / 2 - innerWidth / 2)
+  })
+
+for (const viewport of [
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`on a ${viewport.width}×${viewport.height} phone, the blob and the keys`, () => {
+    test.use({ viewport, hasTouch: true })
+
+    for (const path of ["/", "/pl/"]) {
+      test(`${path}: line up at rest, the blob goes to the centre when the keys go, and back`, async ({
+        page,
+      }) => {
+        await tourOn(page, path)
+        const keys = page.locator(".ui-keys")
+        // Tops and bottoms level, a snug gap, the same margin either side.
+        await expect.poll(async () => offLine(await group(page))).toBeLessThanOrEqual(PX)
+
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+        await expect(keys).toHaveClass(/is-away/)
+        await expect.poll(() => blobCentreOff(page)).toBeLessThanOrEqual(PX)
+
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await expect(keys).not.toHaveClass(/is-away/)
+        await expect(keys).toBeVisible()
+        await expect.poll(async () => offLine(await group(page))).toBeLessThanOrEqual(PX)
+      })
+    }
+
+    test("the glide is timed like the keys' exit, and reduced motion swaps at once", async ({
+      page,
+    }) => {
+      await tourOn(page)
+      const timing = () =>
+        page.evaluate(() => {
+          const of = (selector: string) => {
+            const style = getComputedStyle(document.querySelector(selector)!)
+            const index = style.transitionProperty.split(", ").indexOf("translate")
+            const pick = (list: string) => {
+              const all = list.split(/,\s*(?![^()]*\))/)
+              return all[Math.min(index, all.length - 1)]
+            }
+            return {
+              duration: pick(style.transitionDuration),
+              easing: pick(style.transitionTimingFunction),
+            }
+          }
+          return { blob: of(".ui-blob"), keys: of(".ui-keys") }
+        })
+      const full = await timing()
+      expect(full.blob).toEqual(full.keys)
+      expect(full.blob.duration).not.toBe("0s")
+
+      await page.evaluate(() => document.documentElement.setAttribute("data-motion", "reduced"))
+      expect((await timing()).blob.duration).toBe("0s")
+      // With no time to travel, the blob is at the centre on the frame the keys go.
+      const off = await page.evaluate(() => {
+        document.querySelector(".ui-keys")!.classList.add("is-away")
+        const blob = document.querySelector(".ui-blob")!.getBoundingClientRect()
+        return Math.abs(blob.left + blob.width / 2 - innerWidth / 2)
+      })
+      expect(off).toBeLessThanOrEqual(PX)
+    })
+  })
+}

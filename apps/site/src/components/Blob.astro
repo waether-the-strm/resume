@@ -313,8 +313,8 @@ const samePage = context === "cv" ? "/cv/" : "/"
     right: 0;
     bottom: var(--blob-bottom);
     width: fit-content;
-    /* A page may leave room beside the blob: it sets `--blob-room` (how much narrower it gets)
-       and `--blob-shift` (how far it moves) (the home page, for the keys). */
+    /* A page may leave room beside the blob (`--blob-room`) and move it off the centre
+       (`--blob-shift`): the home page, for the keys. */
     max-width: calc(100vw - var(--blob-gutter) - var(--blob-room, 0px));
     translate: var(--blob-shift, 0px) 0;
     margin-inline: auto;
