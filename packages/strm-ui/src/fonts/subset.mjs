@@ -43,7 +43,8 @@ export const NORWEGIAN = "ÆØÅæøå"
 
 // Beyond whatever the source happens to contain today. U+2011 is in the source
 // (a non-breaking hyphen) but Recursive has no glyph for it; the build maps it
-// to the U+2010 hyphen, so the character is in the file.
+// to the ASCII hyphen-minus glyph, so the character is in the file. Not U+2010: Recursive draws
+// that one on a full 600-unit cell (hyphen-minus is 450), which leaves a gap after the hyphen.
 export const PUNCTUATION_MARGIN = [
   0x00a0, // no-break space
   0x00ad, // soft hyphen
@@ -243,11 +244,11 @@ subsetter.subset(font)
 
 hyphen = None
 for table in font["cmap"].tables:
-    if table.isUnicode() and 0x2010 in table.cmap:
-        hyphen = table.cmap[0x2010]
+    if table.isUnicode() and 0x2D in table.cmap:
+        hyphen = table.cmap[0x2D]
         break
 if hyphen is None:
-    sys.exit("U+2010 is missing, so U+2011 cannot be mapped to the hyphen")
+    sys.exit("U+002D is missing, so U+2011 cannot be mapped to the hyphen")
 for table in font["cmap"].tables:
     if table.isUnicode():
         table.cmap[0x2011] = hyphen
