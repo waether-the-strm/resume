@@ -39,7 +39,7 @@ test.describe("the copy switch", () => {
     const named = await page.locator(".message .who [data-role='name']").allTextContents()
     expect(named.join("")).toContain("I'm Jan Mirecki,")
     await page.goto("/?copy=a")
-    await expect(page.locator("main")).toContainText("LetsReg sign-in")
+    await expect(page.locator("main")).toContainText("This part is still being built.")
     expect(await page.locator("a.skip").textContent()).toBe("Skip to the card")
     await expect(page.locator(".guide .pay")).toHaveCount(0)
     expect(await page.locator(".equation .how .a").textContent()).toBe(
@@ -54,12 +54,12 @@ test.describe("the copy switch", () => {
     await expect(page.locator(".message .headline")).toContainText(
       "zrozumiały od pierwszego spojrzenia"
     )
-    await expect(page.locator("main")).toContainText("Logowanie LetsReg")
+    await expect(page.locator("main")).toContainText("Ta część jest jeszcze w budowie.")
 
     await page.goto("/pl/?copy=a")
     await expect(page.locator(".message .headline")).toContainText("understood in seconds")
     await expect(page.locator(".message .headline")).not.toContainText("zrozumiały")
-    await expect(page.locator("main")).toContainText("Logowanie LetsReg")
+    await expect(page.locator("main")).toContainText("Ta część jest jeszcze w budowie.")
     await expect(page.locator(".card .ui-kicker [data-role='accent']")).toHaveText("=")
     await expect(page.locator(".message .who [data-role='name']")).toHaveCount(0)
   })
