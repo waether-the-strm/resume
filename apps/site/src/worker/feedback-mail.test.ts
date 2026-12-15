@@ -332,6 +332,7 @@ test("a v2 note is mailed with its three scores and its written note", async () 
     reducedMotion: false,
     variantRated: "a",
     persona: "hiring",
+    personaNote: "",
     scores: { clarity: 4, level: 5, conviction: 2 },
     favorite: "one",
     favoriteReasons: [],
@@ -357,6 +358,49 @@ test("a v2 note is mailed with its three scores and its written note", async () 
     body?.text ?? "",
     /Variant rated: A\nPersona: Hiring \/ leading a team\nDevice: Phone\nTheme: light/
   )
+})
+
+test("persona other is mailed with the phrase, and as the label alone when it is empty", async () => {
+  const base: FeedbackSubmittedV2 = {
+    schemaVersion: 2,
+    type: "feedback_submitted",
+    sessionId: "session-other",
+    submissionId: "submit-other",
+    testerName: "Ada",
+    feedbackLang: "en",
+    pageLang: "en",
+    viewport: { w: 1280, h: 800 },
+    theme: "light",
+    reducedMotion: false,
+    variantRated: "",
+    persona: "other",
+    personaNote: "product analyst",
+    scores: { clarity: 3, level: 3, conviction: 3 },
+    favorite: "one",
+    favoriteReasons: [],
+    friction: "A sentence.",
+    signature: "Ada",
+  }
+  const send = async (personaNote: string) => {
+    const state: MailState = { sessions: new Set(), sentToday: 0, claims: [] }
+    const calls: RequestInit[] = []
+    const event = { ...base, personaNote }
+    const task = enqueueFeedbackMail(event, requestFor(event), mailEnv, mailDb(state), {
+      log: () => undefined,
+      post: async (_url, init) => {
+        calls.push(init)
+        return new Response(null, { status: 200 })
+      },
+    })
+    assert.ok(task)
+    await task
+    const [body] = sentBodies(calls.map((init) => ({ init })))
+    return body?.text ?? ""
+  }
+  assert.match(await send("product analyst"), /Persona: Something else: product analyst/)
+  const empty = await send("  ")
+  assert.match(empty, /Persona: Something else\n/)
+  assert.doesNotMatch(empty, /Something else:/)
 })
 
 test("the worker entry keeps the mail on waitUntil", async () => {

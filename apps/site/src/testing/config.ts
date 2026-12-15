@@ -117,6 +117,8 @@ export const feedbackConfig = defineFeedbackConfig({
     { id: "design", label: { en: "Design / product", pl: "Design / produkt" } },
     { id: "tech", label: { en: "Tech / dev", pl: "Tech / programowanie" } },
     { id: "outside", label: { en: "Outside tech", pl: "Spoza branży IT" } },
+    // Jan, 15 Dec 2026. The chip becomes the field. Polish is his; English is a draft.
+    { id: "other", label: { en: "I do something else…", pl: "Robię coś innego…" } },
   ],
   favoriteReasons: [
     { id: "concrete", label: { en: "Concrete, no fluff", pl: "Konkretnie, bez waty" } },

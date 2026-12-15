@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { testingCopy } from "./copy.ts"
+import { testingCopy, withMinuteSpace } from "./copy.ts"
 
 test("the testing layer's Polish is not a copy of its English", () => {
   const en = testingCopy.en
@@ -60,7 +60,14 @@ test("the testing layer's Polish is not a copy of its English", () => {
     "At the bottom of the page, a feedback button will appear – click it to leave your notes. If you close it, it will come back when you reload the page."
   )
   assert.equal(en.start, "Start reading")
-  assert.equal(pl.start, "Zaczynam czytać")
+  assert.equal(pl.start, "Ołkidołki")
+  assert.notEqual(pl.start, en.start)
+  assert.equal(withMinuteSpace("2–3 min"), "\u00A02–3\u00A0min")
+  assert.equal(withMinuteSpace("5–7 min"), "\u00A05–7\u00A0min")
+  assert.equal(withMinuteSpace(en.quickTime).charCodeAt(0), 160)
+  assert.equal(withMinuteSpace(pl.comparativeTime).includes("\u00A0"), true)
+  assert.equal(en.personaOtherPlaceholder, "What I do…")
+  assert.equal(pl.personaOtherPlaceholder, "Co robię…")
   assert.equal(en.back, "Back to the form")
   assert.equal(pl.back, "Wróć do formularza")
   assert.equal(en.privacy, "Your notes are used only to improve this site.")
@@ -83,8 +90,10 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.notEqual(pl.endNote, en.endNote)
   assert.notEqual(pl.achievedTitle, en.achievedTitle)
   assert.equal(pl.achieved, "Osiągnięcie odblokowane")
-  assert.equal(pl.achievedTitle, "Udało się. Cała strona przeczytana.")
-  assert.equal(pl.achievedNote, "Formularz otwarty. Mów śmiało.")
+  assert.equal(pl.achievedTitle, "Koniec trasy. Szacun!")
+  assert.equal(pl.achievedNote, "Teraz Twoja kolej – nie gryź się w\u00A0język.")
+  assert.equal(pl.achievedNote.includes(" – "), true)
+  assert.equal(pl.achievedNote.includes("w\u00A0język"), true)
   assert.notEqual(pl.another, en.another)
   assert.match(en.stored, /used only to improve this site/)
   assert.match(pl.stored, /wyłącznie do ulepszania tej strony/)

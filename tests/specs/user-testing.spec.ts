@@ -253,8 +253,8 @@ test.describe("the testing layer", () => {
     await expect(page.locator(".message .headline")).toContainText("understood in seconds")
     await expect(page.locator("html")).toHaveAttribute("lang", "en")
     const modal = page.locator("[data-testing='modal']")
-    await expect(modal).toContainText("Zaczynam czytać")
-    await modal.getByRole("button", { name: "Zaczynam czytać" }).click()
+    await expect(modal).toContainText("Ołkidołki")
+    await modal.getByRole("button", { name: "Ołkidołki" }).click()
     await finishReading(page)
 
     await page.locator(".ui-blob__title").focus()
@@ -816,7 +816,7 @@ test.describe("the testing layer", () => {
     await page.goto("/?feedbackLang=pl")
     const modal = page.locator("[data-testing='modal']")
     await expect(modal).not.toContainText("zwinąć do ikony, przesunąć albo zamknąć")
-    await modal.getByRole("button", { name: "Zaczynam czytać" }).click()
+    await modal.getByRole("button", { name: "Ołkidołki" }).click()
     await finishReading(page)
     const bar = page.locator("[data-testing='bar']")
     await expect(bar.getByRole("button", { name: "Zwiń do ikony" })).toHaveCount(0)
@@ -1210,13 +1210,15 @@ test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)"
     // The note about which language is being worked on.
     await expect(modal).toContainText("focusing on the EN copy")
     const group = modal.getByRole("radiogroup", { name: /Who you are/ })
-    await expect(group.getByRole("radio")).toHaveCount(5)
+    await expect(group.getByRole("radio")).toHaveCount(6)
+    await expect(modal.locator("#testing-persona-label")).toHaveText("Who you are (Optional)")
     for (const name of [
       "Hiring / leading a team",
       "Founder / business",
       "Design / product",
       "Tech / dev",
       "Outside tech",
+      "I do something else…",
     ]) {
       await expect(group.getByRole("radio", { name })).not.toBeChecked()
     }
@@ -1331,9 +1333,117 @@ test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)"
       "Nie szukam pochwał – "
     )
     const group = modal.getByRole("radiogroup", { name: /Kim jesteś/ })
-    await expect(group.getByRole("radio")).toHaveCount(5)
+    await expect(group.getByRole("radio")).toHaveCount(6)
+    await expect(modal.locator("#testing-persona-label")).toHaveText("Kim jesteś (Opcjonalnie)")
     await expect(group.getByRole("radio", { name: "Spoza branży IT" })).toBeAttached()
+    await expect(group.getByRole("radio", { name: "Robię coś innego…" })).toBeAttached()
+    await expect(modal.getByRole("button", { name: "Ołkidołki" })).toBeVisible()
+    const tiles = modal.locator(".testing-tile__title")
+    await expect(tiles).toHaveCount(2)
+    for (const title of await tiles.all()) {
+      const text = await title
+        .locator("span")
+        .nth(1)
+        .evaluate((node) => node.textContent ?? "")
+      expect(text.charCodeAt(0), text).toBe(160)
+      expect(text).toContain("\u00A0min")
+      const tops = await title.evaluate((node) =>
+        [...node.querySelectorAll("span")].map((span) => span.getBoundingClientRect().top)
+      )
+      expect(Math.abs((tops[0] ?? 0) - (tops[1] ?? 1))).toBeLessThan(2)
+    }
   })
+
+  test("something else becomes the chip, and the chips show a hover", async ({ page }) => {
+    const posts = collectPosts(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto("/?tester=Ada")
+    const modal = page.locator("[data-testing='modal']")
+    const other = modal.locator("[data-testing='persona-other']")
+    const field = modal.getByRole("textbox", { name: "I do something else…" })
+    await expect(other).not.toHaveClass(/is-open/)
+    await expect(field).toBeHidden()
+    const chip = modal.locator(".testing-persona .testing-choice", { hasText: "Design / product" })
+    const span = chip.locator("span")
+    const before = await span.evaluate((node) => getComputedStyle(node).backgroundColor)
+    await chip.hover()
+    const after = await span.evaluate((node) => getComputedStyle(node).backgroundColor)
+    expect(after).not.toBe(before)
+    await modal.getByRole("radio", { name: "I do something else…" }).click()
+    await expect(other).toHaveClass(/is-open/)
+    await expect(field).toBeFocused()
+    await expect(field).toHaveAttribute("placeholder", "What I do…")
+    const chipBox = await other.locator(".testing-choice span").boundingBox()
+    const fieldBox = await field.boundingBox()
+    if (!chipBox || !fieldBox) throw new Error("no boxes")
+    expect(Math.abs(fieldBox.height - chipBox.height)).toBeLessThan(2)
+    await field.fill("product analyst")
+    await field.blur()
+    await expect(other).toHaveClass(/is-open/)
+    await field.fill("")
+    await field.blur()
+    await expect(other).not.toHaveClass(/is-open/)
+    await modal.getByRole("radio", { name: "I do something else…" }).click()
+    await field.fill("product analyst")
+    await modal.getByRole("radio", { name: "Design / product" }).click()
+    await expect(other).not.toHaveClass(/is-open/)
+    await modal.getByRole("radio", { name: "I do something else…" }).click()
+    await expect(field).toHaveValue("product analyst")
+    await modal.getByRole("button", { name: "Start reading" }).click()
+    await expect
+      .poll(() => posts.find((post) => post.type === "session_start"))
+      .toMatchObject({
+        persona: "other",
+        personaNote: "product analyst",
+      })
+  })
+
+  for (const lang of ["en", "pl"] as const) {
+    for (const width of [390, 1280]) {
+      test(`the other field's focus ring is not clipped (${lang} ${width})`, async ({ page }) => {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+        const path = lang === "pl" ? "/?tester=Ada&fl=pl" : "/?tester=Ada"
+        await page.goto(path)
+        const name = lang === "pl" ? "Robię coś innego…" : "I do something else…"
+        const modal = page.locator("[data-testing='modal']")
+        await modal.getByRole("radio", { name }).click()
+        const field = modal.getByRole("textbox", { name })
+        await expect(field).toBeFocused()
+        const clipped = await field.evaluate((node) => {
+          const ring = 2 + 2
+          const box = node.getBoundingClientRect()
+          const outline = {
+            left: box.left - ring,
+            right: box.right + ring,
+            top: box.top - ring,
+            bottom: box.bottom + ring,
+          }
+          const clippedBy: string[] = []
+          let parent = node.parentElement
+          while (parent) {
+            const style = getComputedStyle(parent)
+            const clips = [style.overflow, style.overflowX, style.overflowY].some(
+              (value) => value !== "visible"
+            )
+            if (clips) {
+              const edge = parent.getBoundingClientRect()
+              if (
+                outline.left < edge.left - 0.5 ||
+                outline.right > edge.right + 0.5 ||
+                outline.top < edge.top - 0.5 ||
+                outline.bottom > edge.bottom + 0.5
+              ) {
+                clippedBy.push(parent.className || parent.tagName)
+              }
+            }
+            parent = parent.parentElement
+          }
+          return clippedBy
+        })
+        expect(clipped, clipped.join(", ")).toEqual([])
+      })
+    }
+  }
 })
 
 /** Contrast ratio of two rgb() strings (WCAG relative luminance). */
@@ -1590,6 +1700,27 @@ test.describe("the form (feedback v2, F2)", () => {
       .toBeLessThanOrEqual(sendBox.y)
     await page.evaluate(() => (window as unknown as { __keyboard(px: number): void }).__keyboard(0))
     await expect(page.locator("[data-testing-root]")).not.toHaveAttribute("data-keyboard", "")
+  })
+
+  test("the submit button sits on the right", async ({ page }) => {
+    await rememberVisit(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto("/?tester=Ada")
+    await page.getByRole("button", { name: "Leave feedback" }).click()
+    const panel = page.locator("[data-testing='panel']")
+    const foot = panel.locator(".testing-form > .testing-foot")
+    const send = panel.getByRole("button", { name: "Send the note" })
+    const footBox = await foot.boundingBox()
+    const sendBox = await send.boundingBox()
+    if (!footBox || !sendBox) throw new Error("no boxes")
+    expect(sendBox.x).toBeGreaterThan(footBox.x + footBox.width / 2)
+    expect(sendBox.x + sendBox.width).toBeGreaterThan(footBox.x + footBox.width - 48)
+    await panel.getByRole("button", { name: "PL", exact: true }).click()
+    const sendPl = panel.getByRole("button", { name: "Wyślij opinię" })
+    const placed = await sendPl.boundingBox()
+    const footPl = await foot.boundingBox()
+    if (!placed || !footPl) throw new Error("no boxes")
+    expect(placed.x).toBeGreaterThan(footPl.x + footPl.width / 2)
   })
 })
 

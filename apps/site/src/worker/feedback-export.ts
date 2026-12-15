@@ -15,6 +15,7 @@ import {
   SCALE_NAMES,
   chipName,
   followupPrompt,
+  personaLine,
   personaName,
   reasonName,
   variantName,
@@ -71,7 +72,7 @@ function exportNote(note: Note, config: FeedbackConfig): ExportNote {
   const c = note.context
   return {
     tester: note.testerName || note.signature || "Anonymous",
-    persona: personaName(config, note.persona),
+    persona: personaLine(config, note.persona, note.personaNote),
     variantRated: variantName(note.variantRated),
     scores: { ...note.scores },
     flags: note.flags.map((flag) => FLAG_LABELS[flag]),

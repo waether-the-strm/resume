@@ -23,6 +23,7 @@ import {
   SCALE_NAMES,
   chipName,
   followupPrompt,
+  personaLine,
   personaName,
   reasonName,
   variantName,
@@ -262,7 +263,7 @@ function renderVariant(summary: VariantSummary, notes: Note[], config: FeedbackC
   </header>
   <p class="fr-votes"><span>Favourite <strong>${summary.favoriteVotes}</strong></span><span class="fr-tags">${reasons}</span></p>
   ${summary.testers === 0 ? `<p class="fr-empty">Nobody rated this one yet.</p>` : `<div class="fr-scales">${scales}</div>`}
-  ${quotes.length === 0 ? "" : `<ul class="fr-quotes" aria-label="Friction under ${esc(name)}">${quotes.map((n, i) => renderQuote(n, noteId(notes, notes.indexOf(n)), i)).join("")}</ul>`}
+  ${quotes.length === 0 ? "" : `<ul class="fr-quotes" aria-label="Friction under ${esc(name)}">${quotes.map((n) => renderQuote(n, noteId(notes, notes.indexOf(n)), config)).join("")}</ul>`}
 </article>`
 }
 
@@ -301,9 +302,9 @@ function flagTags(note: Note): string {
     .join("")
 }
 
-function renderQuote(note: Note, id: string, _index: number): string {
+function renderQuote(note: Note, id: string, config: FeedbackConfig): string {
   const who = note.testerName || note.signature || "Anonymous"
-  return `<li class="fr-quote"><blockquote class="fr-quote-text">${esc(note.friction)}</blockquote><p class="fr-meta fr-quote-by"><a href="#${esc(id)}">${esc(who)}</a> · ${esc(note.persona)}${note.flags.length ? ` ${flagTags(note)}` : ""}</p></li>`
+  return `<li class="fr-quote"><blockquote class="fr-quote-text">${esc(note.friction)}</blockquote><p class="fr-meta fr-quote-by"><a href="#${esc(id)}">${esc(who)}</a> · ${esc(personaLine(config, note.persona, note.personaNote))}${note.flags.length ? ` ${flagTags(note)}` : ""}</p></li>`
 }
 
 function scoreRow(label: string, value: number, max = 5): string {
@@ -365,7 +366,7 @@ function renderNote(note: Note, id: string, config: FeedbackConfig): string {
   const snippet = firstLine(note.friction)
   const { clarity, level, conviction } = note.scores
   const label = `Clarity ${clarity}, level ${level}, conviction ${conviction}, out of 5`
-  const persona = esc(personaName(config, note.persona))
+  const persona = esc(personaLine(config, note.persona, note.personaNote))
   return `<article class="fr-card ui-expand" id="${esc(id)}" data-session="${esc(note.sessionId)}" data-persona="${esc(note.persona)}" data-variant="${esc(note.variantRated)}">
   <button type="button" class="fr-row ui-expand__trigger" aria-controls="${esc(id)}-body">
     <span class="fr-row-top"><span class="fr-name">${esc(name)}</span><span class="fr-meta">${when}</span></span>

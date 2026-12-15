@@ -43,6 +43,8 @@ export interface FeedbackSubmittedV2 {
   /** The variant this tester rated; assigned in their link. */
   variantRated: string
   persona: string
+  /** A short phrase when `persona` is "other". "" otherwise, including older events. */
+  personaNote: string
   scores: ScoresV2
   favorite: string
   favoriteReasons: string[]
@@ -75,6 +77,8 @@ export interface SessionStartV2 {
   variantRated: string
   /** "" when the tester did not say. */
   persona: string
+  /** A short phrase when `persona` is "other". "" otherwise, including older events. */
+  personaNote: string
 }
 
 export type TelemetryEventV2 = SessionStartV2 | FeedbackSubmittedV2 | FollowupAnswered
@@ -82,6 +86,7 @@ export type TelemetryEventV2 = SessionStartV2 | FeedbackSubmittedV2 | FollowupAn
 export const v2EventNames = ["session_start", "feedback_submitted", "followup_answered"] as const
 
 const MAX_TEXT = 2_000
+const MAX_PERSONA_NOTE = 80
 const MAX_CHIPS = 8
 
 export function parseV2(
@@ -103,6 +108,7 @@ function started(input: Record<string, unknown>, config: FeedbackConfig): Sessio
   const theme = readTheme(input.theme)
   const variantRated = readOneOf(input.variantRated, config.variants.ids)
   const persona = readPersona(input.persona, config)
+  const personaNote = readPersonaNote(input.personaNote)
   if (
     !sessionId ||
     testerName === null ||
@@ -112,7 +118,8 @@ function started(input: Record<string, unknown>, config: FeedbackConfig): Sessio
     !theme ||
     typeof input.reducedMotion !== "boolean" ||
     variantRated === null ||
-    persona === null
+    persona === null ||
+    personaNote === null
   ) {
     return null
   }
@@ -128,6 +135,7 @@ function started(input: Record<string, unknown>, config: FeedbackConfig): Sessio
     reducedMotion: input.reducedMotion,
     variantRated,
     persona,
+    personaNote,
   }
 }
 
@@ -144,6 +152,7 @@ function submitted(
   const theme = readTheme(input.theme)
   const variantRated = readOneOf(input.variantRated, config.variants.ids)
   const persona = readPersona(input.persona, config)
+  const personaNote = readPersonaNote(input.personaNote)
   const scores = readScores(input.scores, config)
   const favorite = readOneOf(input.favorite, config.variants.favorites)
   const favoriteReasons = readChips(
@@ -163,6 +172,7 @@ function submitted(
     typeof input.reducedMotion !== "boolean" ||
     variantRated === null ||
     persona === null ||
+    personaNote === null ||
     !scores ||
     favorite === null ||
     !favoriteReasons ||
@@ -184,6 +194,7 @@ function submitted(
     reducedMotion: input.reducedMotion,
     variantRated,
     persona,
+    personaNote,
     scores,
     favorite,
     favoriteReasons,
@@ -217,6 +228,12 @@ function followup(input: Record<string, unknown>, config: FeedbackConfig): Follo
 /** One of the config's personas, or "" for a tester who did not say. */
 function readPersona(value: unknown, config: FeedbackConfig): string | null {
   return readOneOf(value, ["", ...config.personas.map((p) => p.id)])
+}
+
+/** Absent on events stored before the field existed. A non-string or an over-long note is refused. */
+function readPersonaNote(value: unknown): string | null {
+  if (value === undefined) return ""
+  return readText(value, MAX_PERSONA_NOTE)
 }
 
 function readScores(value: unknown, config: FeedbackConfig): ScoresV2 | null {

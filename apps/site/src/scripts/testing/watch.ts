@@ -13,7 +13,7 @@ import {
   type PageContext,
 } from "./events.ts"
 import type { EndSignal } from "./end.ts"
-import { copyVariant, testingKeys, type Memory } from "./session.ts"
+import { copyVariant, readPersonaNote, testingKeys, type Memory } from "./session.ts"
 import type { TestingLang } from "./copy.ts"
 
 export interface WatchedSession {
@@ -71,7 +71,9 @@ export function pageContext(doc: Document, session: WatchedSession): PageContext
 export function sendStart(doc: Document, session: WatchedSession): void {
   if (session.memory.getItem(testingKeys.started) === "1") return
   session.memory.setItem(testingKeys.started, "1")
-  postTelemetry(sessionStart(pageContext(doc, session), session.persona))
+  postTelemetry(
+    sessionStart(pageContext(doc, session), session.persona, readPersonaNote(session.memory))
+  )
 }
 
 function watchVariant(doc: Document, session: WatchedSession): void {

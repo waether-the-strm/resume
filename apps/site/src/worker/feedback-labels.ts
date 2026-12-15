@@ -40,6 +40,18 @@ export function personaName(config: FeedbackConfig, id: string): string {
   return config.personas.find((p) => p.id === id)?.label.en ?? id
 }
 
+/**
+ * How a persona reads for Jan. `other` with a phrase is "Something else: analyst".
+ * An empty phrase is the label alone, with no colon.
+ */
+export function personaLine(config: FeedbackConfig, id: string, note = ""): string {
+  // The review and the mail keep this short name. The welcome chip says more.
+  const name = id === "other" ? "Something else" : personaName(config, id)
+  if (id !== "other") return name
+  const phrase = note.trim()
+  return phrase.length > 0 ? `${name}: ${phrase}` : name
+}
+
 export function reasonName(config: FeedbackConfig, id: string): string {
   return config.favoriteReasons.find((r) => r.id === id)?.label.en ?? id
 }

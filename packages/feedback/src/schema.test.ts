@@ -116,6 +116,20 @@ test("a v2 session_start carries the rated variant and the persona", () => {
   assert.equal(parseEvent({ ...v2Start, variantRated: undefined }, config), null)
 })
 
+test("a persona note is kept, and an event stored without one still parses", () => {
+  const read = parseEvent({ ...v2Start, personaNote: "product analyst" }, config)
+  assert.equal(read?.version, 2)
+  if (read?.version === 2 && read.event.type === "session_start") {
+    assert.equal(read.event.personaNote, "product analyst")
+  }
+  const older = parseEvent(v2Start, config)
+  if (older?.version === 2 && older.event.type === "session_start") {
+    assert.equal(older.event.personaNote, "")
+  }
+  assert.equal(parseEvent({ ...v2Start, personaNote: "x".repeat(81) }, config), null)
+  assert.equal(parseEvent({ ...v2Note, personaNote: 4 }, config), null)
+})
+
 test("a tester who did not give a persona can still submit", () => {
   assert.equal(parseEvent({ ...v2Note, persona: "" }, config)?.version, 2)
 })

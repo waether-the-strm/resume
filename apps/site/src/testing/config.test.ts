@@ -71,11 +71,16 @@ test("the Polish has no slash-gendered forms", () => {
   for (const line of all) assert.doesNotMatch(line, /\w\/\w*(am|a)\b/)
 })
 
-test("the five personas are listed, in both languages", () => {
+test("the personas are listed, in both languages, including a free-text other", () => {
   assert.deepEqual(
     feedbackConfig.personas.map((p) => p.id),
-    ["hiring", "founder", "design", "tech", "outside"]
+    ["hiring", "founder", "design", "tech", "outside", "other"]
   )
+  assert.equal(
+    feedbackConfig.personas.find((p) => p.id === "other")?.label.en,
+    "I do something else…"
+  )
+  assert.equal(feedbackConfig.personas.find((p) => p.id === "other")?.label.pl, "Robię coś innego…")
   for (const persona of feedbackConfig.personas) {
     for (const lang of feedbackConfig.languages) assert.ok(persona.label[lang].length > 0)
   }

@@ -74,6 +74,8 @@ export interface TestingPhrases {
   requiredScores: string
   /** Quiet note beside a question the tester may skip. */
   optional: string
+  /** Placeholder inside the "other" chip once it is the field. Draft for Jan. */
+  personaOtherPlaceholder: string
   signed: (name: string) => string
   /** Visible word in "Signed: Ada · change". */
   changeSignature: string
@@ -87,6 +89,15 @@ export interface TestingPhrases {
   thanksNamed: (name: string) => string
   /** The control on the thank-you state. Opens a fresh note. */
   another: string
+}
+
+/**
+ * A duration that stays with its title: a non-breaking space before the minute
+ * figure, and before "min", so neither wraps onto the next line.
+ */
+export function withMinuteSpace(time: string): string {
+  const glued = time.replaceAll(" ", "\u00A0")
+  return glued.startsWith("\u00A0") ? glued : `\u00A0${glued}`
 }
 
 const versionEn = (id: CopyId): string =>
@@ -154,6 +165,8 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
       `The scores are about ${id === "" ? "the default version" : `version ${id.toUpperCase()}`}, the one you started with.`,
     requiredScores: "The three scores are required.",
     optional: "Optional",
+    // Draft for Jan.
+    personaOtherPlaceholder: "What I do…",
     signed: (name) => `Signed: ${name}`,
     changeSignature: "change",
     changeSignatureLabel: "Change the signature",
@@ -191,7 +204,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     comparativeBody:
       "Przeklikaj dostępne wersje tekstu w menu na dole (obecnie dostępne są trzy różne, po zebraniu opinii wybiorę najlepszą) i wskaż, która brzmi najlepiej.",
     privacy: "Twoje uwagi posłużą wyłącznie do ulepszania tej strony.",
-    start: "Zaczynam czytać",
+    start: "Ołkidołki",
     // Draft for Jan.
     howLabel: "Jak testować",
     // Draft for Jan.
@@ -225,12 +238,12 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     endLabel: "Kiedy obejrzysz całą stronę",
     endNote:
       "Na dole strony pojawi się przycisk formularza opinii – kliknij go, żeby przejść do oceny. Jeśli go zamkniesz, powróci po przeładowaniu strony.",
-    // Draft for Jan.
+    // Jan, 15 Dec 2026.
     achieved: "Osiągnięcie odblokowane",
-    // Draft for Jan.
-    achievedTitle: "Udało się. Cała strona przeczytana.",
-    // Draft for Jan.
-    achievedNote: "Formularz otwarty. Mów śmiało.",
+    // Jan, 15 Dec 2026.
+    achievedTitle: "Koniec trasy. Szacun!",
+    // Jan, 15 Dec 2026. The space after the one-letter "w" does not wrap.
+    achievedNote: "Teraz Twoja kolej – nie gryź się w\u00A0język.",
     // Draft for Jan.
     sentMark: "Wysłane",
     // Draft for Jan.
@@ -246,6 +259,8 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     // Draft for Jan.
     requiredScores: "Zaznacz trzy oceny poniżej.",
     optional: "Opcjonalnie",
+    // Draft for Jan.
+    personaOtherPlaceholder: "Co robię…",
     // Jan's: "{imię} · zmień".
     signed: (name) => name,
     changeSignature: "zmień",
