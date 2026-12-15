@@ -323,8 +323,37 @@ for (const viewport of viewports) {
 
           await startGlide(page)
           await page.mouse.move(viewport.width / 2, viewport.height / 2)
+          // Count from the pointerdown event itself, in the page, one step per frame. A sample
+          // that starts a round-trip after `mouse.down()` includes the writes that landed
+          // before the cancel, and a loaded runner stretches that gap to several frames.
+          await page.evaluate(() => {
+            const w = window as unknown as { downSteps?: number[] }
+            addEventListener(
+              "pointerdown",
+              () => {
+                const steps: number[] = []
+                w.downSteps = steps
+                let previous = window.scrollY
+                const frame = (): void => {
+                  steps.push(Math.round(Math.abs(window.scrollY - previous)))
+                  previous = window.scrollY
+                  if (steps.length < 8) requestAnimationFrame(frame)
+                }
+                requestAnimationFrame(frame)
+              },
+              { capture: true, once: true }
+            )
+          })
           await page.mouse.down()
-          const pointer = await quietFrame(page)
+          await expect
+            .poll(() =>
+              page.evaluate(() => (window as unknown as { downSteps?: number[] }).downSteps?.length)
+            )
+            .toBe(8)
+          const downSteps = await page.evaluate(
+            () => (window as unknown as { downSteps: number[] }).downSteps
+          )
+          const pointer = { quiet: Math.min(...downSteps), steps: downSteps }
           expect(
             pointer.quiet,
             `the glide keeps writing after the pointer went down (${pointer.steps.join(",")})`
