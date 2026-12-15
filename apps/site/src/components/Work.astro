@@ -1,78 +1,68 @@
 ---
-// The featured projects, from the same collection that feeds /cv and the project pages.
-// A card links to its page only when that page is generated.
-import { many, projectHrefs } from "../i18n/content"
+// Selected work while it is being built (#182): only previews and local builds have it. Three
+// wireframe places, not cards, so a tester does not take them for projects to open. Nothing
+// here is a link or a control.
+import { typeset } from "../i18n/typography"
+import { t } from "../i18n/ui"
 import type { Locale } from "../i18n/locales"
 
 interface Props {
   locale: Locale
 }
 const { locale } = Astro.props
-const projects = (await many("projects", locale))
-  .filter((project) => project.data.featured !== undefined)
-  .sort((a, b) => (a.data.featured ?? 0) - (b.data.featured ?? 0))
-const hrefs = await projectHrefs(locale)
+const places = [1, 2, 3]
 ---
 
-<ul class="ui-work">
+<p class="type-label work-note">{typeset(t(locale, "work.note"), locale)}</p>
+<ul class="ui-work" data-work="placeholder">
   {
-    projects.map((project) => {
-      const href = hrefs.get(project.slug)
-      const body = (
-        <>
-          <div class="ui-work__visual" data-project={project.slug} />
-          <div class="ui-work__text">
-            <b>{project.data.title}</b>
-            {project.data.summary}
-          </div>
-        </>
-      )
-      return <li>{href ? <a href={href}>{body}</a> : body}</li>
-    })
+    places.map((n) => (
+      <li class="is-placeholder">
+        <div class="ui-work__visual" aria-hidden="true" />
+        <div class="ui-work__text">
+          <b>
+            {t(locale, "work.placeholder.title")} {n}
+          </b>
+          {typeset(t(locale, "work.placeholder.text"), locale)}
+        </div>
+      </li>
+    ))
   }
 </ul>
 
+<!--
+  The wireframe lives here, not in strm-ui: production never builds this section, so its rules
+  stay out of the stylesheet production ships.
+-->
 <style>
-  /* The card is the link. The border and the lift stay on the li. */
-  :global(.ui-work > li:has(> a)) {
-    display: block;
+  .work-note {
+    margin: 0;
+    max-width: 52ch;
+    color: var(--ink-mute);
   }
-  :global(.ui-work > li > a) {
-    display: grid;
-    grid-template-rows: var(--work-visual) auto;
-    height: 100%;
-    color: inherit;
-    text-decoration: none;
+  .ui-work > .is-placeholder,
+  .ui-work > .is-placeholder:hover {
+    translate: none;
+    border: 1px dashed var(--ink-soft);
+    background: none;
   }
-  :global(.ui-work > li > a .ui-work__text > b) {
-    text-decoration: underline;
-    text-decoration-color: var(--line);
-    text-underline-offset: 0.15em;
-  }
-  :global(.ui-work > li > a:hover .ui-work__text > b) {
-    text-decoration-color: var(--ink);
-  }
-  :global(.ui-work > li:focus-within) {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
-
-  /* Placeholder visuals. Real screenshots or live fragments come with the project pages. */
-  [data-project="letsreg-sign-in"] {
-    background: var(--accent-fill);
-  }
-  [data-project="gsr"] {
+  .is-placeholder > .ui-work__visual {
+    border-bottom: 1px dashed var(--line);
     background:
-      linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 28px,
-      linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 28px 100%,
-      var(--paper);
+      linear-gradient(
+        to top right,
+        transparent calc(50% - 0.5px),
+        var(--line) 0 calc(50% + 0.5px),
+        transparent 0
+      ),
+      linear-gradient(
+        to bottom right,
+        transparent calc(50% - 0.5px),
+        var(--line) 0 calc(50% + 0.5px),
+        transparent 0
+      );
   }
-  [data-project="design-system"] {
-    background: linear-gradient(
-      90deg,
-      var(--ink) 0 33.3%,
-      var(--accent) 33.3% 66.6%,
-      var(--paper-raised) 66.6%
-    );
+  .is-placeholder b {
+    color: var(--ink-mute);
   }
 </style>

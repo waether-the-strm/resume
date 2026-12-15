@@ -269,18 +269,31 @@ for (const viewport of viewports) {
           // The listener also arms the idle, and `scrollend` shortens that to 40ms, so the
           // settle that follows is already writing inside a handful of frames. A fixed run of
           // wall-clock samples misses the pause and calls that settle the glide that was
-          // cancelled. The cancelled one was on its way to the far stop: once the page is
-          // still, it has not kept going there (the new settle moves at most to the next hold).
+          // cancelled. The position a round-trip before the wheel is not where the wheel
+          // landed: on a loaded runner the glide keeps writing through that gap, and the
+          // idle then adds up to a screen. Read scrollY in the page, when the event arrives.
           await startGlide(page)
-          const atWheel = await page.evaluate(() => window.scrollY)
+          await page.evaluate(() => {
+            addEventListener(
+              "wheel",
+              () => {
+                ;(window as unknown as { atWheel: number }).atWheel = window.scrollY
+              },
+              { capture: true, once: true }
+            )
+          })
           await page.mouse.wheel(0, 1)
           await settle(page)
-          const landed = await page.evaluate(() => window.scrollY)
+          const { atWheel, landed } = await page.evaluate(() => ({
+            atWheel: (window as unknown as { atWheel?: number }).atWheel,
+            landed: window.scrollY,
+          }))
           // The idle that the wheel arms settles into the next hold. That is at most
-          // about a screen. The glide that was cancelled was on its way to the last
-          // stop, most of the page away.
+          // about a screen from where the wheel landed. The glide that was cancelled was
+          // on its way to the last stop, most of the page away.
+          expect(typeof atWheel, "the wheel never reached the page").toBe("number")
           expect(
-            Math.abs(landed - atWheel),
+            Math.abs(landed - (atWheel as number)),
             "the glide keeps writing after the wheel"
           ).toBeLessThan(viewport.height * 2)
 
