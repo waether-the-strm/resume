@@ -166,7 +166,7 @@
   /*
    * Keys: the arrow keys as keycaps, painted on the page with no tray. Both themes come from
    * the semantic roles. A key has a fixed size and never takes it from the blob. The column is
-   * two keys, up over down (59px, the height of the blob's two rows); the podium is the keyboard's
+   * two keys, up over down (59px; on a phone the page sets it to the blob's two rows); the podium is the keyboard's
    * inverted T, larger. The lower edge is the key's thickness; a pressed key sinks into it.
    */
   --key-fill: var(--paper-raised);

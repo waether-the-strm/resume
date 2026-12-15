@@ -47,17 +47,29 @@ const { locale } = Astro.props
       display: none;
     }
   }
-  /* Room for the keys on a phone: the blob keeps its left edge and gives up its right
-     (it reads `--blob-room`, Blob.astro). */
+  /* On a phone the blob and the column are one group (#262), centred, a snug gap between them
+     and the side edge on both sides. The blob gives up the column and the gap (`--blob-room`,
+     Blob.astro) and stands left by half of them while the keys are there; when they go it glides
+     back to the centre, timed like their exit (blob.css). From the first frame of a tour, not
+     from when the script shows the keys, so the page does not open with a glide. */
   @media (max-width: 760px) {
+    /* The column is the blob's height at rest, its two rows: 32px of borders, the rule and the
+       rows' padding (blob.css), and a line of each row's type. */
     :root {
-      /* The column, its margin and a gap, less what the blob's gutter already leaves. */
-      --keys-room: calc(
-        var(--key-w) + var(--edge-side) + var(--space-snug) - var(--blob-gutter) / 2
+      --key-h: calc(
+        (
+            32px + (var(--blob-title-size) + var(--blob-size)) * var(--type-label-leading) -
+              var(--key-gap)
+          ) /
+          2
       );
     }
-    html[data-keys] {
-      --blob-room: var(--keys-room);
+    html[data-tour]:has(.keys-dock) {
+      --keys-span: calc(var(--key-w) + var(--space-snug));
+      --blob-room: calc(2 * var(--edge-side) - var(--blob-gutter) + var(--keys-span));
+    }
+    html[data-tour]:has(.keys-dock:not(.is-away)) {
+      --blob-shift: calc(var(--keys-span) / -2);
     }
   }
 </style>

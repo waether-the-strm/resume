@@ -313,9 +313,10 @@ const samePage = context === "cv" ? "/cv/" : "/"
     right: 0;
     bottom: var(--blob-bottom);
     width: fit-content;
-    /* A page may leave room beside the blob: it sets `--blob-room` (the home page, for the keys). */
+    /* A page may leave room beside the blob (`--blob-room`) and move it off the centre
+       (`--blob-shift`): the home page, for the keys. */
     max-width: calc(100vw - var(--blob-gutter) - var(--blob-room, 0px));
-    translate: calc(var(--blob-room, 0px) / -2) 0;
+    translate: var(--blob-shift, 0px) 0;
     margin-inline: auto;
   }
   .blob.is-flow {
