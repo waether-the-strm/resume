@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { FeedbackSubmittedV2 } from "@strm/feedback"
+import type { FeedbackSubmitted, FeedbackSubmittedV2 } from "@strm/feedback"
 import { sessionStart, type PageContext } from "../scripts/testing/events.ts"
 import worker from "../../worker/index.ts"
 import { DAILY_MAIL_CAP, enqueueFeedbackMail, type MailPost } from "./feedback-mail.ts"
@@ -31,21 +31,17 @@ function requestFor(body: unknown, url = "https://strm.dev/api/telemetry"): Requ
   })
 }
 
-/** A v1 note, the shape the mail tests were written against. The client builder is v2 now. */
-function note(overrides: Partial<PageContext> = {}, comment = "Calm and clear.") {
-  const page = { ...context, ...overrides }
+/** A note from the first form (v1). Stored notes of both versions are mailed. */
+function note(
+  overrides: Partial<PageContext> = {},
+  comment = "Calm and clear."
+): FeedbackSubmitted {
   return {
-    type: "feedback_submitted" as const,
-    sessionId: page.sessionId,
-    testerName: page.testerName,
-    feedbackLang: page.feedbackLang,
-    copy: page.copy,
-    pageLang: page.pageLang,
-    viewport: page.viewport,
-    theme: page.theme,
-    reducedMotion: page.reducedMotion,
+    type: "feedback_submitted",
+    ...context,
+    ...overrides,
     scores: { visuals: 4, clarity: 5, tone: 3 },
-    favorite: "a" as const,
+    favorite: "a",
     comment,
     signature: "Ada",
   }
