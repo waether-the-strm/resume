@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { FeedbackSubmittedV2 } from "@strm/feedback"
-import { feedbackSubmitted, sessionStart, type PageContext } from "../scripts/testing/events.ts"
+import type { FeedbackSubmitted, FeedbackSubmittedV2 } from "@strm/feedback"
+import { sessionStart, type PageContext } from "../scripts/testing/events.ts"
 import worker from "../../worker/index.ts"
 import { DAILY_MAIL_CAP, enqueueFeedbackMail, type MailPost } from "./feedback-mail.ts"
 import { handleTelemetry, type TelemetryEnv } from "./telemetry.ts"
@@ -31,14 +31,20 @@ function requestFor(body: unknown, url = "https://strm.dev/api/telemetry"): Requ
   })
 }
 
-function note(overrides: Partial<PageContext> = {}, comment = "Calm and clear.") {
-  return feedbackSubmitted(
-    { ...context, ...overrides },
-    { visuals: 4, clarity: 5, tone: 3 },
-    "a",
+/** A note from the first form (v1). Stored notes of both versions are mailed. */
+function note(
+  overrides: Partial<PageContext> = {},
+  comment = "Calm and clear."
+): FeedbackSubmitted {
+  return {
+    type: "feedback_submitted",
+    ...context,
+    ...overrides,
+    scores: { visuals: 4, clarity: 5, tone: 3 },
+    favorite: "a",
     comment,
-    "Ada"
-  )
+    signature: "Ada",
+  }
 }
 
 interface MailState {
@@ -118,7 +124,7 @@ test("a stored note is mailed once, and nothing else is", async () => {
     waitUntil: (promise: Promise<unknown>) => pending.push(promise),
   }
   const env = { ...mailEnv, TELEMETRY_DB: mailDb(state) }
-  const other = await handleTelemetry(requestFor(sessionStart(context)), env, options)
+  const other = await handleTelemetry(requestFor(sessionStart(context, "")), env, options)
   const stored = await handleTelemetry(requestFor(note()), env, options)
   await Promise.all(pending)
   assert.equal(other.status, 200)
@@ -347,7 +353,10 @@ test("a v2 note is mailed with its three scores and its written note", async () 
   assert.equal(body?.subject, "[strm.dev feedback] Nowa opinia od Ada (wariant: Only viewed one)")
   assert.match(body?.text ?? "", /Clarity: 4\nLevel: 5\nConviction: 2\nFavourite: Only viewed one/)
   assert.match(body?.text ?? "", /The card arrived late\./)
-  assert.match(body?.text ?? "", /Variant rated: A\nPersona: hiring\nDevice: Phone\nTheme: light/)
+  assert.match(
+    body?.text ?? "",
+    /Variant rated: A\nPersona: Hiring \/ leading a team\nDevice: Phone\nTheme: light/
+  )
 })
 
 test("the worker entry keeps the mail on waitUntil", async () => {
