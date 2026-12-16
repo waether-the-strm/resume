@@ -99,7 +99,8 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
   auth (#189); the CV page from Jan's PDF (#186); the stage flag (#185); motion patterns and the
   feedback panel's motion (#193, #194); the screenshots-in-PR rule (#211); CI timeouts and
   diagnostics (#217).
-- Decisions: ADR 0001 to 0015 accepted (0015, the cover and the tester path, on 16 Dec).
+- Decisions: ADR 0001 to 0015 and 0017 accepted (0015, the cover and the tester path, and 0017, labs
+  on `rebuild`, on 16 Dec); 0016, the pill that splits, proposed.
 
 ## How the work is split
 
@@ -125,6 +126,12 @@ watcher for new ones. Brief Jan before each batch.
 - **The cutover (#47) is next, and it is Jan's to start.** The runbook is the newest comment on #47:
   fourteen steps, A before, B the cutover, C testers, D after. Each session step starts with Jan's
   message naming the step ("Cutover #47, step 5 …").
+- **The pill that splits is on `rebuild`, behind flags** (ADR 0016 proposed, 0017; #305). The
+  cover's "Read the CV" stretches, tears with a ploop and lands as two buttons, "Boring, gimme some
+  fun!" and "noo, I really want to see your CV!", on previews and local builds (`splitsPill`);
+  production keeps the one link and loads none of it until the game exists (#317). `/lab/` holds
+  Jan's experiments (`showsLab`, not in production, never indexed). The pair takes presses from 842
+  ms. Next, in the lab: the new merge (#314), then the vertical split for phones (#315).
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
@@ -136,6 +143,9 @@ watcher for new ones. Brief Jan before each batch.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
   done.
 - Writing: #227, #233.
+- **The pill that splits:** ADR 0016 to accept or correct; the words of `/lab/` and of the game's
+  stand-in `/play/` (drafts) and the capitals of the pair's words, on a preview; #316, a package of
+  effects or the site's scripts; where the pill lives after the premiere.
 
 ## Next step
 
