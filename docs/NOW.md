@@ -119,35 +119,29 @@ watcher for new ones. Brief Jan before each batch.
 
 ## In progress
 
-- **#291, the soft start, is built and waits for Jan's two checks** (below). Six pull requests on 16
-  Dec: #293 ADR 0015, #295 invitations, #294 and #296 the cover, #297 the tester path, #298 the
-  panel. The lead session ran it and Sonnet subagents built four of the six, each in its own
-  worktree.
-- **The cutover (#47) is the next thing to happen to production.** Its runbook was rewritten on 16
-  Dec (the newest comment on #47): strm.dev moves from v1 to the cover, then the first invitation is
-  made and tried on production.
-- Merged earlier on 15 and 16 Dec: #272 welcome and form; #284 and #288 the blob on a phone; #289
-  the feedback mail in HTML; #290 ADR 0014.
+- **#291, the soft start, is built and checked.** Jan saw the cover (#299, closed) and ran an
+  invitation end to end on the preview (#300, closed). His one change to the cover, the blob, is in
+  (#302).
+- **The cutover (#47) is next, and it is Jan's to start.** The runbook is the newest comment on #47:
+  fourteen steps, A before, B the cutover, C testers, D after. Each session step starts with Jan's
+  message naming the step ("Cutover #47, step 5 …").
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
 
-- **#299 Verify: the cover**, on the `rebuild` preview at `/cover/` (10 min). The look, the copy
-  draft, the blob. His first answer is in (#302): the blob reads "STRM · Jan Mirecki", centred, and
-  a single setting stands in the menu with no `settings` row, on the cover and on the CV.
-- **#300 Verify: an invitation end to end** on the `rebuild` preview (10 min). The first run of the
-  live panel: nobody but Jan has its password.
-- Then the cutover itself, with the runbook on #47 (his hands in DNS and the token).
-- #249: pick three of the five copy variants. Also the welcome line "Both English and Polish
-  versions are live", which is wrong for an English-only production.
+- **The cutover**, steps 1 to 3 of the runbook first (the deploy token, the redirect for www, and
+  when the two tester items go in).
+- Before the first invitation (step 12): the welcome line "Both English and Polish versions are
+  live", which is wrong for an English-only production, and #249, three of the five copy variants.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
   done.
 - Writing: #227, #233.
 
 ## Next step
 
-1. Jan's answers on #299 and #300; the changes he asks for, as small pull requests.
-2. The cutover, following the runbook on #47: `v2.0.0` ships the cover. Then the tester invitations,
-   from the panel on strm.dev.
+1. The cutover, by the runbook on #47: `v2.0.0` ships the cover. A session does steps 4, 5, 7, 8, 10
+   and 13 when Jan names them; the rest are his hands.
+2. The welcome line and #249, before `v2.0.0` or as `v2.0.1`. Then the tester invitations, from the
+   panel on strm.dev.
 3. After that: #242, analytics (#49), the premiere campaign (#234). On 11 Jan 2027 the cover's flag
    is deleted and `v2.1.0` is tagged (the last section of the runbook).
