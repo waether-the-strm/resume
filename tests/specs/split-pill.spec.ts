@@ -74,9 +74,11 @@ test.describe("with motion", () => {
     await expect(split(page)).toHaveAttribute("data-state", "splitting")
     await expect(page.locator(".ui-split__gum")).toBeVisible()
     // Not yet: the gum is still one shape, and the pair cannot be pressed or focused.
-    expect(await parts(page).evaluate((element) => element.inert)).toBe(true)
+    expect(await parts(page).evaluate((element) => (element as HTMLElement).inert)).toBe(true)
     // At Jan's settings the pair stands at about 840 ms and the motion ends at about 2550 ms.
-    await expect.poll(() => parts(page).evaluate((element) => element.inert)).toBe(false)
+    await expect
+      .poll(() => parts(page).evaluate((element) => (element as HTMLElement).inert))
+      .toBe(false)
     await expect(split(page)).toHaveAttribute("data-state", "splitting")
     await expect(fun(page)).toBeFocused()
     await cv(page).click()
