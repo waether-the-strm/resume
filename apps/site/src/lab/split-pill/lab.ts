@@ -209,6 +209,7 @@ function lab(): void {
       })
       // The sound's sliders answer with the sound.
       if (group.title === "Ploop") input.addEventListener("change", () => the.pop())
+      if (knob.key === "mergeVolume") input.addEventListener("change", () => the.unpop())
       // The tooltip: which part of the motion to watch, and what a change does. It describes
       // the slider, so a screen reader reads it after the name and the value.
       const id = `lab-${knob.key}`
@@ -236,6 +237,14 @@ function lab(): void {
       hear.addEventListener("click", (event) => {
         event.preventDefault()
         the.pop()
+      })
+      head.append(hear)
+    }
+    if (group.title === "Merge") {
+      const hear = el("button", { type: "button", className: "lab__act" }, "Play")
+      hear.addEventListener("click", (event) => {
+        event.preventDefault()
+        the.unpop()
       })
       head.append(hear)
     }

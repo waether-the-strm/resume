@@ -92,6 +92,15 @@ second sine whose pitch rises (the bubble). A strand that lets go before the sna
 quieter. Sound follows the reader's preference (`lib/prefs.ts`); the audio context is created in the
 click.
 
+**The merge** (#314). The split played backwards, at `mergeRate` (3.6×). Its sound is the ploop
+turned round (`unploop`): the bubble falls, the body rises from where it landed to where it began on
+a swelling envelope, and the tear closes it, at `mergeVolume` of the volume, played when the
+backwards clock crosses the snap. Strand pops are not played on the way back. The pair also merges
+by itself: an idle timer starts when the pair can be pressed and merges it after `mergeAfter` ms (0:
+never). Any pointer, key, focus, wheel or touch input, inside the pair or outside it, starts the
+count again. A frame held by the lab's scrubber is not merged. Escape merges at once. Settled in the
+panel by ear: the delay and the sound are still Jan's to tune.
+
 **Pressable before it is still.** The simulation names the frame from which the pair can be pressed
 (`ready`): its words are in and every edge of both bodies stays within `readyPx` of its button to
 the end. The wave and the jelly may still run. At Jan's settings: snap 542 ms, pressable 842 ms,

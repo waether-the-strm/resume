@@ -22,7 +22,7 @@
 // row it stacks, and there is no gum either: the tear is drawn along one row only.
 
 import type { SplitParams } from "./params.ts"
-import { ploop } from "./ploop.ts"
+import { ploop, unploop } from "./ploop.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
 import { frameAt, simulate, type Frame, type Geometry, type Timeline } from "./sim.ts"
 
@@ -56,6 +56,8 @@ export interface SplitPill {
   configure(params: SplitParams): void
   /** Plays the ploop now. For the lab. */
   pop(): void
+  /** Plays the merge's sound now. For the lab. */
+  unpop(): void
 }
 
 const SVG = "http://www.w3.org/2000/svg"
@@ -65,6 +67,17 @@ const LONGEST_FRAME_S = 0.05
 const SAME_ROW_PX = 1
 /** A strand's pop is the ploop this many times higher. */
 const STRAND_PITCH = 1.8
+
+/** Input that shows the reader is still there: it starts the idle count again. */
+const ACTIVITY = [
+  "pointerdown",
+  "pointermove",
+  "keydown",
+  "focusin",
+  "wheel",
+  "touchstart",
+  "touchmove",
+]
 
 const live = (state: SplitState): boolean => state === "splitting" || state === "merging"
 
@@ -103,6 +116,7 @@ function enhance(
   let previous = 0
   let stale = false
   let audio: AudioContext | undefined
+  let idle: ReturnType<typeof setTimeout> | undefined
 
   // The gum: one group at the centre of the one pill, and a path for each thing it can be.
   const svg = document.createElementNS(SVG, "svg")
@@ -128,9 +142,26 @@ function enhance(
     state === "split" ||
     (state === "splitting" && !!timeline && clock >= timeline.ready * timeline.dt)
 
+  /** Starts the count to the merge by itself, if it is not running. */
+  function arm(): void {
+    if (idle !== undefined || params.mergeAfter <= 0) return
+    idle = setTimeout(() => {
+      idle = undefined
+      // A frame held by the lab's scrubber is not left alone to be merged.
+      if (state === "split" || (pressable() && request !== 0)) merge()
+    }, params.mergeAfter)
+  }
+
+  function disarm(): void {
+    clearTimeout(idle)
+    idle = undefined
+  }
+
   /** Opens or closes the pair to presses and to focus, for the state and the moment shown. */
   function updatePressable(): void {
     const open = pressable()
+    if (open) arm()
+    else disarm()
     const opening = open && parts.inert
     // Closing the pair while focus is in it would drop focus to the page: hand it to the pill.
     if (!open && !parts.inert && parts.contains(document.activeElement))
@@ -237,6 +268,7 @@ function enhance(
 
   function land(next: "whole" | "split"): void {
     stop()
+    disarm()
     clock = next === "split" ? (timeline?.duration ?? 0) : 0
     const focusLost =
       document.activeElement === document.body || root.contains(document.activeElement)
@@ -257,6 +289,8 @@ function enhance(
     const next = clock + elapsed * (direction === 1 ? 1 : -params.mergeRate)
     const snapTime = timeline.snap * timeline.dt
     if (direction === 1 && before < snapTime && next >= snapTime) pop()
+    // On the way back the snap is where the sound is: the ploop turned round.
+    if (direction === -1 && before > snapTime && next <= snapTime) unpop()
     // A strand that lets go before the snap pops too, higher and quieter.
     if (direction === 1 && params.strandPop > 0) {
       for (const frame of timeline.pops) {
@@ -302,6 +336,13 @@ function enhance(
     })
   }
 
+  /** The merge's sound: the ploop turned round, at its own share of the volume. */
+  function unpop(): void {
+    wake()
+    if (!audio || !options.sound()) return
+    unploop(audio, { ...params, volume: params.volume * params.mergeVolume })
+  }
+
   function split(): void {
     if (state === "split" || state === "splitting") return
     if (!timeline || !options.motion()) return land("split")
@@ -320,6 +361,7 @@ function enhance(
 
   function reset(): void {
     stop()
+    disarm()
     clock = 0
     clearLabels()
     setState("whole")
@@ -335,12 +377,17 @@ function enhance(
 
   function configure(next: SplitParams): void {
     params = next
+    // A new delay counts from now.
+    disarm()
     root.style.setProperty("--split-gap", `${params.gap}px`)
     root.style.setProperty("--pill-line-width", `${params.line}px`)
     measure()
     // A held or running frame is drawn again from the new timeline.
     if (live(state)) show(clock)
-    else options.onChange?.()
+    else {
+      if (state === "split") arm()
+      options.onChange?.()
+    }
   }
 
   // Take over. The link becomes the button that opens the pair.
@@ -366,6 +413,14 @@ function enhance(
     if (event.key === "Escape") merge()
   })
 
+  // Any input, inside the pair or outside it, starts the idle count again.
+  const restart = (): void => {
+    if (idle === undefined) return
+    disarm()
+    if (pressable()) arm()
+  }
+  for (const type of ACTIVITY) document.addEventListener(type, restart, { passive: true })
+
   // The pills change size with the viewport and when the font arrives. At rest, measure at
   // once; while the gum moves, at the landing.
   const remeasure = (): void => {
@@ -388,5 +443,6 @@ function enhance(
     seek,
     configure,
     pop: () => pop(),
+    unpop,
   }
 }

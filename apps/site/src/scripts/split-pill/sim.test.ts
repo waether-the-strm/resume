@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { DEFAULTS } from "./params.ts"
 import { GROUPS, withDefaults } from "./knobs.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
+import { unploop } from "./ploop.ts"
 import { frameAt, neckShare, simulate, type Geometry } from "./sim.ts"
 
 // The cover's pill and the pair it becomes, as measured in the lab at 1280 wide.
@@ -223,4 +224,65 @@ test("the pair can be pressed once it stands, before the motion has died away", 
   assert.ok(
     loose < simulate(geometry, DEFAULTS).ready && strict > simulate(geometry, DEFAULTS).ready
   )
+})
+
+test("the merge defaults: 3.6x, idle after 3.5 s, a sound at its own share", () => {
+  assert.equal(DEFAULTS.mergeRate, 3.6)
+  assert.equal(DEFAULTS.mergeAfter, 3500)
+  assert.ok(DEFAULTS.mergeVolume > 0 && DEFAULTS.mergeVolume <= 1)
+})
+
+test("the merge's sound turns the ploop round: rising body, falling bubble, tear last", () => {
+  const sweeps: { from: number; to: number; at: number }[] = []
+  const noises: number[] = []
+  const param = () => ({
+    value: 0,
+    setValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+  })
+  const node = () => ({ connect: (next: unknown) => next, gain: param() })
+  const fake = {
+    currentTime: 10,
+    sampleRate: 1000,
+    destination: {},
+    createGain: node,
+    createBiquadFilter: () => ({ ...node(), frequency: {}, Q: {} }),
+    createBuffer: (_channels: number, length: number) => ({
+      getChannelData: () => new Float32Array(length),
+    }),
+    createBufferSource: () => ({ ...node(), start: (at: number) => noises.push(at) }),
+    createOscillator: () => {
+      const entry = { from: 0, to: 0, at: 0 }
+      sweeps.push(entry)
+      return {
+        type: "",
+        connect: (next: unknown) => next,
+        frequency: {
+          setValueAtTime: (value: number, at: number) => {
+            entry.from = value
+            entry.at = at
+          },
+          exponentialRampToValueAtTime: (value: number) => {
+            entry.to = value
+          },
+        },
+        start() {},
+        stop() {},
+      }
+    },
+  }
+  unploop(fake as unknown as AudioContext, DEFAULTS)
+  const [bubble, body] = sweeps
+  assert.ok(bubble && body)
+  assert.ok(bubble.to < bubble.from, "the bubble falls")
+  assert.equal(body.from, DEFAULTS.toneTo)
+  assert.equal(body.to, DEFAULTS.toneFrom)
+  assert.ok(body.to > body.from, "the body rises")
+  assert.ok(bubble.at < body.at, "the bubble comes first")
+  assert.equal(noises.length, 1)
+  assert.ok((noises[0] ?? 0) > body.at, "the tear closes it")
+  assert.deepEqual(sweeps.length, 2)
+  sweeps.length = 0
+  unploop(fake as unknown as AudioContext, { ...DEFAULTS, volume: 0 })
+  assert.equal(sweeps.length, 0, "silent at volume 0")
 })
