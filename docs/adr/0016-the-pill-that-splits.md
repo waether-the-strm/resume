@@ -126,11 +126,12 @@ To the questions this record left open, the same evening:
 
 ## Open
 
-1. **The merge** (answer 5, as amended): `mergeRate` 3.6, a sound for it, and the merge after a few
-   idle seconds (#314).
-2. **The vertical split** (answer 7): built (#315), to be tuned by Jan on a phone. Open with it:
+1. **The merge** (answer 5, as amended): built (#322): `mergeRate` 3.6, the ploop turned round whose
+   tear meets the join, the merge after `mergeAfter` (3.5 s) without input, not while a button of
+   the pair has keyboard focus (_default_). Jan tunes the sound and the delay (#324).
+2. **The vertical split** (answer 7): built (#323), to be tuned by Jan on a phone. Open with it:
    whether the pill tears both ways or hangs from the top and only the lower half drops; whether the
-   column starts at 760 px; equal widths or each pill its own.
+   column starts at 760 px; equal widths or each pill its own (#324).
 3. **A package of effects** or the site's scripts (answer 1): a record of its own.
 4. **The game** the left button opens; when it is in, `splitsPill` goes and production gets the
    split.
