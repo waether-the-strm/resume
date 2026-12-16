@@ -3,7 +3,11 @@
   "name": "strm-dev",
   "compatibility_date": "2026-11-20",
   // Static assets (ADR 0002: no Astro adapter), served by the assets router. The script
-  // runs for /api/* (run_worker_first) and for every miss: not_found_handling is "none" so
+  // runs first for the paths in `run_worker_first`: /api/* and /_feedback-review*, and /t and
+  // /t/*, the tester path that checks an invitation key before serving the page (#291, ADR 0015).
+  // "/t/*" is a glob that goes deep; "/t" is listed too so the address without the slash is
+  // checked rather than redirected by the assets router. Not "/t*": that would also catch /tools.
+  // The script also runs for every miss: not_found_handling is "none" so
   // the assets router forwards misses to the Worker, which serves the 404 page in the
   // language of the path (issue #57, #181, src/worker/not-found.ts). "404-page" would answer
   // with the root English 404.html before the Worker runs.
@@ -12,7 +16,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/_feedback-review*"],
+    "run_worker_first": ["/api/*", "/_feedback-review*", "/t", "/t/*"],
   },
   // Temporary testing notes and reading events (#165, #173). The schema is
   // migrations/0001_telemetry.sql, applied with `wrangler d1 migrations apply

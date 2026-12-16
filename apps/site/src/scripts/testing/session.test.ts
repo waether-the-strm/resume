@@ -4,6 +4,7 @@ import { activeKeys, copySwitchWanted, createMemory, testingActive } from "./act
 import {
   asksFavorite,
   copyVariant,
+  inviteFromSearch,
   langFromSearch,
   readIdentity,
   readPanelBox,
@@ -23,7 +24,10 @@ import {
   writePersonaNote,
   writePlace,
   writeWelcomed,
+  wayBackQuery,
 } from "./session.ts"
+import { feedbackSubmitted, sessionStart } from "./events.ts"
+import { pageContext, type WatchedSession } from "./watch.ts"
 
 const id = () => "session-1"
 
@@ -191,4 +195,97 @@ test("a short phrase for the other persona is kept, and trimmed", () => {
   assert.equal(readPersonaNote(memory), "product analyst")
   writePersonaNote(memory, "x".repeat(120))
   assert.equal(readPersonaNote(memory).length, 80)
+})
+
+test("the invitation key comes from k, upper-cased; anything malformed is none", () => {
+  assert.equal(inviteFromSearch("?tester=Ada&k=7KQ2MX"), "7KQ2MX")
+  assert.equal(inviteFromSearch("?k=7kq2mx"), "7KQ2MX")
+  for (const search of ["", "?k=", "?k=abc", "?k=7KQ2M0", "?k=7KQ2MXX", "?key=7KQ2MX"]) {
+    assert.equal(inviteFromSearch(search), "", search)
+  }
+})
+
+test("readIdentity keeps the key like the name: from the address, then from memory", () => {
+  const memory = createMemory()
+  assert.equal(readIdentity("?tester=Ada&k=7kq2mx", memory, id).invite, "7KQ2MX")
+  assert.equal(memory.getItem(testingKeys.invite), "7KQ2MX")
+  assert.equal(readIdentity("", memory, id).invite, "7KQ2MX")
+  assert.equal(readIdentity("?k=junk", memory, id).invite, "7KQ2MX")
+  assert.equal(readIdentity("", createMemory(), id).invite, "")
+  const tampered = createMemory({ [testingKeys.invite]: "nope" })
+  assert.equal(readIdentity("", tampered, id).invite, "")
+})
+
+test("the way back is a clean query: tester, k and copy, each when present", () => {
+  assert.equal(
+    wayBackQuery({ name: "Ada", invite: "7KQ2MX", rated: "b" }),
+    "tester=Ada&k=7KQ2MX&copy=b"
+  )
+  assert.equal(wayBackQuery({ name: "Ada", invite: "7KQ2MX", rated: "" }), "tester=Ada&k=7KQ2MX")
+  assert.equal(wayBackQuery({ name: "", invite: "7KQ2MX", rated: "" }), "k=7KQ2MX")
+  assert.equal(wayBackQuery({ name: "Ada", invite: "", rated: "b" }), "")
+  assert.equal(
+    wayBackQuery({ name: "Ada & Bea", invite: "7KQ2MX", rated: "" }),
+    "tester=Ada+%26+Bea&k=7KQ2MX"
+  )
+})
+
+function watched(invite: string): WatchedSession {
+  return {
+    sessionId: "session-1",
+    name: "Ada",
+    invite,
+    lang: "en",
+    memory: createMemory(),
+    rated: "",
+    persona: "",
+  }
+}
+
+const fakeDoc = {
+  defaultView: null,
+  documentElement: { getAttribute: () => null, lang: "en" },
+} as unknown as Document
+
+test("a built session_start and feedback_submitted carry the invitation key", () => {
+  const context = pageContext(fakeDoc, watched("7KQ2MX"))
+  assert.equal(context.inviteKey, "7KQ2MX")
+  assert.equal(sessionStart(context, "").inviteKey, "7KQ2MX")
+  const note = feedbackSubmitted(context, "", "submission-1", {
+    scores: { clarity: 5, level: 3, conviction: 4 },
+    favorite: "",
+    favoriteReasons: [],
+    friction: "",
+    signature: "",
+  })
+  assert.equal(note.inviteKey, "7KQ2MX")
+  const without = pageContext(fakeDoc, watched(""))
+  assert.equal(sessionStart(without, "").inviteKey, "")
+})
+
+test("where the build needs an invitation, an asking address opens the layer only with a key", () => {
+  for (const search of ["?test", "?tester=Ada", "?fl=pl", "?feedbackLang=en"]) {
+    const memory = createMemory()
+    assert.equal(testingActive(search, memory, true), false, search)
+    assert.equal(memory.getItem(activeKeys.active), null, `${search} remembers nothing`)
+    assert.equal(testingActive(`${search}&k=7KQ2MX`, createMemory(), true), true, search)
+  }
+  assert.equal(testingActive("", createMemory(), true), false)
+  assert.equal(testingActive("?k=7KQ2MX", createMemory(), true), false, "a key alone does not ask")
+  assert.equal(testingActive("?test&k=junk", createMemory(), true), false)
+})
+
+test("a remembered key keeps the layer open on a plain address; a remembered flag alone does not", () => {
+  const keyed = createMemory({ [activeKeys.active]: "1", [activeKeys.invite]: "7KQ2MX" })
+  assert.equal(testingActive("", keyed, true), true)
+  assert.equal(testingActive("?test", createMemory({ [activeKeys.invite]: "7KQ2MX" }), true), true)
+  const flagOnly = createMemory({ [activeKeys.active]: "1" })
+  assert.equal(testingActive("", flagOnly, true), false)
+  assert.equal(testingActive("?test", flagOnly, true), false)
+})
+
+test("where no invitation is needed nothing changes: no key, the layer still opens", () => {
+  assert.equal(testingActive("?test", createMemory(), false), true)
+  assert.equal(testingActive("?tester=Ada", createMemory(), false), true)
+  assert.equal(testingActive("", createMemory(), false), false)
 })

@@ -9,6 +9,7 @@
 // (data attributes on `[data-days]`), not in the script.
 import Base from "../layouts/Base.astro"
 import Blob from "./Blob.astro"
+import WayBack from "./WayBack.astro"
 import { coverCopy } from "../i18n/cover"
 import { localePath, type Locale } from "../i18n/locales"
 import { t } from "../i18n/ui"
@@ -33,6 +34,7 @@ const stars = sky()
   locale={locale}
   {...path === undefined ? {} : { path }}
 >
+  {path === "/" && <WayBack />}
   <main class="cover">
     <div class="cover__sky" aria-hidden="true">
       {

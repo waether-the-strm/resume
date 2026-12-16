@@ -5,6 +5,7 @@ import {
   launchedLocales,
   mayBeIndexed,
   showsCover,
+  testingNeedsInvite,
   showsWork,
   parseStage,
 } from "./stage.ts"
@@ -71,4 +72,10 @@ test("the cover is the home page in production only", () => {
 test("when the cover is the home page, its own address is not built", () => {
   assert.deepEqual(removedWhenCoverIsHome(true), ["cover"])
   assert.deepEqual(removedWhenCoverIsHome(false), [])
+})
+
+test("the testing layer needs an invitation key in production only", () => {
+  assert.equal(testingNeedsInvite("production"), true)
+  assert.equal(testingNeedsInvite("preview"), false)
+  assert.equal(testingNeedsInvite("local"), false)
 })

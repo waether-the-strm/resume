@@ -5,7 +5,8 @@ import Base from "../layouts/Base.astro"
 import { launched, localeNames, localePath, type Locale } from "../i18n/locales"
 import { narrative } from "../i18n/content"
 import { t } from "../i18n/ui"
-import { buildStage, showsWork } from "../lib/stage"
+import { buildStage, showsWork, testingNeedsInvite } from "../lib/stage"
+import { activeKeys } from "../scripts/testing/active"
 import Blob from "./Blob.astro"
 import Card from "./Card.astro"
 import Equation from "./Equation.astro"
@@ -17,8 +18,17 @@ import "../styles/tour.css"
 
 interface Props {
   locale: Locale
+  /**
+   * The page at an address of its own that is not the home page (the tester path, /t/): no
+   * canonical address, no alternates, no structured data. Base adds those only for a `path`.
+   */
+  unlisted?: boolean
 }
-const { locale } = Astro.props
+const { locale, unlisted = false } = Astro.props
+// Where the build asks for an invitation, the remembered flag is copied only if a key is
+// remembered too (scripts/testing/active.ts). The inline script below cannot import, so the
+// answer is passed in.
+const needsInvite = testingNeedsInvite(buildStage())
 
 const story = await narrative(locale)
 // What the tour needs to place the reader: the stops and the scene weights. Names stay in the
@@ -35,18 +45,29 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
   title={t(locale, "site.title")}
   description={t(locale, "site.description")}
   locale={locale}
-  path="/"
+  {...unlisted ? {} : { path: "/" }}
 >
   <!--
     Before the first paint: if the tour may run, say so, so the finished page does not flash
     before the first scene. If the tour's script never arrives, the page shows itself again.
   -->
-  <script is:inline>
+  <script
+    is:inline
+    define:vars={{ needsInvite, inviteKey: activeKeys.invite, wayBackKey: activeKeys.wayBack }}
+  >
     ;(() => {
       const root = document.documentElement
       try {
-        if (localStorage.getItem("strm.testing.on") === "1")
-          sessionStorage.setItem("strm.testing.on", "1")
+        if (localStorage.getItem("strm.testing.on") === "1") {
+          // Where an invitation is needed, the remembered flag counts only with the remembered
+          // link, and the link's key goes along (scripts/testing/active.ts reads it from there).
+          const wayBack = localStorage.getItem(wayBackKey)
+          const key = new URLSearchParams(wayBack || "").get("k")
+          if (!needsInvite || key) {
+            sessionStorage.setItem("strm.testing.on", "1")
+            if (key && !sessionStorage.getItem(inviteKey)) sessionStorage.setItem(inviteKey, key)
+          }
+        }
       } catch {
         // Storage can be blocked. The visit still works from the address.
       }

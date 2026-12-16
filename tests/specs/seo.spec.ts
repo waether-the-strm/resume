@@ -288,6 +288,16 @@ test.describe("what a crawler and a link preview get", () => {
         const html = readFileSync(join(out, relative), "utf8")
         expect(html, entry.loc).not.toContain('name="robots" content="noindex"')
       }
+      // The cover that is the home page carries the way back to /t/ (#291); /t/ is the full home
+      // page, unlisted: noindex, no canonical, no structured data, out of the sitemap.
+      expect(home).toContain("strm.testing.invite")
+      expect(home).toContain("#closed")
+      const tester = readFileSync(join(out, "t/index.html"), "utf8")
+      expect(tester).toContain('name="robots" content="noindex"')
+      expect(tester).not.toContain('rel="canonical"')
+      expect(tester).not.toContain("application/ld+json")
+      expect(tester).toContain("data-track")
+      expect(xml).not.toContain("/t/")
       const catalogue = readFileSync(join(out, "ui/index.html"), "utf8")
       expect(catalogue).toContain('name="robots" content="noindex"')
       expect(xml).not.toContain("https://strm.dev/ui/")

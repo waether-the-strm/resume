@@ -1,12 +1,14 @@
 // The Worker entry. Pages are files on the asset binding, served before this runs
-// (ADR 0002, no Astro adapter). Two kinds of request reach it: /api/telemetry, because
-// wrangler.jsonc lists /api/* and /_feedback-review* in `run_worker_first`, and misses, which get the 404 page.
+// (ADR 0002, no Astro adapter). Three kinds of request reach it: the paths wrangler.jsonc lists
+// in `run_worker_first` (/api/*, /_feedback-review*, and /t and /t/*, the tester path behind
+// its invitation key, ADR 0015), and misses, which get the 404 page.
 
 import { handle, type Env as NotFoundEnv } from "../src/worker/not-found.ts"
 import { handleFeedback, isFeedbackPath, type FeedbackEnv } from "../src/worker/feedback.ts"
+import { handleTesterPath, isTesterPath, type TesterPathEnv } from "../src/worker/tester-path.ts"
 import { handleTelemetry, type TelemetryEnv } from "../src/worker/telemetry.ts"
 
-type Env = TelemetryEnv & NotFoundEnv & FeedbackEnv
+type Env = TelemetryEnv & NotFoundEnv & FeedbackEnv & TesterPathEnv
 
 interface WorkerContext {
   waitUntil(promise: Promise<unknown>): void
@@ -19,6 +21,9 @@ export default {
       return handleTelemetry(request, env, { waitUntil: (promise) => ctx.waitUntil(promise) })
     }
     if (isFeedbackPath(url.pathname)) return handleFeedback(request, env)
+    if (isTesterPath(url.pathname)) {
+      return handleTesterPath(request, env, { waitUntil: (promise) => ctx.waitUntil(promise) })
+    }
     return handle(request, env)
   },
 }

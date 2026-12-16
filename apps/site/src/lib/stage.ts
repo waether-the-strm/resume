@@ -77,3 +77,14 @@ export function showsWork(stage: Stage): boolean {
 export function showsCover(stage: Stage): boolean {
   return stage === "production"
 }
+
+/**
+ * Whether the testing layer needs an invitation key to open (#291, ADR 0015): production only.
+ * Where it is true, an address that asks for the layer (`?test`, `?tester=`, `?fl=`) opens it
+ * only with a key in the address (`k=`) or one remembered from the tester path; on previews and
+ * local builds it opens as it always did, so Jan and the agents can work. It stays after the
+ * premiere: it is what keeps `?test` on the public page from opening the layer.
+ */
+export function testingNeedsInvite(stage: Stage): boolean {
+  return stage === "production"
+}
