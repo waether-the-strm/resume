@@ -126,6 +126,11 @@ export function ploop(context: AudioContext, params: PloopParams, delay = 0): vo
  *   the tear    last and short, the p that closes it (kept: it is what makes it read as a seal).
  * `params.volume` is the loudness to play at; the caller scales it by `mergeVolume`.
  */
+/** Seconds from the start of `unploop` to its tear: the moment that should meet the join. */
+export function unploopLead(params: PloopParams): number {
+  return (params.bubble > 0 ? ms(params.bubbleDelay) : 0) + ms(params.toneDecay)
+}
+
 export function unploop(context: AudioContext, params: PloopParams, delay = 0): void {
   if (params.volume <= 0) return
   const at = context.currentTime + Math.max(0, delay)

@@ -22,7 +22,7 @@
 // row it stacks, and there is no gum either: the tear is drawn along one row only.
 
 import type { SplitParams } from "./params.ts"
-import { ploop, unploop } from "./ploop.ts"
+import { ploop, unploop, unploopLead } from "./ploop.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
 import { frameAt, simulate, type Frame, type Geometry, type Timeline } from "./sim.ts"
 
@@ -117,6 +117,8 @@ function enhance(
   let stale = false
   let audio: AudioContext | undefined
   let idle: ReturnType<typeof setTimeout> | undefined
+  /** The merge's sound has been played on this way back. */
+  let sealed = false
 
   // The gum: one group at the centre of the one pill, and a path for each thing it can be.
   const svg = document.createElementNS(SVG, "svg")
@@ -147,6 +149,9 @@ function enhance(
     if (idle !== undefined || params.mergeAfter <= 0) return
     idle = setTimeout(() => {
       idle = undefined
+      // A pair a keyboard reader is on does not vanish from under them: it waits while they
+      // are there.
+      if (parts.querySelector(":focus-visible")) return arm()
       // A frame held by the lab's scrubber is not left alone to be merged.
       if (state === "split" || (pressable() && request !== 0)) merge()
     }, params.mergeAfter)
@@ -290,7 +295,17 @@ function enhance(
     const snapTime = timeline.snap * timeline.dt
     if (direction === 1 && before < snapTime && next >= snapTime) pop()
     // On the way back the snap is where the sound is: the ploop turned round.
-    if (direction === -1 && before > snapTime && next <= snapTime) unpop()
+    // It is the ploop played backwards, so it ends where the ploop began: its tear meets the
+    // moment the two join. It starts that much before, in the time the merge takes to get there.
+    if (direction === -1 && !sealed && before > snapTime) {
+      const speed = params.mergeRate * (options.rate?.() ?? 1)
+      const left = (next - snapTime) / speed
+      const lead = unploopLead(params)
+      if (left <= lead) {
+        sealed = true
+        unpop()
+      }
+    }
     // A strand that lets go before the snap pops too, higher and quieter.
     if (direction === 1 && params.strandPop > 0) {
       for (const frame of timeline.pops) {
@@ -306,6 +321,7 @@ function enhance(
 
   function play(towards: 1 | -1): void {
     direction = towards
+    sealed = false
     setState(towards === 1 ? "splitting" : "merging")
     if (request) return
     previous = performance.now()
