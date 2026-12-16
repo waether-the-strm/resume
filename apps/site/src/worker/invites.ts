@@ -2,6 +2,8 @@
 // the panel shows. Pure of HTTP. The D1 store is the one the Worker uses; the memory store is
 // for unit tests and the local preview server.
 
+import { KEY_ALPHABET, KEY_LENGTH, readKey } from "../lib/invite-key.ts"
+
 export interface Invite {
   key: string
   name: string
@@ -24,9 +26,9 @@ export interface InviteStore {
   revoke(key: string): Promise<boolean>
 }
 
-/** No 0 or O, no 1, I or L: a key read aloud or typed from a phone cannot be misread. */
-export const KEY_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-export const KEY_LENGTH = 6
+// The key's shape is shared with the browser (the tester's link carries it), so it lives in
+// lib/invite-key.ts; these names stay importable from here.
+export { KEY_ALPHABET, KEY_LENGTH, readKey }
 
 const MAX_ROUNDS = 64
 const CREATE_ATTEMPTS = 5
@@ -48,15 +50,6 @@ export function newKey(fill: (bytes: Uint8Array) => Uint8Array = fillRandom): st
 
 function fillRandom(bytes: Uint8Array): Uint8Array {
   return crypto.getRandomValues(bytes as Uint8Array<ArrayBuffer>)
-}
-
-/** The key a link carries, upper-cased; "" unless it is exactly KEY_LENGTH characters of KEY_ALPHABET. */
-export function readKey(value: unknown): string {
-  if (typeof value !== "string") return ""
-  const key = value.trim().toUpperCase()
-  if (key.length !== KEY_LENGTH) return ""
-  for (const char of key) if (!KEY_ALPHABET.includes(char)) return ""
-  return key
 }
 
 export type InviteStatus = "created" | "opened" | "feedback" | "revoked"

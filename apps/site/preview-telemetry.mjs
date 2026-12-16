@@ -3,7 +3,27 @@
 // command instead (preview-with-telemetry.mjs). The handler is the Worker's;
 // without a D1 binding it logs the event and answers 200.
 
+import { memoryInvites } from "./src/worker/invites.ts"
+import { checkTesterPath, isTesterPath } from "./src/worker/tester-path.ts"
 import { handleTelemetry } from "./src/worker/telemetry.ts"
+
+// The tester path's gate (#291) with two fixture invitations, so the Playwright suite meets the
+// same refusals the Worker gives. Documented in tests/README.md.
+export const FIXTURE_KEYS = { valid: "AB2CD3", revoked: "ZZ9YY8" }
+const fixture = (key, revokedAt) => ({
+  key,
+  name: "Fixture",
+  variant: "",
+  note: "",
+  createdAt: "2026-12-16 09:00:00",
+  firstSeenAt: null,
+  lastSeenAt: null,
+  revokedAt,
+})
+const invites = memoryInvites([
+  fixture(FIXTURE_KEYS.valid, null),
+  fixture(FIXTURE_KEYS.revoked, "2026-12-16 10:00:00"),
+])
 
 export function telemetryPreview() {
   return {
@@ -11,6 +31,7 @@ export function telemetryPreview() {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (await respondTelemetry(req, res)) return
+        if (await respondTesterPath(req, res)) return
         next()
       })
     },
@@ -57,4 +78,19 @@ async function toRequest(req) {
     headers,
     body: method === "GET" || method === "HEAD" ? undefined : body,
   })
+}
+
+/**
+ * Answers the refusal of the tester path's gate; true when it did. A request the gate lets
+ * through is left to the static listeners (which serve /t/ as a file).
+ */
+export async function respondTesterPath(req, res) {
+  const url = new URL(req.url ?? "/", "http://127.0.0.1")
+  if (!isTesterPath(url.pathname)) return false
+  const checked = await checkTesterPath(new Request(url, { method: req.method ?? "GET" }), invites)
+  if (!("refuse" in checked)) return false
+  res.statusCode = checked.refuse.status
+  checked.refuse.headers.forEach((value, name) => res.setHeader(name, value))
+  res.end()
+  return true
 }

@@ -19,6 +19,8 @@ import type { TestingLang } from "./copy.ts"
 export interface WatchedSession {
   sessionId: string
   name: string
+  /** The invitation key of the tester's link; "" when there is none. */
+  invite: string
   lang: TestingLang
   memory: Memory
   /** The variant the scales refer to; fixed for the session (session.ts, readRated). */
@@ -64,6 +66,7 @@ export function pageContext(doc: Document, session: WatchedSession): PageContext
     viewport: { w: view?.innerWidth ?? 0, h: view?.innerHeight ?? 0 },
     theme,
     reducedMotion: reduced,
+    ...(session.invite === "" ? {} : { inviteKey: session.invite }),
   }
 }
 

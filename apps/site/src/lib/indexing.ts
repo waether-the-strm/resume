@@ -22,6 +22,8 @@ export function staysUnindexed(pathname: string): boolean {
   if (path === "/ui" || path.startsWith("/ui/")) return true
   // The cover's own address: previews and local builds show it there; production has it at /.
   if (path === "/cover") return true
+  // The tester path (#291): the full home page behind an invitation key, for invited testers only.
+  if (path === "/t" || path.startsWith("/t/")) return true
   if (path === "/404" || path.endsWith("/404")) return true
   return false
 }

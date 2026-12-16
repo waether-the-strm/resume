@@ -1,0 +1,9 @@
+---
+// The way back to /t/ (#291, ADR 0015), for the cover that is the production home page. A few
+// inline lines before the first paint; the logic and its tests are in lib/way-back.ts.
+import { wayBack } from "../lib/way-back"
+
+const source = `(${wayBack.toString()})(localStorage, location, history)`
+---
+
+<script is:inline set:html={source} />

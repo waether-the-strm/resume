@@ -30,6 +30,15 @@ most of the Playwright job, and the performance budget waits until they are done
 run. An incomplete result is annotated on the test and does not fail it: axe did not decide. Theme
 is `strm-theme` in localStorage, read by the same inline script the page uses.
 
+`specs/tester-path.spec.ts` is the tester path (#291, ADR 0015): `/t/` behind an invitation key. The
+suite runs on a local build, and the preview server (`apps/site/preview-with-telemetry.mjs`) puts
+the Worker's gate (`src/worker/tester-path.ts`) in front of `/t` and `/t/*` with two fixture
+invitations in memory: **`AB2CD3`** is valid, **`ZZ9YY8`** is revoked (`FIXTURE_KEYS` in
+`apps/site/preview-telemetry.mjs`; the spec repeats them). A valid link shows the home page with the
+testing layer open, `noindex` and without a canonical address; no key, a junk key, an unknown key
+and the revoked one end on `/` with no layer. What production does at `/` (the cover and its way
+back to `/t/`) is checked on the production build `seo.spec.ts` makes.
+
 The script is `e2e`, not `test`, so `pnpm test` stays the unit tests. Build first, then:
 
 ```

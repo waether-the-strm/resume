@@ -5,10 +5,11 @@
 import styles from "../../styles/testing.css?inline"
 import type { EndSignal } from "./end.ts"
 import { mountTesting } from "./layer.ts"
-import { readIdentity, type Memory } from "./session.ts"
+import { activeKeys } from "./active.ts"
+import { readIdentity, wayBackQuery, type Memory } from "./session.ts"
 import { installWatch, sendStart, type WatchedSession } from "./watch.ts"
 
-const keptKey = "strm.testing.on"
+const keptKey = activeKeys.active
 
 function durableMemory(fallback: Memory): Memory {
   try {
@@ -33,6 +34,16 @@ export function start(memory: Memory): void {
   sheet.textContent = styles
   document.head.append(sheet)
   const identity = readIdentity(location.search, memory, () => crypto.randomUUID())
+  // The way back (ADR 0015): with a key, remember the tester's link so the cover can lead
+  // this browser to /t/ again.
+  const wayBack = wayBackQuery(identity)
+  if (wayBack !== "") {
+    try {
+      durable.setItem(activeKeys.wayBack, wayBack)
+    } catch {
+      // Without storage there is no way back; this visit is unaffected.
+    }
+  }
   const session: WatchedSession = { ...identity, memory }
   const queued: EndSignal[] = []
   let accept: ((signal: EndSignal) => void) | null = null

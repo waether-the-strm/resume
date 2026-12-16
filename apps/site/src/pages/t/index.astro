@@ -1,0 +1,9 @@
+---
+// The tester path (#291, ADR 0015): the English home page at an address of its own, on every
+// stage. The Worker serves it only to a request with a known invitation key
+// (src/worker/tester-path.ts). Unlisted: noindex (lib/indexing.ts), no canonical, no
+// structured data, not in the sitemap. On previews its language links still lead to /pl/.
+import Home from "../../components/Home.astro"
+---
+
+<Home locale="en" unlisted />

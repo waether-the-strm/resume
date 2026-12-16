@@ -4,7 +4,8 @@
 
 import { cleanName, type FeedbackLang } from "@strm/feedback"
 import { feedbackConfig, type CopyId, type PersonaId } from "../../testing/config.ts"
-import type { Memory } from "./active.ts"
+import { readKey } from "../../lib/invite-key.ts"
+import { activeKeys, type Memory } from "./active.ts"
 
 function parsePlace(raw: string | null): WidgetPlace | null {
   if (!raw) return null
@@ -18,6 +19,8 @@ export type { Memory }
 export const testingKeys = {
   id: "strm.testing.id",
   name: "strm.testing.name",
+  /** The invitation key of the tester's link (#291), from `?k=`. Sent with the events. */
+  invite: activeKeys.invite,
   lang: "strm.testing.lang",
   welcomed: "strm.testing.welcomed",
   /** Set once the reader has reached the end. Lives in localStorage with `welcomed`. */
@@ -46,6 +49,8 @@ export const testingKeys = {
 export interface TestingIdentity {
   sessionId: string
   name: string
+  /** The invitation key, or "" when the link carried none (a preview, a local build). */
+  invite: string
   lang: FeedbackLang
   welcomed: boolean
   /** The variant the link assigned for rating. Does not follow the reader's switching. */
@@ -66,6 +71,13 @@ export function readIdentity(
     memory.setItem(testingKeys.name, name)
   }
 
+  let invite = readKey(memory.getItem(testingKeys.invite))
+  const keyed = inviteFromSearch(search)
+  if (keyed !== "") {
+    invite = keyed
+    memory.setItem(testingKeys.invite, invite)
+  }
+
   let lang = asLang(memory.getItem(testingKeys.lang)) ?? "en"
   const fromUrl = langFromSearch(search)
   if (fromUrl) {
@@ -82,6 +94,7 @@ export function readIdentity(
   return {
     sessionId,
     name,
+    invite,
     lang,
     welcomed: memory.getItem(testingKeys.welcomed) === "1",
     rated: readRated(memory, search),
@@ -234,6 +247,25 @@ export function testerFromSearch(search: string): string | null {
   const params = new URLSearchParams(search)
   if (params.has("tester")) return cleanName(params.get("tester") ?? "")
   return null
+}
+
+/** The invitation key from the URL (`k`), upper-cased; "" when there is none or it is malformed. */
+export function inviteFromSearch(search: string): string {
+  return readKey(new URLSearchParams(search).get("k"))
+}
+
+/**
+ * The way back (ADR 0015): a clean query string with only `tester`, `k` and `copy`, each when
+ * present, e.g. `tester=Ada&k=7KQ2MX&copy=b`. "" without a key. The cover sends a browser that
+ * remembers it to `/t/?` plus this.
+ */
+export function wayBackQuery(identity: Pick<TestingIdentity, "name" | "invite" | "rated">): string {
+  if (identity.invite === "") return ""
+  const params = new URLSearchParams()
+  if (identity.name !== "") params.set("tester", identity.name)
+  params.set("k", identity.invite)
+  if (identity.rated !== "") params.set("copy", identity.rated)
+  return params.toString()
 }
 
 /** `feedbackLang` wins over the `fl` alias. Anything else is ignored. */
