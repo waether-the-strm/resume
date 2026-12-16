@@ -9,6 +9,7 @@
 // (data attributes on `[data-days]`), not in the script.
 import Base from "../layouts/Base.astro"
 import Blob from "./Blob.astro"
+import SplitPill from "./SplitPill.astro"
 import WayBack from "./WayBack.astro"
 import { coverCopy } from "../i18n/cover"
 import { localePath, type Locale } from "../i18n/locales"
@@ -16,6 +17,7 @@ import { t } from "../i18n/ui"
 import { typeset } from "../i18n/typography"
 import { PREMIERE, writtenDate } from "../lib/premiere"
 import { sky, starStyle } from "../lib/sky"
+import { buildStage, splitsPill } from "../lib/stage"
 
 interface Props {
   locale: Locale
@@ -26,6 +28,10 @@ const { locale, path } = Astro.props
 const copy = coverCopy(locale)
 const say = (text: string) => typeset(text, locale)
 const stars = sky()
+const cv = localePath(locale, "/cv/")
+// The pill that splits (ADR 0016, #305): where it is on, "Read the CV" is still a plain link to
+// the CV, with the two buttons it tears into hidden beside it; SplitPill's script takes it over.
+const splits = splitsPill(buildStage())
 ---
 
 <Base
@@ -67,7 +73,20 @@ const stars = sky()
           {copy.opens}{" "}<time datetime={PREMIERE}>{writtenDate(PREMIERE)}</time>
         </p>
       </div>
-      <a class="ui-pill cover__cv" href={localePath(locale, "/cv/")}>{say(copy.cv)}</a>
+      {
+        splits ? (
+          <SplitPill
+            class="cover__cv"
+            whole={{ text: say(copy.cv), href: cv }}
+            left={{ text: say(copy.split.fun), href: localePath(locale, "/play/") }}
+            right={{ text: say(copy.split.cv), href: cv }}
+          />
+        ) : (
+          <a class="ui-pill cover__cv" href={cv}>
+            {say(copy.cv)}
+          </a>
+        )
+      }
     </div>
   </main>
   <Blob locale={locale} context="cover" label={copy.blob} />

@@ -255,6 +255,14 @@ test.describe("what a crawler and a link preview get", () => {
       expect(home).not.toContain("data-track")
       expect(existsSync(join(out, "cover"))).toBe(false)
       expect(xml).not.toContain("/cover/")
+      // The pill does not split in production until the game is in (#305): the one link to the
+      // CV, no pair, no stand-in for the game. Nor is the lab shipped (ADR 0017).
+      expect(home).toContain('class="ui-pill cover__cv"')
+      expect(home).not.toContain("data-split")
+      expect(existsSync(join(out, "play"))).toBe(false)
+      expect(existsSync(join(out, "lab"))).toBe(false)
+      expect(xml).not.toContain("/play/")
+      expect(xml).not.toContain("/lab/")
       expect(home).not.toContain('hreflang="pl"')
       expect(home).not.toContain('data-blob="language"')
       // The testing layer is a lazy chunk, loaded only for a testing address (#170).
