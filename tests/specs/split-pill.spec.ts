@@ -94,3 +94,33 @@ test.describe("with motion", () => {
     await expect(cv(page)).toBeVisible()
   })
 })
+
+test.describe("the idle merge", () => {
+  // The default: the pair merges by itself 3.5 s after it can be pressed, with no input.
+  test("the pair merges by itself, and input starts the count again", async ({ page }) => {
+    test.setTimeout(30_000)
+    await open(page)
+    await whole(page).click()
+    await expect(split(page)).toHaveAttribute("data-state", "split")
+    // Keep it alive with input for longer than the delay.
+    for (let step = 0; step < 6; step++) {
+      await page.waitForTimeout(1_000)
+      await page.mouse.move(10 + step * 20, 300)
+    }
+    await expect(split(page)).toHaveAttribute("data-state", "split")
+    // Then leave it alone.
+    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 8_000 })
+  })
+
+  test.describe("with motion", () => {
+    test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+    test("it merges by itself after the motion, through the merge", async ({ page }) => {
+      test.setTimeout(30_000)
+      await open(page)
+      await whole(page).click()
+      await expect(split(page)).toHaveAttribute("data-state", "merging", { timeout: 15_000 })
+      await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 5_000 })
+    })
+  })
+})

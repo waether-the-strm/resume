@@ -43,6 +43,13 @@ function envelope(gain: GainNode, at: number, peak: number, length: number): voi
   gain.gain.exponentialRampToValueAtTime(FLOOR, at + ATTACK_S + length)
 }
 
+/** The envelope turned round: a swell that grows to the peak and is cut off. */
+function swell(gain: GainNode, at: number, peak: number, length: number): void {
+  gain.gain.setValueAtTime(FLOOR, at)
+  gain.gain.exponentialRampToValueAtTime(Math.max(FLOOR, peak), at + length)
+  gain.gain.exponentialRampToValueAtTime(FLOOR, at + length + ATTACK_S)
+}
+
 function sweep(
   context: AudioContext,
   at: number,
@@ -50,14 +57,16 @@ function sweep(
   to: number,
   time: number,
   peak: number,
-  length: number
+  length: number,
+  reversed = false
 ): void {
   const tone = context.createOscillator()
   const gain = context.createGain()
   tone.type = "sine"
   tone.frequency.setValueAtTime(from, at)
   tone.frequency.exponentialRampToValueAtTime(Math.max(1, to), at + time)
-  envelope(gain, at, peak, length)
+  if (reversed) swell(gain, at, peak, length)
+  else envelope(gain, at, peak, length)
   tone.connect(gain).connect(context.destination)
   tone.start(at)
   tone.stop(at + ATTACK_S + length + TAIL_S)
@@ -105,6 +114,56 @@ export function ploop(context: AudioContext, params: PloopParams, delay = 0): vo
       BUBBLE_S * 0.7,
       params.volume * params.bubble,
       BUBBLE_S
+    )
+  }
+}
+
+/**
+ * The ploop turned round, for the merge: in the order the parts would arrive if the sound were
+ * played backwards, with each sweep reversed and each envelope swelling instead of fading.
+ *   the bubble  first, falling from its top back to where it started;
+ *   the body    next, its pitch rising from where the ploop landed to where it began;
+ *   the tear    last and short, the p that closes it (kept: it is what makes it read as a seal).
+ * `params.volume` is the loudness to play at; the caller scales it by `mergeVolume`.
+ */
+/** Seconds from the start of `unploop` to its tear: the moment that should meet the join. */
+export function unploopLead(params: PloopParams): number {
+  return (params.bubble > 0 ? ms(params.bubbleDelay) : 0) + ms(params.toneDecay)
+}
+
+export function unploop(context: AudioContext, params: PloopParams, delay = 0): void {
+  if (params.volume <= 0) return
+  const at = context.currentTime + Math.max(0, delay)
+  const lead = params.bubble > 0 ? ms(params.bubbleDelay) : 0
+  if (params.bubble > 0) {
+    sweep(
+      context,
+      at,
+      params.bubbleHz * BUBBLE_RISE,
+      params.bubbleHz,
+      BUBBLE_S * 0.7,
+      params.volume * params.bubble,
+      BUBBLE_S,
+      true
+    )
+  }
+  sweep(
+    context,
+    at + lead,
+    params.toneTo,
+    params.toneFrom,
+    ms(params.toneSweep),
+    params.volume,
+    ms(params.toneDecay),
+    true
+  )
+  if (params.tear > 0) {
+    tear(
+      context,
+      at + lead + ms(params.toneDecay),
+      params.tearHz,
+      params.volume * params.tear,
+      ms(params.tearDecay)
     )
   }
 }
