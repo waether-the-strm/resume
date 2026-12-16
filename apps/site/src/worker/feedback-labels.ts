@@ -64,3 +64,59 @@ export function chipName(config: FeedbackConfig, questionId: string, chipId: str
   const question = config.followups.find((q) => q.id === questionId)
   return question?.chips.find((c) => c.id === chipId)?.label.en ?? chipId
 }
+
+/**
+ * The words of the Invitations view, in one place. English only, like the rest of the review.
+ * The script gets the same object as JSON, so a sentence the server renders and one the script
+ * writes cannot drift apart. `{name}` is replaced where a sentence names an invitation.
+ */
+export const INVITE_WORDS = {
+  heading: "Invitations",
+  empty: "No invitations yet.",
+  unreadable: "The invitations could not be read.",
+  none: "No invitations in this view.",
+  nameLabel: "Name",
+  noteLabel: "Note, optional",
+  noteHint: "Who they are, where the link went. 200 characters at most.",
+  variantLabel: "Variant",
+  autoPrefix: "Auto, next is ",
+  create: "Create invitation",
+  split: "Testers per variant",
+  next: "Next variant",
+  open: "open",
+  linkFor: "Link for {name}",
+  copy: "Copy",
+  copyLink: "Copy link",
+  copied: "Copied.",
+  copyFailed: "Select the link and copy it.",
+  revoke: "Revoke",
+  seeNote: "See the note",
+  created: "Created",
+  firstOpened: "First opened",
+  lastOpened: "Last opened",
+  feedback: "Feedback",
+  unknownTime: "unknown time",
+  status: {
+    created: "created",
+    opened: "opened",
+    feedback: "feedback",
+    revoked: "revoked",
+  },
+  filters: {
+    all: "All",
+    pending: "No feedback yet",
+    feedback: "Feedback",
+    revoked: "Revoked",
+  },
+  errors: {
+    name: "A name is needed.",
+    note: "The note is too long: 200 characters at most.",
+    variant: "That variant is not available.",
+    invalid: "The server could not read the form. Try again.",
+    failed: "The request failed. No invitation was made.",
+  },
+  revokeTitle: "Revoke this link?",
+  revokeText: "The link for {name} stops working. The invitation and its notes stay here.",
+  revokeOk: "Revoke link",
+  revokeFailed: "Could not revoke the link. Try again.",
+} as const

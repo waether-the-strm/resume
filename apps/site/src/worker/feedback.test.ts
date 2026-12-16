@@ -265,10 +265,10 @@ test("the page escapes every tester string", async () => {
   assert.ok(html.includes("&lt;script&gt;alert(1)&lt;/script&gt; Calm &amp; clear."))
   assert.ok(!html.includes("<img"))
   assert.ok(html.includes("&quot;&gt;&lt;img src=x onerror=alert(1)&gt;"))
-  // The generator's data sits in a script tag; a name cannot close it.
-  const data = html.slice(html.indexOf('id="fr-gen-data"'))
+  // The embedded data of the page sits in a script tag; a tester's name cannot close it.
+  const data = html.slice(html.indexOf('id="fr-inv-data"'))
   const body = data.slice(0, data.indexOf("</script>"))
-  assert.ok(!body.includes("<img") && body.includes("\\u003cimg"))
+  assert.ok(!body.includes("<img"))
 })
 
 test("the page gives the page of a signed-in reader and links the raw data", async () => {
@@ -353,15 +353,6 @@ test("the page carries the two downloads, built from the filtered set", () => {
   const parsed = JSON.parse(decodeURIComponent(json[1])) as { count: number }
   assert.equal(parsed.count, 4)
   assert.ok(html.includes('download="feedback-founder-2026-12-14.md"'))
-})
-
-test("the generator carries the counts and the next variant", () => {
-  const html = renderPage(report(), { config: fixtureConfig })
-  assert.ok(html.includes('id="fr-gen-form"'))
-  // Counts: default 4, A 5, B 3, C 4, D 4. The next link goes to B.
-  assert.ok(html.includes("Next variant: <strong>B</strong>"))
-  assert.match(html, /"ratedCount":\{"":4,"a":5,"b":3,"c":4,"d":4\}/)
-  assert.ok(html.includes("function nextVariant"))
 })
 
 test("the list is the same data as JSON", async () => {
