@@ -285,6 +285,7 @@ test("the merge's sound turns the ploop round: rising body, falling bubble, tear
   sweeps.length = 0
   unploop(fake as unknown as AudioContext, { ...DEFAULTS, volume: 0 })
   assert.equal(sweeps.length, 0, "silent at volume 0")
+})
 
 // The cover's pill and the pair in a column, as at 390 wide: the pair as wide as the wider.
 const column: Geometry = {

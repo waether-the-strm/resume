@@ -95,6 +95,37 @@ test.describe("with motion", () => {
   })
 })
 
+test.describe("on a phone", () => {
+  // Below 760 px the pair is a column on purpose, and the pill splits up and down (#315).
+  test.use({
+    viewport: { width: 390, height: 844 },
+    contextOptions: { reducedMotion: "no-preference" },
+  })
+
+  test("the pair stands in a column, and the pill tears into it with gum", async ({ page }) => {
+    await open(page)
+    await whole(page).click()
+    // Without a column's geometry there would be no gum: the pair would take the pill's place.
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+    await expect(page.locator(".ui-split__gum")).toBeVisible()
+    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 5_000 })
+    // Off the pills: a hovered pill is nudged sideways.
+    await page.mouse.move(5, 5)
+    const boxes = async () => [await fun(page).boundingBox(), await cv(page).boundingBox()]
+    // The nudge goes back with a transition.
+    await expect
+      .poll(async () => {
+        const [upper, lower] = await boxes()
+        return upper && lower ? Math.abs(upper.x - lower.x) : Infinity
+      })
+      .toBeLessThan(1)
+    const [upper, lower] = await boxes()
+    if (!upper || !lower) throw new Error("the pair has no boxes")
+    expect(upper.y + upper.height).toBeLessThanOrEqual(lower.y)
+    expect(Math.abs(upper.width - lower.width)).toBeLessThan(1)
+  })
+})
+
 test.describe("the idle merge", () => {
   // The default: the pair merges by itself 3.5 s after it can be pressed, with no input.
   test("the pair merges by itself, and input starts the count again", async ({ page }) => {

@@ -49,7 +49,9 @@ and `ui-split` (`components/split.css`), with their tokens in `tokens/component.
 
 **HTML first.** The server renders one pill, a plain link, and the pair hidden beside it
 (`split-pill.ts` shows the markup). Without the script it is that link. With motion off the pair
-takes the pill's place at once. When the pair does not fit on one row it wraps, and there is no gum.
+takes the pill's place at once. Below 760 px, or with `is-column`, the pair stands in a column and
+the pill splits up and down (below, "The column"). When the pair is neither one row nor one column,
+there is no gum.
 
 **Measured, not assumed.** Both ends of the motion are real elements styled by strm-ui. The
 controller measures the one pill and the two it becomes, and the gum is drawn between those boxes.
@@ -101,6 +103,21 @@ never). Any pointer, key, focus, wheel or touch input, inside the pair or outsid
 count again. A frame held by the lab's scrubber is not merged. Escape merges at once. Settled in the
 panel by ear: the delay and the sound are still Jan's to tune.
 
+**The column** (#315). On a phone the pair stands one above the other, so the pill splits along the
+vertical axis. Not the row turned round: the bodies are still horizontal capsules, and the neck
+joins their long flat edges, so it is a wide sheet of strands from the first frame, even with
+`strands` 1. `simulate()` runs the same model with its axis turned (`Geometry.axis`): `l0`, `cl`,
+`cr`, `r1` are y positions, and `h` and `h2` are half the width of the upper and the lower body,
+which grow from the one pill's width to their own while they are pulled. `shape.ts` builds the
+contours in a turned frame (x along the split, y across), so the strands and the holes are the same
+code, and the trace turns them back. A column body has round ends and two flat edges; the corners at
+the edge the sheet hangs from are square while the sheet is as wide as it, round off as the outer
+strands let go, and are the capsule's after the snap. The swell bows the bodies' flat edges along
+the axis, and the wave runs across them from the last strand. The pull is `columnPull`: there is
+less room above and below the pill than beside it. The wind-up presses the pill flatter and wider.
+The CSS makes the column on purpose (`split.css`), both pills as wide as the wider. In the lab, "Row
+/ column", or `?column` in the address.
+
 **Pressable before it is still.** The simulation names the frame from which the pair can be pressed
 (`ready`): its words are in and every edge of both bodies stays within `readyPx` of its button to
 the end. The wave and the jelly may still run. At Jan's settings: snap 542 ms, pressable 842 ms,
@@ -130,7 +147,9 @@ pill when it is one. Escape merges, also in mid-flight. A modified click still o
 - **Extreme settings** can give angular shapes. The tests only prove the paths are well formed.
 - **The buttons cannot be pressed until the motion ends**, about 960 ms at the defaults, because the
   wave has to die away first. `waveDecay` shortens it.
-- **No gum when the pair wraps** (a narrow phone with longer labels): the swap is instant.
+- **No gum when the pair wraps** between 760 px and the width of the row: the swap is instant.
+- **The column is not tuned.** Its defaults are the row's, with `columnPull` 36 px, and were set
+  from stills. Jan tunes it on a phone.
 - **Merging** is the split played backwards. It was not designed as a motion of its own.
 - Transport buttons, checkboxes and the Words fields have no tooltips.
 

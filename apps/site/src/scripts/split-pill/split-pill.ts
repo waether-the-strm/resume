@@ -65,9 +65,11 @@ export interface SplitPill {
 const SVG = "http://www.w3.org/2000/svg"
 /** A frame never advances by more than this, in seconds: a tab that slept does not jump. */
 const LONGEST_FRAME_S = 0.05
-/** Two boxes are on one row when their tops are this close, in pixels; in one column when
- *  their centres are. */
+/** Two boxes are on one row when their tops are this close, in pixels. */
 const SAME_ROW_PX = 1
+/** Two boxes are in one column when their centres are this close, in pixels: more than a
+ *  hovered pill's nudge sideways, so a measure taken under the pointer still finds it. */
+const SAME_COLUMN_PX = 4
 /** The words of a body are squashed and stretched with it, but no further than this. */
 const SQUASH = [0.75, 1.25] as const
 /** A strand's pop is the ploop this many times higher. */
@@ -216,8 +218,8 @@ function enhance(
     const column =
       !row &&
       a.bottom <= b.top + SAME_ROW_PX &&
-      near(middle(a), middle(one)) &&
-      near(middle(b), middle(one)) &&
+      Math.abs(middle(a) - middle(one)) <= SAME_COLUMN_PX &&
+      Math.abs(middle(b) - middle(one)) <= SAME_COLUMN_PX &&
       near(a.height, one.height) &&
       near(b.height, one.height)
     if (one.width === 0 || (!row && !column)) {
