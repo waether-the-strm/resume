@@ -68,10 +68,18 @@ const signatureRest = t(locale, "blob.signature")
 const signature = `${signatureName}${signatureRest}`
 const nameLabel = `${signature}, ${story.after}`
 
+// Language shows only when another language is launched in this stage (lib/stage.ts).
+const showsLanguage = has.language && launched.length > 1
+// One setting needs no row to ask for it (ADR 0012, amended 16 Dec 2026): the strip stands in
+// the menu, open whenever the menu is, and the `settings` row is not rendered. The cover has
+// the theme alone; so has the CV where one language is launched.
+const standing = [has.sound, has.theme, showsLanguage, has.copy].filter(Boolean).length === 1
+
 const rootClass = ["blob", flow ? "is-flow" : ""].filter(Boolean).join(" ")
 const blobClass = [
   "ui-blob",
   slim ? "is-slim" : "",
+  standing ? "is-standing" : "",
   open ? "is-open" : "",
   open && settings ? "is-settings" : "",
 ]
@@ -150,24 +158,33 @@ const samePage = context === "cv" ? "/cv/" : "/"
                 </a>
               ))
           }
-          <button
-            type="button"
-            class="ui-blob__more"
-            data-blob="settings"
-            aria-expanded={settingsOpen ? "true" : "false"}
-            aria-controls={settingsId}
-          >
-            <span>{t(locale, "blob.settings")}</span>
-            <span class="ui-blob__mark ui-blob__dots" aria-hidden="true">
-              <svg viewBox="0 0 13 3">
-                <circle cx="1.5" cy="1.5" r="1.25"></circle>
-                <circle cx="6.5" cy="1.5" r="1.25"></circle>
-                <circle cx="11.5" cy="1.5" r="1.25"></circle>
-              </svg>
-            </span>
-          </button>
+          {
+            !standing && (
+              <button
+                type="button"
+                class="ui-blob__more"
+                data-blob="settings"
+                aria-expanded={settingsOpen ? "true" : "false"}
+                aria-controls={settingsId}
+              >
+                <span>{t(locale, "blob.settings")}</span>
+                <span class="ui-blob__mark ui-blob__dots" aria-hidden="true">
+                  <svg viewBox="0 0 13 3">
+                    <circle cx="1.5" cy="1.5" r="1.25" />
+                    <circle cx="6.5" cy="1.5" r="1.25" />
+                    <circle cx="11.5" cy="1.5" r="1.25" />
+                  </svg>
+                </span>
+              </button>
+            )
+          }
         </div>
-        <div class="ui-blob__settings" id={settingsId} inert={!settingsOpen}>
+        <div
+          class="ui-blob__settings"
+          id={settingsId}
+          inert={!standing && !settingsOpen}
+          data-standing={standing ? "" : undefined}
+        >
           <div class="ui-blob__settings-clip">
             <div class="ui-blob__strip">
               {
@@ -199,7 +216,7 @@ const samePage = context === "cv" ? "/cv/" : "/"
               }
               {
                 /* Only when another language is launched in this stage (lib/stage.ts). */
-                has.language && launched.length > 1 && (
+                showsLanguage && (
                   <a href={localePath(next, samePage)} hreflang={next} data-blob="language">
                     <span>{t(locale, "blob.language")}</span>
                     <span class="ui-blob__value">
@@ -236,7 +253,7 @@ const samePage = context === "cv" ? "/cv/" : "/"
       </div>
     </div>
     <button
-      class="ui-blob__title"
+      class:list={["ui-blob__title", contents.title === "label" && "is-centred"]}
       type="button"
       aria-expanded={open ? "true" : "false"}
       aria-controls={menuId}
@@ -334,6 +351,8 @@ const samePage = context === "cv" ? "/cv/" : "/"
   }
   .blob.is-flow .ui-blob {
     position: static;
+    /* In the flow it starts where the text does, however narrow it is. */
+    margin-inline: 0;
   }
 </style>
 

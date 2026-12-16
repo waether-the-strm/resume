@@ -7,6 +7,7 @@ import Card from "../../components/Card.astro"
 import Message from "../../components/Message.astro"
 import Rail from "../../components/Rail.astro"
 import Work from "../../components/Work.astro"
+import { coverCopy } from "../../i18n/cover"
 import "@strm/ui/utilities/nest.css"
 import "@strm/ui/components/keys-podium.css"
 ---
@@ -95,6 +96,18 @@ import "@strm/ui/components/keys-podium.css"
             slim={false}
             menuId="blob-menu-settings-open"
             labelledBy="blob-settings"
+          />
+        </div>
+        <div>
+          <p id="blob-one-setting" class="state">Unfolded, with one setting</p>
+          <Blob
+            locale="en"
+            context="cover"
+            label={coverCopy("en").blob}
+            flow
+            open
+            menuId="blob-menu-one-setting"
+            labelledBy="blob-one-setting"
           />
         </div>
       </div>

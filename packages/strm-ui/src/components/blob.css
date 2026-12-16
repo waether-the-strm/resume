@@ -47,7 +47,9 @@
  *   </nav>
  *
  * A grid with more cells than two rows takes `is-rows`. Open is `is-open`. The strip is unfolded with `is-settings`. The name row folds with
- * `is-slim`. The current stop is `is-current`. A value shows the option marked `is-on`.
+ * `is-slim`. With one setting there is no `settings` row: the blob takes `is-standing` and the
+ * strip stands in the menu, open with it. A title that is one fixed label takes `is-centred`.
+ * The current stop is `is-current`. A value shows the option marked `is-on`.
  * `data-sound="off"` quiets the note.
  */
 .ui-blob {
@@ -161,6 +163,11 @@
   box-shadow: inset 0 1px 0 var(--line);
 }
 
+/* A cell alone in the grid takes the whole row. */
+.ui-blob .ui-blob__grid > :only-child {
+  grid-column: 1 / -1;
+}
+
 /* Settings: the last row of the grid, across both columns. It leads nowhere; it unfolds
    the strip under it. Its mark is three dots that stand up while the strip is open. */
 .ui-blob__grid > .ui-blob__more {
@@ -228,6 +235,17 @@
 }
 .ui-blob.is-settings .ui-blob__strip > :nth-child(3) {
   transition-delay: var(--motion-micro);
+}
+/* One setting stands: the strip is open whenever the menu is, and its one control is a row of
+   the well, the name at one end and the value at the other. */
+.ui-blob.is-standing .ui-blob__settings {
+  grid-template-rows: 1fr;
+}
+.ui-blob.is-standing .ui-blob__strip > * {
+  flex: 1;
+  justify-content: space-between;
+  opacity: 1;
+  translate: 0;
 }
 /* Temporary (#163): the copy-variant select. Goes with apps/site/src/scripts/copy-variant.ts. */
 .ui-blob.is-settings .ui-blob__strip > :nth-child(4) {
@@ -302,6 +320,9 @@
   width: 100%;
   padding: var(--blob-title-pad);
   font-size: var(--blob-title-size);
+}
+.ui-blob .ui-blob__title.is-centred {
+  justify-content: center;
 }
 .ui-blob.is-open .ui-blob__title {
   border-top: 1px solid var(--line);

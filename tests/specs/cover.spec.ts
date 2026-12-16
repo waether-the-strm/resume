@@ -79,7 +79,13 @@ test.describe("the blob on the cover", () => {
     await open(page)
     const title = page.locator(".ui-blob__title")
     await expect(page.locator(".ui-blob__stop.is-current .ui-blob__label")).toHaveText(
-      "Jan Mirecki"
+      "STRM · Jan Mirecki"
+    )
+    // One fixed label sits in the middle of the blob.
+    const label = await page.locator(".ui-blob__stops").boundingBox()
+    const blob = await page.locator(".ui-blob").boundingBox()
+    expect(Math.abs(label!.x + label!.width / 2 - (blob!.x + blob!.width / 2))).toBeLessThanOrEqual(
+      1
     )
     await expect(title).toHaveAttribute("tabindex", "0")
     await title.focus()
@@ -88,10 +94,10 @@ test.describe("the blob on the cover", () => {
     const cv = page.locator("[data-blob='cv']")
     await expect(cv).toHaveText(/the CV/i)
     await expect(cv).toHaveAttribute("href", "/cv/")
-    await expect(page.locator("[data-blob='settings']")).toBeVisible()
-
-    await page.locator("[data-blob='settings']").click()
+    // One setting: no `settings` row to ask for it, the theme stands in the open menu.
+    await expect(page.locator("[data-blob='settings']")).toHaveCount(0)
     await expect(page.locator(".ui-blob__strip").locator("button, a")).toHaveCount(1)
+    await expect(page.locator("[data-blob='theme']")).toBeVisible()
     await expect(page.locator("[data-blob='sound']")).toHaveCount(0)
     await expect(page.locator("[data-blob='language']")).toHaveCount(0)
 
@@ -103,6 +109,10 @@ test.describe("the blob on the cover", () => {
     await expect(html).toHaveAttribute("data-theme", "dark")
     await theme.click()
     await expect(html).not.toHaveAttribute("data-theme", /.+/)
+
+    // Folded again, the theme is out of reach with the rest of the menu.
+    await page.keyboard.press("Escape")
+    await expect(page.locator(".ui-blob__menu")).toHaveAttribute("inert", "")
   })
 })
 
