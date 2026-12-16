@@ -123,11 +123,32 @@ function enhance(
   svg.append(group)
   root.prepend(svg)
 
+  /** The pair takes presses once it stands, which is before the motion has died away. */
+  const pressable = (): boolean =>
+    state === "split" ||
+    (state === "splitting" && !!timeline && clock >= timeline.ready * timeline.dt)
+
+  /** Opens or closes the pair to presses and to focus, for the state and the moment shown. */
+  function updatePressable(): void {
+    const open = pressable()
+    const opening = open && parts.inert
+    // Closing the pair while focus is in it would drop focus to the page: hand it to the pill.
+    if (!open && !parts.inert && parts.contains(document.activeElement))
+      whole.focus({ preventScroll: true })
+    parts.inert = !open
+    // While it moves the pills take no pointer (split.css); from `ready` the pair does.
+    const during = open && state === "splitting" ? "auto" : ""
+    left.style.pointerEvents = right.style.pointerEvents = during
+    // Focus follows the object, as soon as there is something to follow.
+    if (opening && state === "splitting" && root.contains(document.activeElement))
+      left.focus({ preventScroll: true })
+  }
+
   function setState(next: SplitState): void {
     state = next
     root.dataset.state = next
     whole.setAttribute("aria-expanded", String(next === "split" || next === "splitting"))
-    parts.inert = next !== "split"
+    updatePressable()
     options.onChange?.()
   }
 
@@ -205,6 +226,7 @@ function enhance(
     if (!timeline) return
     clock = Math.min(timeline.duration, Math.max(0, time))
     draw(frameAt(timeline, clock))
+    updatePressable()
     options.onChange?.()
   }
 
@@ -222,7 +244,9 @@ function enhance(
     setState(next)
     if (stale) measure()
     // Focus follows the object: the pair's first button once it is two, the pill once it is one.
-    if (focusLost) (next === "split" ? left : whole).focus({ preventScroll: true })
+    // A reader who has already moved within the pair keeps their place.
+    const kept = next === "split" && parts.contains(document.activeElement)
+    if (focusLost && !kept) (next === "split" ? left : whole).focus({ preventScroll: true })
   }
 
   function tick(now: number): void {
