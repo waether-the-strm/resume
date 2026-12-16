@@ -18,8 +18,10 @@
 // language, the font and the tokens can change without touching this file. The motion itself
 // is worked out ahead of time (sim.ts) and drawn frame by frame (shape.ts).
 //
-// With motion off the pair simply takes the pill's place. When the pair does not fit on one
-// row it stacks, and there is no gum either: the tear is drawn along one row only.
+// With motion off the pair simply takes the pill's place. Where the pair stands in a column (a
+// narrow screen, or `is-column`), the pill splits along the vertical axis. When it is neither
+// one row nor one column, say a row that wrapped, there is no gum: the pair takes the pill's
+// place.
 
 import type { SplitParams } from "./params.ts"
 import { ploop, unploop, unploopLead } from "./ploop.ts"
@@ -65,6 +67,11 @@ const SVG = "http://www.w3.org/2000/svg"
 const LONGEST_FRAME_S = 0.05
 /** Two boxes are on one row when their tops are this close, in pixels. */
 const SAME_ROW_PX = 1
+/** Two boxes are in one column when their centres are this close, in pixels: more than a
+ *  hovered pill's nudge sideways, so a measure taken under the pointer still finds it. */
+const SAME_COLUMN_PX = 4
+/** The words of a body are squashed and stretched with it, but no further than this. */
+const SQUASH = [0.75, 1.25] as const
 /** A strand's pop is the ploop this many times higher. */
 const STRAND_PITCH = 1.8
 
@@ -196,30 +203,48 @@ function enhance(
     root.style.removeProperty("--split-quiet")
   }
 
-  /** Measures the three pills where they rest. Undefined when the pair is not on one row. */
+  /** Measures the three pills where they rest. No gum when the pair is neither one row nor
+   *  one column. */
   function measure(): void {
     clearLabels()
     const one = whole.getBoundingClientRect()
     const a = left.getBoundingClientRect()
     const b = right.getBoundingClientRect()
     const box = root.getBoundingClientRect()
-    const row = Math.abs(a.top - b.top) <= SAME_ROW_PX && Math.abs(a.top - one.top) <= SAME_ROW_PX
-    if (one.width === 0 || !row) {
+    const near = (p: number, q: number): boolean => Math.abs(p - q) <= SAME_ROW_PX
+    const middle = (rect: DOMRect): number => (rect.left + rect.right) / 2
+    const row = near(a.top, b.top) && near(a.top, one.top)
+    // A column: one above the other, centred on the pill, and all three as high.
+    const column =
+      !row &&
+      a.bottom <= b.top + SAME_ROW_PX &&
+      Math.abs(middle(a) - middle(one)) <= SAME_COLUMN_PX &&
+      Math.abs(middle(b) - middle(one)) <= SAME_COLUMN_PX &&
+      near(a.height, one.height) &&
+      near(b.height, one.height)
+    if (one.width === 0 || (!row && !column)) {
       geometry = undefined
       timeline = undefined
       return
     }
-    const centre = (one.left + one.right) / 2
-    group.setAttribute(
-      "transform",
-      `translate(${centre - box.left} ${(one.top + one.bottom) / 2 - box.top})`
-    )
-    geometry = {
-      whole: { x0: one.left - centre, x1: one.right - centre },
-      left: { x0: a.left - centre, x1: a.right - centre },
-      right: { x0: b.left - centre, x1: b.right - centre },
-      height: one.height,
-    }
+    const cx = middle(one)
+    const cy = (one.top + one.bottom) / 2
+    group.setAttribute("transform", `translate(${cx - box.left} ${cy - box.top})`)
+    geometry = row
+      ? {
+          whole: { x0: one.left - cx, x1: one.right - cx },
+          left: { x0: a.left - cx, x1: a.right - cx },
+          right: { x0: b.left - cx, x1: b.right - cx },
+          height: one.height,
+        }
+      : {
+          axis: "column",
+          whole: { x0: one.top - cy, x1: one.bottom - cy },
+          left: { x0: a.top - cy, x1: a.bottom - cy },
+          right: { x0: b.top - cy, x1: b.bottom - cy },
+          height: one.height,
+          across: { whole: one.width / 2, left: a.width / 2, right: b.width / 2 },
+        }
     timeline = simulate(geometry, params)
     stale = false
   }
@@ -246,16 +271,27 @@ function enhance(
 
     // The labels ride their bodies: each moves with the middle of its body and is squashed
     // with it, so the words are part of the gum and not a layer over it.
+    whole.style.opacity = String(frame.one)
+    left.style.opacity = right.style.opacity = String(frame.two)
+    root.style.setProperty("--split-quiet", String(frame.quiet))
+    if (geometry.axis === "column") return drawColumnLabels(frame, geometry)
     const r = geometry.height / 2
     const squash = frame.h / r
     const leftShift = (frame.l0 + frame.cl + r) / 2 - (geometry.left.x0 + geometry.left.x1) / 2
     const rightShift = (frame.cr - r + frame.r1) / 2 - (geometry.right.x0 + geometry.right.x1) / 2
-    whole.style.opacity = String(frame.one)
     whole.style.transform = `scaleY(${squash})`
-    left.style.opacity = right.style.opacity = String(frame.two)
     left.style.transform = `translateX(${leftShift}px) scaleY(${squash})`
     right.style.transform = `translateX(${rightShift}px) scaleY(${squash})`
-    root.style.setProperty("--split-quiet", String(frame.quiet))
+  }
+
+  /** In a column a body is squashed along the axis: its words go with its height. */
+  function drawColumnLabels(frame: Frame, { height, left: upper, right: lower }: Geometry): void {
+    const squash = (size: number): number => Math.min(SQUASH[1], Math.max(SQUASH[0], size / height))
+    const upperShift = (frame.l0 + frame.cl) / 2 - (upper.x0 + upper.x1) / 2
+    const lowerShift = (frame.cr + frame.r1) / 2 - (lower.x0 + lower.x1) / 2
+    whole.style.transform = `scaleY(${squash(frame.cl - frame.l0 + frame.r1 - frame.cr)})`
+    left.style.transform = `translateY(${upperShift}px) scaleY(${squash(frame.cl - frame.l0)})`
+    right.style.transform = `translateY(${lowerShift}px) scaleY(${squash(frame.r1 - frame.cr)})`
   }
 
   function show(time: number): void {

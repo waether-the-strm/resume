@@ -22,6 +22,12 @@
 // non-zero rule.
 //
 // y is down, as in SVG, and 0 is the pill's centre line.
+//
+// The column. The shapes are built in a turned frame, x along the split (down the page) and y
+// across it, so the strands and holes are the same code; the trace turns them back. A body there
+// is a capsule lying across the axis: its flat outer edge, its round ends, and the flat edge the
+// sheet hangs from, whose corners round off after the snap. The swell and the wave bend the
+// bodies along the axis, as a function of the place across.
 
 import type { SplitParams } from "./params.ts"
 import { shoulderRoom, strandCentre, type Frame, type StrandFrame } from "./sim.ts"
@@ -60,8 +66,8 @@ interface Contour {
   segments: Segment[]
 }
 
-/** Bends a point: the new y for the point at (x, y). */
-type Field = (x: number, y: number) => number
+/** Bends a point: where the point at (x, y) goes. */
+type Field = (x: number, y: number) => Point
 
 const begin = (x: number, y: number): Contour => ({ start: [x, y], segments: [] })
 const line = (contour: Contour, x: number, y: number): void => {
@@ -425,21 +431,24 @@ function sheetEnd(
 
 /** The two bodies with flat ends and the sheet of strands between them. All clockwise. */
 function joinedSheet(frame: Frame, look: Look): Contour[] {
-  const { l0, cl, cr, r1, h } = frame
+  const { l0, cl, cr, r1 } = frame
+  const column = frame.column === 1
+  const [hL, hR] = [frame.h, column ? frame.h2 : frame.h]
   const count = frame.strands.length
   const [wallL, wallR] = [cl - frame.wall, cr + frame.wall]
   const reach = (wallR - wallL) / 2
-  const contours = [
-    sheetEnd(frame, 1, l0, wallL, h, 0),
-    reversed(sheetEnd(frame, -1, r1, wallR, h, 0)),
-  ]
+  const contours = column
+    ? [
+        columnBody(frame, 1, l0, wallL, hL, 0, 0),
+        reversed(columnBody(frame, -1, r1, wallR, hR, 0, 0)),
+      ]
+    : [sheetEnd(frame, 1, l0, wallL, hL, 0), reversed(sheetEnd(frame, -1, r1, wallR, hR, 0))]
   frame.strands.forEach((strand, index) => {
     if (strand.joined === 1) {
       const held = {
         reach,
         index,
         count,
-        h,
         sheet: frame.nb,
         tip: strandCentre(index, count, frame.nb),
         thick: strand.w,
@@ -448,12 +457,19 @@ function joinedSheet(frame: Frame, look: Look): Contour[] {
         sunk: 0,
       }
       contours.push(
-        heldStrand({ ...held, side: 1, wall: wallL }, { ...held, side: -1, wall: wallR }, look)
+        heldStrand(
+          { ...held, side: 1, wall: wallL, h: hL },
+          { ...held, side: -1, wall: wallR, h: hR },
+          look
+        )
       )
       return
     }
-    const leftStub = stub(stubHalf(frame, strand, index, 1, wallL, h, 0), look)
-    const rightStub = stub(stubHalf(frame, strand, index, -1, wallR, h, 0), look)
+    const [spanL, spanR] = column
+      ? [stubSpan(frame, hL, 0, 0), stubSpan(frame, hR, 0, 0)]
+      : [hL, hR]
+    const leftStub = stub(stubHalf(frame, strand, index, 1, wallL, spanL, 0), look)
+    const rightStub = stub(stubHalf(frame, strand, index, -1, wallR, spanR, 0), look)
     if (leftStub) contours.push(leftStub)
     if (rightStub) contours.push(reversed(rightStub))
   })
@@ -465,19 +481,122 @@ function sheetBody(frame: Frame, side: 1 | -1, look: Look, inset: number): Conto
   const left = side === 1
   const outer = (left ? frame.l0 : frame.r1) + side * inset
   const wall = (left ? frame.cl : frame.cr) - side * frame.wall
-  const h = Math.max(0, frame.h - inset)
+  const h = Math.max(0, (left || frame.column !== 1 ? frame.h : frame.h2) - inset)
   // At rest the end is the exact cap, in cubics. Before that it is walked point by point.
   const rest = frame.cap === 1 && frame.strands.every((strand) => strand.bite === 0)
   const contours = [
-    rest
-      ? body(side, outer, wall, h, h, 1, 0, look)
-      : sheetEnd(frame, side, outer, wall, h, frame.cap),
+    frame.column === 1
+      ? columnBody(frame, side, outer, wall - side * inset, h, frame.cap, inset)
+      : rest
+        ? body(side, outer, wall, h, h, 1, 0, look)
+        : sheetEnd(frame, side, outer, wall, h, frame.cap),
   ]
+  const span = frame.column === 1 ? stubSpan(frame, h, frame.cap, inset) : h
   frame.strands.forEach((strand, index) => {
-    const contour = stub(stubHalf(frame, strand, index, side, wall, h, inset), look)
+    const contour = stub(stubHalf(frame, strand, index, side, wall, span, inset), look)
     if (contour) contours.push(contour)
   })
   return contours
+}
+
+// --- the column --------------------------------------------------------------------------
+
+/**
+ * How far each corner of a column's body at its flat edge has rounded, the one at -h and the
+ * one at +h: 0 square, 1 the capsule's. All of them round after the snap (`cap`); before it, a
+ * corner rounds as the outer strand rooted there lets go and draws back, so the body has no
+ * square corner where the sheet has gone.
+ */
+function cornerRound(frame: Frame, cap: number): [number, number] {
+  const gone = (strand: StrandFrame | undefined): number =>
+    strand && strand.joined === 0 ? 1 - strand.root : 0
+  const round = clamp(cap, 0, 1)
+  return [
+    Math.max(round, gone(frame.strands[0])),
+    Math.max(round, gone(frame.strands[frame.strands.length - 1])),
+  ]
+}
+
+/** Where a column body's stubs are rooted, across: inside its rounded corners. */
+function stubSpan(frame: Frame, h: number, cap: number, inset: number): number {
+  const radius = Math.max(0, Math.min(frame.radius - inset, h))
+  return Math.max(0, h - radius * Math.max(...cornerRound(frame, cap)))
+}
+
+/**
+ * A body of the column, in the turned frame: x along the split, y across. It runs from its flat
+ * outer edge at `outer` to the flat edge the sheet hangs from at `wall`, and is `h` wide each
+ * way across, with round ends. The corners at the outer edge are always round; those at the
+ * wall round off (`cornerRound`). Behind each inner strand that has let go the wall caves in. A
+ * body shorter than its two radii flattens them, so the one pill at the start is exactly a
+ * capsule cut in half. Clockwise for the upper body (`side` 1), anticlockwise for the lower.
+ */
+function columnBody(
+  frame: Frame,
+  side: 1 | -1,
+  outer: number,
+  wall: number,
+  h: number,
+  cap: number,
+  inset: number
+): Contour {
+  const at = (t: number): number => outer + side * t
+  const length = Math.max(0, side * (wall - outer))
+  const radius = Math.max(0, Math.min(frame.radius - inset, h))
+  const [roundTop, roundBottom] = cornerRound(frame, cap)
+  // The radii along the axis, flattened together when the body is shorter than they are.
+  const fit = Math.min(1, length / Math.max(1e-6, radius * (1 + Math.max(roundTop, roundBottom))))
+  const run = radius * fit
+  const [alongTop, acrossTop] = [radius * roundTop * fit, radius * roundTop]
+  const [alongBottom, acrossBottom] = [radius * roundBottom * fit, radius * roundBottom]
+  const count = frame.strands.length
+  // The outer strands round the corners instead of biting into them.
+  const depth = (y: number): number => {
+    let sunk = 0
+    frame.strands.forEach((strand, index) => {
+      if (index === 0 || index === count - 1) return
+      sunk += biteAt(y, index, count, h, Math.max(0, strand.bite - inset))
+    })
+    return Math.min(sunk, length)
+  }
+  const bitten = frame.strands.some(
+    (strand, index) => index > 0 && index < count - 1 && strand.bite > inset
+  )
+  const q = QUARTER
+
+  const contour = begin(at(run), -h)
+  line(contour, at(length - alongTop), -h)
+  curve(contour, [
+    at(length - alongTop * (1 - q)),
+    -h,
+    at(length),
+    -h + acrossTop * (1 - q),
+    at(length),
+    -h + acrossTop,
+  ])
+  // The wall, walked across where something has bitten into it.
+  if (bitten) {
+    const [from, to] = [-h + acrossTop, h - acrossBottom]
+    const steps = Math.max(8, Math.ceil((to - from) / 1.5))
+    for (let step = 1; step < steps; step++) {
+      const y = from + ((to - from) * step) / steps
+      line(contour, at(length - depth(y)), y)
+    }
+  }
+  line(contour, at(length), h - acrossBottom)
+  curve(contour, [
+    at(length),
+    h - acrossBottom * (1 - q),
+    at(length - alongBottom * (1 - q)),
+    h,
+    at(length - alongBottom),
+    h,
+  ])
+  line(contour, at(run), h)
+  curve(contour, [at(run * (1 - q)), h, at(0), h - radius * (1 - q), at(0), h - radius])
+  line(contour, at(0), -h + radius)
+  curve(contour, [at(0), -h + radius * (1 - q), at(run * (1 - q)), -h, at(run), -h])
+  return contour
 }
 
 // --- the bend ----------------------------------------------------------------------------
@@ -493,6 +612,7 @@ function bend(frame: Frame, look: Look): Field | undefined {
   const swell = Math.abs(frame.bulge) > 0.0005
   const wave = frame.ripple > 0.01
   if (!swell && !wave) return undefined
+  if (frame.column === 1) return bendColumn(frame, look, swell, wave)
   const { l0, r1, h } = frame
   // A body, for the swell, is from its outer edge to the end of its cap.
   const reach = frame.joined === 1 ? 0 : h
@@ -523,7 +643,47 @@ function bend(frame: Frame, look: Look): Field | undefined {
       scale += ((1 - look.waveSway) * height) / Math.max(1, h)
       shift += look.waveSway * height
     }
-    return y * scale + shift
+    return [x, y * scale + shift]
+  }
+}
+
+/**
+ * The same in a column, in the turned frame. A body's flat edges are its long ones, so the
+ * swell bows them along the axis, most at the middle across and not at all at the round ends,
+ * and the wave runs across the bodies from where the last strand let go. While the bodies are
+ * joined only their outer edges move, so the sheet stays fastened to them; once they are two,
+ * each bends about its own middle.
+ */
+function bendColumn(frame: Frame, look: Look, swell: boolean, wave: boolean): Field {
+  const joined = frame.joined === 1
+  const middle = (frame.cl + frame.cr) / 2
+  const travelled = look.waveSpeed * frame.since
+  return (x, y) => {
+    const upper = x <= middle
+    const h = upper ? frame.h : frame.h2
+    const wall = upper ? frame.cl : frame.cr
+    // The sheet itself does not bend.
+    if (joined && (upper ? x > wall : x < wall)) return [x, y]
+    const anchor = joined ? wall : upper ? (frame.l0 + frame.cl) / 2 : (frame.cr + frame.r1) / 2
+    let scale = 1
+    let shift = 0
+    if (swell) {
+      const across = (y + h) / Math.max(1, 2 * h)
+      if (across > 0 && across < 1) scale += frame.bulge * Math.sin(Math.PI * across) ** 2
+    }
+    if (wave) {
+      const distance = Math.abs(y - frame.tear)
+      const arrived = clamp((travelled - distance) / (look.waveLength / 2), 0, 1)
+      const height =
+        frame.ripple *
+        arrived *
+        arrived *
+        (3 - 2 * arrived) *
+        Math.sin((2 * Math.PI * (distance - travelled)) / look.waveLength)
+      scale += ((1 - look.waveSway) * height) / Math.max(1, frame.radius)
+      shift += look.waveSway * height
+    }
+    return [anchor + (x - anchor) * scale + shift, y]
   }
 }
 
@@ -531,20 +691,29 @@ function bend(frame: Frame, look: Look): Field | undefined {
 
 const f = (value: number): string => (Math.round(value * 100) / 100).toString()
 
+/** A point written out; turned back from the column's frame when `turn` is set. */
+const xy = (x: number, y: number, turn: boolean): string =>
+  turn ? `${f(y)} ${f(x)}` : `${f(x)} ${f(y)}`
+
 /** A contour as it is: lines and cubics. */
-function exact(contour: Contour): string {
-  const parts = [`M ${f(contour.start[0])} ${f(contour.start[1])}`]
+function exact(contour: Contour, turn: boolean): string {
+  const parts = [`M ${xy(contour.start[0], contour.start[1], turn)}`]
   for (const segment of contour.segments) {
-    parts.push(`${segment.length === 2 ? "L" : "C"} ${segment.map(f).join(" ")}`)
+    const points: string[] = []
+    for (let index = 0; index < segment.length; index += 2) {
+      points.push(xy(segment[index]!, segment[index + 1]!, turn))
+    }
+    parts.push(`${segment.length === 2 ? "L" : "C"} ${points.join(" ")}`)
   }
   return `${parts.join(" ")} Z`
 }
 
 /** A contour walked in small steps, every point bent by the field. */
-function bent(contour: Contour, field: Field): string {
+function bent(contour: Contour, field: Field, turn: boolean): string {
   const points: string[] = []
   const put = (x: number, y: number): void => {
-    points.push(`${f(x)} ${f(field(x, y))}`)
+    const [bx, by] = field(x, y)
+    points.push(xy(bx, by, turn))
   }
   let [x0, y0] = contour.start
   put(x0, y0)
@@ -576,14 +745,16 @@ function bent(contour: Contour, field: Field): string {
   return `M ${points.join(" L ")} Z`
 }
 
-function trace(contours: Contour[], field: Field | undefined): string {
-  return contours.map((contour) => (field ? bent(contour, field) : exact(contour))).join(" ")
+function trace(contours: Contour[], field: Field | undefined, turn: boolean): string {
+  return contours
+    .map((contour) => (field ? bent(contour, field, turn) : exact(contour, turn)))
+    .join(" ")
 }
 
 /** The two bodies as one shape, joined by the neck: one band, or a sheet of strands. */
 export function joinedPath(frame: Frame, look: Look): string {
   const contours = frame.strands.length > 0 ? joinedSheet(frame, look) : [joinedBand(frame, look)]
-  return trace(contours, bend(frame, look))
+  return trace(contours, bend(frame, look), frame.column === 1)
 }
 
 /**
@@ -597,5 +768,5 @@ export function bodyPath(frame: Frame, which: "left" | "right", look: Look, inse
     frame.strands.length > 0
       ? sheetBody(frame, side, look, inset)
       : [tornBody(frame, side, look, inset)]
-  return trace(contours, bend(frame, look))
+  return trace(contours, bend(frame, look), frame.column === 1)
 }

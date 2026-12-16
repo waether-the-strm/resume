@@ -286,3 +286,63 @@ test("the merge's sound turns the ploop round: rising body, falling bubble, tear
   unploop(fake as unknown as AudioContext, { ...DEFAULTS, volume: 0 })
   assert.equal(sweeps.length, 0, "silent at volume 0")
 })
+
+// The cover's pill and the pair in a column, as at 390 wide: the pair as wide as the wider.
+const column: Geometry = {
+  axis: "column",
+  whole: { x0: -20, x1: 20 },
+  left: { x0: -46, x1: -6 },
+  right: { x0: 6, x1: 46 },
+  height: 40,
+  across: { whole: 61, left: 150, right: 150 },
+}
+// The upper pill at rest, drawn in the page's frame: 300 wide, 40 high, from y -46 to -6.
+const UPPER =
+  "M -150 -26 L -150 -26 C -150 -14.95 -141.05 -6 -130 -6 L 130 -6 " +
+  "C 141.05 -6 150 -14.95 150 -26 L 150 -26 C 150 -37.05 141.05 -46 130 -46 " +
+  "L -130 -46 C -141.05 -46 -150 -37.05 -150 -26 Z"
+
+test("in a column the one pill tears up and down, and lands as the two pills at rest", () => {
+  for (const params of [DEFAULTS, { ...PLAIN, strands: 1 }]) {
+    const timeline = simulate(column, params)
+    const [first, last] = [timeline.frames[0], timeline.frames.at(-1)]
+    assert.ok(first && last)
+    assert.equal(first.column, 1)
+    assert.deepEqual([first.l0, first.r1, first.cl, first.cr], [-20, 20, 0, 0])
+    assert.deepEqual([first.h, first.h2], [61, 61])
+    assert.ok(timeline.snap > 0 && timeline.snap < timeline.frames.length - 1)
+    assert.ok(timeline.frames.length * timeline.dt < 6, "it comes to rest before the limit")
+    assert.deepEqual([last.l0, last.cl, last.cr, last.r1], [-46, -6, 6, 46])
+    assert.deepEqual([last.h, last.h2, last.cap, last.wall], [150, 150, 1, 0])
+    // A column's neck is a sheet, even of one strand.
+    assert.equal(last.strands.length, Math.max(1, params.strands))
+    for (const frame of timeline.frames) {
+      assert.doesNotMatch(
+        frame.joined ? joinedPath(frame, params) : bodyPath(frame, "left", params),
+        /NaN/
+      )
+    }
+  }
+})
+
+test("in a column the first frame is the one pill and the last the upper pill, exactly", () => {
+  const timeline = simulate(column, DEFAULTS)
+  const first = timeline.frames[0]
+  const last = timeline.frames.at(-1)
+  assert.ok(first && last)
+  // The one pill: 122 wide, 40 high, as two halves of a capsule meeting at its middle.
+  const start = joinedPath(first, DEFAULTS)
+  assert.ok(start.includes("C 61 -11.05 52.05 -20 41 -20 L -41 -20 C -52.05 -20 -61 -11.05 -61 0"))
+  assert.ok(start.includes("C -61 11.05 -52.05 20 -41 20 L 41 20 C 52.05 20 61 11.05 61 0"))
+  assert.equal(bodyPath(last, "left", DEFAULTS), UPPER)
+})
+
+test("in a column the bodies get wider as they leave, and can be pressed before they rest", () => {
+  const timeline = simulate(column, DEFAULTS)
+  const snap = timeline.frames[timeline.snap]
+  assert.ok(snap && snap.h > 61 && snap.h2 > 61)
+  assert.ok(timeline.ready > timeline.snap && timeline.ready < timeline.frames.length - 1)
+  // The pull is the column's own, shorter than the row's.
+  const furthest = Math.min(...timeline.frames.map((frame) => frame.l0))
+  assert.ok(furthest > -46 - DEFAULTS.columnPull - 1 && furthest < -46)
+})

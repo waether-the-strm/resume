@@ -66,6 +66,14 @@ quiet one, "noo, I really want to see your CV!", goes to the CV.
 keeps the one link to the CV and loads none of the pill's code; previews and local builds have the
 split, the left button going to a stand-in, `/play/`.
 
+**The column** (#315; Jan's answer 7, the rest _default_). Where the pair stands one above the
+other, the pill splits along the vertical axis, by the same model with its axis turned: the bodies
+stay horizontal capsules and the neck is a sheet between their long flat edges. The column is made
+by CSS below 760 px (the site's narrow layout), not by wrapping, with both pills as wide as the
+wider. The one pill stays centred in the box, so it tears both ways, up and down. It has its own
+pull, `columnPull`, shorter than the row's. Below that width the pair is always a column, even where
+a row would fit.
+
 **A lab is a page of the site** (_default_, then ADR 0017): real tokens, real components, the
 settings as one flat record with a slider, a phase and an explanation each, and JSON out and in. The
 method is the `motion-lab` skill. Labs live on `rebuild`, behind `showsLab(stage)`.
@@ -91,8 +99,7 @@ method is the `motion-lab` skill. Labs live on `rebuild`, behind `showsLab(stage
 - Where the pill splits the cover gains a script of 7.6 KB gzip (17.5 KB raw); production, where it
   does not, loads none of it. Its cost on a mid-range phone is not measured yet.
 - The pair cannot be pressed until it stands (`ready`), about 0.84 s at Jan's settings.
-- The tear is drawn along one row. When the pair wraps (a phone), there is no gum, until the
-  vertical split.
+- The tear is drawn along one row or one column. A row that wraps, above 760 px, has no gum.
 - Tuning is by eye and by ear. Nobody but Jan has heard the sound.
 
 ## Jan's answers, 16 Dec 2026
@@ -121,7 +128,9 @@ To the questions this record left open, the same evening:
 
 1. **The merge** (answer 5, as amended): `mergeRate` 3.6, a sound for it, and the merge after a few
    idle seconds (#314).
-2. **The vertical split** (answer 7), built in the lab first.
+2. **The vertical split** (answer 7): built (#315), to be tuned by Jan on a phone. Open with it:
+   whether the pill tears both ways or hangs from the top and only the lower half drops; whether the
+   column starts at 760 px; equal widths or each pill its own.
 3. **A package of effects** or the site's scripts (answer 1): a record of its own.
 4. **The game** the left button opens; when it is in, `splitsPill` goes and production gets the
    split.
