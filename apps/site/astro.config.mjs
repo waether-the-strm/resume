@@ -5,8 +5,12 @@ import { defineConfig } from "astro/config"
 import { telemetryPreview } from "./preview-telemetry.mjs"
 import { launched } from "./src/i18n/locales.ts"
 import { staysUnindexed } from "./src/lib/indexing.ts"
-import { buildStage } from "./src/lib/stage.ts"
-import { redirectsFile, unlaunchedShareImages } from "./src/lib/stage-files.ts"
+import { buildStage, showsCover } from "./src/lib/stage.ts"
+import {
+  redirectsFile,
+  removedWhenCoverIsHome,
+  unlaunchedShareImages,
+} from "./src/lib/stage-files.ts"
 
 // The stage of this build: production, preview or local (ADR 0013). Read here, once, from
 // STRM_STAGE, and handed to every bundle as `__STRM_STAGE__` so the pages and the browser
@@ -24,6 +28,9 @@ function stageFiles() {
         const redirects = redirectsFile()
         if (redirects) writeFileSync(new URL("_redirects", dir), redirects)
         for (const image of unlaunchedShareImages()) rmSync(new URL(image, dir), { force: true })
+        // The cover is the home page here, so its own address is not shipped (#291).
+        for (const path of removedWhenCoverIsHome(showsCover(stage)))
+          rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
       },
     },
   }

@@ -20,3 +20,12 @@ test("the CV has no tour: no sound, no card, no way to the work", () => {
   assert.deepEqual(cv.navigation, ["home", "pdf", "sections"])
   assert.deepEqual(cv.settings, ["theme", "language"])
 })
+
+test("the cover is one screen: a fixed label, the way to the CV, the theme alone", () => {
+  assert.deepEqual(blobContents.cover, {
+    title: "label",
+    card: false,
+    navigation: ["cv"],
+    settings: ["theme"],
+  })
+})

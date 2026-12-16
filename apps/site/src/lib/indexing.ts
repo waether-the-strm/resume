@@ -20,6 +20,8 @@ export function emitsNoindex(pathname: string, production: boolean): boolean {
 export function staysUnindexed(pathname: string): boolean {
   const path = stripTrailingSlash(pathname)
   if (path === "/ui" || path.startsWith("/ui/")) return true
+  // The cover's own address: previews and local builds show it there; production has it at /.
+  if (path === "/cover") return true
   if (path === "/404" || path.endsWith("/404")) return true
   return false
 }

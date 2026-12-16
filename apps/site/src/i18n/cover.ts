@@ -1,0 +1,21 @@
+// The cover's words (#291). The lead session's working draft, for Jan to review on the render.
+// Polish joins with #12; every other locale falls back to English until then. Read on the
+// server: the page renders them, the script gets the countdown's words from the page.
+import type { Locale } from "./locales"
+
+const en = {
+  title: "How to build a page",
+  line: "Come back in January. I'll tell you my version of the story.",
+  /** Before the date: "Opens Monday 11 January 2027". */
+  opens: "Opens",
+  days: { one: "day to go", other: "days to go" },
+  today: "Today",
+  cv: "Read the CV",
+  /** What the folded blob shows on the cover. */
+  blob: "Jan Mirecki",
+}
+
+// English only for now: the other languages are not launched on the cover.
+const copy: Record<Locale, typeof en> = { en, pl: en, no: en }
+
+export const coverCopy = (locale: string): typeof en => copy[locale as Locale] ?? en

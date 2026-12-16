@@ -1,0 +1,8 @@
+---
+// The cover on its own address (#291): where previews and local builds show it, since their `/`
+// stays the home page. No `path`: no canonical, no structured data. noindex (lib/indexing.ts).
+// Production builds the cover at `/` and removes this page (lib/stage-files.ts).
+import Cover from "../components/Cover.astro"
+---
+
+<Cover locale="en" />

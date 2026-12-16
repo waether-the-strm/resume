@@ -66,3 +66,14 @@ export function mayBeIndexed(stage: Stage): boolean {
 export function showsWork(stage: Stage): boolean {
   return stage !== "production"
 }
+
+/**
+ * The cover (#291): until the premiere on Monday 11 January 2027, the production home page is
+ * a single viewport (the intro's sky, a title, one line, the days to go, a link to the CV and a
+ * slim blob) instead of the story. Previews and local builds keep the home page and show the
+ * cover at /cover. Delete this function on the premiere day (#234): the type checker lists the
+ * places that asked, and each becomes the home page.
+ */
+export function showsCover(stage: Stage): boolean {
+  return stage === "production"
+}

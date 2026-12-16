@@ -29,3 +29,12 @@ export function redirectsFile(built: readonly Locale[] = launched): string | und
 export function unlaunchedShareImages(built: readonly Locale[] = launched): string[] {
   return unlaunched(built).map((l) => `share/${l}.png`)
 }
+
+/**
+ * Directories of the build that exist only to show the cover (#291) somewhere other than `/`.
+ * When the cover is the home page (production), `/cover/` would be a second copy of it: not
+ * shipped.
+ */
+export function removedWhenCoverIsHome(coverIsHome: boolean): string[] {
+  return coverIsHome ? ["cover"] : []
+}

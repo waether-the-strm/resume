@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test"
 // the inline script does: strm-theme in localStorage, before the first paint.
 // `/cv/` is the address the host serves: the page is `cv/index.html`. The bare
 // path is not a preview URL once trailing slashes are required.
-const pages = ["/", "/pl/", "/cv/", "/ui/", "/ui/primitives/"] as const
+const pages = ["/", "/pl/", "/cv/", "/cover/", "/ui/", "/ui/primitives/"] as const
 const themes = ["light", "dark"] as const
 
 // Desktop, and the short phone the static suite already measures. Computed font size
