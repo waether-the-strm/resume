@@ -39,6 +39,24 @@ test.describe("the cover", () => {
     await expect(link).toHaveText("Read the CV")
     await expect(link).toHaveAttribute("href", "/cv/")
   })
+
+  test("the CV button keeps its room below the date", async ({ page }) => {
+    // The cover's scoped styles stop at a component's edge: the pill that splits stands in an
+    // element of the cover's own, so --space-block still lies between the date and the button.
+    await open(page)
+    const room = await page.evaluate(() => {
+      const probe = document.createElement("div")
+      probe.style.height = "var(--space-block)"
+      document.body.append(probe)
+      const expected = probe.getBoundingClientRect().height
+      probe.remove()
+      const when = document.querySelector(".cover__when")!.getBoundingClientRect()
+      const pill = document.querySelector(".cover__cv .ui-pill")!.getBoundingClientRect()
+      return { expected, gap: pill.top - when.bottom }
+    })
+    expect(room.expected).toBeGreaterThan(0)
+    expect(room.gap).toBeGreaterThanOrEqual(room.expected - 0.5)
+  })
 })
 
 test.describe("the days to go", () => {
