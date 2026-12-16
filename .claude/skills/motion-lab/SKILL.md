@@ -1,0 +1,135 @@
+---
+name: motion-lab
+description:
+  How to build an interactive motion experiment on strm.dev - a lab page on the real tokens with a
+  control panel, tooltips, a scrubber and settings as JSON - and how to bring its result into the
+  site. Use when Jan wants to try an animated or physical interaction (a control that stretches,
+  morphs, tears, bounces), asks for a panel to tune something, or says "lab".
+---
+
+# Motion lab
+
+A lab answers "how should this move?" with something Jan can tune himself. The first one is the pill
+that splits (`apps/site/src/lab/split-pill/`, ADR 0016): read its `README.md` before starting
+another, and copy its structure.
+
+Jan's words for it (16 Dec 2026): it is a lab, but it is built in line with the site and the design
+system from the start, as good code that is easy to bring in, or to park.
+
+## Before building
+
+- **Ask little.** Jan invites questions; the answer is one that changes the build, at most, and a
+  short list of what you are assuming. Ask the rest beside the working lab.
+- **Brief in four lines:** where it lives, what drives the motion, what happens without JavaScript
+  and with reduced motion, what you are not doing.
+- **Check for a running dev server** before starting one (`astro dev` refuses a second one and
+  prints the address of the first). Use Jan's; do not stop it.
+
+## Where it lives
+
+Labs are on `rebuild`, behind `showsLab(stage)` (ADR 0017): previews and local builds have them,
+production does not, and `/lab` is never indexed.
+
+- A branch per experiment, cut from `rebuild`, merged by small pull requests like any work. A
+  throw-away experiment may stay on a `lab/<name>` branch; once it is kept, it moves to `rebuild`.
+- The bench at `apps/site/src/pages/lab/<name>.astro`, on `Base.astro`, so tokens, fonts and themes
+  are the real ones; a row for it on `/lab/` (`pages/lab/index.astro`).
+- The panel in `apps/site/src/lab/<name>/`. What ships (the motion, the controller, the settings) in
+  `apps/site/src/scripts/<name>/` from the start, so the bench and the site run the same code.
+- A new look (a variant, a colour) goes into `packages/strm-ui` as a draft, by the `strm-ui` skill,
+  and is said to be a draft.
+- A `README.md` in the lab's folder from the first day: what it is, how to run it, the files, the
+  model, what is checked and what is not, what is open for Jan, how it comes into the site.
+
+## The shape of the code
+
+Keep what ships apart from the bench:
+
+| Module         | Holds                                                              | Pure |
+| -------------- | ------------------------------------------------------------------ | ---- |
+| `params.ts`    | one flat record of numbers and its defaults                        | yes  |
+| `knobs.ts`     | each setting's slider, phase and explanation; read by the lab only | yes  |
+| `sim.ts`       | the motion: geometry and settings in, a list of frames out         | yes  |
+| `shape.ts`     | a frame as path data, or whatever the page draws                   | yes  |
+| the controller | measures the DOM, plays frames, hands over, keyboard and focus     | no   |
+| `lab.ts`       | the panel. Never imported by the controller                        | no   |
+| `<name>.css`   | written as a strm-ui component: `ui-` classes, tier 2 and 3 tokens |      |
+
+Rules that paid for themselves:
+
+- **Work the motion out ahead of time.** A deterministic `simulate()` that returns frames makes the
+  motion scrubbable, testable, reversible, and independent of the frame rate, and tells you when its
+  events happen before they do (sound).
+- **Every frame field is a number.** Then two frames blend, and a slow-motion replay is smooth. Do
+  not blend across a change of shape; show the earlier frame.
+- **The last frame is the rest state exactly**, and at rest the real element takes over. Measure the
+  hand-over: hold the last frame, screenshot, let it land, screenshot, compare.
+- **Measure the ends from the DOM**, relative to the component's own box. Never hard-code a width
+  that the copy, the font or a token decides. Measure again on resize and on `document.fonts.ready`.
+- **Pieces of one shape must bend alike.** Deform by a function of position, not along each
+  outline's own normal, or overlapping pieces drift apart. Overlap pieces that are filled as a union
+  by about a pixel, or their shared edge shows as a hairline.
+- **A hover offset is part of the start.** If the control moves on hover, move the whole component,
+  so the motion starts where the control was pressed.
+- **HTML first.** The server renders the finished, working control. The script only takes over.
+  Motion off means the end state at once, through `prefs.motionAllowed()`.
+- **Sound is synthesised**, follows `prefs.sound()`, and its context is created inside the gesture.
+
+## The panel
+
+Jan tunes by eye and hands back JSON. The panel exists to make that fast:
+
+- **Sliders from a schema.** One `GROUPS` list in `knobs.ts`, in the order the motion happens;
+  `lab.ts` builds the rows from it. Adding a setting is one entry.
+- **A tooltip on every setting**: the phase of the motion to watch, and in plain words what higher,
+  lower and the end values do. A test keeps it true that every setting has a slider, a phase and an
+  explanation, and starts inside its slider.
+- **Transport:** play / reverse, replay, speed down to 0.1×, a scrubber over the whole motion in
+  milliseconds (class `lab__scrub`), one frame back and on, hold at the event that matters, loop,
+  replay on change. A readout with the moment, the length and `snap <ms>` (class `lab__readout`).
+  Moving a slider while a moment is held redraws that moment.
+- **JSON out and in.** The whole set, copied with one button; pasting a set loads it.
+  `withDefaults()` takes the keys it knows, clamps them, and ignores the rest, so an old set still
+  loads after a setting is added. Keep the set in `localStorage`.
+- **The words, the theme, sound and motion** are switches on the bench, not settings in the JSON.
+- The panel is in English, like the repository. Mono for names and numbers, sans for the
+  explanations.
+
+## Looking at it
+
+You cannot watch the motion; Jan can. So:
+
+- **Film it.** `node tests/lab-film.mjs <url> [--times …] [--zoom] [--scheme light]` holds a list of
+  moments and lays the stills out as one sheet. Read the sheet after every change of the model. Take
+  a close-up where shapes change. A shape that is wrong for 20 ms is invisible in playback and
+  obvious in a still, and Jan will find it with the scrubber.
+- **When a still looks wrong, draw the parts.** Dump the frame's numbers and render each contour in
+  its own colour before changing the model. Twice in the first lab the "bug" was a strand that had
+  already let go.
+- **Say what you did not check.** You have not heard the sound. You reviewed stills, not playback.
+  Extreme settings are only proven not to break.
+- Walk the states too: keyboard, Escape in mid-flight, focus after landing, reduced motion, no
+  JavaScript, 390 wide, light and dark.
+
+## Traps
+
+- **The font test.** `packages/strm-ui` checks that every character the pages use is in the subset
+  font, and it reads lab files too. Keep panel text and tooltips to plain characters.
+- **`astro check` is strict.** A narrowing of a `querySelector` result does not reach function
+  declarations below it: find the elements in one function and pass them, non-null, to another.
+- **Prettier rewrites files** you edited; a tool that needs the file as last read will refuse.
+- **A blank page cannot load local images.** A contact sheet is an HTML file on disk.
+- **Do not publish the lab as an online artifact.** Jan's tools and labs are local.
+
+## Bringing a lab into the site
+
+When Jan says it is going in:
+
+1. An ADR: what was decided, the options rejected, what is still open. Proposed until Jan accepts.
+2. His JSON replaces the defaults.
+3. Small pull requests into `rebuild`, each with a render: the strm-ui pieces first (shown at
+   `/ui/primitives`), then the modules, then the page that uses them, then Playwright specs and the
+   performance budget.
+4. `docs/NOW.md` names the branch, where it stopped and the first step, as for any unfinished work.
+
+To park one instead: the README says so, the branch stays, `docs/NOW.md` drops it.

@@ -88,3 +88,13 @@ export function showsCover(stage: Stage): boolean {
 export function testingNeedsInvite(stage: Stage): boolean {
   return stage === "production"
 }
+
+/**
+ * The lab (ADR 0017): Jan's experiments, at /lab/, each a bench on the real tokens with a panel to
+ * tune it. Built everywhere but production until Jan opens it to everyone; even then it is not
+ * indexed (lib/indexing.ts). Delete this function when it opens; the type checker lists the
+ * places that asked.
+ */
+export function showsLab(stage: Stage): boolean {
+  return stage !== "production"
+}

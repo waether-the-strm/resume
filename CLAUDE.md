@@ -15,7 +15,8 @@ private notes, no employer code or internal material.
 Details: the `session` skill (`.claude/skills/session`).
 
 Before touching `packages/strm-ui` or writing styles in the site: the `strm-ui` skill. Before
-changing copy, content files or schemas: the `content-and-facts` skill.
+changing copy, content files or schemas: the `content-and-facts` skill. Before trying out an
+animated interaction, or building a panel to tune one: the `motion-lab` skill.
 
 Other agents work here too, on issues labelled `delegable`. Their contract is `AGENTS.md`; the lead
 session reviews and merges (see the `session` skill, "Delegated work").
@@ -27,6 +28,7 @@ session reviews and merges (see the `session` skill, "Delegated work").
 | `apps/site/`          | Astro: pages, layouts, content collections, i18n routing          |
 | `packages/strm-ui/`   | the design system: tokens, themes, primitives                     |
 | `packages/narrative/` | the scroll engine: pure TypeScript, no framework, no Astro        |
+| `apps/site/src/lab/`  | labs: the panels of Jan's experiments, at `/lab/` (ADR 0017)      |
 | `tests/`              | Playwright: scenarios, rest measurements, accessibility           |
 | `docs/NOW.md`         | current state                                                     |
 | `docs/log/`           | the working log, one file per day                                 |

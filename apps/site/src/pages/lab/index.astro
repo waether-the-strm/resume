@@ -1,0 +1,62 @@
+---
+// The lab (ADR 0017): Jan's experiments, each a bench on the real tokens with a panel to tune
+// it. Built where the lab is shown (showsLab); never indexed. A new experiment adds a row here.
+// The words are a working draft for Jan.
+import Base from "../../layouts/Base.astro"
+
+const experiments = [
+  {
+    href: "/lab/split-pill/",
+    title: "The pill that splits",
+    line: "A button that stretches like gum, tears like cheese with a ploop, and lands as two.",
+  },
+]
+---
+
+<Base title="Lab" locale="en">
+  <main class="lab-index">
+    <h1 class="type-micro lab-index__title">Lab</h1>
+    <p class="type-lead lab-index__line">Things I am trying out. Every setting has a slider.</p>
+    <ul class="lab-index__list">
+      {
+        experiments.map((experiment) => (
+          <li>
+            <a href={experiment.href}>{experiment.title}</a>
+            <p class="lab-index__about">{experiment.line}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </main>
+</Base>
+
+<style>
+  .lab-index {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: var(--space-section) var(--space-loose) var(--space-page);
+  }
+  .lab-index__title {
+    margin: 0;
+    color: var(--ink-mute);
+    text-transform: uppercase;
+  }
+  .lab-index__line {
+    margin: var(--space-base) 0 0;
+    color: var(--ink-mute);
+  }
+  .lab-index__list {
+    list-style: none;
+    margin: var(--space-block) 0 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-loose);
+  }
+  .lab-index__list a {
+    color: var(--ink);
+  }
+  .lab-index__about {
+    margin: var(--space-snug) 0 0;
+    color: var(--ink-mute);
+  }
+</style>

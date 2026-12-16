@@ -1,0 +1,282 @@
+---
+// Lab: the pill that splits (ADR 0016). The bench around the pill the cover uses: the same
+// markup, the same strm-ui component (ui-split) and the same script (scripts/split-pill), with a
+// panel to tune it. Built where the lab is shown (showsLab, ADR 0017).
+import Base from "../../layouts/Base.astro"
+import { coverCopy } from "../../i18n/cover"
+
+const copy = coverCopy("en")
+// The game the left button opens does not exist yet; in the lab the button goes nowhere.
+const fun = "#fun"
+---
+
+<Base title="Lab · the pill that splits" locale="en">
+  <div class="lab">
+    <main class="lab__stage">
+      <p class="lab__title type-micro">Lab · the pill that splits</p>
+      <span class="ui-split" data-split>
+        <a class="ui-pill ui-split__whole" href="/cv/">{copy.cv}</a>
+        <span class="ui-split__parts" hidden>
+          <a class="ui-pill" href={fun}>{copy.split.fun}</a>
+          <a class="ui-pill is-quiet" href="/cv/">{copy.split.cv}</a>
+        </span>
+      </span>
+      <div class="lab__rest">
+        <p class="type-micro">At rest · ui-pill, ui-pill is-quiet</p>
+        <div class="lab__pair">
+          <a class="ui-pill" href={fun}>{copy.split.fun}</a>
+          <a class="ui-pill is-quiet" href="/cv/">{copy.split.cv}</a>
+        </div>
+      </div>
+    </main>
+    <aside class="lab__panel" data-lab-panel aria-label="Settings"></aside>
+  </div>
+</Base>
+
+<script>
+  import "../../lab/split-pill/lab.ts"
+</script>
+
+<style is:global>
+  /* The bench. The panel is built by the script, so these rules are global, under .lab. */
+  .lab {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    min-height: 100svh;
+  }
+  .lab__stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    justify-items: center;
+    align-items: center;
+    padding: var(--space-loose);
+  }
+  .lab__title,
+  .lab__rest p {
+    margin: 0;
+    color: var(--ink-mute);
+  }
+  .lab__title {
+    justify-self: start;
+  }
+  .lab__rest {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-snug);
+  }
+  .lab__pair {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-snug);
+  }
+
+  .lab__panel {
+    display: grid;
+    align-content: start;
+    gap: var(--space-base);
+    padding: var(--space-base);
+    border-inline-start: 1px solid var(--line);
+    background: var(--paper-raised);
+    font-size: var(--type-label-size);
+    line-height: var(--type-label-leading);
+    font-variation-settings:
+      "MONO" var(--voice-mono),
+      "wght" 400;
+  }
+  .lab__transport {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: grid;
+    gap: var(--space-tight);
+    margin: calc(var(--space-base) * -1) calc(var(--space-base) * -1) 0;
+    padding: var(--space-base);
+    border-bottom: 1px solid var(--line);
+    background: var(--paper-raised);
+  }
+  .lab__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-tight);
+  }
+  .lab__act,
+  .lab__select {
+    font: inherit;
+    font-variation-settings: inherit;
+    color: var(--ink);
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    padding: var(--space-hair) var(--space-snug);
+    min-height: 32px;
+    cursor: pointer;
+  }
+  .lab__act.is-main {
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  .lab__act:disabled {
+    color: var(--ink-soft);
+    cursor: default;
+  }
+  .lab__scrub {
+    flex: 1;
+  }
+  .lab__panel input[type="range"] {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .lab__readout {
+    color: var(--ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  .lab__check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-hair);
+    color: var(--ink-mute);
+    cursor: pointer;
+  }
+  .lab__check input {
+    accent-color: var(--accent);
+  }
+
+  .lab__group {
+    display: grid;
+    gap: var(--space-tight);
+  }
+  .lab__group summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: var(--space-hair);
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    font-variation-settings:
+      "MONO" var(--voice-mono),
+      "wght" 600;
+    cursor: pointer;
+  }
+  .lab__knob {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: var(--space-tight);
+    margin-top: var(--space-tight);
+  }
+  .lab__knob input {
+    grid-column: 1 / -1;
+  }
+  /*
+   * A setting's tooltip: over the row, as wide as the row, when the row is pointed at or its
+   * slider has focus. It never takes a click, so it cannot be in the way of the slider above.
+   * It waits a moment before it shows, so running down the list does not flicker.
+   */
+  .lab__knob {
+    position: relative;
+  }
+  .lab__tip {
+    position: absolute;
+    z-index: 3;
+    inset-inline: 0;
+    bottom: calc(100% + var(--space-hair));
+    padding: var(--space-tight) var(--space-snug);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--paper);
+    box-shadow: var(--shadow-raised);
+    color: var(--ink);
+    line-height: 1.45;
+    font-variation-settings:
+      "MONO" var(--voice-sans),
+      "wght" 400;
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 var(--space-hair);
+    transition:
+      opacity var(--motion-micro) var(--ease-out),
+      translate var(--motion-micro) var(--ease-out),
+      visibility 0s linear var(--motion-micro);
+  }
+  .lab__knob:is(:hover, :focus-within) .lab__tip {
+    visibility: visible;
+    opacity: 1;
+    translate: 0 0;
+    transition-delay: calc(var(--motion-micro) * 1.5);
+  }
+  .lab__phase {
+    display: block;
+    margin-bottom: var(--space-hair);
+    color: var(--accent-text);
+    font-size: var(--type-micro-size);
+    letter-spacing: var(--type-micro-tracking);
+    text-transform: uppercase;
+    font-variation-settings:
+      "MONO" var(--voice-mono),
+      "wght" 500;
+  }
+  .lab__name {
+    color: var(--ink-mute);
+  }
+  .lab__value {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .lab__word {
+    display: grid;
+    grid-template-columns: 4em 1fr;
+    align-items: center;
+    gap: var(--space-tight);
+    margin-top: var(--space-tight);
+  }
+  .lab__word input,
+  .lab__json {
+    font: inherit;
+    font-variation-settings: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    padding: var(--space-hair) var(--space-tight);
+  }
+  .lab__out {
+    display: grid;
+    gap: var(--space-tight);
+  }
+  .lab__json {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+  }
+  .lab__json[aria-invalid="true"] {
+    border-color: var(--accent);
+  }
+  .lab__note {
+    margin: 0;
+    color: var(--ink-mute);
+  }
+
+  @media (max-width: 899px) {
+    .lab {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .lab__stage {
+      height: 60svh;
+      z-index: 2;
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+    }
+    .lab__transport {
+      position: static;
+    }
+    .lab__panel {
+      border-inline-start: 0;
+    }
+  }
+</style>

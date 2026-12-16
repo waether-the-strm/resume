@@ -18,6 +18,9 @@ const held = [
   "/t",
   "/t/",
   "/t/anything/",
+  "/lab",
+  "/lab/",
+  "/lab/split-pill/",
 ]
 
 test("a non-production build noindexes every page", () => {
@@ -42,6 +45,7 @@ test("a production build still noindexes /ui and the 404", () => {
 
 test("a path that only starts with the same letters is indexed", () => {
   assert.equal(emitsNoindex("/uibook", true), false)
+  assert.equal(emitsNoindex("/labour", true), false)
   assert.equal(emitsNoindex("/cv/4040", true), false)
 })
 

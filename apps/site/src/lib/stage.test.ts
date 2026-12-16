@@ -7,11 +7,13 @@ import {
   showsCover,
   testingNeedsInvite,
   showsWork,
+  showsLab,
   parseStage,
 } from "./stage.ts"
 import {
   redirectsFile,
   removedWhenCoverIsHome,
+  removedWhenLabIsHidden,
   unlaunched,
   unlaunchedShareImages,
 } from "./stage-files.ts"
@@ -78,4 +80,12 @@ test("the testing layer needs an invitation key in production only", () => {
   assert.equal(testingNeedsInvite("production"), true)
   assert.equal(testingNeedsInvite("preview"), false)
   assert.equal(testingNeedsInvite("local"), false)
+})
+
+test("the lab is built everywhere but production, and not shipped where it is hidden", () => {
+  assert.equal(showsLab("production"), false)
+  assert.equal(showsLab("preview"), true)
+  assert.equal(showsLab("local"), true)
+  assert.deepEqual(removedWhenLabIsHidden(false), ["lab"])
+  assert.deepEqual(removedWhenLabIsHidden(true), [])
 })
