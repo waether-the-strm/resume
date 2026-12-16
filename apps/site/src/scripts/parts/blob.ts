@@ -237,7 +237,12 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
     if (theme) show(theme, value ?? "system")
   }
 
+  // One setting stands in the menu (Blob.astro, `data-standing`): there is no row to unfold it
+  // and nothing to fold back.
+  const standing = strip?.hasAttribute("data-standing") ?? false
+
   function setSettings(open: boolean): void {
+    if (standing) return
     blobEl.classList.toggle("is-settings", open)
     more?.setAttribute("aria-expanded", String(open))
     if (open) strip?.removeAttribute("inert")

@@ -55,3 +55,21 @@ the reader's controls already are.
   a cell beside it. The strip sits in a well of the page's colour, which separates it from the title
   of the current stop below. The language control shows the current language and links to the next,
   with the target in its accessible name. The landmark holds the blob and the `tldr` link.
+
+## Amended, 16 Dec 2026: one setting stands in the menu
+
+Decided by Jan on the first render of the cover (#291, #299). The cover's blob has one setting, the
+theme. A `settings` row that unfolds a strip with a single control is a step that explains nothing.
+
+- A blob with exactly one setting does not render the `settings` row. Its strip stands in the menu,
+  in the same well, open whenever the menu is. The one control is a row of the well: the name at one
+  end, the value at the other.
+- This is a rule of the blob, counted from what it renders, not a special case of the cover. The CV
+  in a stage with one launched language has the theme alone and takes the same form. With two
+  settings or more nothing changes.
+- A title that is one fixed label (the cover's "STRM · Jan Mirecki") sits in the middle of the blob.
+  A title that names where the reader is stays on the leading edge.
+
+Rejected: keeping the row for a single setting, so every blob unfolds the same way (a second step
+for one control); the theme as a cell of the grid (ADR 0012 keeps the grid for what leads
+somewhere).

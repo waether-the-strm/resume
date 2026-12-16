@@ -278,6 +278,11 @@ test.describe("what a crawler and a link preview get", () => {
       expect(cvPage).not.toContain("#work")
       expect(cvPage).toContain('data-blob="pdf"')
       expect(cvPage).toContain('data-blob="home"')
+      // With the language gone the theme is the CV's one setting: it stands in the menu,
+      // with no `settings` row to unfold it (ADR 0012, amended 16 Dec 2026).
+      expect(cvPage).toContain('data-blob="theme"')
+      expect(cvPage).not.toContain('data-blob="settings"')
+      expect(home).not.toContain('data-blob="settings"')
       const redirects = readFileSync(join(out, "_redirects"), "utf8")
       expect(redirects).toContain("/pl / 301")
       expect(redirects).toContain("/pl/* / 301")

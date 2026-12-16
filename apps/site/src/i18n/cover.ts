@@ -12,7 +12,7 @@ const en = {
   today: "Today",
   cv: "Read the CV",
   /** What the folded blob shows on the cover. */
-  blob: "Jan Mirecki",
+  blob: "STRM · Jan Mirecki",
 }
 
 // English only for now: the other languages are not launched on the cover.
