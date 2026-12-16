@@ -1,0 +1,368 @@
+// The pill that splits: one filled pill that, when pressed, stretches like gum and tears into
+// two, the filled one and a quiet one beside it.
+//
+// The page is complete without this. The server renders the one pill as a plain link, with the
+// two it becomes hidden beside it:
+//
+//   <span class="ui-split" data-split>
+//     <a class="ui-pill ui-split__whole" href="/cv/">Read the CV</a>
+//     <span class="ui-split__parts" hidden>
+//       <a class="ui-pill" href="…">Boring, gimme some fun!</a>
+//       <a class="ui-pill is-quiet" href="/cv/">noo, I really want to see your CV!</a>
+//     </span>
+//   </span>
+//
+// This script turns the link into a button that opens the pair. The buttons at both ends are
+// real elements, styled by strm-ui; the gum between them is one SVG that exists only while it
+// moves. Where it starts and where it lands is measured from those elements, so the copy, the
+// language, the font and the tokens can change without touching this file. The motion itself
+// is worked out ahead of time (sim.ts) and drawn frame by frame (shape.ts).
+//
+// With motion off the pair simply takes the pill's place. When the pair does not fit on one
+// row it stacks, and there is no gum either: the tear is drawn along one row only.
+
+import type { SplitParams } from "./params.ts"
+import { ploop } from "./ploop.ts"
+import { bodyPath, joinedPath } from "./shape.ts"
+import { frameAt, simulate, type Frame, type Geometry, type Timeline } from "./sim.ts"
+
+export type SplitState = "whole" | "splitting" | "split" | "merging"
+
+export interface SplitPillOptions {
+  params: SplitParams
+  /** False: nothing moves, the pair takes the pill's place. */
+  motion: () => boolean
+  /** The reader's sound preference. */
+  sound: () => boolean
+  /** Playback speed, for the lab's slow motion. 1 when absent. */
+  rate?: () => number
+  /** Called when the state or the moment shown changes. */
+  onChange?: () => void
+}
+
+export interface SplitPill {
+  state(): SplitState
+  /** The moment shown, in seconds from the click. */
+  time(): number
+  /** The motion as worked out for the current size and settings. Absent when there is no gum. */
+  timeline(): Timeline | undefined
+  split(): void
+  merge(): void
+  /** Back to the one pill, at once. */
+  reset(): void
+  /** Holds one moment of the motion. For the lab. */
+  seek(time: number): void
+  /** Takes new settings and measures again. */
+  configure(params: SplitParams): void
+  /** Plays the ploop now. For the lab. */
+  pop(): void
+}
+
+const SVG = "http://www.w3.org/2000/svg"
+/** A frame never advances by more than this, in seconds: a tab that slept does not jump. */
+const LONGEST_FRAME_S = 0.05
+/** Two boxes are on one row when their tops are this close, in pixels. */
+const SAME_ROW_PX = 1
+/** A strand's pop is the ploop this many times higher. */
+const STRAND_PITCH = 1.8
+
+const live = (state: SplitState): boolean => state === "splitting" || state === "merging"
+
+/** Takes over the split under `root`. Undefined when its markup is not all there. */
+export function splitPill(root: HTMLElement, options: SplitPillOptions): SplitPill | undefined {
+  const whole = root.querySelector<HTMLElement>(".ui-split__whole")
+  const parts = root.querySelector<HTMLElement>(".ui-split__parts")
+  const [left, right] = parts?.querySelectorAll<HTMLElement>(".ui-pill") ?? []
+  if (!whole || !parts || !left || !right) return undefined
+  return enhance({ root, whole, parts, left, right }, options)
+}
+
+interface Elements {
+  root: HTMLElement
+  /** The one pill. */
+  whole: HTMLElement
+  /** The box of the two pills, and the two. */
+  parts: HTMLElement
+  left: HTMLElement
+  right: HTMLElement
+}
+
+function enhance(
+  { root, whole, parts, left, right }: Elements,
+  options: SplitPillOptions
+): SplitPill {
+  const labels = [whole, left, right]
+
+  let params = options.params
+  let state: SplitState = "whole"
+  let timeline: Timeline | undefined
+  let geometry: Geometry | undefined
+  let clock = 0
+  let direction: 1 | -1 = 1
+  let request = 0
+  let previous = 0
+  let stale = false
+  let audio: AudioContext | undefined
+
+  // The gum: one group at the centre of the one pill, and a path for each thing it can be.
+  const svg = document.createElementNS(SVG, "svg")
+  svg.classList.add("ui-split__gum")
+  svg.setAttribute("aria-hidden", "true")
+  const group = document.createElementNS(SVG, "g")
+  const path = (name: string): SVGPathElement => {
+    const element = document.createElementNS(SVG, "path")
+    element.classList.add(name)
+    group.append(element)
+    return element
+  }
+  const joinedShape = path("ui-split__fill")
+  const leftShape = path("ui-split__fill")
+  const lineShape = path("ui-split__line")
+  const groundShape = path("ui-split__ground")
+  const drainShape = path("ui-split__fill")
+  svg.append(group)
+  root.prepend(svg)
+
+  function setState(next: SplitState): void {
+    state = next
+    root.dataset.state = next
+    whole.setAttribute("aria-expanded", String(next === "split" || next === "splitting"))
+    parts.inert = next !== "split"
+    options.onChange?.()
+  }
+
+  function clearLabels(): void {
+    for (const label of labels) {
+      label.style.opacity = ""
+      label.style.transform = ""
+    }
+    root.style.removeProperty("--split-quiet")
+  }
+
+  /** Measures the three pills where they rest. Undefined when the pair is not on one row. */
+  function measure(): void {
+    clearLabels()
+    const one = whole.getBoundingClientRect()
+    const a = left.getBoundingClientRect()
+    const b = right.getBoundingClientRect()
+    const box = root.getBoundingClientRect()
+    const row = Math.abs(a.top - b.top) <= SAME_ROW_PX && Math.abs(a.top - one.top) <= SAME_ROW_PX
+    if (one.width === 0 || !row) {
+      geometry = undefined
+      timeline = undefined
+      return
+    }
+    const centre = (one.left + one.right) / 2
+    group.setAttribute(
+      "transform",
+      `translate(${centre - box.left} ${(one.top + one.bottom) / 2 - box.top})`
+    )
+    geometry = {
+      whole: { x0: one.left - centre, x1: one.right - centre },
+      left: { x0: a.left - centre, x1: a.right - centre },
+      right: { x0: b.left - centre, x1: b.right - centre },
+      height: one.height,
+    }
+    timeline = simulate(geometry, params)
+    stale = false
+  }
+
+  function draw(frame: Frame): void {
+    if (!geometry) return
+    const joined = frame.joined === 1
+    joinedShape.style.display = joined ? "" : "none"
+    for (const shape of [leftShape, lineShape, groundShape, drainShape]) {
+      shape.style.display = joined ? "none" : ""
+    }
+    if (joined) {
+      joinedShape.setAttribute("d", joinedPath(frame, params))
+    } else {
+      leftShape.setAttribute("d", bodyPath(frame, "left", params))
+      // The quiet pill, bottom to top: its line, on a path pulled in by half the line; its
+      // ground, pulled in by the whole line, which also covers the lines of the stubs where
+      // they cross the body; and the fill that drains away over both.
+      lineShape.setAttribute("d", bodyPath(frame, "right", params, params.line / 2))
+      groundShape.setAttribute("d", bodyPath(frame, "right", params, params.line))
+      drainShape.setAttribute("d", bodyPath(frame, "right", params))
+      drainShape.style.opacity = String(1 - frame.quiet)
+    }
+
+    // The labels ride their bodies: each moves with the middle of its body and is squashed
+    // with it, so the words are part of the gum and not a layer over it.
+    const r = geometry.height / 2
+    const squash = frame.h / r
+    const leftShift = (frame.l0 + frame.cl + r) / 2 - (geometry.left.x0 + geometry.left.x1) / 2
+    const rightShift = (frame.cr - r + frame.r1) / 2 - (geometry.right.x0 + geometry.right.x1) / 2
+    whole.style.opacity = String(frame.one)
+    whole.style.transform = `scaleY(${squash})`
+    left.style.opacity = right.style.opacity = String(frame.two)
+    left.style.transform = `translateX(${leftShift}px) scaleY(${squash})`
+    right.style.transform = `translateX(${rightShift}px) scaleY(${squash})`
+    root.style.setProperty("--split-quiet", String(frame.quiet))
+  }
+
+  function show(time: number): void {
+    if (!timeline) return
+    clock = Math.min(timeline.duration, Math.max(0, time))
+    draw(frameAt(timeline, clock))
+    options.onChange?.()
+  }
+
+  function stop(): void {
+    cancelAnimationFrame(request)
+    request = 0
+  }
+
+  function land(next: "whole" | "split"): void {
+    stop()
+    clock = next === "split" ? (timeline?.duration ?? 0) : 0
+    const focusLost =
+      document.activeElement === document.body || root.contains(document.activeElement)
+    clearLabels()
+    setState(next)
+    if (stale) measure()
+    // Focus follows the object: the pair's first button once it is two, the pill once it is one.
+    if (focusLost) (next === "split" ? left : whole).focus({ preventScroll: true })
+  }
+
+  function tick(now: number): void {
+    if (!timeline) return
+    const elapsed = Math.min(LONGEST_FRAME_S, (now - previous) / 1000) * (options.rate?.() ?? 1)
+    previous = now
+    const before = clock
+    const next = clock + elapsed * (direction === 1 ? 1 : -params.mergeRate)
+    const snapTime = timeline.snap * timeline.dt
+    if (direction === 1 && before < snapTime && next >= snapTime) pop()
+    // A strand that lets go before the snap pops too, higher and quieter.
+    if (direction === 1 && params.strandPop > 0) {
+      for (const frame of timeline.pops) {
+        const at = frame * timeline.dt
+        if (before < at && next >= at) pop(params.strandPop)
+      }
+    }
+    if (next >= timeline.duration && direction === 1) return land("split")
+    if (next <= 0 && direction === -1) return land("whole")
+    show(next)
+    request = requestAnimationFrame(tick)
+  }
+
+  function play(towards: 1 | -1): void {
+    direction = towards
+    setState(towards === 1 ? "splitting" : "merging")
+    if (request) return
+    previous = performance.now()
+    request = requestAnimationFrame(tick)
+  }
+
+  function wake(): void {
+    if (!options.sound()) return
+    try {
+      audio ??= new AudioContext()
+      if (audio.state !== "running") void audio.resume()
+    } catch {
+      // No audio here. The pill splits in silence.
+    }
+  }
+
+  /** The ploop, or with a `share` the small pop of one strand: quieter, higher, no bubble. */
+  function pop(share?: number): void {
+    wake()
+    if (!audio || !options.sound()) return
+    if (share === undefined) return ploop(audio, params)
+    ploop(audio, {
+      ...params,
+      volume: params.volume * share,
+      toneFrom: params.toneFrom * STRAND_PITCH,
+      toneTo: params.toneTo * STRAND_PITCH,
+      bubble: 0,
+    })
+  }
+
+  function split(): void {
+    if (state === "split" || state === "splitting") return
+    if (!timeline || !options.motion()) return land("split")
+    // Inside the click, so the context may start.
+    wake()
+    if (state === "whole") show(0)
+    play(1)
+  }
+
+  function merge(): void {
+    if (state === "whole" || state === "merging") return
+    if (!timeline || !options.motion()) return land("whole")
+    if (state === "split") show(timeline.duration)
+    play(-1)
+  }
+
+  function reset(): void {
+    stop()
+    clock = 0
+    clearLabels()
+    setState("whole")
+    if (stale) measure()
+  }
+
+  function seek(time: number): void {
+    if (!timeline) return
+    stop()
+    if (!live(state)) setState("splitting")
+    show(time)
+  }
+
+  function configure(next: SplitParams): void {
+    params = next
+    root.style.setProperty("--split-gap", `${params.gap}px`)
+    root.style.setProperty("--pill-line-width", `${params.line}px`)
+    measure()
+    // A held or running frame is drawn again from the new timeline.
+    if (live(state)) show(clock)
+    else options.onChange?.()
+  }
+
+  // Take over. The link becomes the button that opens the pair.
+  whole.setAttribute("role", "button")
+  parts.hidden = false
+  parts.setAttribute("role", "group")
+  setState("whole")
+  configure(params)
+
+  whole.addEventListener("click", (event) => {
+    // A modified click still opens the link: a new tab, a download.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+      return
+    event.preventDefault()
+    split()
+  })
+  whole.addEventListener("keydown", (event) => {
+    if (event.key !== " ") return
+    event.preventDefault()
+    split()
+  })
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") merge()
+  })
+
+  // The pills change size with the viewport and when the font arrives. At rest, measure at
+  // once; while the gum moves, at the landing.
+  const remeasure = (): void => {
+    if (live(state)) stale = true
+    else {
+      measure()
+      options.onChange?.()
+    }
+  }
+  new ResizeObserver(remeasure).observe(root)
+  void document.fonts?.ready.then(remeasure)
+
+  return {
+    state: () => state,
+    time: () => clock,
+    timeline: () => timeline,
+    split,
+    merge,
+    reset,
+    seek,
+    configure,
+    pop: () => pop(),
+  }
+}

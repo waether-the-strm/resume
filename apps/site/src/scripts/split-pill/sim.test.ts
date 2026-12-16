@@ -1,0 +1,204 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { DEFAULTS } from "./params.ts"
+import { GROUPS, withDefaults } from "./knobs.ts"
+import { bodyPath, joinedPath } from "./shape.ts"
+import { frameAt, neckShare, simulate, type Geometry } from "./sim.ts"
+
+// The cover's pill and the pair it becomes, as measured in the lab at 1280 wide.
+const geometry: Geometry = {
+  whole: { x0: -61, x1: 61 },
+  left: { x0: -133, x1: -11 },
+  right: { x0: 1, x1: 133 },
+  height: 40,
+}
+// One band, nothing bending: the plain tear.
+const PLAIN = { ...DEFAULTS, strands: 1, wave: 0, swellPull: 0, swellSnap: 0 }
+// A left pill at rest, as a capsule: a straight top, a quarter circle at each end.
+const CAPSULE =
+  "M -113 -20 L -31 -20 C -19.95 -20 -11 -11.05 -11 0 L -11 0 " +
+  "C -11 11.05 -19.95 20 -31 20 L -113 20 " +
+  "C -124.05 20 -133 11.05 -133 0 C -133 -11.05 -124.05 -20 -113 -20 Z"
+const near = (actual: number, expected: number, message: string) =>
+  assert.ok(Math.abs(actual - expected) < 0.01, `${message}: ${actual} is not ${expected}`)
+
+test("the same settings give the same motion", () => {
+  assert.deepEqual(simulate(geometry, DEFAULTS), simulate(geometry, DEFAULTS))
+})
+
+test("the first frame is the one pill", () => {
+  for (const params of [PLAIN, DEFAULTS]) {
+    const first = simulate(geometry, params).frames[0]
+    assert.ok(first)
+    assert.equal(first.joined, 1)
+    assert.equal(first.l0, geometry.whole.x0)
+    assert.equal(first.r1, geometry.whole.x1)
+    assert.equal(first.cl, first.cr)
+    assert.deepEqual([first.h, first.n, first.bulge, first.ripple], [20, 20, 0, 0])
+    assert.deepEqual([first.one, first.two], [1, 0])
+    // Nothing bends it, so it is drawn as it is: one pill, whatever the neck is made of.
+    assert.doesNotMatch(joinedPath(first, params), /NaN/)
+  }
+})
+
+test("the thread snaps once, and the last frame is the two pills at rest", () => {
+  for (const params of [PLAIN, DEFAULTS]) {
+    const timeline = simulate(geometry, params)
+    assert.ok(timeline.snap > 0 && timeline.snap < timeline.frames.length - 1)
+    timeline.frames.forEach((frame, index) =>
+      assert.equal(frame.joined, index < timeline.snap ? 1 : 0)
+    )
+    const last = timeline.frames.at(-1)
+    assert.ok(last)
+    assert.equal(last.l0, geometry.left.x0)
+    assert.equal(last.cl + last.dl, geometry.left.x1)
+    assert.equal(last.cr - last.dr, geometry.right.x0)
+    assert.equal(last.r1, geometry.right.x1)
+    assert.deepEqual([last.h, last.rl, last.rr, last.el, last.er], [20, 1, 1, 0, 0])
+    assert.deepEqual([last.one, last.two, last.quiet], [0, 1, 1])
+    assert.deepEqual([last.bulge, last.ripple, last.wall, last.cap], [0, 0, 0, 1])
+    // One band or a sheet of strands, swelling and waving or not: rest is the same capsule.
+    assert.equal(bodyPath(last, "left", params), CAPSULE)
+  }
+})
+
+test("the motion comes to rest by itself, before the limit", () => {
+  for (const params of [PLAIN, DEFAULTS]) {
+    const timeline = simulate(geometry, params)
+    assert.ok(timeline.duration < 3, `it runs for ${timeline.duration} s`)
+    const before = timeline.frames.at(-2)
+    assert.ok(before)
+    // The frame before the last is the last one still moving, a tenth of a pixel from rest at
+    // most: the step to the exact capsule shows nothing.
+    assert.ok(Math.abs(before.l0 - geometry.left.x0) < 0.1)
+    assert.ok(Math.abs(before.h - 20) < 0.1)
+  }
+})
+
+test("the neck only thins while the pill is pulled, down to the thread", () => {
+  const { frames, snap } = simulate(geometry, { ...PLAIN, squeeze: 0 })
+  for (let index = 1; index < snap; index++) {
+    const [before, now] = [frames[index - 1], frames[index]]
+    assert.ok(before && now && now.n <= before.n + 1e-9, `the neck grew at frame ${index}`)
+  }
+  const torn = frames[snap]
+  assert.ok(torn)
+  near(torn.el, (PLAIN.thread / 2) * (torn.h / 20), "the torn end is the thread")
+  assert.equal(neckShare(0, 2, 0.1), 1)
+  assert.equal(neckShare(1, 2, 0.1), 0.1)
+})
+
+test("the torn ends meet where the thread was", () => {
+  const { frames, snap } = simulate(geometry, PLAIN)
+  const torn = frames[snap]
+  assert.ok(torn)
+  near(torn.cl + torn.dl, torn.cr - torn.dr, "the two ends")
+  near(torn.cl + torn.dl, torn.tear, "where the wave starts")
+})
+
+test("a sheet of strands lets go one strand at a time, the last at the snap", () => {
+  const timeline = simulate(geometry, { ...DEFAULTS, strands: 3, edgesFirst: 0 })
+  assert.equal(timeline.pops.length, 2)
+  const [first, second] = timeline.pops
+  assert.ok(first !== undefined && second !== undefined)
+  assert.ok(first < second && second < timeline.snap)
+  const held = (index: number) => timeline.frames[index]?.strands.map((strand) => strand.joined)
+  assert.deepEqual(held(first - 1), [1, 1, 1])
+  assert.deepEqual(held(first), [1, 0, 1])
+  assert.deepEqual(held(second), [0, 0, 1])
+  assert.deepEqual(held(timeline.snap), [0, 0, 0])
+  // A stub starts as half the strand it was: its tip is where the neck's middle was.
+  const frame = timeline.frames[first]
+  const stub = frame?.strands[1]
+  assert.ok(frame && stub)
+  near(frame.cl - frame.wall + stub.d, (frame.cl + frame.cr) / 2, "the stub's tip")
+  // From the edges in, the last thread is the middle one.
+  const inward = simulate(geometry, { ...DEFAULTS, strands: 3, edgesFirst: 1 })
+  const late = inward.frames[inward.snap - 1]?.strands.map((strand) => strand.joined)
+  assert.deepEqual(late, [0, 1, 0])
+  // With one strand there is no sheet at all.
+  assert.deepEqual(simulate(geometry, PLAIN).pops, [])
+  assert.deepEqual(simulate(geometry, PLAIN).frames[0]?.strands, [])
+})
+
+test("the wave starts at the snap and dies away; the swell is kicked there and rings out", () => {
+  const timeline = simulate(geometry, DEFAULTS)
+  const { frames, snap } = timeline
+  assert.ok(frames.slice(0, snap).every((frame) => frame.ripple === 0))
+  near(frames[snap]?.ripple ?? 0, DEFAULTS.wave, "the wave at the snap")
+  for (let index = snap + 1; index < frames.length; index++) {
+    assert.ok((frames[index]?.ripple ?? 0) < (frames[index - 1]?.ripple ?? 0))
+  }
+  const swells = frames.slice(snap).map((frame) => frame.bulge)
+  assert.ok(Math.max(...swells) > 0.03, "the snap swells the bodies")
+  assert.ok(Math.min(...swells) < 0, "and the jelly swings them back past flat")
+  // A bent frame is walked in steps: only lines, and many of them.
+  const bent = bodyPath(frames[snap + 6] ?? frames[snap]!, "left", DEFAULTS)
+  assert.doesNotMatch(bent, /C/)
+  assert.ok(bent.split("L").length > 60)
+})
+
+test("every setting within its slider gives a motion that ends, and shapes without holes", () => {
+  for (const base of [PLAIN, DEFAULTS]) {
+    for (const group of GROUPS) {
+      for (const knob of group.knobs) {
+        for (const value of [knob.min, knob.max]) {
+          const params = { ...base, [knob.key]: value }
+          const timeline = simulate(geometry, params)
+          assert.ok(timeline.snap > 0, `${knob.key} ${value}: no snap`)
+          assert.ok(timeline.duration < 6, `${knob.key} ${value}: it never rests`)
+          for (const frame of timeline.frames) {
+            const paths =
+              frame.joined === 1
+                ? [joinedPath(frame, params)]
+                : [
+                    bodyPath(frame, "left", params),
+                    bodyPath(frame, "right", params, params.line / 2),
+                  ]
+            for (const path of paths) {
+              assert.doesNotMatch(path, /NaN|Infinity/, `${knob.key} ${value}`)
+            }
+          }
+        }
+      }
+    }
+  }
+})
+
+test("a frame between two frames is between them, and a tear is never blended", () => {
+  const timeline = simulate(geometry, DEFAULTS)
+  const [a, b] = [timeline.frames[10], timeline.frames[11]]
+  assert.ok(a && b)
+  near(frameAt(timeline, 10.5 * timeline.dt).l0, (a.l0 + b.l0) / 2, "half way")
+  const across = frameAt(timeline, (timeline.snap - 0.5) * timeline.dt)
+  assert.deepEqual(across, timeline.frames[timeline.snap - 1])
+  const pop = timeline.pops[0]
+  assert.ok(pop !== undefined)
+  assert.deepEqual(frameAt(timeline, (pop - 0.5) * timeline.dt), timeline.frames[pop - 1])
+  assert.deepEqual(frameAt(timeline, 99), timeline.frames.at(-1))
+})
+
+test("a pasted set keeps what it knows and drops the rest", () => {
+  const params = withDefaults({ pull: 80, gap: 999, strands: 2.6, nonsense: 1, thread: "thick" })
+  assert.equal(params.pull, 80)
+  assert.equal(params.gap, 48)
+  assert.equal(params.strands, 3)
+  assert.equal(params.thread, DEFAULTS.thread)
+  assert.equal("nonsense" in params, false)
+  assert.deepEqual(withDefaults(null), DEFAULTS)
+})
+
+test("every setting has a slider, and every slider says when it shows and what it does", () => {
+  const knobs = GROUPS.flatMap((group) => group.knobs)
+  assert.deepEqual(knobs.map((knob) => knob.key).sort(), Object.keys(DEFAULTS).sort())
+  for (const knob of knobs) {
+    assert.ok(knob.hint.length > 40, `${knob.key} explains too little`)
+    assert.ok(knob.phase.length > 0, `${knob.key} has no phase`)
+    const value = DEFAULTS[knob.key]
+    assert.ok(value >= knob.min && value <= knob.max, `${knob.key} starts outside its slider`)
+  }
+})
+
+test("the defaults go out and come back as JSON unchanged", () => {
+  assert.deepEqual(withDefaults(JSON.parse(JSON.stringify(DEFAULTS))), DEFAULTS)
+})

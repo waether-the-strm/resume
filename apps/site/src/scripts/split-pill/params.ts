@@ -1,0 +1,191 @@
+// The settings of the pill that splits: one flat record of numbers, so the lab's panel can show
+// every one as a slider and hand the whole set back as JSON (each one's slider, phase and
+// explanation are in knobs.ts). The defaults are the set Jan settled on in the lab's panel on
+// 16 Dec 2026; a new set from the panel replaces them as it is.
+//
+// Springs are given as a frequency (how fast, in hertz) and a damping ratio (1 settles without
+// overshoot, lower wobbles), because those are the two things an eye can tune.
+
+export interface SplitParams {
+  /** How far each end squeezes in before the pill lets go, in pixels. 0: no wind-up. */
+  squeeze: number
+  /** How long the wind-up lasts, in milliseconds. */
+  windup: number
+
+  /** How far past its resting place each half is pulled, in pixels. */
+  pull: number
+  /** The pull's spring: speed, in hertz. */
+  pullHz: number
+  /** The pull's spring: damping ratio. */
+  pullDamping: number
+  /** The thread snaps at this share of the full pull. */
+  breakAt: number
+
+  /** How early the neck thins: 1 thins evenly, higher thins at once and leaves a long thread. */
+  neckCurve: number
+  /** How long the bodies' shoulders run into the neck, as a share of its half length. */
+  shoulder: number
+  /** How long the thread stays thin around its middle, as a share of its half length. */
+  waist: number
+  /** How far a shoulder runs for the height it loses: higher is a gentler slope, and a wide
+   *  soft waist at the start in place of a notch. */
+  spread: number
+  /** The thread's thickness the moment it snaps, in pixels. */
+  thread: number
+  /** How much thinner the bodies get at full stretch, as a share of their height. */
+  squash: number
+
+  /** How much the bodies' straight edges bow at full pull, as a share of their height.
+   *  Positive swells, negative thins. */
+  swellPull: number
+  /** The kick the snap gives the swell, as a share of the height. The jelly rings it out. */
+  swellSnap: number
+
+  /** How many strands the neck is. 1: one band. More: a sheet with holes, like pulled cheese. */
+  strands: number
+  /** The first strand lets go at this share of the pull; the last one is the snap. */
+  cheeseFirst: number
+  /** Which strands let go first. 1: from the edges in, so the last thread is in the middle.
+   *  0: from the middle out, which leaves one long hole between the outer strands. */
+  edgesFirst: number
+  /** How much the sheet narrows at its middle: 0 stays as high as the pill, 1 as the one band. */
+  cheesePinch: number
+  /** How much of its slot a strand fills once the holes are open: lower is thinner strands
+   *  and bigger holes. */
+  strandWidth: number
+  /** The holes are fully open at this share of the pull. */
+  holeOpen: number
+  /** How much of the neck's length an open hole takes. The rest stays fused at the bodies. */
+  holeSpan: number
+  /** The ends of a hole: 0 a point, like a leaf, 1 round. */
+  holeRound: number
+
+  /** The halves' way back to rest: speed, in hertz. */
+  recoilHz: number
+  /** The halves' way back to rest: damping ratio. */
+  recoilDamping: number
+  /** The jelly: the torn ends rounding off and the bodies' height, speed in hertz. */
+  tipHz: number
+  /** The jelly: damping ratio. */
+  tipDamping: number
+
+  /** The wave that runs out from the snap: its height, in pixels. 0: no wave. */
+  wave: number
+  /** The wave's length, crest to crest, in pixels. */
+  waveLength: number
+  /** How fast it travels along the bodies, in pixels a second. */
+  waveSpeed: number
+  /** How long it takes to die away, in milliseconds (to about a third of its height). */
+  waveDecay: number
+  /** What it does to the outline: 0 the bodies pulse thicker and thinner, 1 they sway like a
+   *  ribbon. */
+  waveSway: number
+
+  /** The space between the two pills at rest, in pixels. */
+  gap: number
+  /** The quiet pill's line, in pixels. */
+  line: number
+  /** When the right half starts to empty, in milliseconds after the snap. */
+  drainDelay: number
+  /** How long the right half takes to empty to its line, in milliseconds. */
+  drain: number
+
+  /** How long the one label takes to leave, in milliseconds from the click. */
+  labelOut: number
+  /** When the two labels start to arrive, in milliseconds after the snap. Negative: before it. */
+  labelDelay: number
+  /** How long the two labels take to arrive, in milliseconds. */
+  labelIn: number
+
+  /** Merging plays the split backwards, at this many times its speed. */
+  mergeRate: number
+
+  /** The ploop's loudness: peak gain. */
+  volume: number
+  /** The body of the ploop: where the pitch starts, in hertz. */
+  toneFrom: number
+  /** The body of the ploop: where the pitch lands, in hertz. */
+  toneTo: number
+  /** How long the pitch takes to get there, in milliseconds. */
+  toneSweep: number
+  /** How long the body rings, in milliseconds. */
+  toneDecay: number
+  /** The wet tear at the start: its share of the loudness. */
+  tear: number
+  /** The tear's colour: the centre of its band, in hertz. */
+  tearHz: number
+  /** How long the tear lasts, in milliseconds. */
+  tearDecay: number
+  /** A strand that lets go before the snap pops: its share of the loudness. */
+  strandPop: number
+  /** The bubble that answers: its share of the loudness. */
+  bubble: number
+  /** When the bubble answers, in milliseconds after the snap. */
+  bubbleDelay: number
+  /** Where the bubble's pitch starts, in hertz. It rises from there. */
+  bubbleHz: number
+}
+
+export const DEFAULTS: SplitParams = {
+  squeeze: 16.5,
+  windup: 230,
+
+  pull: 94,
+  pullHz: 1.5,
+  pullDamping: 0.87,
+  breakAt: 0.86,
+
+  neckCurve: 2.2,
+  shoulder: 0.42,
+  waist: 0.62,
+  spread: 1.6,
+  thread: 2.5,
+  squash: 0.1,
+
+  swellPull: -0.06,
+  swellSnap: 0.14,
+
+  strands: 4,
+  cheeseFirst: 0.62,
+  edgesFirst: 1,
+  cheesePinch: 0.4,
+  strandWidth: 0.6,
+  holeOpen: 0.5,
+  holeSpan: 0.85,
+  holeRound: 0.8,
+
+  recoilHz: 3.2,
+  recoilDamping: 0.6,
+  tipHz: 5.5,
+  tipDamping: 0.42,
+
+  wave: 6.7,
+  waveLength: 185,
+  waveSpeed: 1050,
+  waveDecay: 570,
+  waveSway: 0.91,
+
+  gap: 12,
+  line: 1.5,
+  drainDelay: 40,
+  drain: 260,
+
+  labelOut: 120,
+  labelDelay: 60,
+  labelIn: 220,
+
+  mergeRate: 1.5,
+
+  volume: 0.22,
+  toneFrom: 430,
+  toneTo: 130,
+  toneSweep: 75,
+  toneDecay: 170,
+  tear: 0.35,
+  tearHz: 1900,
+  tearDecay: 28,
+  strandPop: 0.35,
+  bubble: 0.5,
+  bubbleDelay: 85,
+  bubbleHz: 520,
+}
