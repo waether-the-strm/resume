@@ -1,6 +1,7 @@
 /*
  * Pill: the one filled control on a page. Use once per view, for the action that matters.
  *   <a class="ui-pill" href="…">write to me.</a>
+ * A second action stands beside it as a quiet pill (below); a quiet pill never stands alone.
  */
 .ui-pill {
   display: inline-block;
@@ -19,4 +20,16 @@
 }
 .ui-pill:hover {
   translate: var(--pill-nudge) 0;
+}
+
+/*
+ * The quiet pill: the second action beside the filled one. The same shape and size; the accent
+ * is its line and its ink, and the page is its ground.
+ *   <a class="ui-pill is-quiet" href="…">Download PDF</a>
+ * The line is an inset shadow, not a border: it takes no room, so the two pills measure the same.
+ */
+.ui-pill.is-quiet {
+  background: var(--pill-quiet-fill);
+  color: var(--pill-quiet-ink);
+  box-shadow: inset 0 0 0 var(--pill-line-width) var(--pill-quiet-line);
 }

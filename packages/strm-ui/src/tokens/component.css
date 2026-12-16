@@ -9,6 +9,11 @@
   --pill-ink: var(--on-accent);
   --pill-pad: 11px 18px 11px 16px;
   --pill-nudge: 3px;
+  /* the quiet pill: the accent as a line and as ink, on the page's own ground */
+  --pill-quiet-fill: var(--paper);
+  --pill-quiet-ink: var(--accent-text);
+  --pill-quiet-line: var(--accent);
+  --pill-line-width: 1.5px;
 
   /*
    * spark: the glint where `how?` changes place (prototype-v0.16.0.html, lines 90 to 93).

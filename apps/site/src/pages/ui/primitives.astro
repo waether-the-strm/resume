@@ -44,6 +44,38 @@ import "@strm/ui/components/keys-podium.css"
       <Message locale="en" />
     </section>
 
+    <section aria-labelledby="h-pill">
+      <h2 id="h-pill" class="type-micro part">The buttons · ui-pill · ui-pill is-quiet</h2>
+      <p class="type-lead intro">
+        The filled pill is the one action that matters in a view, and there is one per view. The
+        quiet pill is the second action, and it only stands beside a filled one: the same box, the
+        accent as its line and its ink, the page as its ground. Its line is an inset shadow, so the
+        two measure the same and can stand in one row without a step.
+      </p>
+      <div class="pills">
+        <a class="ui-pill" href="#h-pill">Boring, gimme some fun!</a>
+        <a class="ui-pill is-quiet" href="#h-pill">noo, I really want to see your CV!</a>
+      </div>
+      <dl class="spec type-micro">
+        <dt>Box</dt>
+        <dd><code>--pill-pad</code>, <code>--radius-pill</code></dd>
+        <dt>Arrow</dt>
+        <dd>decoration, hidden from assistive technology</dd>
+        <dt>Filled</dt>
+        <dd><code>--pill-fill</code> → <code>--accent-fill</code></dd>
+        <dd><code>--pill-ink</code> → <code>--on-accent</code></dd>
+        <dt>Quiet</dt>
+        <dd><code>--pill-quiet-fill</code> → <code>--paper</code></dd>
+        <dd><code>--pill-quiet-ink</code> → <code>--accent-text</code></dd>
+        <dd><code>--pill-quiet-line</code> → <code>--accent</code></dd>
+        <dd><code>--pill-line-width</code> 1.5px, inset</dd>
+        <dt>Hover</dt>
+        <dd>both move <code>--pill-nudge</code> to the right, in <code>--motion-enter</code></dd>
+        <dt>Rule</dt>
+        <dd>one filled pill per view; a quiet pill never stands alone</dd>
+      </dl>
+    </section>
+
     <section aria-labelledby="h-card">
       <h2 id="h-card" class="type-micro part">
         The card · ui-panel · ui-kicker · ui-mark · ui-paths
@@ -791,6 +823,32 @@ import "@strm/ui/components/keys-podium.css"
     color: var(--ink-mute);
     text-transform: uppercase;
     margin-bottom: var(--space-section);
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: var(--space-block);
+  }
+  .spec {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 6px var(--space-loose);
+    max-width: 72ch;
+    margin: var(--space-block) 0 0;
+    color: var(--ink-mute);
+  }
+  .spec dt {
+    grid-column: 1;
+    color: var(--ink);
+  }
+  .spec dd {
+    grid-column: 2;
+    margin: 0;
+  }
+  .spec code {
+    font: inherit;
+    white-space: nowrap;
   }
   .badges {
     list-style: none;
