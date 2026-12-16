@@ -75,6 +75,12 @@ experience, and strm-ui must make it the easy path:
   enter/exit utilities for overlays, with tokens), and components use them. A component that changes
   state with no transition needs a stated reason in its pull request.
 
+**A motion that is a model, not a transition** (a control that stretches, tears, bounces) is worked
+out in script, frame by frame, and cannot be timed by a token. It is the exception, it is built in a
+lab first (the `motion-lab` skill, ADR 0016), and it keeps the same promise another way: it asks
+`prefs.motionAllowed()` and, when motion is off, shows the end state at once. strm-ui holds only its
+look and its states (`ui-split`, `components/split.css`); the motion is a script of the site.
+
 ## Radii and nesting
 
 Jan, 11 Dec 2026 (the feedback button, `docs/design/testing-flow/`):

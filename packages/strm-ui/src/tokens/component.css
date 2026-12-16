@@ -14,6 +14,9 @@
   --pill-quiet-ink: var(--accent-text);
   --pill-quiet-line: var(--accent);
   --pill-line-width: 1.5px;
+  /* split: the room between the two pills a split pill becomes. The script sets it from its
+     settings, so the gum and the buttons agree; this is the value without the script. */
+  --split-gap: var(--space-snug);
 
   /*
    * spark: the glint where `how?` changes place (prototype-v0.16.0.html, lines 90 to 93).
