@@ -31,6 +31,8 @@ export interface ExportOptions {
 export interface ExportNote {
   tester: string
   persona: string
+  /** The invitation key the tester came in by; "" without one. */
+  inviteKey: string
   variantRated: string
   scores: { clarity: number; level: number; conviction: number }
   flags: string[]
@@ -73,6 +75,7 @@ function exportNote(note: Note, config: FeedbackConfig): ExportNote {
   return {
     tester: note.testerName || note.signature || "Anonymous",
     persona: personaLine(config, note.persona, note.personaNote),
+    inviteKey: note.inviteKey,
     variantRated: variantName(note.variantRated),
     scores: { ...note.scores },
     flags: note.flags.map((flag) => FLAG_LABELS[flag]),
@@ -193,6 +196,7 @@ export function exportMarkdown(notes: readonly Note[], options: ExportOptions): 
           item.favoriteReasons.length > 0 ? ` (${item.favoriteReasons.join(", ")})` : ""
         }.`
       )
+      if (item.inviteKey) lines.push(`Invitation: ${item.inviteKey}.`)
       if (item.followup) {
         const answer = [...item.followup.chips, item.followup.text].filter(Boolean).join("; ")
         lines.push(

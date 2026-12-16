@@ -15,7 +15,7 @@ export {
   type Scale,
 } from "./config.ts"
 export { bodyWithinLimit, parseEvent, readStored, MAX_BODY, type FeedbackEvent } from "./parse.ts"
-export type { ThemeName, Viewport } from "./read.ts"
+export { readOptionalKey, readText, type ThemeName, type Viewport } from "./read.ts"
 export {
   eventNames,
   type ClickEvent,

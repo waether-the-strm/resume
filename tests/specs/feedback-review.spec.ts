@@ -33,6 +33,7 @@ const base: Omit<
   signature: "",
   persona: "hiring",
   personaNote: "",
+  inviteKey: "",
   favorite: "a",
   favoriteReasons: ["clear"],
   followup: null,

@@ -130,6 +130,32 @@ test("a persona note is kept, and an event stored without one still parses", () 
   assert.equal(parseEvent({ ...v2Note, personaNote: 4 }, config), null)
 })
 
+test("the invite key is kept on a start and on a note, and is empty when absent", () => {
+  for (const base of [v2Start, v2Note]) {
+    const keyed = parseEvent({ ...base, inviteKey: "7KQ2MX" }, config)
+    assert.equal(keyed?.version, 2)
+    if (keyed?.version === 2 && "inviteKey" in keyed.event) {
+      assert.equal(keyed.event.inviteKey, "7KQ2MX")
+    }
+    // An event stored before the field existed has none, and still parses.
+    const old = parseEvent(base, config)
+    assert.equal(old?.version, 2)
+    if (old?.version === 2 && "inviteKey" in old.event) assert.equal(old.event.inviteKey, "")
+  }
+})
+
+test("a malformed invite key becomes empty and never rejects the event", () => {
+  for (const base of [v2Start, v2Note]) {
+    for (const bad of ["7kq2mx", "7KQ", "7KQ2MX-extra-long", "<b>", 7, null, {}, ""]) {
+      const read = parseEvent({ ...base, inviteKey: bad }, config)
+      assert.equal(read?.version, 2, String(bad))
+      if (read?.version === 2 && "inviteKey" in read.event) {
+        assert.equal(read.event.inviteKey, "", String(bad))
+      }
+    }
+  }
+})
+
 test("a tester who did not give a persona can still submit", () => {
   assert.equal(parseEvent({ ...v2Note, persona: "" }, config)?.version, 2)
 })

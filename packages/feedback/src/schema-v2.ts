@@ -11,6 +11,7 @@ import {
   readInt,
   readLang,
   readOneOf,
+  readOptionalKey,
   readPageLang,
   readText,
   readTheme,
@@ -45,6 +46,8 @@ export interface FeedbackSubmittedV2 {
   persona: string
   /** A short phrase when `persona` is "other". "" otherwise, including older events. */
   personaNote: string
+  /** The key of the invitation the tester came in by. "" when there was none, including older events. */
+  inviteKey?: string
   scores: ScoresV2
   favorite: string
   favoriteReasons: string[]
@@ -79,6 +82,8 @@ export interface SessionStartV2 {
   persona: string
   /** A short phrase when `persona` is "other". "" otherwise, including older events. */
   personaNote: string
+  /** The key of the invitation the tester came in by. "" when there was none, including older events. */
+  inviteKey?: string
 }
 
 export type TelemetryEventV2 = SessionStartV2 | FeedbackSubmittedV2 | FollowupAnswered
@@ -88,6 +93,8 @@ export const v2EventNames = ["session_start", "feedback_submitted", "followup_an
 const MAX_TEXT = 2_000
 const MAX_PERSONA_NOTE = 80
 const MAX_CHIPS = 8
+/** The shape of an invitation key: upper-case letters and digits. The project's own alphabet is narrower. */
+const INVITE_KEY = /^[A-Z0-9]{4,12}$/
 
 export function parseV2(
   input: Record<string, unknown>,
@@ -136,6 +143,7 @@ function started(input: Record<string, unknown>, config: FeedbackConfig): Sessio
     variantRated,
     persona,
     personaNote,
+    inviteKey: readOptionalKey(input.inviteKey, INVITE_KEY),
   }
 }
 
@@ -195,6 +203,7 @@ function submitted(
     variantRated,
     persona,
     personaNote,
+    inviteKey: readOptionalKey(input.inviteKey, INVITE_KEY),
     scores,
     favorite,
     favoriteReasons,

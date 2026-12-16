@@ -59,3 +59,12 @@ export function readViewport(value: unknown): Viewport | null {
 export function readOneOf(value: unknown, allowed: readonly string[]): string | null {
   return typeof value === "string" && allowed.includes(value) ? value : null
 }
+
+/**
+ * An optional key that a link carries. Absent on events stored before the field existed, so
+ * `undefined` is "". A value that is not a string matching `pattern` is also "": a bad key
+ * never rejects the event that carries it.
+ */
+export function readOptionalKey(value: unknown, pattern: RegExp): string {
+  return typeof value === "string" && pattern.test(value) ? value : ""
+}

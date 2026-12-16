@@ -1,11 +1,21 @@
 // The private review of testing notes (#174): GET /_feedback-review, GET /api/feedback-list,
-// DELETE /api/feedback/<sessionId>. Everything goes through `authorize` first, and every
-// answer, errors included, carries the private headers.
+// DELETE /api/feedback/<sessionId>. The invitations for testers (#291): GET and POST
+// /api/invites, DELETE /api/invites/<key>. Everything goes through `authorize` first, and
+// every answer, errors included, carries the private headers.
 
-import type { FeedbackConfig } from "@strm/feedback"
+import { cleanName, nextVariant, readText, type FeedbackConfig } from "@strm/feedback"
 import { authorize, type AuthOptions, type FeedbackAuthEnv } from "./feedback-auth.ts"
-import { deleteSession, loadReport, type FeedbackDb } from "./feedback-data.ts"
+import { deleteSession, loadReport, type FeedbackDb, type FeedbackReport } from "./feedback-data.ts"
 import { renderPage } from "./feedback-page.ts"
+import {
+  d1Invites,
+  inviteStatus,
+  readKey,
+  type Invite,
+  type InviteDb,
+  type InviteStatus,
+  type InviteStore,
+} from "./invites.ts"
 import type { Assets } from "./not-found.ts"
 import { feedbackConfig } from "../testing/config.ts"
 
@@ -17,15 +27,30 @@ export interface FeedbackEnv extends FeedbackAuthEnv {
 export const PAGE_PATH = "/_feedback-review"
 export const LIST_PATH = "/api/feedback-list"
 const DELETE_PREFIX = "/api/feedback/"
+export const INVITES_PATH = "/api/invites"
+const INVITES_PREFIX = "/api/invites/"
+const MAX_INVITE_NOTE = 200
+const MAX_BODY = 4_000
+
+/** An invitation as the panel reads it: the row, its status and the time of its newest note. */
+export type InviteView = Invite & { status: InviteStatus; feedbackAt: string | null }
 
 /** True for the addresses this module answers. Used by the Worker entry to route. */
 export function isFeedbackPath(pathname: string): boolean {
-  return pathname === PAGE_PATH || pathname === LIST_PATH || pathname.startsWith(DELETE_PREFIX)
+  return (
+    pathname === PAGE_PATH ||
+    pathname === LIST_PATH ||
+    pathname === INVITES_PATH ||
+    pathname.startsWith(DELETE_PREFIX) ||
+    pathname.startsWith(INVITES_PREFIX)
+  )
 }
 
 export interface FeedbackOptions extends AuthOptions {
   /** The config the notes are read with. Tests pass one with personas and reasons. */
   config?: FeedbackConfig
+  /** The invitations. Defaults to D1 (`TELEMETRY_DB`); tests pass `memoryInvites()`. */
+  invites?: InviteStore
 }
 
 export async function handleFeedback(
@@ -69,6 +94,10 @@ async function route(
     return json(200, await loadReport(db, new Date(), options.config ?? feedbackConfig))
   }
 
+  if (url.pathname === INVITES_PATH || url.pathname.startsWith(INVITES_PREFIX)) {
+    return invitesRoute(request, url, db, options)
+  }
+
   if (url.pathname.startsWith(DELETE_PREFIX)) {
     if (request.method !== "DELETE") return json(405, { error: "method" })
     // A browser sends Origin on a cross-site DELETE; refuse it.
@@ -86,6 +115,113 @@ async function route(
   }
 
   return json(404, { error: "not found" })
+}
+
+async function invitesRoute(
+  request: Request,
+  url: URL,
+  db: FeedbackDb,
+  options: FeedbackOptions
+): Promise<Response> {
+  // The binding is the real D1, which has every method InviteDb names; `FeedbackDb` names fewer.
+  const store = options.invites ?? d1Invites(db as unknown as InviteDb)
+  const config = options.config ?? feedbackConfig
+
+  if (url.pathname === INVITES_PATH) {
+    if (request.method === "GET" || request.method === "HEAD") {
+      const report = await loadReport(db, new Date(), config)
+      const feedback = feedbackTimes(report)
+      const invites = (await store.list()).map((invite) => view(invite, feedback))
+      return json(200, { invites })
+    }
+    if (request.method !== "POST") return json(405, { error: "method" })
+    if (foreignOrigin(request, url)) return json(403, { error: "origin" })
+    const input = await readCreate(request, config)
+    if ("error" in input) return json(400, { error: input.error })
+    const report = await loadReport(db, new Date(), config)
+    const feedback = feedbackTimes(report)
+    const variant =
+      input.variant || (await balancedVariant(store, report, feedback, config.variants.ids))
+    const invite = await store.create({ name: input.name, variant, note: input.note })
+    return json(201, { invite: view(invite, feedback) })
+  }
+
+  if (request.method !== "DELETE") return json(405, { error: "method" })
+  if (foreignOrigin(request, url)) return json(403, { error: "origin" })
+  let raw = ""
+  try {
+    raw = decodeURIComponent(url.pathname.slice(INVITES_PREFIX.length))
+  } catch {
+    // A malformed escape is an unknown key.
+  }
+  const key = readKey(raw)
+  if (!key || !(await store.revoke(key))) return json(404, { error: "not found" })
+  return json(200, { revoked: true })
+}
+
+/** A browser sends Origin on a cross-site write; refuse it. */
+function foreignOrigin(request: Request, url: URL): boolean {
+  const origin = request.headers.get("origin")
+  return origin !== null && origin !== url.origin
+}
+
+/** The time of the newest note per invitation key, from the report that is already built. */
+function feedbackTimes(report: FeedbackReport): Map<string, string> {
+  const times = new Map<string, string>()
+  for (const note of report.notes) {
+    if (!note.inviteKey) continue
+    const known = times.get(note.inviteKey)
+    if (known === undefined || note.receivedAt > known) times.set(note.inviteKey, note.receivedAt)
+  }
+  return times
+}
+
+function view(invite: Invite, feedback: Map<string, string>): InviteView {
+  const feedbackAt = feedback.get(invite.key) ?? null
+  return { ...invite, status: inviteStatus(invite, feedbackAt), feedbackAt }
+}
+
+/**
+ * The variant with the fewest testers: rated notes, plus links handed out that have not
+ * come back (not revoked, no note yet). A link in the field is a tester still to come.
+ */
+async function balancedVariant(
+  store: InviteStore,
+  report: FeedbackReport,
+  feedback: Map<string, string>,
+  ids: readonly string[]
+): Promise<string> {
+  const counts: Record<string, number> = {}
+  for (const note of report.notes) counts[note.variantRated] = (counts[note.variantRated] ?? 0) + 1
+  for (const invite of await store.list()) {
+    if (invite.revokedAt !== null || feedback.has(invite.key)) continue
+    counts[invite.variant] = (counts[invite.variant] ?? 0) + 1
+  }
+  return nextVariant(counts, ids)
+}
+
+type CreateInput = { name: string; variant: string; note: string } | { error: string }
+
+async function readCreate(request: Request, config: FeedbackConfig): Promise<CreateInput> {
+  let body: unknown
+  try {
+    const text = await request.text()
+    if (text.length > MAX_BODY) return { error: "invalid" }
+    body = JSON.parse(text)
+  } catch {
+    return { error: "invalid" }
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return { error: "invalid" }
+  const input = body as Record<string, unknown>
+  const name = typeof input.name === "string" ? cleanName(input.name) : ""
+  if (!name) return { error: "name" }
+  const note = readText(input.note ?? "", MAX_INVITE_NOTE)
+  if (note === null) return { error: "note" }
+  const variant = input.variant ?? ""
+  if (typeof variant !== "string" || (variant !== "" && !config.variants.ids.includes(variant))) {
+    return { error: "variant" }
+  }
+  return { name, variant, note }
 }
 
 /** The built strm-ui stylesheet, found in the home page's `<link>` (its name has a hash). */

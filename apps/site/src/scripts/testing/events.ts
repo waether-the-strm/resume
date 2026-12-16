@@ -28,6 +28,8 @@ export interface PageContext {
   viewport: Viewport
   theme: ThemeName
   reducedMotion: boolean
+  /** The key of the invitation in the tester's link. Absent without one. */
+  inviteKey?: string
 }
 
 /** The v2 start of a session. `persona` is "" when the tester did not tap one. */
@@ -44,6 +46,7 @@ export function sessionStart(
     variantRated: copy,
     persona,
     personaNote: persona === "other" ? personaNote : "",
+    inviteKey: context.inviteKey ?? "",
   }
 }
 
@@ -101,6 +104,7 @@ export function feedbackSubmitted(
     variantRated: copy,
     persona,
     personaNote: persona === "other" ? personaNote : "",
+    inviteKey: context.inviteKey ?? "",
     ...answers,
   }
 }
