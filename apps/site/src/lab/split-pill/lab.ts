@@ -22,6 +22,8 @@ interface Stored {
   speed: number
   loop: boolean
   replay: boolean
+  /** The pair in a column, as on a phone: the vertical split. */
+  column: boolean
 }
 
 type Child = Node | string
@@ -37,7 +39,14 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 function load(labels: Stored["labels"]): Stored {
-  const fresh: Stored = { params: { ...DEFAULTS }, labels, speed: 1, loop: false, replay: true }
+  const fresh: Stored = {
+    params: { ...DEFAULTS },
+    labels,
+    speed: 1,
+    loop: false,
+    replay: true,
+    column: false,
+  }
   try {
     const stored = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") as Partial<Stored> | null
     if (!stored) return fresh
@@ -47,6 +56,7 @@ function load(labels: Stored["labels"]): Stored {
       speed: SPEEDS.includes(stored.speed ?? 1) ? (stored.speed ?? 1) : 1,
       loop: stored.loop === true,
       replay: stored.replay !== false,
+      column: stored.column === true,
     }
   } catch {
     return fresh
@@ -76,6 +86,9 @@ function lab(): void {
   whole.textContent = stored.labels.whole
   left.textContent = stored.labels.left
   right.textContent = stored.labels.right
+  // `?column` opens the lab with the pair in a column, for the film tool.
+  if (new URLSearchParams(location.search).has("column")) stored.column = true
+  root.classList.toggle("is-column", stored.column)
 
   let ready = false
   let held = false
@@ -296,11 +309,20 @@ function lab(): void {
     prefs.setTheme(dark ? "light" : "dark")
   })
 
+  // The pair in a column, as a phone has it. Below 760 px wide it is a column anyway.
+  const axis = el("button", { type: "button", className: "lab__act" }, "Row / column")
+  axis.addEventListener("click", () => {
+    the.reset()
+    stored.column = !stored.column
+    root.classList.toggle("is-column", stored.column)
+    save(stored)
+  })
+
   host.append(
     el(
       "div",
       { className: "lab__transport" },
-      el("div", { className: "lab__row" }, toggle, replay, speed, theme),
+      el("div", { className: "lab__row" }, toggle, replay, speed, theme, axis),
       el("div", { className: "lab__row" }, scrub, marks),
       el("div", { className: "lab__row" }, back, forth, hold, readout),
       el(

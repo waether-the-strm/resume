@@ -21,6 +21,14 @@
 // the frame, and shape.ts bends the outline by them.
 //
 // Units are CSS pixels and seconds. x runs from the centre of the one pill, to the right.
+//
+// The column. Where the pair stands one above the other (a phone), the split runs along the
+// vertical axis. That is not the row turned round: the bodies are still horizontal capsules, and
+// the neck joins their long flat edges, so it is a wide sheet of strands from the start. The
+// same model runs with its axis turned: "along" is then y, down, and "across" is x, and each
+// body has a width of its own, since the one pill is narrower than the two it becomes. The
+// fields keep their names: l0 and cl are the upper body's top and its flat lower edge, cr and r1
+// the lower body's flat upper edge and its bottom, h and h2 half the width of each.
 
 import type { SplitParams } from "./params.ts"
 
@@ -30,12 +38,21 @@ export interface Span {
   x1: number
 }
 
-/** What the page measures: the one pill, and the two pills it becomes, on one row. */
+/**
+ * What the page measures: the one pill, and the two pills it becomes, as spans along the axis
+ * of the split from the centre of the one pill. On a row they are x spans; in a column they are
+ * y spans, the left one the upper.
+ */
 export interface Geometry {
   whole: Span
   left: Span
   right: Span
+  /** The pills' height. */
   height: number
+  /** "row" when absent. */
+  axis?: "row" | "column"
+  /** In a column: half the width of each pill. */
+  across?: { whole: number; left: number; right: number }
 }
 
 /** One strand of the sheet. The two stubs of a torn strand mirror each other. */
@@ -65,8 +82,14 @@ export interface Frame {
   /** The inner base of the left body, and of the right: where the straight sides end. */
   cl: number
   cr: number
-  /** Half the height of the bodies. */
+  /** Half the height of the bodies. In a column: half the width of the upper body. */
   h: number
+  /** In a column: half the width of the lower body. On a row, the same as h. */
+  h2: number
+  /** 1 in a column, 0 on a row. Every field is a number, so frames blend. */
+  column: number
+  /** Half the height of the pills at rest: the radius of their ends. */
+  radius: number
   /** Half the thickness of the neck at its middle. Only while joined, with one strand. */
   n: number
   /** The torn end of the left body: how far it reaches past the base, how round it is (0 a
@@ -87,7 +110,7 @@ export interface Frame {
   /** How much the bodies' straight edges bow: a share of the height, out when positive. */
   bulge: number
   /** The wave from the snap: its height now, in pixels, the seconds since the snap, and
-   *  where on the x axis the thread let go. */
+   *  where the thread let go: on the x axis on a row; across, from the middle, in a column. */
   ripple: number
   since: number
   tear: number
@@ -98,7 +121,8 @@ export interface Frame {
   nb: number
   /** How far into each body the neck's shoulders start. Several strands only. */
   wall: number
-  /** How far each body's flat end has rounded into a cap: 0 to 1. Several strands only. */
+  /** How far each body's flat end has rounded into a cap: 0 to 1. Several strands only. In a
+   *  column: how far the corners at the flat edge have rounded. */
   cap: number
   /** The strands, top to bottom. Empty when the neck is one band. */
   strands: StrandFrame[]
@@ -127,6 +151,9 @@ export const RATE = 120
 const SUBSTEPS = 4
 /** The pull is cut off here if the thread never gets thin enough, in seconds. */
 const PULL_LIMIT_S = 2.5
+/** In a column the wind-up presses the pill this much flatter, as a share of `squeeze`, and
+ *  half of `squeeze` wider: a pill is much wider than it is high. */
+const COLUMN_SQUEEZE = 0.25
 /** The whole motion never runs longer than this, in seconds. */
 const LIMIT_S = 6
 /** A spring is at rest this close to its target, in pixels, and this slow, in pixels a second. */
@@ -238,17 +265,27 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
   const r = geometry.height / 2
   const dt = 1 / RATE
   const sub = dt / SUBSTEPS
+  const column = geometry.axis === "column"
+  // How wide each body is, across the axis: half of it. On a row, half the height.
+  const across = (column && geometry.across) || { whole: r, left: r, right: r }
 
-  // Where everything rests once it is two pills.
-  const rest = { l0: left.x0, cl: left.x1 - r, cr: right.x0 + r, r1: right.x1 }
+  // Where everything rests once it is two pills. On a row the inner base is where a body's
+  // straight sides end, a radius in from its end; in a column it is the flat edge itself.
+  const rest = column
+    ? { l0: left.x0, cl: left.x1, cr: right.x0, r1: right.x1 }
+    : { l0: left.x0, cl: left.x1 - r, cr: right.x0 + r, r1: right.x1 }
   // The neck forms where the gap will be, as long as that is inside the one pill.
-  const middle = clamp((left.x1 + right.x0) / 2, whole.x0 + r, whole.x1 - r)
+  const middle = column
+    ? clamp((left.x1 + right.x0) / 2, whole.x0, whole.x1)
+    : clamp((left.x1 + right.x0) / 2, whole.x0 + r, whole.x1 - r)
+  const pull = column ? params.columnPull : params.pull
 
   const l0 = spring(whole.x0)
   const cl = spring(middle)
   const cr = spring(middle)
   const r1 = spring(whole.x1)
-  const h = spring(r)
+  const h = spring(across.whole)
+  const h2 = spring(across.whole)
   const dl = spring(0)
   const rl = spring(0)
   const el = spring(0)
@@ -260,12 +297,13 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
   const cap = spring(0)
 
   const count = Math.max(1, Math.round(params.strands))
-  const sheet = count > 1
+  // A column's neck is always a sheet, even of one strand: it joins two flat edges.
+  const sheet = column || count > 1
   const strands: Strand[] = sheet
     ? breakPoints(count, params.cheeseFirst, params.edgesFirst >= 0.5).map((at) => ({
         joined: true,
         at,
-        w: r / count,
+        w: across.whole / count,
         d: spring(0),
         e: spring(0),
         ty: spring(0),
@@ -275,7 +313,7 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
     : []
 
   // The neck's length at the end of the full pull, and the length at which it snaps.
-  const fullLength = rest.cr - rest.cl + 2 * params.pull
+  const fullLength = rest.cr - rest.cl + 2 * pull
   const breakLength = Math.max(1, params.breakAt * fullLength)
   const threadShare = clamp(params.thread / 2 / r, 0, 1)
   const wholeWidth = whole.x1 - whole.x0
@@ -299,6 +337,9 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
     cl: cl.x,
     cr: cr.x,
     h: h.x,
+    h2: column ? h2.x : h.x,
+    column: column ? 1 : 0,
+    radius: r,
     n,
     dl: dl.x,
     rl: rl.x,
@@ -337,13 +378,23 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
     strand.e.x = strand.w
     strand.ty.x = strandCentre(index, count, nb)
   }
+  /** Half the width across of the two bodies together: the sheet hangs between them. */
+  const span = (): number => (column ? (h.x + h2.x) / 2 : h.x)
 
   frames.push(frame())
 
   for (let index = 1; index * dt <= LIMIT_S; index++) {
     const time = index * dt
     for (let step = 0; step < SUBSTEPS; step++) {
-      if (joined && time <= windup) {
+      if (joined && time <= windup && column) {
+        // The wind-up, in a column: the pill is pressed flatter, and spreads.
+        const flatter = Math.min(params.squeeze * COLUMN_SQUEEZE, r / 2)
+        const wider = across.whole + params.squeeze / 2
+        pullTowards(l0, whole.x0 + flatter, params.pullHz * 2, 1, sub)
+        pullTowards(r1, whole.x1 - flatter, params.pullHz * 2, 1, sub)
+        pullTowards(h, wider, params.pullHz * 2, 1, sub)
+        pullTowards(h2, wider, params.pullHz * 2, 1, sub)
+      } else if (joined && time <= windup) {
         // The wind-up: the ends come in and the pill fattens to keep its area.
         const squeezed = Math.max(geometry.height, wholeWidth - 2 * params.squeeze)
         pullTowards(l0, whole.x0 + params.squeeze, params.pullHz * 2, 1, sub)
@@ -352,11 +403,15 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
       } else if (joined) {
         // The pull: both bodies leave for a place past where they will rest.
         const pulled = clamp((cr.x - cl.x) / breakLength, 0, 1)
-        pullTowards(l0, rest.l0 - params.pull, params.pullHz, params.pullDamping, sub)
-        pullTowards(cl, rest.cl - params.pull, params.pullHz, params.pullDamping, sub)
-        pullTowards(cr, rest.cr + params.pull, params.pullHz, params.pullDamping, sub)
-        pullTowards(r1, rest.r1 + params.pull, params.pullHz, params.pullDamping, sub)
-        pullTowards(h, r * (1 - params.squash * pulled), params.pullHz * 2, 1, sub)
+        pullTowards(l0, rest.l0 - pull, params.pullHz, params.pullDamping, sub)
+        pullTowards(cl, rest.cl - pull, params.pullHz, params.pullDamping, sub)
+        pullTowards(cr, rest.cr + pull, params.pullHz, params.pullDamping, sub)
+        pullTowards(r1, rest.r1 + pull, params.pullHz, params.pullDamping, sub)
+        // The bodies get thinner as they are pulled. In a column that is their width, which
+        // also goes from the one pill's to their own.
+        const thinner = 1 - params.squash * pulled
+        pullTowards(h, across.left * thinner, params.pullHz * 2, 1, sub)
+        if (column) pullTowards(h2, across.right * thinner, params.pullHz * 2, 1, sub)
         pullTowards(bulge, params.swellPull * pulled, params.pullHz * 2, 1, sub)
       } else {
         // The recoil: the bodies go back to where they rest. The jelly: their height, their
@@ -365,7 +420,8 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
         pullTowards(cl, rest.cl, params.recoilHz, params.recoilDamping, sub)
         pullTowards(cr, rest.cr, params.recoilHz, params.recoilDamping, sub)
         pullTowards(r1, rest.r1, params.recoilHz, params.recoilDamping, sub)
-        pullTowards(h, r, params.tipHz, params.tipDamping, sub)
+        pullTowards(h, across.left, params.tipHz, params.tipDamping, sub)
+        if (column) pullTowards(h2, across.right, params.tipHz, params.tipDamping, sub)
         pullTowards(bulge, 0, params.tipHz, params.tipDamping, sub)
         pullTowards(cap, 1, params.tipHz, params.tipDamping, sub)
         pullTowards(wall, 0, params.tipHz * 1.5, 1, sub)
@@ -384,7 +440,7 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
         if (strand.joined) return
         pullTowards(strand.d, 0, params.tipHz, params.tipDamping, sub)
         pullTowards(strand.e, 0, params.tipHz * 2.5, 1, sub)
-        pullTowards(strand.ty, strandCentre(at, count, h.x), params.tipHz, 1, sub)
+        pullTowards(strand.ty, strandCentre(at, count, span()), params.tipHz, 1, sub)
         // While the others hold, the body's end caves in where this one was rooted, and the
         // hole it leaves has a round end. After the snap the end fills out again, into a cap.
         const bite = joined ? (params.holeRound * r) / count : 0
@@ -397,7 +453,7 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
       n = h.x * neckShare(stretch, params.neckCurve, threadShare)
       if (sheet) {
         // The sheet narrows less than the one band would: its strands do the thinning.
-        nb = h.x * (1 - params.cheesePinch * (1 - neckShare(stretch, params.neckCurve, 0)))
+        nb = span() * (1 - params.cheesePinch * (1 - neckShare(stretch, params.neckCurve, 0)))
         const slot = nb / count
         const strandThread = clamp(params.thread / 2 / slot, 0, 1)
         strands.forEach((strand, at) => {
@@ -412,10 +468,13 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
           letGo(strand, at)
           pops.push(index)
         })
-        const outer = strands[0]
-        const silhouette = nb * (1 - 1 / count) + (outer?.joined ? outer.w : 0)
-        const room = cl.x - l0.x - Math.min(h.x, cl.x - l0.x)
-        wall.x = shoulderRoom(params.spread, h.x, silhouette, 0, (cr.x - cl.x) / 2, room)
+        // A column's flat edges need no room for shoulders: the sheet is as wide as they are.
+        if (!column) {
+          const outer = strands[0]
+          const silhouette = nb * (1 - 1 / count) + (outer?.joined ? outer.w : 0)
+          const room = cl.x - l0.x - Math.min(h.x, cl.x - l0.x)
+          wall.x = shoulderRoom(params.spread, h.x, silhouette, 0, (cr.x - cl.x) / 2, room)
+        }
       }
       if (stretch >= 1 || time - windup > PULL_LIMIT_S) {
         // The snap. Each body keeps its half of the thread as a torn end.
@@ -425,9 +484,12 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
         joined = false
         snap = index
         snapTime = time
-        tear = (cl.x + cr.x) / 2
-        dl.x = tear - cl.x
-        dr.x = cr.x - tear
+        // On a row the wave starts where the thread let go; in a column it runs across the
+        // bodies from the last strand.
+        const last = strands.findIndex((strand) => strand.at >= 1)
+        tear = column ? strandCentre(Math.max(0, last), count, nb) : (cl.x + cr.x) / 2
+        dl.x = (cr.x - cl.x) / 2
+        dr.x = dl.x
         // The torn ends leave with the speed the thread was stretching at.
         dl.v = (cr.v - cl.v) / 2
         dr.v = dl.v
@@ -446,7 +508,8 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
         settled(cl, rest.cl) &&
         settled(cr, rest.cr) &&
         settled(r1, rest.r1) &&
-        settled(h, r) &&
+        settled(h, across.left) &&
+        (!column || settled(h2, across.right)) &&
         settled(bulge, 0, REST_SHARE / 4, REST_SHARE_SPEED)
       const tipsRest = sheet
         ? settled(cap, 1, REST_SHARE, REST_SHARE_SPEED) &&
@@ -477,7 +540,8 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
       cl: rest.cl,
       cr: rest.cr,
       r1: rest.r1,
-      h: r,
+      h: across.left,
+      h2: column ? across.right : across.left,
       dl: r,
       dr: r,
       rl: 1,
@@ -510,7 +574,7 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
     dt,
     snap,
     pops,
-    ready: readyFrom(frames, snap, params.readyPx),
+    ready: readyFrom(frames, snap, params.readyPx, column),
     duration: (frames.length - 1) * dt,
   }
 }
@@ -520,7 +584,7 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
  * within `near` pixels of where they rest, to the end. Read from the end backwards, so a body
  * that swings out again later is not ready yet.
  */
-function readyFrom(frames: Frame[], snap: number, near: number): number {
+function readyFrom(frames: Frame[], snap: number, near: number, column: boolean): number {
   const last = frames[frames.length - 1]
   if (!last || snap < 0) return frames.length - 1
   let ready = frames.length - 1
@@ -531,7 +595,9 @@ function readyFrom(frames: Frame[], snap: number, near: number): number {
       Math.abs(frame.l0 - last.l0) < near &&
       Math.abs(frame.cl - last.cl) < near &&
       Math.abs(frame.cr - last.cr) < near &&
-      Math.abs(frame.r1 - last.r1) < near
+      Math.abs(frame.r1 - last.r1) < near &&
+      // In a column the bodies' width is an edge of a button too.
+      (!column || (Math.abs(frame.h - last.h) < near && Math.abs(frame.h2 - last.h2) < near))
     if (!still) break
     ready = index
   }

@@ -78,6 +78,16 @@ export const GROUPS: KnobGroup[] = [
         hint: "How far past its resting place each half travels. Higher: a longer neck, a later snap and a harder recoil. 0: the halves go straight to where the buttons rest.",
       },
       {
+        key: "columnPull",
+        label: "distance, column",
+        min: 0,
+        max: 120,
+        step: 1,
+        unit: "px",
+        phase: "Pull",
+        hint: "The same, where the pair stands in a column (a phone) and the pill splits up and down. There is less room above and below a pill than beside it, so it travels less. Turn the stage to a column to see it.",
+      },
+      {
         key: "pullHz",
         label: "speed",
         min: 0.5,

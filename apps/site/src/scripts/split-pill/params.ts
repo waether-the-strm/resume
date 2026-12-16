@@ -14,6 +14,8 @@ export interface SplitParams {
 
   /** How far past its resting place each half is pulled, in pixels. */
   pull: number
+  /** The same where the pair stands in a column and the pill splits along the vertical axis. */
+  columnPull: number
   /** The pull's spring: speed, in hertz. */
   pullHz: number
   /** The pull's spring: damping ratio. */
@@ -140,6 +142,7 @@ export const DEFAULTS: SplitParams = {
   windup: 230,
 
   pull: 94,
+  columnPull: 36,
   pullHz: 1.5,
   pullDamping: 0.87,
   breakAt: 0.86,
