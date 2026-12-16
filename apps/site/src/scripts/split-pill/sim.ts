@@ -112,6 +112,10 @@ export interface Timeline {
   snap: number
   /** The frames at which a strand let go before the snap. */
   pops: number[]
+  /** The first frame from which the two pills can be pressed: torn, their words in, and every
+   *  edge of both bodies within `readyPx` of where its button rests, for good. The wave and the
+   *  jelly may still run under them. */
+  ready: number
   /** Seconds from the first frame to the last. */
   duration: number
 }
@@ -501,7 +505,37 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
   })
   if (last && snap >= 0) Object.assign(last, { one: 0, two: 1, quiet: 1, ripple: 0 })
 
-  return { frames, dt, snap, pops, duration: (frames.length - 1) * dt }
+  return {
+    frames,
+    dt,
+    snap,
+    pops,
+    ready: readyFrom(frames, snap, params.readyPx),
+    duration: (frames.length - 1) * dt,
+  }
+}
+
+/**
+ * The first frame after the snap from which the words of the pair are in and the bodies stay
+ * within `near` pixels of where they rest, to the end. Read from the end backwards, so a body
+ * that swings out again later is not ready yet.
+ */
+function readyFrom(frames: Frame[], snap: number, near: number): number {
+  const last = frames[frames.length - 1]
+  if (!last || snap < 0) return frames.length - 1
+  let ready = frames.length - 1
+  for (let index = frames.length - 1; index >= snap; index--) {
+    const frame = frames[index]!
+    const still =
+      frame.two >= 1 &&
+      Math.abs(frame.l0 - last.l0) < near &&
+      Math.abs(frame.cl - last.cl) < near &&
+      Math.abs(frame.cr - last.cr) < near &&
+      Math.abs(frame.r1 - last.r1) < near
+    if (!still) break
+    ready = index
+  }
+  return ready
 }
 
 /** The height of the wave `since` seconds after the snap: it dies away, it does not stop. */

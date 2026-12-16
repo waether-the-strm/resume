@@ -100,6 +100,10 @@ export interface SplitParams {
   /** Merging plays the split backwards, at this many times its speed. */
   mergeRate: number
 
+  /** The pair can be pressed once every edge of both bodies stays this close to its button, in
+   *  pixels. */
+  readyPx: number
+
   /** The ploop's loudness: peak gain. */
   volume: number
   /** The body of the ploop: where the pitch starts, in hertz. */
@@ -175,6 +179,8 @@ export const DEFAULTS: SplitParams = {
   labelIn: 220,
 
   mergeRate: 1.5,
+
+  readyPx: 1.5,
 
   volume: 0.22,
   toneFrom: 430,

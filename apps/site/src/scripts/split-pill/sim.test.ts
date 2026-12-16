@@ -202,3 +202,25 @@ test("every setting has a slider, and every slider says when it shows and what i
 test("the defaults go out and come back as JSON unchanged", () => {
   assert.deepEqual(withDefaults(JSON.parse(JSON.stringify(DEFAULTS))), DEFAULTS)
 })
+
+test("the pair can be pressed once it stands, before the motion has died away", () => {
+  for (const params of [DEFAULTS, PLAIN]) {
+    const timeline = simulate(geometry, params)
+    const { frames, snap, ready } = timeline
+    const last = frames.at(-1)!
+    assert.ok(ready > snap, "not before the tear")
+    assert.ok(ready < frames.length - 1, "before the end")
+    for (const frame of frames.slice(ready)) {
+      assert.equal(frame.two, 1, "the words are in")
+      for (const key of ["l0", "cl", "cr", "r1"] as const) {
+        assert.ok(Math.abs(frame[key] - last[key]) < params.readyPx, `${key} stays near`)
+      }
+    }
+  }
+  // Nearer means later.
+  const strict = simulate(geometry, { ...DEFAULTS, readyPx: 0.3 }).ready
+  const loose = simulate(geometry, { ...DEFAULTS, readyPx: 4 }).ready
+  assert.ok(
+    loose < simulate(geometry, DEFAULTS).ready && strict > simulate(geometry, DEFAULTS).ready
+  )
+})
