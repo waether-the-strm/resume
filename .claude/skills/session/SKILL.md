@@ -37,6 +37,11 @@ lost when the session ends. Everything here is public: no private notes, no empl
 - A time given to Jan (in a briefing, a plan, a timebox) is written into the table in
   `docs/estimates.md` when it is given, in minutes, with who gave it.
 - Never tag from `rebuild`. A `v*.*.*` tag deploys to production.
+- **Stacked pull requests:** retarget the upper one to `rebuild` _before_ merging the one under it
+  with `--delete-branch`. Deleting a base closes the pull requests on it, and one whose branch has
+  been rebased since cannot be reopened (#309, 16 Dec).
+- Read the whole output of `pnpm check`: it runs four packages, and a filter for one line hides the
+  others' errors.
 
 ## End
 

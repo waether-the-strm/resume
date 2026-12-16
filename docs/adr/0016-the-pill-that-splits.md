@@ -108,14 +108,19 @@ To the questions this record left open, the same evening:
 5. **Merging**: not the split played backwards. The left pill falls down and out of view; the right
    one turns back into the one pill, with the same mechanics and some of the same settings, and goes
    back to its place, ready to split again. Merging happens by itself after a set time, or never
-   when that time is 0.
+   when that time is 0. **Amended by Jan, 17 Dec 2026**, after testing it in the lab: the split
+   played backwards looks right at about 3.6× (`mergeRate`), so the merge stays the split backwards,
+   for now. With it, optionally, the matching sound, perhaps the ploop reversed. The pair merges by
+   itself after a few seconds without input from the reader: long enough to press one of the two,
+   not much longer. The falling pill is not built.
 6. **The lab page**: `/lab` is a place for his experiments (ADR 0017).
 7. **Phones**: the pair stands in a column there, so the split should run along the vertical axis.
    Much more code, worth it for the effect.
 
 ## Open
 
-1. **The new merge** (answer 5), built in the lab first.
+1. **The merge** (answer 5, as amended): `mergeRate` 3.6, a sound for it, and the merge after a few
+   idle seconds (#314).
 2. **The vertical split** (answer 7), built in the lab first.
 3. **A package of effects** or the site's scripts (answer 1): a record of its own.
 4. **The game** the left button opens; when it is in, `splitsPill` goes and production gets the
