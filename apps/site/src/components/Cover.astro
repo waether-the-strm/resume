@@ -75,12 +75,15 @@ const splits = splitsPill(buildStage())
       </div>
       {
         splits ? (
-          <SplitPill
-            class="cover__cv"
-            whole={{ text: say(copy.cv), href: cv }}
-            left={{ text: say(copy.split.fun), href: localePath(locale, "/play/") }}
-            right={{ text: say(copy.split.cv), href: cv }}
-          />
+          // In an element of the cover's own: its scoped styles (the room above, the rise) do not
+          // reach into another component.
+          <div class="cover__cv">
+            <SplitPill
+              whole={{ text: say(copy.cv), href: cv }}
+              left={{ text: say(copy.split.fun), href: localePath(locale, "/play/") }}
+              right={{ text: say(copy.split.cv), href: cv }}
+            />
+          </div>
         ) : (
           <a class="ui-pill cover__cv" href={cv}>
             {say(copy.cv)}
