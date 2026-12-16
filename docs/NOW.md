@@ -79,14 +79,27 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
   in its own project; the tour, rail, blob, accessibility) and a performance budget for the finished
   page and the tour. Run Playwright locally with a port of your own (`E2E_PORT`).
 - **Stages and the testing layer** (ADR 0013): production builds English only; `STRM_STAGE`
-  (`production`, `preview`, `local`) decides what a build serves. The testing layer appears only
-  through `?tester=`, `?test` or `?fl=`.
+  (`production`, `preview`, `local`) decides what a build serves. On previews the testing layer
+  opens through `?tester=`, `?test` or `?fl=`; a production build also asks for an invitation key.
+- **The soft start is built** (ADR 0015, #291), all on `rebuild`, none of it deployed:
+  - **The cover.** `showsCover(stage)`: production's `/` is the cover (indexed), previews show it at
+    `/cover/`. One viewport: the intro's sky rendered at build time (`lib/sky.ts`), the title, one
+    line, the days to the premiere beside the date (`lib/premiere.ts`), the CV button, a blob with
+    the CV and the theme. First version of the look; the copy is a working draft.
+  - **The tester path.** `/t/` is the full home page, `noindex`. The Worker runs first there
+    (`src/worker/tester-path.ts`) and serves it only for a known key; anything else goes to
+    `/#closed`. A link is `/t/?tester=Ada&k=7KQ2MX`. The cover sends a browser that holds an
+    invitation back to `/t/` (`lib/way-back.ts`).
+  - **Invitations.** Table `invites` in D1 (migration 0003, applied on 16 Dec), the API behind the
+    panel's auth (`/api/invites`), and the Invitations view in `/_feedback-review` in the place of
+    the link generator: create, copy, status (created, opened, feedback, revoked), filter, revoke.
+    Notes and session starts carry `inviteKey`.
 - **Done since 22 Nov:** the domain zone on Cloudflare (records DNS-only until the switch); the
   feedback database (D1 `strm-telemetry`) and the reading panel `/_feedback-review` behind Basic
   auth (#189); the CV page from Jan's PDF (#186); the stage flag (#185); motion patterns and the
   feedback panel's motion (#193, #194); the screenshots-in-PR rule (#211); CI timeouts and
   diagnostics (#217).
-- Decisions: ADR 0001 to 0008 and 0010 to 0012 accepted, 0009 accepted on 22 Nov.
+- Decisions: ADR 0001 to 0015 accepted (0015, the cover and the tester path, on 16 Dec).
 
 ## How the work is split
 
@@ -106,24 +119,24 @@ watcher for new ones. Brief Jan before each batch.
 
 ## In progress
 
-- **First: #291, the soft start.** Until the premiere, **Monday 11 January 2027** (#234), strm.dev
-  shows a cover: the intro's stars, "How to build a page", the days left, a CV button and a slim
-  blob. Testers get the full site on an unlisted path (`/t/`), with an invitation key checked
-  against D1. The panel tracks the invitations. A Fable session leads it. The technical part comes
-  first, and the look is iterated later. Batch: #96.
-- **The cutover (#47) waits for the cover.** strm.dev stays on v1 until then. The runbook is on #47,
-  and the first tester links go out only on strm.dev, with keys.
-- Merged on 15 and 16 Dec:
-  - #272 welcome and form;
-  - #284 and #288 the blob on a phone (translate only);
-  - #289 the feedback mail in HTML, with a link to the note itself;
-  - #290 ADR 0014: current browsers only.
+- **#291, the soft start, is built and waits for Jan's two checks** (below). Six pull requests on 16
+  Dec: #293 ADR 0015, #295 invitations, #294 and #296 the cover, #297 the tester path, #298 the
+  panel. The lead session ran it and Sonnet subagents built four of the six, each in its own
+  worktree.
+- **The cutover (#47) is the next thing to happen to production.** Its runbook was rewritten on 16
+  Dec (the newest comment on #47): strm.dev moves from v1 to the cover, then the first invitation is
+  made and tried on production.
+- Merged earlier on 15 and 16 Dec: #272 welcome and form; #284 and #288 the blob on a phone; #289
+  the feedback mail in HTML; #290 ADR 0014.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
 
-- #291's open questions: the cover's copy (EN), the countdown's form, the slim blob, indexing, the
-  link format. The Fable session asks them.
+- **#299 Verify: the cover**, on the `rebuild` preview at `/cover/` (10 min). The look, the copy
+  draft, the blob.
+- **#300 Verify: an invitation end to end** on the `rebuild` preview (10 min). The first run of the
+  live panel: nobody but Jan has its password.
+- Then the cutover itself, with the runbook on #47 (his hands in DNS and the token).
 - #249: pick three of the five copy variants. Also the welcome line "Both English and Polish
   versions are live", which is wrong for an English-only production.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
@@ -132,7 +145,8 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Next step
 
-1. #291: slices 2 → 4 → 3 (invitations, the `/t/` gate, the panel), and 5 (the cover) in parallel.
-2. Then the cutover, following the runbook on #47, with the cover in the release, and the tester
-   invitations.
-3. After that: #242, analytics (#49), the premiere campaign (#234).
+1. Jan's answers on #299 and #300; the changes he asks for, as small pull requests.
+2. The cutover, following the runbook on #47: `v2.0.0` ships the cover. Then the tester invitations,
+   from the panel on strm.dev.
+3. After that: #242, analytics (#49), the premiere campaign (#234). On 11 Jan 2027 the cover's flag
+   is deleted and `v2.1.0` is tagged (the last section of the runbook).
