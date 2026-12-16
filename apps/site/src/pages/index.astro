@@ -1,5 +1,7 @@
 ---
+import Cover from "../components/Cover.astro"
 import Home from "../components/Home.astro"
+import { buildStage, showsCover } from "../lib/stage"
 ---
 
-<Home locale="en" />
+{showsCover(buildStage()) ? <Cover locale="en" path="/" /> : <Home locale="en" />}

@@ -5,9 +5,10 @@
 // Home keeps the whole blob: the tour's stops in the title, the name row that
 // points at the card, the start of the story, the CV, and every setting. The CV is a page of its
 // own: its title is the section the reader is in, the grid leads to the start of the site, the
-// PDF and the sections, and sound has nothing to play.
+// PDF and the sections, and sound has nothing to play. The cover (#291) is one screen: its title
+// is a fixed label, the only way on is the CV, and the settings are the theme alone.
 
-export type BlobContext = "home" | "cv"
+export type BlobContext = "home" | "cv" | "cover"
 
 /** A cell of the navigation grid. */
 export type BlobCell =
@@ -26,8 +27,8 @@ export type BlobCell =
 export type BlobSetting = "sound" | "theme" | "language" | "copy"
 
 export interface BlobContents {
-  /** What the folded title shows: the tour's stop, or the section of the page. */
-  title: "tour" | "sections"
+  /** What the folded title shows: the tour's stop, the section of the page, or one fixed label. */
+  title: "tour" | "sections" | "label"
   /** The name row under the title. It leads to the card. */
   card: boolean
   navigation: readonly BlobCell[]
@@ -48,5 +49,13 @@ export const blobContents: Record<BlobContext, BlobContents> = {
     // Language only where the stage launches more than one; the page decides that with
     // `launched`, as the home page does.
     settings: ["theme", "language"],
+  },
+  cover: {
+    title: "label",
+    card: false,
+    navigation: ["cv"],
+    // No sound: nothing plays on the cover. No language: the cover exists in English only for
+    // now (Polish joins with #12), so there is nothing to switch to.
+    settings: ["theme"],
   },
 }

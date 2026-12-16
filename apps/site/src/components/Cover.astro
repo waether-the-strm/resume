@@ -1,0 +1,166 @@
+---
+// The cover (#291): until the premiere (lib/premiere.ts) it is the home page of production,
+// and /cover on previews and local builds. One viewport, no scroll: the intro's sky, a title,
+// one line, the date with the days to go, a link to the CV and the blob.
+//
+// The page is complete without JavaScript and under reduced motion: the sky is rendered here,
+// at build time, from the same data as the intro's (lib/sky.ts), and the date is written out.
+// The script only adds the days to go, from the visitor's own date. Its words are in the page
+// (data attributes on `[data-days]`), not in the script.
+import Base from "../layouts/Base.astro"
+import Blob from "./Blob.astro"
+import { coverCopy } from "../i18n/cover"
+import { localePath, type Locale } from "../i18n/locales"
+import { t } from "../i18n/ui"
+import { typeset } from "../i18n/typography"
+import { PREMIERE, writtenDate } from "../lib/premiere"
+import { sky, starStyle } from "../lib/sky"
+
+interface Props {
+  locale: Locale
+  /** The path without a locale prefix, when this is the canonical home page. */
+  path?: string
+}
+const { locale, path } = Astro.props
+const copy = coverCopy(locale)
+const say = (text: string) => typeset(text, locale)
+const stars = sky()
+---
+
+<Base
+  title={t(locale, "site.title")}
+  description={t(locale, "site.description")}
+  locale={locale}
+  {...path === undefined ? {} : { path }}
+>
+  <main class="cover">
+    <div class="cover__sky" aria-hidden="true">
+      {
+        stars.map((star) => (
+          <i class:list={["cover__star", star.accent && "is-accent"]} style={starStyle(star)} />
+        ))
+      }
+    </div>
+    <div class="cover__words">
+      <h1 class="cover__title">{say(copy.title)}</h1>
+      <p class="cover__line type-lead">{say(copy.line)}</p>
+      <p class="cover__date type-label">
+        {copy.opens}
+        <time datetime={PREMIERE}>{writtenDate(PREMIERE)}</time>
+        <span
+          class="cover__days"
+          data-days
+          data-premiere={PREMIERE}
+          data-one={copy.days.one}
+          data-other={copy.days.other}
+          data-today={copy.today}
+          hidden
+        >
+          <span class="cover__days-n"></span>
+          <span class="cover__days-unit"></span>
+        </span>
+      </p>
+      <a class="ui-pill cover__cv" href={localePath(locale, "/cv/")}>{say(copy.cv)}</a>
+    </div>
+  </main>
+  <Blob locale={locale} context="cover" label={copy.blob} />
+</Base>
+
+<script>
+  import "../scripts/cover.ts"
+</script>
+
+<style>
+  /* The page is one viewport and does not scroll. The look comes on top of this skeleton. */
+  .cover {
+    position: relative;
+    height: 100svh;
+    overflow: clip;
+    display: grid;
+    place-items: center;
+    /* The bottom leaves room for the blob. */
+    padding: var(--space-block) var(--space-loose) var(--space-page);
+  }
+  .cover__words {
+    position: relative;
+    display: grid;
+    gap: var(--space-base);
+    justify-items: center;
+    text-align: center;
+    max-width: 1100px;
+  }
+  .cover__title,
+  .cover__line,
+  .cover__date {
+    margin: 0;
+  }
+  /* The intro's question: its size, its voice. */
+  .cover__title {
+    max-width: 14ch;
+    color: var(--ink);
+    font-size: clamp(40px, 7.2vw, 104px);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    font-variation-settings:
+      "MONO" 1,
+      "wght" 760;
+    text-wrap: balance;
+  }
+  .cover__line {
+    color: var(--ink-mute);
+    max-width: 36em;
+  }
+  .cover__date {
+    color: var(--ink-mute);
+  }
+  .cover__days {
+    display: block;
+  }
+  .cover__days[hidden] {
+    display: none;
+  }
+
+  /* The sky: visible by default, so a still sky is the page. */
+  .cover__sky {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .cover__star {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    background: var(--ink-soft);
+    opacity: var(--o);
+  }
+  .cover__star.is-accent {
+    background: var(--accent);
+  }
+  /* A phone's sky is the first 34 stars of the 64 (lib/sky.ts). */
+  @media (max-width: 759px) {
+    .cover__star:nth-child(n + 35) {
+      display: none;
+    }
+  }
+
+  /* The twinkle runs only where motion is allowed: not under prefers-reduced-motion, and not
+     under data-motion="reduced" (the motion tokens zero, but a keyframe loop is not a transition,
+     so it is switched off here). */
+  @media (prefers-reduced-motion: no-preference) {
+    .cover__star {
+      animation: cover-twinkle 3.2s ease-in-out infinite;
+      animation-delay: var(--d);
+    }
+    :global(:root[data-motion="reduced"]) .cover__star {
+      animation: none;
+    }
+  }
+  @keyframes cover-twinkle {
+    50% {
+      opacity: calc(var(--o) * 0.35);
+    }
+  }
+</style>

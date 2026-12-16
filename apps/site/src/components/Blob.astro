@@ -15,6 +15,8 @@ interface Props {
   context?: BlobContext
   /** Pages whose title is the section: the sections after the top, in the page's order. */
   sections?: { id: string; label: string }[]
+  /** Pages whose title is one fixed label (the cover): the words. */
+  label?: string
   /** Pages that offer the printed CV: where the file is. */
   pdf?: string
   /** Primitives page: sit in the flow instead of floating. */
@@ -37,6 +39,7 @@ const {
   locale,
   context = "home",
   sections = [],
+  label,
   pdf,
   flow = false,
   open = false,
@@ -263,6 +266,10 @@ const samePage = context === "cv" ? "/cv/" : "/"
                 <span class="ui-blob__label">{story.after}</span>
               </span>
             </>
+          ) : contents.title === "label" ? (
+            <span class="ui-blob__stop is-current" data-stop="0">
+              <span class="ui-blob__label">{label}</span>
+            </span>
           ) : (
             pageStops.map((stop, index) => (
               <span

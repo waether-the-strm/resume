@@ -13,6 +13,8 @@ const held = [
   "/404/",
   "/pl/404",
   "/pl/404/",
+  "/cover",
+  "/cover/",
 ]
 
 test("a non-production build noindexes every page", () => {

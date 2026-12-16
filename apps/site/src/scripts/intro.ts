@@ -15,6 +15,7 @@ import entranceCss from "@strm/ui/components/entrance.css?inline"
 import podiumCss from "@strm/ui/components/keys-podium.css?inline"
 import { enter, type Entrance } from "@strm/ui/text-entrance.js"
 import { introCopy } from "../i18n/intro"
+import { NARROW_PX, STARS, STARS_NARROW, sky as makeSky, starStyle } from "../lib/sky"
 import introCss from "../styles/intro.css?inline"
 
 type Phase = "playing" | "ready" | "leaving" | "gone"
@@ -32,19 +33,6 @@ const GESTURE_GAP_MS = 450
 /** The very top, in px, and how long the page stays there before the intro comes back. */
 const TOP = 3
 const TOP_WAIT_MS = 220
-/** The sky: a few dozen points, fewer on a phone. */
-const STARS = 64
-const STARS_NARROW = 34
-const NARROW_PX = 760
-
-/** The same sequence every time, so the same sky. */
-function random(seed: number) {
-  return () => {
-    seed = (seed * 16807) % 2147483647
-    return (seed - 1) / 2147483646
-  }
-}
-
 function sideKey(side: "left" | "right", path: string): HTMLElement {
   const key = document.createElement("span")
   key.className = `ui-keys__key ui-keys__key--${side}`
@@ -80,15 +68,10 @@ export function startIntro(): void {
   const [question, starsLine, invite] = [...root.querySelectorAll<HTMLElement>(".intro__words > *")]
   if (!sky || !question || !starsLine || !invite) return
 
-  const random01 = random(7)
-  const count = innerWidth < NARROW_PX ? STARS_NARROW : STARS
-  for (let i = 0; i < count; i++) {
+  for (const point of makeSky(innerWidth < NARROW_PX ? STARS_NARROW : STARS)) {
     const star = document.createElement("i")
-    star.className = "intro__star" + (i % 13 === 0 ? " is-accent" : "")
-    star.style.cssText =
-      `--x:${(random01() * 100).toFixed(2)}vw;--y:${(random01() * 92).toFixed(2)}vh;` +
-      `--s:${(1.4 + random01() * 2.2).toFixed(1)}px;--o:${(0.35 + random01() * 0.6).toFixed(2)};` +
-      `--d:${Math.round(random01() * 1400)}ms`
+    star.className = "intro__star" + (point.accent ? " is-accent" : "")
+    star.style.cssText = starStyle(point)
     sky.append(star)
   }
   document.body.append(root)

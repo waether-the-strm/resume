@@ -247,6 +247,14 @@ test.describe("what a crawler and a link preview get", () => {
       expect(existsSync(join(out, "pl"))).toBe(false)
       expect(existsSync(join(out, "share/pl.png"))).toBe(false)
       const home = readFileSync(join(out, "index.html"), "utf8")
+      // Until the premiere `/` is the cover (#291): its title, the canonical of the home page,
+      // indexable, and none of the story's markup. The cover's own address is not shipped.
+      expect(home).toContain("How to build a page")
+      expect(home).toContain('<link rel="canonical" href="https://strm.dev/"')
+      expect(home).not.toContain('name="robots" content="noindex"')
+      expect(home).not.toContain("data-track")
+      expect(existsSync(join(out, "cover"))).toBe(false)
+      expect(xml).not.toContain("/cover/")
       expect(home).not.toContain('hreflang="pl"')
       expect(home).not.toContain('data-blob="language"')
       // The testing layer is a lazy chunk, loaded only for a testing address (#170).
