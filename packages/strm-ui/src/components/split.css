@@ -1,0 +1,96 @@
+/*
+ * Split: a pill that tears into two. The motion is a script of the site (ADR 0016); this is the
+ * object's look and its states, which the script sets on `data-state`: whole, splitting, split,
+ * merging.
+ *   <span class="ui-split" data-split>
+ *     <a class="ui-pill ui-split__whole" href="…">Read the CV</a>
+ *     <span class="ui-split__parts" hidden>
+ *       <a class="ui-pill" href="…">Boring, gimme some fun!</a>
+ *       <a class="ui-pill is-quiet" href="…">noo, I really want to see your CV!</a>
+ *     </span>
+ *   </span>
+ * Without the script it is the one pill, a link. With it, the pill and the pair share one grid
+ * cell, so the box is as wide as the pair from the start and nothing around it moves when the
+ * pill splits.
+ */
+.ui-split {
+  /* 0 while the right half is filled, 1 once it has emptied to its line: the script sets it. */
+  --split-quiet: 0;
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  justify-items: center;
+  align-items: center;
+  max-width: 100%;
+  transition: translate var(--motion-enter) var(--ease-out);
+}
+.ui-split > * {
+  grid-area: 1 / 1;
+}
+.ui-split .ui-pill {
+  position: relative;
+  z-index: 1;
+}
+.ui-split__parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--split-gap);
+}
+.ui-split__parts[hidden] {
+  display: none;
+}
+
+/* One object, two states: only one of them is there to see, to press and to focus. */
+.ui-split[data-state="whole"] .ui-split__parts,
+.ui-split[data-state="split"] .ui-split__whole {
+  visibility: hidden;
+}
+
+/* The pill's nudge moves the whole object, so the gum starts where the pill was pressed. */
+.ui-split .ui-split__whole:hover {
+  translate: none;
+}
+.ui-split:has(> .ui-split__whole:hover) {
+  translate: var(--pill-nudge) 0;
+}
+
+/* The gum: there only while it moves. The pills under it keep their words and lose their paint. */
+.ui-split__gum {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-split__gum {
+  display: block;
+}
+.ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-pill {
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+  transition: none;
+}
+/* The quiet pill's words are the filled pill's until the fill under them has gone. */
+.ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-pill.is-quiet {
+  color: color-mix(
+    in oklab,
+    var(--pill-ink),
+    var(--pill-quiet-ink) calc(var(--split-quiet) * 100%)
+  );
+}
+.ui-split__fill {
+  fill: var(--pill-fill);
+}
+.ui-split__ground {
+  fill: var(--pill-quiet-fill);
+}
+.ui-split__line {
+  fill: var(--pill-quiet-fill);
+  stroke: var(--pill-quiet-line);
+  stroke-width: var(--pill-line-width);
+}
