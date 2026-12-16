@@ -133,7 +133,8 @@ watcher for new ones. Brief Jan before each batch.
 ## Waiting for Jan
 
 - **#299 Verify: the cover**, on the `rebuild` preview at `/cover/` (10 min). The look, the copy
-  draft, the blob.
+  draft, the blob. His first answer is in (#302): the blob reads "STRM · Jan Mirecki", centred, and
+  a single setting stands in the menu with no `settings` row, on the cover and on the CV.
 - **#300 Verify: an invitation end to end** on the `rebuild` preview (10 min). The first run of the
   live panel: nobody but Jan has its password.
 - Then the cutover itself, with the runbook on #47 (his hands in DNS and the token).
