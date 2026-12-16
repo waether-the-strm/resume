@@ -452,6 +452,22 @@ export const GROUPS: KnobGroup[] = [
     ],
   },
   {
+    title: "Pressable",
+    moves: true,
+    knobs: [
+      {
+        key: "readyPx",
+        label: "near enough",
+        min: 0.2,
+        max: 8,
+        step: 0.1,
+        unit: "px",
+        phase: "After the snap",
+        hint: "The two buttons can be pressed once their words are in and both bodies stay this close to where the buttons rest. The wave and the jelly may still run under them. Higher: pressable sooner, while they still settle. Lower: only once they are still. The scrubber marks the moment.",
+      },
+    ],
+  },
+  {
     title: "Merge",
     moves: false,
     knobs: [
