@@ -1,6 +1,6 @@
 # NOW
 
-Updated 16 Dec 2026.
+Updated 17 Dec 2026.
 
 ## Goal
 
@@ -26,15 +26,21 @@ Milestone 1, the prototype recreated, was closed on 22 Nov.
 | #   | Milestone                    | What                                                                 | Due                  |
 | --- | ---------------------------- | -------------------------------------------------------------------- | -------------------- |
 | 1   | Prototype recreated          | done: the narrative works; a template for project pages              | 22 Nov, done         |
-| 2   | Quiet launch v2.0.0          | strm.dev serves v2 without announcement; tag, device check, runbook  | 28 Dec (target)      |
+| 2   | Quiet launch v2.0.0          | strm.dev serves the cover (soft start); tag, device check, runbook   | 28 Dec (target)      |
 | 3   | First impression and testing | the guide, the new start of the page, the testing layer, analytics   | 31 Dec; the goal now |
 | 4   | Premiere v2.1.0              | the campaign with the CV mailing; share image, role, CV variants, PL | January, Jan's date  |
-| 5   | Warmth                       | interactions and decorations; case studies (#42) moved here          | Feb                  |
+| 5   | Warmth                       | interactions: the pill that splits and its game; case studies (#42)  | Feb                  |
 | 6   | AI and tokens                | the browser's built-in AI restyles the page through design tokens    | Mar                  |
 | 7   | Later                        | Norwegian, experiments, the insight loop                             | Mar                  |
 
 Selected Work stays hidden in production. Testers and `v2.0.x` fixes run between the quiet launch
 and the premiere.
+
+Two things came in ahead of the plan, by Jan's choice as the launch got close (16 and 17 Dec). The
+cover (ADR 0015, #291) is what the quiet launch now ships: strm.dev shows it until the premiere, and
+testers get the full page at `/t/`. The pill that splits (ADR 0016, #305) belongs to milestone 5 and
+was pulled forward: it is built on `rebuild` behind a flag, and production keeps the one link until
+the game behind it exists (#317). Neither moves a date.
 
 The board: [strm.dev v2](https://github.com/users/waether-the-strm/projects/3). Every issue has a
 milestone, a Status, a Horizon, a Who (Delegate / Lead / Jan) and Start and Target dates. Jan's own
@@ -131,8 +137,11 @@ watcher for new ones. Brief Jan before each batch.
   fun!" and "noo, I really want to see your CV!", on previews and local builds (`splitsPill`);
   production keeps the one link and loads none of it until the game exists (#317). `/lab/` holds
   Jan's experiments (`showsLab`, not in production, never indexed). The pair takes presses from 842
-  ms. Next: the merge as Jan amended it on 17 Dec (#314: `mergeRate` 3.6, a sound for it, the merge
-  after a few idle seconds), then the vertical split for phones (#315).
+  ms. **The merge** (#314, built in #322): the split backwards at 3.6×, the ploop turned round as
+  its sound, and the merge by itself after 3.5 s without input (not while the pair has keyboard
+  focus). **The vertical split** (#315, built in #323): below 760 px the pair is a column and the
+  pill tears up and down, a sheet of strands between the long edges. Both wait for Jan's ear and
+  phone (#324).
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
@@ -144,6 +153,9 @@ watcher for new ones. Brief Jan before each batch.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
   done.
 - Writing: #227, #233.
+- **#324, the merge and the vertical split**, by ear and on a phone (25 min): his JSON from the lab,
+  and three default decisions of the column (tear both ways or hang from the top, the 760 px
+  breakpoint, equal widths).
 - **The pill that splits:** ADR 0016 to accept or correct (opened for him on 17 Dec); the words of
   `/lab/` and of the game's stand-in `/play/` (drafts) and the capitals of the pair's words, on a
   preview; #316, a package of effects or the site's scripts; where the pill lives after the
