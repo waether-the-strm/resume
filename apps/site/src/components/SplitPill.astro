@@ -1,0 +1,39 @@
+---
+// The pill that splits (ADR 0016): one filled pill, a plain link, with the two buttons it tears
+// into hidden beside it. The script takes it over; without it, or before it, it is the link.
+// Its script is rendered with it, so a page that does not render this loads none of it.
+// The look and states are strm-ui's `ui-split`; the motion is scripts/split-pill.
+interface Props {
+  /** The one pill: its words and where it goes without the script. */
+  whole: { text: string; href: string }
+  /** The filled button of the pair, on the left. */
+  left: { text: string; href: string }
+  /** The quiet button of the pair, on the right. */
+  right: { text: string; href: string }
+  class?: string
+}
+const { whole, left, right, class: className } = Astro.props
+---
+
+<span class:list={["ui-split", className]} data-split>
+  <a class="ui-pill ui-split__whole" href={whole.href}>{whole.text}</a>
+  <span class="ui-split__parts" hidden>
+    <a class="ui-pill" href={left.href}>{left.text}</a>
+    <a class="ui-pill is-quiet" href={right.href}>{right.text}</a>
+  </span>
+</span>
+
+<script>
+  import { createPrefs } from "../lib/prefs"
+  import { DEFAULTS } from "../scripts/split-pill/params"
+  import { splitPill } from "../scripts/split-pill/split-pill"
+
+  const prefs = createPrefs()
+  for (const root of document.querySelectorAll<HTMLElement>("[data-split]")) {
+    splitPill(root, {
+      params: DEFAULTS,
+      motion: () => prefs.motionAllowed(),
+      sound: () => prefs.sound(),
+    })
+  }
+</script>

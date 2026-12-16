@@ -43,3 +43,9 @@ export function removedWhenCoverIsHome(coverIsHome: boolean): string[] {
 export function removedWhenLabIsHidden(labShown: boolean): string[] {
   return labShown ? [] : ["lab"]
 }
+
+/** The stand-in for the game the split pill's left button opens: not shipped where the pill is
+ *  one link (#305). */
+export function removedWhenPillIsWhole(pillSplits: boolean): string[] {
+  return pillSplits ? [] : ["play"]
+}

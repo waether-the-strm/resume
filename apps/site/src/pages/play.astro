@@ -1,0 +1,39 @@
+---
+// The stand-in for the game the cover's split pill opens (#305): built only where the pill
+// splits (splitsPill), never indexed. The game replaces this page. Its words are a working draft
+// for Jan.
+import Base from "../layouts/Base.astro"
+import { localePath } from "../i18n/locales"
+---
+
+<Base title="Not yet" locale="en">
+  <main class="play">
+    <h1 class="play__title">Not yet.</h1>
+    <p class="type-lead play__line">A small game will be here. Until then, there is the CV.</p>
+    <a class="ui-pill" href={localePath("en", "/cv/")}>Read the CV</a>
+  </main>
+</Base>
+
+<style>
+  .play {
+    min-height: 100svh;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-loose);
+    padding: var(--space-loose);
+    text-align: center;
+  }
+  .play__title {
+    margin: 0;
+    color: var(--ink);
+    font-size: clamp(40px, 7.2vw, 104px);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+  }
+  .play__line {
+    margin: 0;
+    max-width: 30ch;
+    color: var(--ink-mute);
+  }
+</style>

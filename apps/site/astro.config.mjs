@@ -5,11 +5,12 @@ import { defineConfig } from "astro/config"
 import { telemetryPreview } from "./preview-telemetry.mjs"
 import { launched } from "./src/i18n/locales.ts"
 import { staysUnindexed } from "./src/lib/indexing.ts"
-import { buildStage, showsCover, showsLab } from "./src/lib/stage.ts"
+import { buildStage, showsCover, showsLab, splitsPill } from "./src/lib/stage.ts"
 import {
   redirectsFile,
   removedWhenCoverIsHome,
   removedWhenLabIsHidden,
+  removedWhenPillIsWhole,
   unlaunchedShareImages,
 } from "./src/lib/stage-files.ts"
 
@@ -34,6 +35,9 @@ function stageFiles() {
           rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
         // The lab is not shown here (ADR 0017), so it is not shipped.
         for (const path of removedWhenLabIsHidden(showsLab(stage)))
+          rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
+        // The cover's pill is one link here (#305), so the game's stand-in is not shipped.
+        for (const path of removedWhenPillIsWhole(splitsPill(stage)))
           rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
       },
     },

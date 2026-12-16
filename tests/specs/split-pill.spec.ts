@@ -1,0 +1,94 @@
+import { expect, test, type Page } from "@playwright/test"
+
+// The pill that splits (ADR 0016, #305), on the cover of a local build, where `splitsPill` is on.
+// Production keeps the plain link (seo.spec.ts). The suite asks for reduced motion by default;
+// the motion's own tests opt back in.
+
+const PATH = "/cover/"
+
+const split = (page: Page) => page.locator("[data-split]")
+const whole = (page: Page) => page.locator(".ui-split__whole")
+const parts = (page: Page) => page.locator(".ui-split__parts")
+const fun = (page: Page) => page.locator(".ui-split__parts .ui-pill:not(.is-quiet)")
+const cv = (page: Page) => page.locator(".ui-split__parts .ui-pill.is-quiet")
+
+async function open(page: Page) {
+  await page.goto(PATH)
+  await expect(split(page)).toHaveAttribute("data-state", "whole")
+}
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false })
+
+  test("it is the one link to the CV, and the pair is not there", async ({ page }) => {
+    await page.goto(PATH)
+    await expect(whole(page)).toHaveAttribute("href", "/cv/")
+    await expect(whole(page)).toHaveText("Read the CV")
+    await expect(parts(page)).toBeHidden()
+  })
+})
+
+test.describe("with reduced motion", () => {
+  test("a press shows the pair at once, focus on its first button", async ({ page }) => {
+    await open(page)
+    await expect(whole(page)).toHaveAttribute("role", "button")
+    await expect(whole(page)).toHaveAttribute("aria-expanded", "false")
+    await whole(page).click()
+    await expect(split(page)).toHaveAttribute("data-state", "split")
+    await expect(whole(page)).toHaveAttribute("aria-expanded", "true")
+    await expect(fun(page)).toHaveText("Boring, gimme some fun!")
+    await expect(fun(page)).toHaveAttribute("href", "/play/")
+    await expect(cv(page)).toHaveText("noo, I really want to see your CV!")
+    await expect(cv(page)).toHaveAttribute("href", "/cv/")
+    await expect(fun(page)).toBeFocused()
+    await expect(page.locator(".ui-split__gum")).toBeHidden()
+  })
+
+  test("the keyboard opens it, Escape closes it, focus follows", async ({ page }) => {
+    await open(page)
+    await whole(page).focus()
+    await page.keyboard.press("Enter")
+    await expect(split(page)).toHaveAttribute("data-state", "split")
+    await expect(fun(page)).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(cv(page)).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await expect(whole(page)).toBeFocused()
+  })
+
+  test("the quiet pill goes to the CV", async ({ page }) => {
+    await open(page)
+    await whole(page).click()
+    await cv(page).click()
+    await expect(page).toHaveURL(/\/cv\/$/)
+  })
+})
+
+test.describe("with motion", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("the pair takes presses once it stands, before the motion has ended", async ({ page }) => {
+    await open(page)
+    await whole(page).click()
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+    await expect(page.locator(".ui-split__gum")).toBeVisible()
+    // Not yet: the gum is still one shape, and the pair cannot be pressed or focused.
+    expect(await parts(page).evaluate((element) => element.inert)).toBe(true)
+    // At Jan's settings the pair stands at about 840 ms and the motion ends at about 2550 ms.
+    await expect.poll(() => parts(page).evaluate((element) => element.inert)).toBe(false)
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+    await expect(fun(page)).toBeFocused()
+    await cv(page).click()
+    await expect(page).toHaveURL(/\/cv\/$/)
+  })
+
+  test("it lands as two real buttons and the gum goes", async ({ page }) => {
+    await open(page)
+    await whole(page).click()
+    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 5_000 })
+    await expect(page.locator(".ui-split__gum")).toBeHidden()
+    await expect(fun(page)).toBeVisible()
+    await expect(cv(page)).toBeVisible()
+  })
+})

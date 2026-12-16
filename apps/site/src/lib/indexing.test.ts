@@ -21,6 +21,8 @@ const held = [
   "/lab",
   "/lab/",
   "/lab/split-pill/",
+  "/play",
+  "/play/",
 ]
 
 test("a non-production build noindexes every page", () => {

@@ -98,3 +98,13 @@ export function testingNeedsInvite(stage: Stage): boolean {
 export function showsLab(stage: Stage): boolean {
   return stage !== "production"
 }
+
+/**
+ * The pill that splits (ADR 0016, #305): the cover's "Read the CV" tears into two buttons, the
+ * left one opening a micro game. Until the game exists, production keeps the one link to the CV;
+ * previews and local builds have the split, the left button going to a stand-in page (/play/).
+ * Delete this function when the game is in; the type checker lists the places that asked.
+ */
+export function splitsPill(stage: Stage): boolean {
+  return stage !== "production"
+}

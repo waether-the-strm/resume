@@ -8,12 +8,14 @@ import {
   testingNeedsInvite,
   showsWork,
   showsLab,
+  splitsPill,
   parseStage,
 } from "./stage.ts"
 import {
   redirectsFile,
   removedWhenCoverIsHome,
   removedWhenLabIsHidden,
+  removedWhenPillIsWhole,
   unlaunched,
   unlaunchedShareImages,
 } from "./stage-files.ts"
@@ -88,4 +90,12 @@ test("the lab is built everywhere but production, and not shipped where it is hi
   assert.equal(showsLab("local"), true)
   assert.deepEqual(removedWhenLabIsHidden(false), ["lab"])
   assert.deepEqual(removedWhenLabIsHidden(true), [])
+})
+
+test("the cover's pill splits everywhere but production, and the game's stand-in goes with it", () => {
+  assert.equal(splitsPill("production"), false)
+  assert.equal(splitsPill("preview"), true)
+  assert.equal(splitsPill("local"), true)
+  assert.deepEqual(removedWhenPillIsWhole(false), ["play"])
+  assert.deepEqual(removedWhenPillIsWhole(true), [])
 })
