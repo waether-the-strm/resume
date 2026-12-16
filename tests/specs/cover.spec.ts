@@ -188,6 +188,23 @@ test.describe("the sky", () => {
     expect(await running(page)).toBe(0)
   })
 
+  test("unless the page asks for full motion itself", async ({ page }) => {
+    await open(page)
+    await page.evaluate(() => document.documentElement.setAttribute("data-motion", "full"))
+    expect(await running(page)).toBeGreaterThan(0)
+  })
+
+  test("under reduced motion the words are simply there", async ({ page }) => {
+    await open(page)
+    for (const selector of [".cover__title", ".cover__line", ".cover__when", ".cover__cv"]) {
+      const state = await page.locator(selector).evaluate((element) => ({
+        opacity: getComputedStyle(element).opacity,
+        moving: element.getAnimations().some((a) => a.playState === "running"),
+      }))
+      expect(state, selector).toEqual({ opacity: "1", moving: false })
+    }
+  })
+
   test.describe("where motion is allowed", () => {
     test.use({ contextOptions: { reducedMotion: "no-preference" } })
 

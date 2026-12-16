@@ -44,10 +44,12 @@ const stars = sky()
     <div class="cover__words">
       <h1 class="cover__title">{say(copy.title)}</h1>
       <p class="cover__line type-lead">{say(copy.line)}</p>
-      <p class="cover__date type-label">
-        {copy.opens}
-        <time datetime={PREMIERE}>{writtenDate(PREMIERE)}</time>
-        <span
+      <!--
+        The days to go stand beside the date once the script has counted them. Without it the
+        date stands alone, which is the whole message.
+      -->
+      <div class="cover__when">
+        <p
           class="cover__days"
           data-days
           data-premiere={PREMIERE}
@@ -57,9 +59,12 @@ const stars = sky()
           hidden
         >
           <span class="cover__days-n"></span>
-          <span class="cover__days-unit"></span>
-        </span>
-      </p>
+          <span class="cover__days-unit type-label"></span>
+        </p>
+        <p class="cover__date type-label">
+          {copy.opens}{" "}<time datetime={PREMIERE}>{writtenDate(PREMIERE)}</time>
+        </p>
+      </div>
       <a class="ui-pill cover__cv" href={localePath(locale, "/cv/")}>{say(copy.cv)}</a>
     </div>
   </main>
@@ -71,26 +76,26 @@ const stars = sky()
 </script>
 
 <style>
-  /* The page is one viewport and does not scroll. The look comes on top of this skeleton. */
+  /* One viewport, and it does not scroll. The words sit a little above the middle: the bottom
+     padding is the room the blob takes. */
   .cover {
     position: relative;
     height: 100svh;
     overflow: clip;
     display: grid;
     place-items: center;
-    /* The bottom leaves room for the blob. */
     padding: var(--space-block) var(--space-loose) var(--space-page);
   }
   .cover__words {
     position: relative;
     display: grid;
-    gap: var(--space-base);
     justify-items: center;
     text-align: center;
     max-width: 1100px;
   }
   .cover__title,
   .cover__line,
+  .cover__days,
   .cover__date {
     margin: 0;
   }
@@ -107,20 +112,68 @@ const stars = sky()
     text-wrap: balance;
   }
   .cover__line {
+    margin-top: var(--space-loose);
+    max-width: 30ch;
     color: var(--ink-mute);
-    max-width: 36em;
+    text-wrap: balance;
   }
-  .cover__date {
-    color: var(--ink-mute);
+
+  /* When: the date, and beside it the days to go once they are counted. A line stands between
+     the number and the words; nothing is boxed. */
+  .cover__when {
+    margin-top: var(--space-block);
+    display: grid;
+    justify-content: center;
+    align-items: center;
+    column-gap: var(--space-base);
+    row-gap: var(--space-hair);
   }
   .cover__days {
-    display: block;
+    display: contents;
   }
   .cover__days[hidden] {
     display: none;
   }
+  .cover__days-n:empty {
+    display: none;
+  }
+  .cover__days-unit {
+    color: var(--ink);
+  }
+  .cover__date {
+    color: var(--ink-mute);
+  }
+  .cover__when:has(.cover__days-n:not(:empty)) {
+    grid-template-columns: auto auto;
+    text-align: start;
+  }
+  .cover__when:has(.cover__days-n:not(:empty)) .cover__days-n {
+    grid-row: 1 / span 2;
+    padding-inline-end: var(--space-base);
+    border-inline-end: 1px solid var(--line);
+    color: var(--accent);
+    font-size: var(--type-title-size);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    font-variation-settings:
+      "MONO" 1,
+      "wght" 700;
+  }
+  .cover__when:has(.cover__days-n:not(:empty)) :is(.cover__days-unit, .cover__date) {
+    grid-column: 2;
+  }
+  .cover__when:has(.cover__days-n:not(:empty)) .cover__days-unit {
+    align-self: end;
+  }
+  .cover__when:has(.cover__days-n:not(:empty)) .cover__date {
+    align-self: start;
+  }
+  .cover__cv {
+    margin-top: var(--space-block);
+  }
 
-  /* The sky: visible by default, so a still sky is the page. */
+  /* The sky: there by default, so a still sky is the page. */
   .cover__sky {
     position: absolute;
     inset: 0;
@@ -146,16 +199,55 @@ const stars = sky()
     }
   }
 
-  /* The twinkle runs only where motion is allowed: not under prefers-reduced-motion, and not
-     under data-motion="reduced" (the motion tokens zero, but a keyframe loop is not a transition,
-     so it is switched off here). */
-  @media (prefers-reduced-motion: no-preference) {
-    .cover__star {
-      animation: cover-twinkle 3.2s ease-in-out infinite;
-      animation-delay: var(--d);
-    }
-    :global(:root[data-motion="reduced"]) .cover__star {
+  /*
+   * Motion, a layer on top. The words come up one after another and the sky fades in: their
+   * durations and delays are multiples of the motion tokens, so the reduced profile (the
+   * system's, or data-motion on the page) turns them to nothing and the page is simply there.
+   */
+  .cover__title,
+  .cover__line,
+  .cover__when,
+  .cover__cv {
+    animation: cover-rise var(--motion-scene) var(--ease-out) backwards;
+  }
+  .cover__line {
+    animation-delay: calc(var(--motion-enter) * 0.6);
+  }
+  .cover__when {
+    animation-delay: calc(var(--motion-enter) * 1.2);
+  }
+  .cover__cv {
+    animation-delay: calc(var(--motion-enter) * 1.8);
+  }
+  .cover__sky {
+    animation: cover-dawn calc(var(--motion-scene) * 2) var(--ease-out) backwards;
+  }
+  /*
+   * The twinkle is a loop, and a loop of no duration is still a running animation, so the tokens
+   * cannot stop it. It is switched off by the same two conditions that zero the tokens
+   * (strm-ui, tokens/semantic.css).
+   */
+  .cover__star {
+    animation: cover-twinkle 3.2s ease-in-out infinite;
+    animation-delay: var(--d);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(:root:not([data-motion="full"])) .cover__star {
       animation: none;
+    }
+  }
+  :global(:root[data-motion="reduced"]) .cover__star {
+    animation: none;
+  }
+  @keyframes cover-rise {
+    from {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+  @keyframes cover-dawn {
+    from {
+      opacity: 0;
     }
   }
   @keyframes cover-twinkle {
