@@ -80,10 +80,12 @@ async function route(
     const config: FeedbackConfig = options.config ?? feedbackConfig
     const persona = config.personas.find((p) => p.id === raw)?.id ?? null
     const report = await loadReport(db, new Date(), config)
+    const store = options.invites ?? d1Invites(db as unknown as InviteDb)
     const html = renderPage(report, {
       persona,
       focus: url.searchParams.get("note"),
       config,
+      invites: await loadInviteViews(store, report),
       stylesheet: await findStylesheet(request, env),
     })
     return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })
@@ -174,6 +176,26 @@ function feedbackTimes(report: FeedbackReport): Map<string, string> {
     if (known === undefined || note.receivedAt > known) times.set(note.inviteKey, note.receivedAt)
   }
   return times
+}
+
+/**
+ * The invitations for the page: one `list()`, the report is already loaded. `null` when they
+ * cannot be read (the table is missing, a row is not an invitation), so the page can say so
+ * and still render everything else.
+ */
+export async function loadInviteViews(
+  store: InviteStore,
+  report: FeedbackReport
+): Promise<InviteView[] | null> {
+  try {
+    const feedback = feedbackTimes(report)
+    return (await store.list()).map((invite) => {
+      if (typeof invite?.key !== "string" || !readKey(invite.key)) throw new Error("not an invite")
+      return view(invite, feedback)
+    })
+  } catch {
+    return null
+  }
 }
 
 function view(invite: Invite, feedback: Map<string, string>): InviteView {
