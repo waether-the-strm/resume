@@ -131,7 +131,8 @@ watcher for new ones. Brief Jan before each batch.
   fun!" and "noo, I really want to see your CV!", on previews and local builds (`splitsPill`);
   production keeps the one link and loads none of it until the game exists (#317). `/lab/` holds
   Jan's experiments (`showsLab`, not in production, never indexed). The pair takes presses from 842
-  ms. Next, in the lab: the new merge (#314), then the vertical split for phones (#315).
+  ms. Next: the merge as Jan amended it on 17 Dec (#314: `mergeRate` 3.6, a sound for it, the merge
+  after a few idle seconds), then the vertical split for phones (#315).
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
@@ -143,9 +144,10 @@ watcher for new ones. Brief Jan before each batch.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
   done.
 - Writing: #227, #233.
-- **The pill that splits:** ADR 0016 to accept or correct; the words of `/lab/` and of the game's
-  stand-in `/play/` (drafts) and the capitals of the pair's words, on a preview; #316, a package of
-  effects or the site's scripts; where the pill lives after the premiere.
+- **The pill that splits:** ADR 0016 to accept or correct (opened for him on 17 Dec); the words of
+  `/lab/` and of the game's stand-in `/play/` (drafts) and the capitals of the pair's words, on a
+  preview; #316, a package of effects or the site's scripts; where the pill lives after the
+  premiere.
 
 ## Next step
 

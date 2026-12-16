@@ -113,6 +113,18 @@ You cannot watch the motion; Jan can. So:
 
 ## Traps
 
+- **Scoped styles stop at a component.** A class handed to an Astro component is not styled by the
+  parent's scoped CSS. When a page needs to place or animate a lab's component, wrap it in an
+  element of the page's own (the cover's `.cover__cv` around `SplitPill`).
+- **Look at the start state too.** Stills of the motion and of the end hid a lost margin that the
+  page at rest, before the press, showed at once. Render the page before, during and after.
+- **A script that only some builds need** belongs to a component that renders it: Astro then loads
+  nothing where the component is not rendered. A dynamic `import()` behind a flag still ships Vite's
+  preload helper everywhere.
+- **"Pressable" is a moment of the motion, not a number.** Work it out in `simulate()` (the pill's
+  `ready`: every edge within `readyPx` of rest, to the end) and open the controls there; never wait
+  for the whole motion, and never type a delay.
+
 - **The font test.** `packages/strm-ui` checks that every character the pages use is in the subset
   font, and it reads lab files too. Keep panel text and tooltips to plain characters.
 - **`astro check` is strict.** A narrowing of a `querySelector` result does not reach function
