@@ -38,3 +38,8 @@ export function unlaunchedShareImages(built: readonly Locale[] = launched): stri
 export function removedWhenCoverIsHome(coverIsHome: boolean): string[] {
   return coverIsHome ? ["cover"] : []
 }
+
+/** Directories of the build that hold the lab (ADR 0017): not shipped where it is not shown. */
+export function removedWhenLabIsHidden(labShown: boolean): string[] {
+  return labShown ? [] : ["lab"]
+}

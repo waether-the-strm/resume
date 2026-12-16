@@ -1,0 +1,371 @@
+// The lab around the pill that splits: a panel with every setting as a slider, a scrubber to
+// hold any moment of the motion, and the whole set as JSON to copy out and paste back in.
+// Lab only. Nothing here ships with the pill; the pill is scripts/split-pill/split-pill.ts and
+// its modules, the same ones the cover uses.
+
+import { createPrefs } from "../../lib/prefs"
+import { GROUPS, withDefaults, type Knob } from "../../scripts/split-pill/knobs.ts"
+import { DEFAULTS, type SplitParams } from "../../scripts/split-pill/params.ts"
+import { splitPill, type SplitPill, type SplitState } from "../../scripts/split-pill/split-pill.ts"
+
+const STORE_KEY = "strm-lab-split-pill"
+const SPEEDS = [1, 0.5, 0.25, 0.1]
+/** Replay this long after the last change of a slider, in milliseconds. */
+const REPLAY_AFTER_MS = 350
+/** In a loop: how long the pair stands before it merges, and the pill before it splits. */
+const LOOP_SPLIT_MS = 1100
+const LOOP_WHOLE_MS = 600
+
+interface Stored {
+  params: SplitParams
+  labels: { whole: string; left: string; right: string }
+  speed: number
+  loop: boolean
+  replay: boolean
+}
+
+type Child = Node | string
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Partial<HTMLElementTagNameMap[K]> = {},
+  ...children: Child[]
+): HTMLElementTagNameMap[K] {
+  const element = Object.assign(document.createElement(tag), props)
+  element.append(...children)
+  return element
+}
+
+function load(labels: Stored["labels"]): Stored {
+  const fresh: Stored = { params: { ...DEFAULTS }, labels, speed: 1, loop: false, replay: true }
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") as Partial<Stored> | null
+    if (!stored) return fresh
+    return {
+      params: withDefaults(stored.params),
+      labels: { ...labels, ...stored.labels },
+      speed: SPEEDS.includes(stored.speed ?? 1) ? (stored.speed ?? 1) : 1,
+      loop: stored.loop === true,
+      replay: stored.replay !== false,
+    }
+  } catch {
+    return fresh
+  }
+}
+
+function save(stored: Stored): void {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(stored))
+  } catch {
+    // No storage: the settings last until the page is closed.
+  }
+}
+
+const ms = (seconds: number): string => `${Math.round(seconds * 1000)}`
+
+function lab(): void {
+  const root = document.querySelector<HTMLElement>("[data-split]")
+  const host = document.querySelector<HTMLElement>("[data-lab-panel]")
+  const whole = root?.querySelector<HTMLElement>(".ui-split__whole")
+  const [left, right] = root?.querySelectorAll<HTMLElement>(".ui-split__parts .ui-pill") ?? []
+  if (!root || !host || !whole || !left || !right) return
+
+  const prefs = createPrefs()
+  const text = (element: HTMLElement): string => element.textContent?.trim() ?? ""
+  const stored = load({ whole: text(whole), left: text(left), right: text(right) })
+  whole.textContent = stored.labels.whole
+  left.textContent = stored.labels.left
+  right.textContent = stored.labels.right
+
+  let ready = false
+  let held = false
+  let replayTimer = 0
+  let loopTimer = 0
+  let seen: SplitState = "whole"
+
+  const pill = splitPill(root, {
+    params: stored.params,
+    motion: () => prefs.motionAllowed(),
+    sound: () => prefs.sound(),
+    rate: () => stored.speed,
+    onChange: () => {
+      if (ready) sync()
+    },
+  })
+  if (!pill) return
+  const the: SplitPill = pill
+
+  // --- transport -------------------------------------------------------------------------
+  const toggle = el("button", { type: "button", className: "lab__act is-main" }, "Split")
+  const replay = el("button", { type: "button", className: "lab__act" }, "Replay")
+  const hold = el("button", { type: "button", className: "lab__act" }, "Hold at snap")
+  const back = el(
+    "button",
+    { type: "button", className: "lab__act", title: "One frame back" },
+    "-1"
+  )
+  const forth = el("button", { type: "button", className: "lab__act", title: "One frame on" }, "+1")
+  const scrub = el("input", { type: "range", className: "lab__scrub", min: "0", step: "1" })
+  scrub.setAttribute("aria-label", "The moment shown")
+  // Ticks on the scrubber at the snap and at the moment the pair can be pressed.
+  const marks = el("datalist", { id: "lab-marks" })
+  scrub.setAttribute("list", marks.id)
+  const readout = el("output", { className: "lab__readout" })
+
+  const speed = el("select", { className: "lab__select" })
+  speed.setAttribute("aria-label", "Speed")
+  for (const value of SPEEDS) speed.append(el("option", { value: String(value) }, `${value}×`))
+  speed.value = String(stored.speed)
+
+  const check = (label: string, checked: boolean, change: (on: boolean) => void): HTMLElement => {
+    const input = el("input", { type: "checkbox", checked })
+    input.addEventListener("change", () => change(input.checked))
+    return el("label", { className: "lab__check" }, input, label)
+  }
+
+  function play(): void {
+    held = false
+    window.clearTimeout(loopTimer)
+    the.reset()
+    the.split()
+  }
+
+  toggle.addEventListener("click", () => {
+    window.clearTimeout(loopTimer)
+    if (held) return play()
+    const state = the.state()
+    if (state === "whole" || state === "merging") the.split()
+    else the.merge()
+  })
+  replay.addEventListener("click", play)
+  hold.addEventListener("click", () => {
+    const timeline = the.timeline()
+    if (!timeline) return
+    held = true
+    the.seek((timeline.snap - 1) * timeline.dt)
+  })
+  const stepBy = (frames: number): void => {
+    const timeline = the.timeline()
+    if (!timeline) return
+    held = true
+    the.seek(the.time() + frames * timeline.dt)
+  }
+  back.addEventListener("click", () => stepBy(-1))
+  forth.addEventListener("click", () => stepBy(1))
+  scrub.addEventListener("input", () => {
+    held = true
+    window.clearTimeout(loopTimer)
+    the.seek(Number(scrub.value) / 1000)
+  })
+  speed.addEventListener("change", () => {
+    stored.speed = Number(speed.value)
+    save(stored)
+  })
+
+  // --- settings --------------------------------------------------------------------------
+  const sliders = new Map<keyof SplitParams, { input: HTMLInputElement; value: HTMLElement }>()
+  const json = el("textarea", { className: "lab__json", spellcheck: false, rows: 8 })
+  json.setAttribute("aria-label", "The settings as JSON")
+
+  const show = (knob: Knob, value: number): string =>
+    `${Number(value.toFixed(3))}${knob.unit ? ` ${knob.unit}` : ""}`
+
+  function paint(): void {
+    for (const group of GROUPS) {
+      for (const knob of group.knobs) {
+        const slider = sliders.get(knob.key)
+        if (!slider) continue
+        slider.input.value = String(stored.params[knob.key])
+        slider.value.textContent = show(knob, stored.params[knob.key])
+      }
+    }
+    json.value = JSON.stringify(stored.params, null, 2)
+    json.removeAttribute("aria-invalid")
+  }
+
+  /** The settings changed: the pill takes them, and the motion plays again or is redrawn. */
+  function apply(moves: boolean): void {
+    paint()
+    save(stored)
+    the.configure(stored.params)
+    window.clearTimeout(replayTimer)
+    if (!moves || held || !stored.replay) return
+    replayTimer = window.setTimeout(play, REPLAY_AFTER_MS)
+  }
+
+  const groups = GROUPS.map((group) => {
+    const rows = group.knobs.map((knob) => {
+      const input = el("input", {
+        type: "range",
+        min: String(knob.min),
+        max: String(knob.max),
+        step: String(knob.step),
+      })
+      const value = el("output", { className: "lab__value" })
+      sliders.set(knob.key, { input, value })
+      input.addEventListener("input", () => {
+        stored.params[knob.key] = Number(input.value)
+        apply(group.moves)
+      })
+      // The sound's sliders answer with the sound.
+      if (group.title === "Ploop") input.addEventListener("change", () => the.pop())
+      // The tooltip: which part of the motion to watch, and what a change does. It describes
+      // the slider, so a screen reader reads it after the name and the value.
+      const id = `lab-${knob.key}`
+      input.id = id
+      const tip = el(
+        "span",
+        { className: "lab__tip", id: `${id}-tip` },
+        el("span", { className: "lab__phase" }, knob.phase),
+        knob.hint
+      )
+      tip.setAttribute("role", "tooltip")
+      input.setAttribute("aria-describedby", tip.id)
+      return el(
+        "div",
+        { className: "lab__knob" },
+        el("label", { className: "lab__name", htmlFor: id }, knob.label),
+        value,
+        input,
+        tip
+      )
+    })
+    const head = el("summary", {}, group.title)
+    if (group.title === "Ploop") {
+      const hear = el("button", { type: "button", className: "lab__act" }, "Play")
+      hear.addEventListener("click", (event) => {
+        event.preventDefault()
+        the.pop()
+      })
+      head.append(hear)
+    }
+    return el("details", { className: "lab__group", open: true }, head, ...rows)
+  })
+
+  const word = (label: string, key: keyof Stored["labels"], target: HTMLElement): HTMLElement => {
+    const input = el("input", { type: "text", value: stored.labels[key] })
+    input.addEventListener("input", () => {
+      stored.labels[key] = input.value
+      target.textContent = input.value
+      apply(true)
+    })
+    return el(
+      "label",
+      { className: "lab__word" },
+      el("span", { className: "lab__name" }, label),
+      input
+    )
+  }
+
+  const copy = el("button", { type: "button", className: "lab__act is-main" }, "Copy JSON")
+  copy.addEventListener("click", () => {
+    void navigator.clipboard.writeText(json.value).then(() => {
+      copy.textContent = "Copied"
+      window.setTimeout(() => (copy.textContent = "Copy JSON"), 1200)
+    })
+  })
+  const defaults = el("button", { type: "button", className: "lab__act" }, "Reset")
+  defaults.addEventListener("click", () => {
+    stored.params = { ...DEFAULTS }
+    apply(true)
+  })
+  // Pasting a set, or editing one by hand, loads it.
+  json.addEventListener("change", () => {
+    try {
+      stored.params = withDefaults(JSON.parse(json.value))
+      apply(true)
+    } catch {
+      json.setAttribute("aria-invalid", "true")
+    }
+  })
+
+  const theme = el("button", { type: "button", className: "lab__act" }, "Light / dark")
+  theme.addEventListener("click", () => {
+    const dark =
+      prefs.theme() === "dark" ||
+      (prefs.theme() === null && matchMedia("(prefers-color-scheme: dark)").matches)
+    prefs.setTheme(dark ? "light" : "dark")
+  })
+
+  host.append(
+    el(
+      "div",
+      { className: "lab__transport" },
+      el("div", { className: "lab__row" }, toggle, replay, speed, theme),
+      el("div", { className: "lab__row" }, scrub, marks),
+      el("div", { className: "lab__row" }, back, forth, hold, readout),
+      el(
+        "div",
+        { className: "lab__row" },
+        check("loop", stored.loop, (on) => {
+          stored.loop = on
+          save(stored)
+          if (on) play()
+          else window.clearTimeout(loopTimer)
+        }),
+        check("replay on change", stored.replay, (on) => {
+          stored.replay = on
+          save(stored)
+        }),
+        check("sound", prefs.sound(), (on) => prefs.setSound(on)),
+        check("motion", prefs.motionAllowed(), (on) => prefs.setMotion(on ? "full" : "reduced"))
+      )
+    ),
+    el(
+      "details",
+      { className: "lab__group" },
+      el("summary", {}, "Words"),
+      word("one", "whole", whole),
+      word("left", "left", left),
+      word("right", "right", right)
+    ),
+    ...groups,
+    el(
+      "div",
+      { className: "lab__out" },
+      el("div", { className: "lab__row" }, copy, defaults),
+      json,
+      el("p", { className: "lab__note" }, "Paste a set here and leave the field to load it.")
+    )
+  )
+
+  /** The pill moved or changed state: the transport shows where it is. */
+  function sync(): void {
+    const timeline = the.timeline()
+    const state = the.state()
+    toggle.textContent = held || state === "whole" || state === "merging" ? "Split" : "Merge"
+    const gum = timeline !== undefined
+    for (const control of [scrub, hold, back, forth]) control.disabled = !gum
+    if (timeline) {
+      scrub.max = ms(timeline.duration)
+      scrub.value = ms(the.time())
+      const snap = ms(timeline.snap * timeline.dt)
+      const pressable = ms(timeline.ready * timeline.dt)
+      readout.textContent =
+        `${ms(the.time())} / ${ms(timeline.duration)} ms · snap ${snap} · pressable ${pressable}` +
+        (held ? " · held" : "")
+      if (marks.dataset.at !== `${snap} ${pressable}`) {
+        marks.dataset.at = `${snap} ${pressable}`
+        marks.replaceChildren(el("option", { value: snap }), el("option", { value: pressable }))
+      }
+    } else {
+      readout.textContent = "no gum: the pair is not on one row"
+    }
+    if (state !== seen) {
+      seen = state
+      window.clearTimeout(loopTimer)
+      if (stored.loop && !held && state === "split") {
+        loopTimer = window.setTimeout(() => the.merge(), LOOP_SPLIT_MS)
+      }
+      if (stored.loop && !held && state === "whole") {
+        loopTimer = window.setTimeout(() => the.split(), LOOP_WHOLE_MS)
+      }
+    }
+  }
+
+  paint()
+  ready = true
+  sync()
+}
+
+lab()

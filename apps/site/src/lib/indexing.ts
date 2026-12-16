@@ -20,6 +20,8 @@ export function emitsNoindex(pathname: string, production: boolean): boolean {
 export function staysUnindexed(pathname: string): boolean {
   const path = stripTrailingSlash(pathname)
   if (path === "/ui" || path.startsWith("/ui/")) return true
+  // The lab (ADR 0017): experiments to play with, not pages to be found.
+  if (path === "/lab" || path.startsWith("/lab/")) return true
   // The cover's own address: previews and local builds show it there; production has it at /.
   if (path === "/cover") return true
   // The tester path (#291): the full home page behind an invitation key, for invited testers only.

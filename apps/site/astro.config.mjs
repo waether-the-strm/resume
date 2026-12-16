@@ -5,10 +5,11 @@ import { defineConfig } from "astro/config"
 import { telemetryPreview } from "./preview-telemetry.mjs"
 import { launched } from "./src/i18n/locales.ts"
 import { staysUnindexed } from "./src/lib/indexing.ts"
-import { buildStage, showsCover } from "./src/lib/stage.ts"
+import { buildStage, showsCover, showsLab } from "./src/lib/stage.ts"
 import {
   redirectsFile,
   removedWhenCoverIsHome,
+  removedWhenLabIsHidden,
   unlaunchedShareImages,
 } from "./src/lib/stage-files.ts"
 
@@ -30,6 +31,9 @@ function stageFiles() {
         for (const image of unlaunchedShareImages()) rmSync(new URL(image, dir), { force: true })
         // The cover is the home page here, so its own address is not shipped (#291).
         for (const path of removedWhenCoverIsHome(showsCover(stage)))
+          rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
+        // The lab is not shown here (ADR 0017), so it is not shipped.
+        for (const path of removedWhenLabIsHidden(showsLab(stage)))
           rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
       },
     },

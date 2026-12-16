@@ -11,6 +11,13 @@ const en = {
   days: { one: "day to go", other: "days to go" },
   today: "Today",
   cv: "Read the CV",
+  /** The two buttons "Read the CV" splits into (ADR 0016), in Jan's words, 16 Dec 2026. */
+  split: {
+    /** The filled one: opens the micro game. */
+    fun: "Boring, gimme some fun!",
+    /** The quiet one: goes to the CV. */
+    cv: "noo, I really want to see your CV!",
+  },
   /** What the folded blob shows on the cover. */
   blob: "STRM · Jan Mirecki",
 }
