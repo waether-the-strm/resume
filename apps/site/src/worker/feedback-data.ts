@@ -60,6 +60,8 @@ export interface Note {
   persona: string
   /** The short phrase when `persona` is `other`. Empty otherwise. */
   personaNote: string
+  /** The invitation the tester came in by. Empty without one, and on older notes. */
+  inviteKey: string
   scores: ScoresV2
   favorite: string
   favoriteReasons: string[]
@@ -88,6 +90,8 @@ export interface SilentSession {
   furthest: { milestone: string; depth: number } | null
   device: "phone" | "desktop" | null
   testerName: string
+  /** The invitation the session came in by, from its start. Empty without one. */
+  inviteKey: string
 }
 
 export interface Summary {
@@ -198,6 +202,7 @@ function toNote(
     variantRated: event.variantRated,
     persona: event.persona,
     personaNote: event.personaNote,
+    inviteKey: event.inviteKey ?? "",
     scores: event.scores,
     favorite: event.favorite,
     favoriteReasons: event.favoriteReasons,
@@ -292,6 +297,7 @@ function toSilent(sessionId: string, start: Parsed | undefined, all: Parsed[]): 
     furthest: furthest(all),
     device: viewport ? (viewport.w <= PHONE_MAX_WIDTH ? "phone" : "desktop") : null,
     testerName: text(start?.payload.testerName),
+    inviteKey: readInviteKey(start?.payload.inviteKey),
   }
 }
 
@@ -315,6 +321,11 @@ function furthest(events: Parsed[]): { milestone: string; depth: number } | null
 }
 
 const zero = { w: 0, h: 0 }
+
+/** The key as the schema stores it: the package's reader already cleaned it. */
+function readInviteKey(value: unknown): string {
+  return typeof value === "string" && /^[A-Z0-9]{4,12}$/.test(value) ? value : ""
+}
 
 function readViewport(value: unknown): { w: number; h: number } | null {
   const v = record(value)
