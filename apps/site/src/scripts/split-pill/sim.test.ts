@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { COLUMN_OVERRIDES, DEFAULTS, paramsFor } from "./params.ts"
+import { COLUMN, DEFAULTS, paramsFor } from "./params.ts"
 import { GROUPS, STAGES, stagesOf, withDefaults, type Knob } from "./knobs.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
 import { unploop } from "./ploop.ts"
@@ -187,6 +187,7 @@ test("a pasted set keeps what it knows and drops the rest", () => {
   assert.equal(params.thread, DEFAULTS.thread)
   assert.equal("nonsense" in params, false)
   assert.deepEqual(withDefaults(null), DEFAULTS)
+  assert.deepEqual(withDefaults(null, COLUMN), COLUMN)
 })
 
 test("every setting has a slider, and every slider says when it shows and what it does", () => {
@@ -197,6 +198,11 @@ test("every setting has a slider, and every slider says when it shows and what i
     assert.ok(STAGES.includes(knob.stage), `${knob.key} has no stage`)
     const value = DEFAULTS[knob.key]
     assert.ok(value >= knob.min && value <= knob.max, `${knob.key} starts outside its slider`)
+    const column = COLUMN[knob.key]
+    assert.ok(
+      column >= knob.min && column <= knob.max,
+      `${knob.key} of the column starts outside its slider`
+    )
     if (knob.options) {
       assert.deepEqual([knob.min, knob.max, knob.step], [0, 1, 1], `${knob.key} is not a toggle`)
     }
@@ -205,6 +211,7 @@ test("every setting has a slider, and every slider says when it shows and what i
 
 test("the defaults go out and come back as JSON unchanged", () => {
   assert.deepEqual(withDefaults(JSON.parse(JSON.stringify(DEFAULTS))), DEFAULTS)
+  assert.deepEqual(withDefaults(JSON.parse(JSON.stringify(COLUMN)), COLUMN), COLUMN)
 })
 
 test("the pair can be pressed once it stands, before the motion has died away", () => {
@@ -232,29 +239,51 @@ test("the pair can be pressed once it stands, before the motion has died away", 
 test("the merge defaults: 3.6x, idle after 3.5 s on a row, a sound at its own share", () => {
   assert.equal(DEFAULTS.mergeRate, 3.6)
   assert.equal(DEFAULTS.mergeAfter, 3500)
-  assert.equal(paramsFor(DEFAULTS, false).mergeAfter, 3500)
+  assert.equal(paramsFor(false).mergeAfter, 3500)
   assert.ok(DEFAULTS.mergeVolume > 0 && DEFAULTS.mergeVolume <= 1)
 })
 
-test("a column plays Jan's set, and its return is 0.5 s under the 2 s he pasted", () => {
-  const column = paramsFor(DEFAULTS, true)
+test("the row record simulates as DEFAULTS, the column record is the set the overlay played", () => {
+  assert.equal(paramsFor(false), DEFAULTS)
+  assert.equal(paramsFor(true), COLUMN)
+  assert.deepEqual(simulate(geometry, DEFAULTS), simulate(geometry, paramsFor(false)))
+  // Today's column overlay, value for value: DEFAULTS with Jan's 17 Dec set laid over it.
+  const played = {
+    ...DEFAULTS,
+    squeeze: 13.5,
+    pullHz: 1.9,
+    pullDamping: 1,
+    breakAt: 0.88,
+    neckCurve: 1.05,
+    shoulder: 0.12,
+    waist: 0.63,
+    spread: 2.15,
+    thread: 2.75,
+    squash: 0.28,
+    swellPull: -0.45,
+    strands: 5,
+    cheeseFirst: 0.6,
+    cheesePinch: 0.59,
+    strandWidth: 0.46,
+    holeOpen: 0.71,
+    holeSpan: 0.76,
+    holeRound: 0.46,
+    gap: 13,
+    mergeAfter: 1500,
+    mergeVolume: 0.14,
+  }
+  assert.deepEqual(COLUMN, played)
   // His JSON said pull 86. That is the row's distance, and the row keeps 94.
-  assert.equal(column.pull, DEFAULTS.pull)
-  assert.equal(column.columnPull, 67)
-  assert.equal(column.columnHang, 1)
-  assert.equal(column.columnBalance, -0.15)
-  assert.equal(column.squeeze, 13.5)
-  assert.equal(column.gap, 13)
-  assert.equal(column.mergeVolume, 0.14)
-  assert.equal(column.mergeRate, 3.6)
+  assert.equal(COLUMN.pull, DEFAULTS.pull)
+  assert.equal(COLUMN.columnPull, 67)
+  assert.equal(COLUMN.columnHang, 1)
+  assert.equal(COLUMN.columnBalance, -0.15)
+  assert.equal(COLUMN.mergeRate, 3.6)
   // 2000 ms in the pasted set, then the half-second off the return. The row stays at 3.5 s.
-  assert.equal(COLUMN_OVERRIDES.mergeAfter, 1500)
-  assert.equal(column.mergeAfter, 1500)
-  assert.equal(DEFAULTS.mergeAfter - column.mergeAfter, 2000)
-  // A shared key he did not change stays shared. One he set in the lab still wins.
-  assert.equal(column.windup, DEFAULTS.windup)
-  assert.equal(paramsFor({ ...DEFAULTS, squeeze: 10 }, true).squeeze, 10)
-  assert.deepEqual(simulate(geometry, paramsFor(DEFAULTS, false)), simulate(geometry, DEFAULTS))
+  assert.equal(COLUMN.mergeAfter, 1500)
+  assert.equal(DEFAULTS.mergeAfter - COLUMN.mergeAfter, 2000)
+  assert.equal(COLUMN.windup, DEFAULTS.windup)
+  assert.deepEqual(simulate(column, COLUMN), simulate(column, played))
 })
 
 test("the merge's sound turns the ploop round: rising body, falling bubble, tear last", () => {

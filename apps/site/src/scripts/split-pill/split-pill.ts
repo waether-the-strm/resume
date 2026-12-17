@@ -25,7 +25,7 @@
 // one row nor one column, say a row that wrapped, there is no gum: the pair takes the pill's
 // place.
 
-import { paramsFor, type SplitParams } from "./params.ts"
+import { COLUMN, type SplitParams } from "./params.ts"
 import { ploop, unploop, unploopLead } from "./ploop.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
 import { frameAt, simulate, type Frame, type Geometry, type Timeline } from "./sim.ts"
@@ -33,7 +33,10 @@ import { frameAt, simulate, type Frame, type Geometry, type Timeline } from "./s
 export type SplitState = "whole" | "splitting" | "split" | "merging"
 
 export interface SplitPillOptions {
+  /** The row's settings. */
   params: SplitParams
+  /** The column's settings. The shipped column record when absent. */
+  column?: SplitParams
   /** False: nothing moves, the pair takes the pill's place. */
   motion: () => boolean
   /** The reader's sound preference. */
@@ -56,8 +59,8 @@ export interface SplitPill {
   reset(): void
   /** Holds one moment of the motion. For the lab. */
   seek(time: number): void
-  /** Takes new settings and measures again. */
-  configure(params: SplitParams): void
+  /** Takes new settings for both layouts and measures again. */
+  configure(params: SplitParams, column?: SplitParams): void
   /** Plays the ploop now. For the lab. */
   pop(): void
   /** Plays the merge's sound now. For the lab. */
@@ -116,7 +119,9 @@ function enhance(
   const labels = [whole, left, right]
 
   let params = options.params
-  /** The settings the layout in front of us plays. A column may differ; see `paramsFor`. */
+  /** The column's own record. A column plays this, never a mix with the row. */
+  let columnParams = options.column ?? COLUMN
+  /** The settings the layout in front of us plays. */
   let laid = params
   /** The open came from a pointer. Enter and Space clear it, so a keyboard reader keeps focus. */
   let fromPointer = false
@@ -228,7 +233,7 @@ function enhance(
 
   /** Gap, line and hang for the layout about to be measured, and the settings it plays. */
   function sync(column: boolean): void {
-    laid = paramsFor(params, column)
+    laid = column ? columnParams : params
     root.style.setProperty("--split-gap", `${laid.gap}px`)
     root.style.setProperty("--pill-line-width", `${laid.line}px`)
     root.classList.toggle("is-hanging", column && laid.columnHang >= 0.5)
@@ -481,9 +486,10 @@ function enhance(
     show(time)
   }
 
-  function configure(next: SplitParams): void {
+  function configure(next: SplitParams, nextColumn?: SplitParams): void {
     params = next
-    // A new delay counts from now. `measure` applies the layout's own settings.
+    if (nextColumn) columnParams = nextColumn
+    // A new delay counts from now. `measure` picks the layout's own record.
     disarm()
     measure()
     // A held or running frame is drawn again from the new timeline.

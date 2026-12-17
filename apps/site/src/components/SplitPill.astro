@@ -24,13 +24,14 @@ const { whole, left, right } = Astro.props
 
 <script>
   import { createPrefs } from "../lib/prefs"
-  import { DEFAULTS } from "../scripts/split-pill/params"
+  import { COLUMN, DEFAULTS } from "../scripts/split-pill/params"
   import { splitPill } from "../scripts/split-pill/split-pill"
 
   const prefs = createPrefs()
   for (const root of document.querySelectorAll<HTMLElement>("[data-split]")) {
     splitPill(root, {
       params: DEFAULTS,
+      column: COLUMN,
       motion: () => prefs.motionAllowed(),
       sound: () => prefs.sound(),
     })

@@ -250,6 +250,45 @@ test.describe("the lab: stages, filter, only what applies", () => {
     await expect(page.locator("#lab-pull")).toBeHidden()
   })
 
+  test("each layout keeps its own record, and Copy JSON hands both over", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"])
+    await page.goto("/lab/split-pill/")
+    const squeeze = page.locator("#lab-squeeze")
+    const layout = page.locator(".lab__seg[aria-label='Layout']")
+    await expect(squeeze).toBeVisible()
+    const rowSqueeze = await squeeze.inputValue()
+    await layout.getByText("Column").click()
+    await expect(page.locator("#lab-columnPull")).toBeVisible()
+    await expect(page.locator("#lab-pull")).toBeHidden()
+    const columnSqueeze = await squeeze.inputValue()
+    expect(columnSqueeze).not.toBe(rowSqueeze)
+    const next = String(Number(columnSqueeze) === 10 ? 11 : 10)
+    await squeeze.fill(next)
+    await squeeze.dispatchEvent("input")
+    await expect(squeeze).toHaveValue(next)
+    await layout.getByText("Row").click()
+    await expect(page.locator("#lab-pull")).toBeVisible()
+    await expect(squeeze).toHaveValue(rowSqueeze)
+    await layout.getByText("Column").click()
+    await expect(squeeze).toHaveValue(next)
+    const json = JSON.parse(await page.locator(".lab__json").inputValue()) as {
+      row: { squeeze: number }
+      column: { squeeze: number }
+    }
+    expect(json.row.squeeze).toBe(Number(rowSqueeze))
+    expect(json.column.squeeze).toBe(Number(next))
+    await page.getByRole("button", { name: "Copy JSON" }).click()
+    const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as {
+      row: { squeeze: number }
+      column: { squeeze: number }
+    }
+    expect(copied.row.squeeze).toBe(Number(rowSqueeze))
+    expect(copied.column.squeeze).toBe(Number(next))
+  })
+
   test("a moment on the stage bar sits at the thumb's centre for that time", async ({ page }) => {
     await page.goto("/lab/split-pill/")
     const tick = page.getByRole("button", { name: /^Snap, at \d+ ms/ })

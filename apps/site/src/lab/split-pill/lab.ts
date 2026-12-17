@@ -12,7 +12,7 @@ import {
   type Stage,
   type StageMark,
 } from "../../scripts/split-pill/knobs.ts"
-import { DEFAULTS, type SplitParams } from "../../scripts/split-pill/params.ts"
+import { COLUMN, DEFAULTS, type SplitParams } from "../../scripts/split-pill/params.ts"
 import { splitPill, type SplitPill, type SplitState } from "../../scripts/split-pill/split-pill.ts"
 
 const STORE_KEY = "strm-lab-split-pill"
@@ -24,7 +24,10 @@ const LOOP_SPLIT_MS = 1100
 const LOOP_WHOLE_MS = 600
 
 interface Stored {
-  params: SplitParams
+  /** The row's settings. */
+  row: SplitParams
+  /** The column's settings. */
+  columnParams: SplitParams
   labels: { whole: string; left: string; right: string }
   speed: number
   loop: boolean
@@ -32,6 +35,24 @@ interface Stored {
   /** The pair in a column, as on a phone: the vertical split. */
   column: boolean
 }
+
+/** An old stored set kept one record; a new one keeps a record per layout. */
+interface StoredIn {
+  params?: unknown
+  row?: unknown
+  columnParams?: unknown
+  labels?: Partial<Stored["labels"]>
+  speed?: number
+  loop?: boolean
+  replay?: boolean
+  column?: boolean
+}
+
+const isPair = (given: unknown): given is { row?: unknown; column?: unknown } =>
+  typeof given === "object" &&
+  given !== null &&
+  ("row" in given || "column" in given) &&
+  typeof (given as { squeeze?: unknown }).squeeze !== "number"
 
 type Child = Node | string
 
@@ -83,7 +104,8 @@ function segmented(
 
 function load(labels: Stored["labels"]): Stored {
   const fresh: Stored = {
-    params: { ...DEFAULTS },
+    row: { ...DEFAULTS },
+    columnParams: { ...COLUMN },
     labels,
     speed: 1,
     loop: false,
@@ -91,10 +113,14 @@ function load(labels: Stored["labels"]): Stored {
     column: false,
   }
   try {
-    const stored = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") as Partial<Stored> | null
+    const stored = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") as StoredIn | null
     if (!stored) return fresh
+    // An old stored single record is the row; the column starts from its shipped defaults.
+    const row = stored.row ?? stored.params
+    const columnParams = stored.columnParams
     return {
-      params: withDefaults(stored.params),
+      row: withDefaults(row, DEFAULTS),
+      columnParams: columnParams === undefined ? { ...COLUMN } : withDefaults(columnParams, COLUMN),
       labels: { ...labels, ...stored.labels },
       speed: SPEEDS.includes(stored.speed ?? 1) ? (stored.speed ?? 1) : 1,
       loop: stored.loop === true,
@@ -133,13 +159,23 @@ function lab(): void {
   // those settings over the stored ones: for the film tool, and to send someone one setting.
   const query = new URLSearchParams(location.search)
   if (query.has("column")) stored.column = true
+  root.classList.toggle("is-column", stored.column)
+  const narrowAtLoad = matchMedia("(max-width: 760px)")
+  /** The layout in effect: the Column toggle, or a screen narrow enough to force it. */
+  const inColumn = (): boolean => root.classList.contains("is-column") || narrowAtLoad.matches
+  /** The record the layout in effect plays, and the panel edits. */
+  const playing = (): SplitParams => (inColumn() ? stored.columnParams : stored.row)
+  const setPlaying = (next: SplitParams): void => {
+    if (inColumn()) stored.columnParams = next
+    else stored.row = next
+  }
   const set = query.get("set")
   if (set) {
     const pairs = set.split(",").map((pair) => pair.split(":"))
     const given = Object.fromEntries(pairs.map(([key, value]) => [key, Number(value)]))
-    stored.params = withDefaults({ ...stored.params, ...given })
+    const base = inColumn() ? COLUMN : DEFAULTS
+    setPlaying(withDefaults({ ...playing(), ...given }, base))
   }
-  root.classList.toggle("is-column", stored.column)
 
   let ready = false
   let held = false
@@ -148,7 +184,8 @@ function lab(): void {
   let seen: SplitState = "whole"
 
   const pill = splitPill(root, {
-    params: stored.params,
+    params: stored.row,
+    column: stored.columnParams,
     motion: () => prefs.motionAllowed(),
     sound: () => prefs.sound(),
     rate: () => stored.speed,
@@ -247,22 +284,20 @@ function lab(): void {
   function paint(): void {
     for (const group of GROUPS) {
       for (const knob of group.knobs) {
-        toggles.get(knob.key)?.set(stored.params[knob.key])
+        toggles.get(knob.key)?.set(playing()[knob.key])
         const slider = sliders.get(knob.key)
         if (!slider) continue
-        slider.input.value = String(stored.params[knob.key])
-        slider.value.textContent = show(knob, stored.params[knob.key])
+        slider.input.value = String(playing()[knob.key])
+        slider.value.textContent = show(knob, playing()[knob.key])
       }
     }
-    json.value = JSON.stringify(stored.params, null, 2)
+    json.value = JSON.stringify({ row: stored.row, column: stored.columnParams }, null, 2)
     json.removeAttribute("aria-invalid")
     refresh()
   }
 
   // --- only what applies, and one stage at a time ----------------------------------------
-  const narrow = matchMedia("(max-width: 760px)")
-  /** The layout in effect: the Column toggle, or a screen narrow enough to force it. */
-  const inColumn = (): boolean => root.classList.contains("is-column") || narrow.matches
+  const narrow = narrowAtLoad
 
   const clear = el("button", { type: "button", className: "lab__act lab__filter", hidden: true })
   const words = el("details", { className: "lab__group" })
@@ -273,7 +308,7 @@ function lab(): void {
     for (const panel of panels) {
       let any = false
       for (const knob of panel.group.knobs) {
-        const applies = knob.shows?.({ params: stored.params, column }) ?? true
+        const applies = knob.shows?.({ params: playing(), column }) ?? true
         const visible = applies && (filter === undefined || knob.stage === filter)
         const row = rowOf.get(knob)
         if (row) row.hidden = !visible
@@ -298,7 +333,10 @@ function lab(): void {
     refresh()
   }
   clear.addEventListener("click", () => setFilter(undefined))
-  narrow.addEventListener("change", refresh)
+  narrow.addEventListener("change", () => {
+    paint()
+    the.configure(stored.row, stored.columnParams)
+  })
 
   // --- the stage bar -----------------------------------------------------------------------
   let drawn = ""
@@ -318,7 +356,7 @@ function lab(): void {
    * a segment, a moment a tick; the merge is a segment of its own after the clock.
    */
   function drawStages(timeline: NonNullable<ReturnType<SplitPill["timeline"]>> | undefined): void {
-    const marks: StageMark[] = timeline ? stagesOf(timeline, stored.params) : []
+    const marks: StageMark[] = timeline ? stagesOf(timeline, playing()) : []
     const total = timeline ? Math.round(timeline.duration * 1000) : 0
     const key = JSON.stringify([marks, total])
     stageBar.hidden = mergeSlot.hidden = marks.length === 0
@@ -371,7 +409,7 @@ function lab(): void {
   function apply(moves: boolean): void {
     paint()
     save(stored)
-    the.configure(stored.params)
+    the.configure(stored.row, stored.columnParams)
     window.clearTimeout(replayTimer)
     if (!moves || held || !stored.replay) return
     replayTimer = window.setTimeout(play, REPLAY_AFTER_MS)
@@ -397,8 +435,8 @@ function lab(): void {
   /** A binary setting: a toggle in place of a slider. */
   function optionRow(knob: Knob, options: [string, string], moves: boolean): HTMLElement {
     const id = `lab-${knob.key}`
-    const toggle = segmented(knob.label, options, stored.params[knob.key], (index) => {
-      stored.params[knob.key] = index
+    const toggle = segmented(knob.label, options, playing()[knob.key], (index) => {
+      playing()[knob.key] = index
       apply(moves)
     })
     toggles.set(knob.key, toggle)
@@ -427,7 +465,7 @@ function lab(): void {
       const value = el("output", { className: "lab__value" })
       sliders.set(knob.key, { input, value })
       input.addEventListener("input", () => {
-        stored.params[knob.key] = Number(input.value)
+        playing()[knob.key] = Number(input.value)
         apply(group.moves)
       })
       // The sound's sliders answer with the sound.
@@ -496,13 +534,21 @@ function lab(): void {
   })
   const defaults = el("button", { type: "button", className: "lab__act" }, "Reset")
   defaults.addEventListener("click", () => {
-    stored.params = { ...DEFAULTS }
+    stored.row = { ...DEFAULTS }
+    stored.columnParams = { ...COLUMN }
     apply(true)
   })
-  // Pasting a set, or editing one by hand, loads it.
+  // Pasting a set, or editing one by hand, loads it. Both layouts, or one record for the
+  // layout in effect.
   json.addEventListener("change", () => {
     try {
-      stored.params = withDefaults(JSON.parse(json.value))
+      const given: unknown = JSON.parse(json.value)
+      if (isPair(given)) {
+        if (given.row !== undefined) stored.row = withDefaults(given.row, DEFAULTS)
+        if (given.column !== undefined) stored.columnParams = withDefaults(given.column, COLUMN)
+      } else {
+        setPlaying(withDefaults(given, inColumn() ? COLUMN : DEFAULTS))
+      }
       apply(true)
     } catch {
       json.setAttribute("aria-invalid", "true")
@@ -525,7 +571,8 @@ function lab(): void {
     stored.column = index === 1
     root.classList.toggle("is-column", stored.column)
     save(stored)
-    refresh()
+    paint()
+    the.configure(stored.row, stored.columnParams)
   })
 
   words.append(
@@ -567,7 +614,11 @@ function lab(): void {
       { className: "lab__out" },
       el("div", { className: "lab__row" }, copy, defaults),
       json,
-      el("p", { className: "lab__note" }, "Paste a set here and leave the field to load it.")
+      el(
+        "p",
+        { className: "lab__note" },
+        "Paste both layouts, or one record for the layout in effect, and leave the field to load it."
+      )
     )
   )
 
