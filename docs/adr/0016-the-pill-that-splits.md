@@ -148,3 +148,5 @@ To the questions this record left open, the same evening:
    split.
 5. **After the premiere** (11 January 2027) the cover gives way to the story: where the pill lives
    then is Jan's call.
+6. **The pill as a link for screen readers** (ADR 0018, #334): Enter follows the link; a tap and
+   Space split.

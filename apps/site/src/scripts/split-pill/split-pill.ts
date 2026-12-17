@@ -12,10 +12,13 @@
 //     </span>
 //   </span>
 //
-// This script turns the link into a button that opens the pair. The buttons at both ends are
-// real elements, styled by strm-ui; the gum between them is one SVG that exists only while it
-// moves. Where it starts and where it lands is measured from those elements, so the copy, the
-// language, the font and the tokens can change without touching this file. The motion itself
+// For assistive technology the pill stays that link (ADR 0018): Enter follows it. A pointer
+// press that lasts, and Space, split. A synthesized reader press (pointerdown, pointerup and
+// click in the same task) and a click with no preceding pointer event follow the link. The
+// buttons at both ends are real elements, styled by strm-ui; the gum between them is one SVG
+// that exists only while it moves. Where it starts and where it lands is measured from those
+// elements, so the copy, the language, the font and the tokens can change without touching
+// this file. The motion itself
 // is worked out ahead of time (sim.ts) and drawn frame by frame (shape.ts).
 //
 // With motion off the pair simply takes the pill's place. Where the pair stands in a column (a
@@ -79,6 +82,10 @@ const SAME_COLUMN_PX = 4
 const SQUASH = [0.75, 1.25] as const
 /** A strand's pop is the ploop this many times higher. */
 const STRAND_PITCH = 1.8
+/** A press shorter than this, in milliseconds, follows the link. A reader's synthesized
+ *  pointerdown and pointerup land in the same task (about 0 ms). A finger or a mouse holds
+ *  for tens of milliseconds. Decided on pointerup. */
+const SHORT_PRESS_MS = 10
 
 /** Input that shows the reader is still there: it starts the idle count again. */
 const ACTIVITY = [
@@ -123,8 +130,15 @@ function enhance(
   let columnParams = options.column ?? COLUMN
   /** The settings the layout in front of us plays. */
   let laid = params
-  /** The open came from a pointer. Enter and Space clear it, so a keyboard reader keeps focus. */
+  /** A pointer is down on the pill, or its click has not been handled yet. */
   let fromPointer = false
+  /** When that pointer went down, from the event's timestamp. */
+  let pressedAt = 0
+  /** The last pointerup was shorter than `SHORT_PRESS_MS`: a synthesized reader press. */
+  let shortPress = false
+  /** The open came from a real pointer press. Enter and Space clear it, so a keyboard reader
+   *  keeps focus. Kept after the click so a phone tap still drops focus at `ready` (#329). */
+  let openedByPointer = false
   let state: SplitState = "whole"
   let timeline: Timeline | undefined
   let geometry: Geometry | undefined
@@ -167,7 +181,7 @@ function enhance(
    * off (`arm`). A wide screen and a keyboard open keep the focus, so it still follows.
    */
   function releasesFocus(): boolean {
-    return fromPointer && window.matchMedia("(max-width: 760px), (pointer: coarse)").matches
+    return openedByPointer && window.matchMedia("(max-width: 760px), (pointer: coarse)").matches
   }
 
   function blurIfInside(): void {
@@ -218,7 +232,6 @@ function enhance(
   function setState(next: SplitState): void {
     state = next
     root.dataset.state = next
-    whole.setAttribute("aria-expanded", String(next === "split" || next === "splitting"))
     updatePressable()
     options.onChange?.()
   }
@@ -500,25 +513,49 @@ function enhance(
     }
   }
 
-  // Take over. The link becomes the button that opens the pair.
-  whole.setAttribute("role", "button")
+  // Take over. The pill stays the link the server rendered (ADR 0018).
   parts.hidden = false
   parts.setAttribute("role", "group")
   setState("whole")
   configure(params)
 
-  whole.addEventListener("pointerdown", () => {
+  whole.addEventListener("pointerdown", (event) => {
     fromPointer = true
+    shortPress = false
+    pressedAt = event.timeStamp
+  })
+  whole.addEventListener("pointerup", (event) => {
+    if (!fromPointer) return
+    // Decide here, as Jan asked: a press shorter than the threshold is a reader's.
+    const held = event.timeStamp - pressedAt
+    shortPress = Number.isFinite(held) && held >= 0 && held < SHORT_PRESS_MS
+  })
+  whole.addEventListener("pointercancel", () => {
+    fromPointer = false
+    shortPress = false
   })
   whole.addEventListener("click", (event) => {
     // A modified click still opens the link: a new tab, a download.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return
+    const synthesized = shortPress
+    const pointer = fromPointer
+    // Clear once the click is handled, so a later click with no pointer event navigates.
+    fromPointer = false
+    shortPress = false
+    // Enter, a click with no preceding pointer event, and a synthesized reader press follow
+    // the link. A press that lasted splits.
+    if (!pointer || synthesized) return
+    openedByPointer = true
     event.preventDefault()
     split()
   })
   whole.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") fromPointer = false
+    if (event.key === "Enter" || event.key === " ") {
+      fromPointer = false
+      shortPress = false
+      openedByPointer = false
+    }
     if (event.key !== " ") return
     event.preventDefault()
     split()
