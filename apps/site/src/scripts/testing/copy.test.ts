@@ -26,7 +26,7 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(pl.titleNamed("Ada"), "Hej Ada! Dzięki, że tu jesteś.")
   assert.match(pl.beforeNote, /teksty \{EN\}/)
   assert.doesNotMatch(pl.beforeNote, /jak technicznie podchodzisz/)
-  assert.match(pl.stored, /imię, uwagi i sposób/)
+  assert.match(pl.stored, /imię, uwagi, sposób/)
   assert.equal(pl.notesLabel, "Co się dzieje z Twoimi uwagami")
   assert.doesNotMatch(pl.notesLabel, /notkami/)
   assert.equal(en.titleNamed("Ada"), "Hi Ada, thanks for testing.")
@@ -70,7 +70,10 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(pl.personaOtherPlaceholder, "Co robię…")
   assert.equal(en.back, "Back to the form")
   assert.equal(pl.back, "Wróć do formularza")
-  assert.match(en.privacy, /^Your notes – and the device and place you read from – are used only/)
+  assert.match(
+    en.privacy,
+    /^Your notes – and general details of the device and place you read from – are used only/
+  )
   assert.match(en.beforeNote, /^Both English and Polish versions/)
   assert.match(en.beforeNote, /\{EN\}/)
   assert.equal(en.quickTitle, "Quick")
