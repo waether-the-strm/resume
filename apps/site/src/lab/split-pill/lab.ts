@@ -257,7 +257,7 @@ function lab(): void {
     const tip = el(
       "span",
       { className: "lab__tip", id: `${id}-tip` },
-      el("span", { className: "lab__phase" }, knob.phase),
+      el("span", { className: "lab__phase" }, knob.stage),
       knob.hint
     )
     tip.setAttribute("role", "tooltip")
