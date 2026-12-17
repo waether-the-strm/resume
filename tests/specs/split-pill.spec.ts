@@ -12,6 +12,30 @@ const parts = (page: Page) => page.locator(".ui-split__parts")
 const fun = (page: Page) => page.locator(".ui-split__parts .ui-pill:not(.is-quiet)")
 const cv = (page: Page) => page.locator(".ui-split__parts .ui-pill.is-quiet")
 
+/** A real pointer press lasts tens of milliseconds. Playwright's default click can be shorter
+ *  than the 10 ms threshold that treats a synthesized reader press as the link. */
+const press = (page: Page) => whole(page).click({ delay: 50 })
+
+/** VoiceOver and TalkBack dispatch pointerdown, pointerup and click in one task. */
+async function synthesizedPress(page: Page) {
+  await whole(page).evaluate((element) => {
+    const target = element as HTMLElement
+    const pointer = {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerId: 1,
+      pointerType: "touch",
+      isPrimary: true,
+      button: 0,
+    }
+    target.dispatchEvent(new PointerEvent("pointerdown", { ...pointer, buttons: 1 }))
+    target.dispatchEvent(new PointerEvent("pointerup", { ...pointer, buttons: 0 }))
+    // Untrusted click events do not activate a link. `click()` does, after those pointer events.
+    target.click()
+  })
+}
+
 async function open(page: Page) {
   await page.goto(PATH)
   await expect(split(page)).toHaveAttribute("data-state", "whole")
@@ -34,7 +58,7 @@ test.describe("with reduced motion", () => {
     await expect(whole(page)).toHaveRole("link")
     await expect(whole(page)).not.toHaveAttribute("role", "button")
     await expect(whole(page)).not.toHaveAttribute("aria-expanded")
-    await whole(page).click()
+    await press(page)
     await expect(split(page)).toHaveAttribute("data-state", "split")
     await expect(fun(page)).toHaveText("Boring, gimme some fun!")
     await expect(fun(page)).toHaveAttribute("href", "/play/")
@@ -71,7 +95,7 @@ test.describe("with reduced motion", () => {
 
   test("the quiet pill goes to the CV", async ({ page }) => {
     await open(page)
-    await whole(page).click()
+    await press(page)
     await cv(page).click()
     await expect(page).toHaveURL(/\/cv\/$/)
   })
@@ -82,7 +106,7 @@ test.describe("with motion", () => {
 
   test("the pair takes presses once it stands, before the motion has ended", async ({ page }) => {
     await open(page)
-    await whole(page).click()
+    await press(page)
     await expect(split(page)).toHaveAttribute("data-state", "splitting")
     await expect(page.locator(".ui-split__gum")).toBeVisible()
     // Not yet: the gum is still one shape, and the pair cannot be pressed or focused.
@@ -99,7 +123,7 @@ test.describe("with motion", () => {
 
   test("it lands as two real buttons and the gum goes", async ({ page }) => {
     await open(page)
-    await whole(page).click()
+    await press(page)
     await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 5_000 })
     await expect(page.locator(".ui-split__gum")).toBeHidden()
     await expect(fun(page)).toBeVisible()
@@ -129,7 +153,7 @@ test.describe("on a phone", () => {
     if (!upper || !lower) throw new Error("the pair has no boxes")
     expect(upper.y + upper.height).toBeLessThanOrEqual(lower.y)
     expect(Math.abs(upper.width - lower.width)).toBeLessThan(1)
-    await whole(page).click()
+    await press(page)
     // Without a column's geometry there would be no gum: the pair would take the pill's place.
     await expect(split(page)).toHaveAttribute("data-state", "splitting")
     await expect(page.locator(".ui-split__gum")).toBeVisible()
@@ -147,7 +171,7 @@ test.describe("on a phone", () => {
   test("a tap does not keep focus, so the pair merges by itself", async ({ page }) => {
     test.setTimeout(20_000)
     await open(page)
-    await whole(page).click()
+    await press(page)
     await expect(split(page)).toHaveAttribute("data-state", "splitting")
     // The click focuses the pill. Once the pair can be pressed, that focus is gone, and the
     // idle merge is not held off by :focus-visible.
@@ -172,7 +196,7 @@ test.describe("on a phone", () => {
     page,
   }) => {
     await open(page)
-    await whole(page).click()
+    await press(page)
     await expect
       .poll(() => parts(page).evaluate((element) => (element as HTMLElement).inert))
       .toBe(false)
@@ -189,7 +213,7 @@ test.describe("on a phone", () => {
     const [pill, upper] = [await whole(page).boundingBox(), await fun(page).boundingBox()]
     if (!pill || !upper) throw new Error("the pill or the pair has no box")
     expect(Math.abs(pill.y - upper.y)).toBeLessThan(1)
-    await whole(page).click()
+    await press(page)
     await expect(page.locator(".ui-split__gum")).toBeVisible()
   })
 })
@@ -199,7 +223,7 @@ test.describe("the idle merge", () => {
   test("the pair merges by itself, and input starts the count again", async ({ page }) => {
     test.setTimeout(30_000)
     await open(page)
-    await whole(page).click()
+    await press(page)
     await expect(split(page)).toHaveAttribute("data-state", "split")
     // Keep it alive with input for longer than the delay.
     for (let step = 0; step < 6; step++) {
@@ -217,7 +241,7 @@ test.describe("the idle merge", () => {
     test("it merges by itself after the motion, through the merge", async ({ page }) => {
       test.setTimeout(30_000)
       await open(page)
-      await whole(page).click()
+      await press(page)
       await expect(split(page)).toHaveAttribute("data-state", "merging", { timeout: 15_000 })
       await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 5_000 })
     })
@@ -226,8 +250,8 @@ test.describe("the idle merge", () => {
 
 test.describe("a link for screen readers", () => {
   // ADR 0018, #334: while the pill is whole the accessibility tree has one link, "Read the CV".
-  // Enter follows it. Space and a pointer press split. A click with no pointer event follows
-  // the link. Wide and 390, as the issue asks.
+  // Enter follows it. Space and a pointer press that lasts split. A synthesized reader press
+  // and a click with no pointer event follow the link. Wide and 390, as the issue asks.
 
   const pairNames = ["Boring, gimme some fun!", "noo, I really want to see your CV!"] as const
 
@@ -282,13 +306,31 @@ test.describe("a link for screen readers", () => {
 
       test("a click splits, and the pair is then in the tree", async ({ page }) => {
         await open(page)
-        await whole(page).click()
+        await press(page)
         await expect(split(page)).toHaveAttribute("data-state", "split")
         await assertOpenTree(page)
       })
 
+      test("a synthesized reader press follows the link", async ({ page }) => {
+        await open(page)
+        await synthesizedPress(page)
+        await expect(page).toHaveURL(/\/cv\/$/)
+      })
+
       test("a click with no preceding pointer event follows the link", async ({ page }) => {
         await open(page)
+        await whole(page).evaluate((element) => (element as HTMLAnchorElement).click())
+        await expect(page).toHaveURL(/\/cv\/$/)
+      })
+
+      test("after a press, a click with no pointer event still follows the link", async ({
+        page,
+      }) => {
+        await open(page)
+        await press(page)
+        await expect(split(page)).toHaveAttribute("data-state", "split")
+        await page.keyboard.press("Escape")
+        await expect(split(page)).toHaveAttribute("data-state", "whole")
         await whole(page).evaluate((element) => (element as HTMLAnchorElement).click())
         await expect(page).toHaveURL(/\/cv\/$/)
       })

@@ -1,7 +1,8 @@
 ---
 // The pill that splits (ADR 0016, ADR 0018): one filled pill, a plain link, with the two buttons
 // it tears into hidden beside it. The script takes it over; without it, or before it, it is the
-// link. For a screen reader it stays that link: Enter follows it, a tap and Space split.
+// link. For a screen reader it stays that link: Enter follows it, a press that lasts and Space
+// split. A synthesized reader press follows the link.
 // Its script is rendered with it, so a page that does not render this loads none of it.
 // The look and states are strm-ui's `ui-split`; the motion is scripts/split-pill.
 interface Props {
