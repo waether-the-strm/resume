@@ -145,6 +145,12 @@ watcher for new ones. Brief Jan before each batch.
   lab's two-state settings are toggles that show their state (#326); its scrubber shows the stages
   of the motion, a tap on one filters the panel to its settings, and the panel shows only the
   settings that apply (#328, the standard of every lab). Both wait for Jan's ear and phone (#324).
+- **The feedback panel (#338) is analysed and proposed, not built.** The current panel is measured
+  (the first note is 6.8 screens down on a desktop and 11.4 on a phone, with the fixture), and one
+  grey wireframe holds three structures: A, three views (Overview, Notes, Invitations), recommended;
+  B, one page with status lines and folded sections; C, a list of people with a detail. The summary
+  is a comment on #338; the wireframe and the screenshots are local, in
+  `resume-notes/feedback-panel-338/`.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
@@ -159,6 +165,9 @@ watcher for new ones. Brief Jan before each batch.
 - **#324, the merge and the vertical split**, by ear and on a phone (25 min): his JSON from the lab,
   and three default decisions of the column (the middle or the top, now a toggle in the lab, with
   the balance; the 760 px breakpoint; equal widths).
+- **#338, the feedback panel** (20 min, one round): open
+  `resume-notes/feedback-panel-338/index.html`, pick a structure, correct the five questions and
+  their order, accept or refuse the four changes of content. His answers become an ADR.
 - **The pill that splits:** ADR 0016 to accept or correct (opened for him on 17 Dec); the words of
   `/lab/` and of the game's stand-in `/play/` (drafts) and the capitals of the pair's words, on a
   preview; #316, a package of effects or the site's scripts; where the pill lives after the
