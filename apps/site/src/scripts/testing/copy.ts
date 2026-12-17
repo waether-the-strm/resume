@@ -37,6 +37,16 @@ export interface TestingPhrases {
   comparativeBody: string
   /** One line under the welcome. The full sentence is `stored`, on About. */
   privacy: string
+  /** The disclosure under the welcome that opens the details of what is recorded. */
+  environmentMore: string
+  /** The small heading of the device and place block, on About. */
+  environmentTitle: string
+  /** What is recorded of the device and the place, and why. Never the IP address. */
+  environmentBody: string
+  /** The label of the switch that turns recording the device and place on or off. */
+  environmentSwitch: string
+  /** Shown under the switch while it is off. */
+  environmentOff: string
   /** Leaves the welcome. It does not return in this browser. */
   start: string
   howLabel: string
@@ -127,7 +137,14 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     comparativeTime: "5–7 min",
     comparativeBody:
       "Switch between the available text versions in the menu at the bottom (three different ones are available right now – I'll pick the best one after gathering feedback) and tell which one sounds best.",
-    privacy: "Your notes are used only to improve this site.",
+    privacy:
+      "Your notes – and the device and place you read from – are used only to improve this site.",
+    environmentMore: "What I record",
+    environmentTitle: "Your device and place",
+    environmentBody:
+      "I record the type of device, the system and browser with their versions, the screen size, and the country, city and network you connect from – never your IP address. It tells me whether the site shows correctly on different devices, and whether something breaks under some conditions. None of it is shared.",
+    environmentSwitch: "Record my device and place",
+    environmentOff: "Off. Only your notes are recorded.",
     start: "Start reading",
     howLabel: "How to test",
     notesLabel: "What happens with your notes",
@@ -203,7 +220,20 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     comparativeTime: "5–7 min",
     comparativeBody:
       "Przeklikaj dostępne wersje tekstu w menu na dole (obecnie dostępne są trzy różne, po zebraniu opinii wybiorę najlepszą) i wskaż, która brzmi najlepiej.",
-    privacy: "Twoje uwagi posłużą wyłącznie do ulepszania tej strony.",
+    // Draft for Jan.
+    privacy:
+      "Twoje uwagi – a także urządzenie i miejsce, z którego czytasz – posłużą wyłącznie do ulepszania tej strony.",
+    // Draft for Jan.
+    environmentMore: "Co zapisuję",
+    // Draft for Jan.
+    environmentTitle: "Urządzenie i miejsce",
+    // Draft for Jan.
+    environmentBody:
+      "Zapisuję rodzaj urządzenia, system i przeglądarkę z wersjami, rozmiar ekranu oraz kraj, miasto i sieć, przez którą się łączysz – nigdy adresu IP. Dzięki temu widzę, czy strona wyświetla się poprawnie na różnych urządzeniach i czy w jakichś warunkach coś się psuje. Nikomu tego nie udostępniam.",
+    // Draft for Jan.
+    environmentSwitch: "Zapisuj urządzenie i miejsce",
+    // Draft for Jan.
+    environmentOff: "Wyłączone. Zapisuję tylko Twoje uwagi.",
     start: "Ołkidołki",
     // Draft for Jan.
     howLabel: "Jak testować",

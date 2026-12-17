@@ -111,7 +111,7 @@ test.describe("the testing layer", () => {
   test("a testing address keeps the layer on for the session", async ({ page }) => {
     await page.goto("/?test")
     const modal = page.locator("[data-testing='modal']")
-    await expect(modal).toContainText("Your notes are used only to improve this site.")
+    await expect(modal).toContainText("are used only to improve this site.")
     await modal.getByRole("button", { name: "Start reading" }).click()
     await expect(page.locator("[data-testing='bar']")).toHaveCount(0)
     await page.goto("/")
@@ -159,7 +159,7 @@ test.describe("the testing layer", () => {
     await expect(modal).not.toContainText("in the corner")
     await expect(modal).toContainText("Once you've viewed the page")
     await expect(modal).toContainText("a feedback button will appear")
-    await expect(modal).toContainText("Your notes are used only to improve this site.")
+    await expect(modal).toContainText("are used only to improve this site.")
     await expect(modal).not.toContainText("how you move through the page")
     const tiles = await modal.locator(".testing-tiles").evaluate((node) => {
       return getComputedStyle(node).gridTemplateColumns.split(" ").length
@@ -1197,6 +1197,43 @@ function collectPosts(page: Page): Record<string, unknown>[] {
   })
   return bodies
 }
+
+test.describe("the welcome says what is recorded, with a switch (#330)", () => {
+  test("What I record is closed, opens on a click, and the switch off keeps the device back", async ({
+    page,
+  }) => {
+    const posts = collectPosts(page)
+    await page.goto("/?test")
+    const modal = page.locator("[data-testing='modal']")
+    const more = modal.getByRole("button", { name: "What I record" })
+    await expect(more).toHaveAttribute("aria-expanded", "false")
+    await expect(modal.locator("#testing-environment")).toHaveAttribute("inert", "")
+    await more.click()
+    await expect(modal.locator("#testing-environment")).not.toHaveAttribute("inert", "")
+    await expect(more).toHaveAttribute("aria-expanded", "true")
+    const toggle = modal.getByRole("switch", { name: "Record my device and place" })
+    await expect(toggle).toBeChecked()
+    await expect(modal.locator("[data-testing='environment-off']")).not.toBeVisible()
+    await toggle.setChecked(false, { force: true })
+    await expect(modal.locator("[data-testing='environment-off']")).toBeVisible()
+    await modal.getByRole("button", { name: "Start reading" }).click()
+    await expect.poll(() => posts.filter((post) => post.type === "session_start").length).toBe(1)
+    const start = posts.find((post) => post.type === "session_start")
+    expect(start?.shareEnvironment).toBe(false)
+    expect(start).not.toHaveProperty("device")
+  })
+
+  test("left on, the start carries the device with its screen", async ({ page }) => {
+    const posts = collectPosts(page)
+    await page.goto("/?test")
+    const modal = page.locator("[data-testing='modal']")
+    await modal.getByRole("button", { name: "Start reading" }).click()
+    await expect.poll(() => posts.filter((post) => post.type === "session_start").length).toBe(1)
+    const start = posts.find((post) => post.type === "session_start")
+    expect(start?.shareEnvironment).toBe(true)
+    expect(start).toHaveProperty("device.screen")
+  })
+})
 
 test.describe("the welcome asks for no praise and for one tap (feedback v2, F1)", () => {
   test("the first line asks for what did not work, and the persona is optional", async ({
