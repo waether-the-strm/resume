@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { DEFAULTS } from "./params.ts"
+import { COLUMN_OVERRIDES, DEFAULTS, paramsFor } from "./params.ts"
 import { GROUPS, STAGES, stagesOf, withDefaults, type Knob } from "./knobs.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
 import { unploop } from "./ploop.ts"
@@ -229,10 +229,32 @@ test("the pair can be pressed once it stands, before the motion has died away", 
   )
 })
 
-test("the merge defaults: 3.6x, idle after 3.5 s, a sound at its own share", () => {
+test("the merge defaults: 3.6x, idle after 3.5 s on a row, a sound at its own share", () => {
   assert.equal(DEFAULTS.mergeRate, 3.6)
   assert.equal(DEFAULTS.mergeAfter, 3500)
+  assert.equal(paramsFor(DEFAULTS, false).mergeAfter, 3500)
   assert.ok(DEFAULTS.mergeVolume > 0 && DEFAULTS.mergeVolume <= 1)
+})
+
+test("a column plays Jan's set, and its return is 0.5 s under the 2 s he pasted", () => {
+  const column = paramsFor(DEFAULTS, true)
+  // His JSON said pull 86. That is the row's distance, and the row keeps 94.
+  assert.equal(column.pull, DEFAULTS.pull)
+  assert.equal(column.columnPull, 67)
+  assert.equal(column.columnHang, 1)
+  assert.equal(column.columnBalance, -0.15)
+  assert.equal(column.squeeze, 13.5)
+  assert.equal(column.gap, 13)
+  assert.equal(column.mergeVolume, 0.14)
+  assert.equal(column.mergeRate, 3.6)
+  // 2000 ms in the pasted set, then the half-second off the return. The row stays at 3.5 s.
+  assert.equal(COLUMN_OVERRIDES.mergeAfter, 1500)
+  assert.equal(column.mergeAfter, 1500)
+  assert.equal(DEFAULTS.mergeAfter - column.mergeAfter, 2000)
+  // A shared key he did not change stays shared. One he set in the lab still wins.
+  assert.equal(column.windup, DEFAULTS.windup)
+  assert.equal(paramsFor({ ...DEFAULTS, squeeze: 10 }, true).squeeze, 10)
+  assert.deepEqual(simulate(geometry, paramsFor(DEFAULTS, false)), simulate(geometry, DEFAULTS))
 })
 
 test("the merge's sound turns the ploop round: rising body, falling bubble, tear last", () => {
@@ -357,7 +379,8 @@ const hanging: Geometry = {
   left: { x0: -20, x1: 20 },
   right: { x0: 32, x1: 72 },
 }
-const HANG = { ...DEFAULTS, columnHang: 1 }
+// Hang on its own, without the shipped balance, which drags the upper half down.
+const HANG = { ...DEFAULTS, columnHang: 1, columnBalance: 0 }
 /** The highest and lowest the upper pill's top edge goes before the snap. */
 const upperTop = (params: typeof DEFAULTS): { up: number; down: number; snap: number } => {
   const timeline = simulate(hanging, params)
@@ -393,7 +416,11 @@ test("the balance: below 0 the lower half drags the upper down, above 0 it tears
   assert.ok(torn.snap < still.snap)
   // From the middle, the balance shifts the upper half's pull the same way.
   const middle = (balance: number): number =>
-    Math.min(...simulate(column, { ...DEFAULTS, columnBalance: balance }).frames.map((f) => f.l0))
+    Math.min(
+      ...simulate(column, { ...DEFAULTS, columnHang: 0, columnBalance: balance }).frames.map(
+        (frame) => frame.l0
+      )
+    )
   assert.ok(middle(-0.5) > middle(0) && middle(0.5) < middle(0))
   for (const balance of [-1, 1]) {
     const timeline = simulate(hanging, { ...HANG, columnBalance: balance })

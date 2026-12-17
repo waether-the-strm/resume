@@ -25,7 +25,7 @@
 // one row nor one column, say a row that wrapped, there is no gum: the pair takes the pill's
 // place.
 
-import type { SplitParams } from "./params.ts"
+import { paramsFor, type SplitParams } from "./params.ts"
 import { ploop, unploop, unploopLead } from "./ploop.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
 import { frameAt, simulate, type Frame, type Geometry, type Timeline } from "./sim.ts"
@@ -116,6 +116,10 @@ function enhance(
   const labels = [whole, left, right]
 
   let params = options.params
+  /** The settings the layout in front of us plays. A column may differ; see `paramsFor`. */
+  let laid = params
+  /** The open came from a pointer. Enter and Space clear it, so a keyboard reader keeps focus. */
+  let fromPointer = false
   let state: SplitState = "whole"
   let timeline: Timeline | undefined
   let geometry: Geometry | undefined
@@ -153,9 +157,22 @@ function enhance(
     state === "split" ||
     (state === "splitting" && !!timeline && clock >= timeline.ready * timeline.dt)
 
+  /**
+   * A tap on a phone leaves `:focus-visible` on the pair, and that focus holds the idle merge
+   * off (`arm`). A wide screen and a keyboard open keep the focus, so it still follows.
+   */
+  function releasesFocus(): boolean {
+    return fromPointer && window.matchMedia("(max-width: 760px), (pointer: coarse)").matches
+  }
+
+  function blurIfInside(): void {
+    const active = document.activeElement
+    if (active instanceof HTMLElement && root.contains(active)) active.blur()
+  }
+
   /** Starts the count to the merge by itself, if it is not running. */
   function arm(): void {
-    if (idle !== undefined || params.mergeAfter <= 0) return
+    if (idle !== undefined || laid.mergeAfter <= 0) return
     idle = setTimeout(() => {
       idle = undefined
       // A pair a keyboard reader is on does not vanish from under them: it waits while they
@@ -163,7 +180,7 @@ function enhance(
       if (parts.querySelector(":focus-visible")) return arm()
       // A frame held by the lab's scrubber is not left alone to be merged.
       if (state === "split" || (pressable() && request !== 0)) merge()
-    }, params.mergeAfter)
+    }, laid.mergeAfter)
   }
 
   function disarm(): void {
@@ -178,15 +195,18 @@ function enhance(
     else disarm()
     const opening = open && parts.inert
     // Closing the pair while focus is in it would drop focus to the page: hand it to the pill.
-    if (!open && !parts.inert && parts.contains(document.activeElement))
+    // A phone tap does not keep that focus: it would hold the pair open.
+    if (!open && !parts.inert && parts.contains(document.activeElement) && !releasesFocus())
       whole.focus({ preventScroll: true })
     parts.inert = !open
     // While it moves the pills take no pointer (split.css); from `ready` the pair does.
     const during = open && state === "splitting" ? "auto" : ""
     left.style.pointerEvents = right.style.pointerEvents = during
     // Focus follows the object, as soon as there is something to follow.
-    if (opening && state === "splitting" && root.contains(document.activeElement))
-      left.focus({ preventScroll: true })
+    if (opening && state === "splitting" && root.contains(document.activeElement)) {
+      if (releasesFocus()) blurIfInside()
+      else left.focus({ preventScroll: true })
+    }
   }
 
   function setState(next: SplitState): void {
@@ -205,10 +225,38 @@ function enhance(
     root.style.removeProperty("--split-quiet")
   }
 
+  /** Gap, line and hang for the layout about to be measured, and the settings it plays. */
+  function sync(column: boolean): void {
+    laid = paramsFor(params, column)
+    root.style.setProperty("--split-gap", `${laid.gap}px`)
+    root.style.setProperty("--pill-line-width", `${laid.line}px`)
+    root.classList.toggle("is-hanging", column && laid.columnHang >= 0.5)
+  }
+
   /** Measures the three pills where they rest. No gum when the pair is neither one row nor
    *  one column. */
   function measure(): void {
     clearLabels()
+    // The column's gap and hang move the boxes, so they are set before the read. A guess that
+    // the read does not confirm is put back and the boxes are read again.
+    const guess =
+      root.classList.contains("is-column") || window.matchMedia("(max-width: 760px)").matches
+    sync(guess)
+    if (read() === "column") {
+      if (!guess) {
+        sync(true)
+        read()
+      }
+      return
+    }
+    if (guess) {
+      sync(false)
+      read()
+    }
+  }
+
+  /** Reads the boxes into `geometry` and the timeline. The chrome is already the layout's. */
+  function read(): "row" | "column" | "none" {
     const one = whole.getBoundingClientRect()
     const a = left.getBoundingClientRect()
     const b = right.getBoundingClientRect()
@@ -227,7 +275,7 @@ function enhance(
     if (one.width === 0 || (!row && !column)) {
       geometry = undefined
       timeline = undefined
-      return
+      return "none"
     }
     const cx = middle(one)
     const cy = (one.top + one.bottom) / 2
@@ -247,8 +295,9 @@ function enhance(
           height: one.height,
           across: { whole: one.width / 2, left: a.width / 2, right: b.width / 2 },
         }
-    timeline = simulate(geometry, params)
+    timeline = simulate(geometry, laid)
     stale = false
+    return column ? "column" : "row"
   }
 
   function draw(frame: Frame): void {
@@ -259,15 +308,15 @@ function enhance(
       shape.style.display = joined ? "none" : ""
     }
     if (joined) {
-      joinedShape.setAttribute("d", joinedPath(frame, params))
+      joinedShape.setAttribute("d", joinedPath(frame, laid))
     } else {
-      leftShape.setAttribute("d", bodyPath(frame, "left", params))
+      leftShape.setAttribute("d", bodyPath(frame, "left", laid))
       // The quiet pill, bottom to top: its line, on a path pulled in by half the line; its
       // ground, pulled in by the whole line, which also covers the lines of the stubs where
       // they cross the body; and the fill that drains away over both.
-      lineShape.setAttribute("d", bodyPath(frame, "right", params, params.line / 2))
-      groundShape.setAttribute("d", bodyPath(frame, "right", params, params.line))
-      drainShape.setAttribute("d", bodyPath(frame, "right", params))
+      lineShape.setAttribute("d", bodyPath(frame, "right", laid, laid.line / 2))
+      groundShape.setAttribute("d", bodyPath(frame, "right", laid, laid.line))
+      drainShape.setAttribute("d", bodyPath(frame, "right", laid))
       drainShape.style.opacity = String(1 - frame.quiet)
     }
 
@@ -321,7 +370,9 @@ function enhance(
     // Focus follows the object: the pair's first button once it is two, the pill once it is one.
     // A reader who has already moved within the pair keeps their place.
     const kept = next === "split" && parts.contains(document.activeElement)
-    if (focusLost && !kept) (next === "split" ? left : whole).focus({ preventScroll: true })
+    // A phone tap must not leave focus on the pill: it blocks the idle merge.
+    if (releasesFocus()) blurIfInside()
+    else if (focusLost && !kept) (next === "split" ? left : whole).focus({ preventScroll: true })
   }
 
   function tick(now: number): void {
@@ -329,26 +380,26 @@ function enhance(
     const elapsed = Math.min(LONGEST_FRAME_S, (now - previous) / 1000) * (options.rate?.() ?? 1)
     previous = now
     const before = clock
-    const next = clock + elapsed * (direction === 1 ? 1 : -params.mergeRate)
+    const next = clock + elapsed * (direction === 1 ? 1 : -laid.mergeRate)
     const snapTime = timeline.snap * timeline.dt
     if (direction === 1 && before < snapTime && next >= snapTime) pop()
     // On the way back the snap is where the sound is: the ploop turned round.
     // It is the ploop played backwards, so it ends where the ploop began: its tear meets the
     // moment the two join. It starts that much before, in the time the merge takes to get there.
     if (direction === -1 && !sealed && before > snapTime) {
-      const speed = params.mergeRate * (options.rate?.() ?? 1)
+      const speed = laid.mergeRate * (options.rate?.() ?? 1)
       const left = (next - snapTime) / speed
-      const lead = unploopLead(params)
+      const lead = unploopLead(laid)
       if (left <= lead) {
         sealed = true
         unpop()
       }
     }
     // A strand that lets go before the snap pops too, higher and quieter.
-    if (direction === 1 && params.strandPop > 0) {
+    if (direction === 1 && laid.strandPop > 0) {
       for (const frame of timeline.pops) {
         const at = frame * timeline.dt
-        if (before < at && next >= at) pop(params.strandPop)
+        if (before < at && next >= at) pop(laid.strandPop)
       }
     }
     if (next >= timeline.duration && direction === 1) return land("split")
@@ -380,12 +431,12 @@ function enhance(
   function pop(share?: number): void {
     wake()
     if (!audio || !options.sound()) return
-    if (share === undefined) return ploop(audio, params)
+    if (share === undefined) return ploop(audio, laid)
     ploop(audio, {
-      ...params,
-      volume: params.volume * share,
-      toneFrom: params.toneFrom * STRAND_PITCH,
-      toneTo: params.toneTo * STRAND_PITCH,
+      ...laid,
+      volume: laid.volume * share,
+      toneFrom: laid.toneFrom * STRAND_PITCH,
+      toneTo: laid.toneTo * STRAND_PITCH,
       bubble: 0,
     })
   }
@@ -394,7 +445,7 @@ function enhance(
   function unpop(): void {
     wake()
     if (!audio || !options.sound()) return
-    unploop(audio, { ...params, volume: params.volume * params.mergeVolume })
+    unploop(audio, { ...laid, volume: laid.volume * laid.mergeVolume })
   }
 
   function split(): void {
@@ -431,12 +482,8 @@ function enhance(
 
   function configure(next: SplitParams): void {
     params = next
-    // A new delay counts from now.
+    // A new delay counts from now. `measure` applies the layout's own settings.
     disarm()
-    root.style.setProperty("--split-gap", `${params.gap}px`)
-    root.style.setProperty("--pill-line-width", `${params.line}px`)
-    // Where the pill stands in a column: the middle of the pair, or the top.
-    root.classList.toggle("is-hanging", params.columnHang >= 0.5)
     measure()
     // A held or running frame is drawn again from the new timeline.
     if (live(state)) show(clock)
@@ -453,6 +500,9 @@ function enhance(
   setState("whole")
   configure(params)
 
+  whole.addEventListener("pointerdown", () => {
+    fromPointer = true
+  })
   whole.addEventListener("click", (event) => {
     // A modified click still opens the link: a new tab, a download.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -461,6 +511,7 @@ function enhance(
     split()
   })
   whole.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") fromPointer = false
     if (event.key !== " ") return
     event.preventDefault()
     split()
