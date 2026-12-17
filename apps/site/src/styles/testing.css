@@ -973,6 +973,18 @@
   justify-content: flex-end;
 }
 
+.testing-privacy-wrap .testing-privacy {
+  flex: none;
+}
+
+.testing-privacy-wrap {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-hair);
+}
+
 .testing-privacy {
   flex: 1 1 12rem;
   margin: 0;
@@ -1354,4 +1366,100 @@
 .testing-confetti--bar {
   width: 3px;
   height: 10px;
+}
+
+/* Device and place (#330): the disclosure under the welcome, and the one switch. */
+.testing-more {
+  align-self: stretch;
+}
+
+.testing-more__trigger {
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.testing-env {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-snug);
+  padding-block: var(--space-snug);
+}
+
+.testing-env p {
+  margin: 0;
+}
+
+.testing-env__off {
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+}
+
+.testing-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-snug);
+  min-height: var(--space-block);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.testing-switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.testing-switch__track {
+  position: relative;
+  flex: none;
+  inline-size: 2.25rem;
+  block-size: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  transition:
+    background var(--motion-micro) var(--ease-out),
+    border-color var(--motion-micro) var(--ease-out);
+}
+
+.testing-switch__track::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0.1875rem;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border-radius: 50%;
+  background: var(--ink);
+  transform: translateY(-50%);
+  transition:
+    transform var(--motion-micro) var(--ease-out),
+    background var(--motion-micro) var(--ease-out);
+}
+
+.testing-switch input:checked + .testing-switch__track {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+}
+
+.testing-switch input:checked + .testing-switch__track::after {
+  background: var(--on-accent);
+  transform: translate(1rem, -50%);
+}
+
+.testing-switch:has(input:focus-visible) .testing-switch__track {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.testing-foot--split > .ui-pill {
+  align-self: flex-end;
 }

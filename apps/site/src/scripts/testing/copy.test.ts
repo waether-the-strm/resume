@@ -70,7 +70,7 @@ test("the testing layer's Polish is not a copy of its English", () => {
   assert.equal(pl.personaOtherPlaceholder, "Co robię…")
   assert.equal(en.back, "Back to the form")
   assert.equal(pl.back, "Wróć do formularza")
-  assert.equal(en.privacy, "Your notes are used only to improve this site.")
+  assert.match(en.privacy, /^Your notes – and the device and place you read from – are used only/)
   assert.match(en.beforeNote, /^Both English and Polish versions/)
   assert.match(en.beforeNote, /\{EN\}/)
   assert.equal(en.quickTitle, "Quick")

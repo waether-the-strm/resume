@@ -51,6 +51,7 @@ import {
   type WidgetPlace,
 } from "./session.ts"
 import type { Memory } from "./active.ts"
+import { environmentShared, setEnvironmentShared } from "./environment.ts"
 import { pageContext, type WatchedSession } from "./watch.ts"
 
 type View = "modal" | "bar" | "panel" | "hidden" | "reading" | "gone"
@@ -1260,7 +1261,9 @@ export function mountTesting(
     start.type = "button"
     start.dataset.testing = "start"
     start.addEventListener("click", dismissModal)
-    foot.append(el(doc, "p", "testing-privacy", phrases.privacy), start)
+    const note = el(doc, "div", "testing-privacy-wrap")
+    note.append(el(doc, "p", "testing-privacy", phrases.privacy), environmentDisclosure(phrases))
+    foot.append(note, start)
     dialog.append(head, body, foot)
     root.append(dialog)
     return dialog
@@ -1306,6 +1309,7 @@ export function mountTesting(
     body.append(
       section(phrases.howLabel, ways),
       section(phrases.notesLabel, notes),
+      section(phrases.environmentTitle, environmentBlock(phrases)),
       section(phrases.reachLabel, list)
     )
     const foot = el(doc, "div", "testing-foot testing-foot--end")
@@ -1316,6 +1320,68 @@ export function mountTesting(
     foot.append(back)
     const wrap = el(doc, "div", "testing-sheet")
     wrap.append(body, foot)
+    return wrap
+  }
+
+  /** The switch and, while it is off, the line that says what stays recorded. One choice. */
+  function environmentBlock(phrases: TestingPhrases, withBody = true): HTMLElement {
+    const block = el(doc, "div", "testing-env")
+    if (withBody) block.append(el(doc, "p", "type-body testing-quiet", phrases.environmentBody))
+    const on = environmentShared()
+    const label = el(doc, "label", "testing-switch")
+    const input = doc.createElement("input")
+    input.type = "checkbox"
+    input.setAttribute("role", "switch")
+    input.dataset.testing = "environment-switch"
+    input.checked = on
+    label.append(
+      input,
+      el(doc, "span", "testing-switch__track"),
+      el(doc, "span", undefined, phrases.environmentSwitch)
+    )
+    const off = el(doc, "p", "testing-quiet testing-env__off", phrases.environmentOff)
+    off.dataset.testing = "environment-off"
+    off.hidden = on
+    input.addEventListener("change", () => {
+      setEnvironmentShared(input.checked, session.sessionId, session.memory)
+      for (const other of root.querySelectorAll<HTMLInputElement>(
+        "[data-testing='environment-switch']"
+      )) {
+        other.checked = input.checked
+      }
+      for (const line of root.querySelectorAll<HTMLElement>("[data-testing='environment-off']")) {
+        line.hidden = input.checked
+      }
+    })
+    block.append(label, off)
+    return block
+  }
+
+  /** The welcome's "What I record": closed until asked, so the welcome stays short. */
+  function environmentDisclosure(phrases: TestingPhrases): HTMLElement {
+    const wrap = el(doc, "div", "ui-expand testing-more")
+    const trigger = el(
+      doc,
+      "button",
+      "ui-expand__trigger testing-more__trigger",
+      phrases.environmentMore
+    )
+    trigger.type = "button"
+    trigger.dataset.testing = "environment-more"
+    trigger.setAttribute("aria-expanded", "false")
+    trigger.setAttribute("aria-controls", "testing-environment")
+    const panel = el(doc, "div", "ui-expand__panel")
+    panel.id = "testing-environment"
+    panel.setAttribute("inert", "")
+    const content = el(doc, "div", "ui-expand__content")
+    content.append(environmentBlock(phrases))
+    panel.append(content)
+    trigger.addEventListener("click", () => {
+      const open = trigger.getAttribute("aria-expanded") !== "true"
+      trigger.setAttribute("aria-expanded", String(open))
+      panel.toggleAttribute("inert", !open)
+    })
+    wrap.append(trigger, panel)
     return wrap
   }
 
