@@ -140,7 +140,9 @@ watcher for new ones. Brief Jan before each batch.
   ms. **The merge** (#314, built in #322): the split backwards at 3.6×, the ploop turned round as
   its sound, and the merge by itself after 3.5 s without input (not while the pair has keyboard
   focus). **The vertical split** (#315, built in #323): below 760 px the pair is a column and the
-  pill tears up and down, a sheet of strands between the long edges. Both wait for Jan's ear and
+  pill tears up and down, a sheet of strands between the long edges; from the middle by default, or
+  hanging from the top (`columnHang`), with the upper half's pull shifted by `columnBalance`. The
+  lab's two-state settings are toggles that show their state (#326). Both wait for Jan's ear and
   phone (#324).
 - Nothing is half-done in the lead session.
 
@@ -154,8 +156,8 @@ watcher for new ones. Brief Jan before each batch.
   done.
 - Writing: #227, #233.
 - **#324, the merge and the vertical split**, by ear and on a phone (25 min): his JSON from the lab,
-  and three default decisions of the column (tear both ways or hang from the top, the 760 px
-  breakpoint, equal widths).
+  and three default decisions of the column (the middle or the top, now a toggle in the lab, with
+  the balance; the 760 px breakpoint; equal widths).
 - **The pill that splits:** ADR 0016 to accept or correct (opened for him on 17 Dec); the words of
   `/lab/` and of the game's stand-in `/play/` (drafts) and the capitals of the pair's words, on a
   preview; #316, a package of effects or the site's scripts; where the pill lives after the

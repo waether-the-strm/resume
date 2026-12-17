@@ -29,6 +29,11 @@
 // body has a width of its own, since the one pill is narrower than the two it becomes. The
 // fields keep their names: l0 and cl are the upper body's top and its flat lower edge, cr and r1
 // the lower body's flat upper edge and its bottom, h and h2 half the width of each.
+//
+// A column can tear from the middle of the pair, both halves leaving it alike, or hang from the
+// top: the pill rests where the upper pill does (the page puts it there), the upper half stays
+// and the lower one drops away. Either way the upper half's own pull can be shifted: dragged
+// down by the lower half before the snap, or tearing away upward on energy of its own.
 
 import type { SplitParams } from "./params.ts"
 
@@ -274,11 +279,21 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
   const rest = column
     ? { l0: left.x0, cl: left.x1, cr: right.x0, r1: right.x1 }
     : { l0: left.x0, cl: left.x1 - r, cr: right.x0 + r, r1: right.x1 }
-  // The neck forms where the gap will be, as long as that is inside the one pill.
+  // The neck forms where the gap will be, as long as that is inside the one pill. In a column
+  // it forms across the middle of the pill, so a pill that hangs from the top tears in two
+  // halves too, and not along its lower edge.
   const middle = column
-    ? clamp((left.x1 + right.x0) / 2, whole.x0, whole.x1)
+    ? (whole.x0 + whole.x1) / 2
     : clamp((left.x1 + right.x0) / 2, whole.x0 + r, whole.x1 - r)
+  // How far past its rest each body is pulled. In a column the upper one has a pull of its own:
+  // none when it hangs, and shifted by the balance. Below 0 the lower body drags it down, and
+  // goes as much further itself, so the neck still stretches as far. Above 0 the upper body
+  // tears away upward as well, and the neck reaches its length, and snaps, sooner.
   const pull = column ? params.columnPull : params.pull
+  const upperOwn = column && params.columnHang >= 0.5 ? 0 : pull
+  const balance = column ? params.columnBalance * pull : 0
+  const upperPull = upperOwn + balance
+  const lowerPull = pull + Math.max(0, -balance)
 
   const l0 = spring(whole.x0)
   const cl = spring(middle)
@@ -313,7 +328,7 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
     : []
 
   // The neck's length at the end of the full pull, and the length at which it snaps.
-  const fullLength = rest.cr - rest.cl + 2 * pull
+  const fullLength = Math.max(1, rest.cr - rest.cl + upperOwn + pull)
   const breakLength = Math.max(1, params.breakAt * fullLength)
   const threadShare = clamp(params.thread / 2 / r, 0, 1)
   const wholeWidth = whole.x1 - whole.x0
@@ -403,10 +418,10 @@ export function simulate(geometry: Geometry, params: SplitParams): Timeline {
       } else if (joined) {
         // The pull: both bodies leave for a place past where they will rest.
         const pulled = clamp((cr.x - cl.x) / breakLength, 0, 1)
-        pullTowards(l0, rest.l0 - pull, params.pullHz, params.pullDamping, sub)
-        pullTowards(cl, rest.cl - pull, params.pullHz, params.pullDamping, sub)
-        pullTowards(cr, rest.cr + pull, params.pullHz, params.pullDamping, sub)
-        pullTowards(r1, rest.r1 + pull, params.pullHz, params.pullDamping, sub)
+        pullTowards(l0, rest.l0 - upperPull, params.pullHz, params.pullDamping, sub)
+        pullTowards(cl, rest.cl - upperPull, params.pullHz, params.pullDamping, sub)
+        pullTowards(cr, rest.cr + lowerPull, params.pullHz, params.pullDamping, sub)
+        pullTowards(r1, rest.r1 + lowerPull, params.pullHz, params.pullDamping, sub)
         // The bodies get thinner as they are pulled. In a column that is their width, which
         // also goes from the one pill's to their own.
         const thinner = 1 - params.squash * pulled

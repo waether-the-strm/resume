@@ -11,7 +11,8 @@
  *   </span>
  * Without the script it is the one pill, a link. With it, the pill and the pair share one grid
  * cell, so the box is as large as the pair from the start and nothing around it moves when the
- * pill splits. On a narrow screen the pair is a column (below).
+ * pill splits. On a narrow screen the pair is a column (below), and the pill may hang from its
+ * top.
  */
 .ui-split {
   /* 0 while the right half is filled, 1 once it has emptied to its line: the script sets it. */
@@ -58,6 +59,19 @@
     flex-wrap: nowrap;
     align-items: stretch;
     text-align: center;
+  }
+}
+
+/*
+ * Hanging: in a column the pill rests where the upper pill does, not in the middle of the pair,
+ * and the lower half drops away from it. The script sets `is-hanging` from its settings.
+ */
+.ui-split.is-column.is-hanging .ui-split__whole {
+  align-self: start;
+}
+@media (max-width: 760px) {
+  .ui-split.is-hanging .ui-split__whole {
+    align-self: start;
   }
 }
 

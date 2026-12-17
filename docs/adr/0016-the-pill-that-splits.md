@@ -74,6 +74,16 @@ wider. The one pill stays centred in the box, so it tears both ways, up and down
 pull, `columnPull`, shorter than the row's. Below that width the pair is always a column, even where
 a row would fit.
 
+Where the column tears from is a setting, so Jan can choose it by eye (17 Dec, his request; the
+default is still the middle until he answers #324). `columnHang` 1 hangs the pill from the top: it
+rests where the upper pill does (`is-hanging`, strm-ui), tears across its middle, the upper half
+stays and the lower one drops away. `columnBalance` shifts the upper half's own pull, as a share of
+the pull, in either mode: below 0 the lower half drags it down before the snap and goes as much
+further itself, so the neck stretches as far; above 0 the upper half tears away upward on energy of
+its own, and the snap comes sooner. Jan asked for one slider for both directions, "the balance of
+the masses"; it is not strictly a mass, since the stretch is kept on the drag side and added to on
+the other, which is what each of his two pictures describes. A row ignores both.
+
 **A lab is a page of the site** (_default_, then ADR 0017): real tokens, real components, the
 settings as one flat record with a slider, a phase and an explanation each, and JSON out and in. The
 method is the `motion-lab` skill. Labs live on `rebuild`, behind `showsLab(stage)`.
@@ -130,8 +140,9 @@ To the questions this record left open, the same evening:
    tear meets the join, the merge after `mergeAfter` (3.5 s) without input, not while a button of
    the pair has keyboard focus (_default_). Jan tunes the sound and the delay (#324).
 2. **The vertical split** (answer 7): built (#323), to be tuned by Jan on a phone. Open with it:
-   whether the pill tears both ways or hangs from the top and only the lower half drops; whether the
-   column starts at 760 px; equal widths or each pill its own (#324).
+   whether the pill tears both ways or hangs from the top and only the lower half drops (now a
+   setting, `columnHang`, with `columnBalance`, to choose in the lab); whether the column starts at
+   760 px; equal widths or each pill its own (#324).
 3. **A package of effects** or the site's scripts (answer 1): a record of its own.
 4. **The game** the left button opens; when it is in, `splitsPill` goes and production gets the
    split.

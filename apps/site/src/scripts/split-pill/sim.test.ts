@@ -349,3 +349,60 @@ test("in a column the bodies get wider as they leave, and can be pressed before 
   const furthest = Math.min(...timeline.frames.map((frame) => frame.l0))
   assert.ok(furthest > -46 - DEFAULTS.columnPull - 1 && furthest < -46)
 })
+
+// The same pair, with the pill hanging from the top: it rests where the upper pill does.
+const hanging: Geometry = {
+  ...column,
+  whole: { x0: -20, x1: 20 },
+  left: { x0: -20, x1: 20 },
+  right: { x0: 32, x1: 72 },
+}
+const HANG = { ...DEFAULTS, columnHang: 1 }
+/** The highest and lowest the upper pill's top edge goes before the snap. */
+const upperTop = (params: typeof DEFAULTS): { up: number; down: number; snap: number } => {
+  const timeline = simulate(hanging, params)
+  const pulled = timeline.frames.slice(0, timeline.snap)
+  const tops = pulled.map((frame) => frame.l0)
+  return { up: Math.min(...tops), down: Math.max(...tops), snap: timeline.snap }
+}
+
+test("hanging from the top, the upper half stays and the lower one drops away", () => {
+  const timeline = simulate(hanging, HANG)
+  const [first, last] = [timeline.frames[0], timeline.frames.at(-1)]
+  assert.ok(first && last)
+  // It tears across its middle, into two halves.
+  assert.deepEqual([first.l0, first.cl, first.cr, first.r1], [-20, 0, 0, 20])
+  assert.deepEqual([last.l0, last.cl, last.cr, last.r1], [-20, 20, 32, 72])
+  const { up, down } = upperTop(HANG)
+  // Only the wind-up presses the top in; the pull leaves it where it is.
+  near(up, -20, "the upper pill's top does not rise")
+  assert.ok(down <= -20 + DEFAULTS.squeeze * 0.25 + 0.5, "nor sink more than the wind-up")
+  const lowest = Math.max(...timeline.frames.map((frame) => frame.r1))
+  assert.ok(lowest > 72 + DEFAULTS.columnPull / 2, "the lower half drops past its rest")
+})
+
+test("the balance: below 0 the lower half drags the upper down, above 0 it tears upward", () => {
+  const still = upperTop(HANG)
+  const dragged = upperTop({ ...HANG, columnBalance: -0.5 })
+  const torn = upperTop({ ...HANG, columnBalance: 0.5 })
+  assert.ok(dragged.down > still.down + 5, "dragged, the top sinks before the snap")
+  assert.ok(torn.up < still.up - 5, "torn, the top rises before the snap")
+  // Dragged, the lower half goes as much further, so the neck stretches as far as before.
+  assert.ok(Math.abs(dragged.snap - still.snap) < still.snap * 0.25)
+  // With energy of its own the neck is longer sooner, and snaps sooner.
+  assert.ok(torn.snap < still.snap)
+  // From the middle, the balance shifts the upper half's pull the same way.
+  const middle = (balance: number): number =>
+    Math.min(...simulate(column, { ...DEFAULTS, columnBalance: balance }).frames.map((f) => f.l0))
+  assert.ok(middle(-0.5) > middle(0) && middle(0.5) < middle(0))
+  for (const balance of [-1, 1]) {
+    const timeline = simulate(hanging, { ...HANG, columnBalance: balance })
+    assert.ok(timeline.snap > 0, `balance ${balance} snaps`)
+    assert.deepEqual(timeline.frames.at(-1)?.l0, -20)
+  }
+})
+
+test("on a row the column's settings change nothing", () => {
+  const changed = { ...DEFAULTS, columnHang: 1, columnBalance: 0.7 }
+  assert.deepEqual(simulate(geometry, changed), simulate(geometry, DEFAULTS))
+})
