@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { DEFAULTS } from "./params.ts"
-import { GROUPS, withDefaults } from "./knobs.ts"
+import { GROUPS, STAGES, stagesOf, withDefaults, type Knob } from "./knobs.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
 import { unploop } from "./ploop.ts"
 import { frameAt, neckShare, simulate, type Geometry } from "./sim.ts"
@@ -194,7 +194,7 @@ test("every setting has a slider, and every slider says when it shows and what i
   assert.deepEqual(knobs.map((knob) => knob.key).sort(), Object.keys(DEFAULTS).sort())
   for (const knob of knobs) {
     assert.ok(knob.hint.length > 40, `${knob.key} explains too little`)
-    assert.ok(knob.phase.length > 0, `${knob.key} has no phase`)
+    assert.ok(STAGES.includes(knob.stage), `${knob.key} has no stage`)
     const value = DEFAULTS[knob.key]
     assert.ok(value >= knob.min && value <= knob.max, `${knob.key} starts outside its slider`)
     if (knob.options) {
@@ -405,4 +405,56 @@ test("the balance: below 0 the lower half drags the upper down, above 0 it tears
 test("on a row the column's settings change nothing", () => {
   const changed = { ...DEFAULTS, columnHang: 1, columnBalance: 0.7 }
   assert.deepEqual(simulate(geometry, changed), simulate(geometry, DEFAULTS))
+})
+
+test("the stages of a split: spans and moments, in order, on its clock", () => {
+  const timeline = simulate(geometry, DEFAULTS)
+  const marks = stagesOf(timeline, DEFAULTS)
+  const end = Math.round(timeline.duration * 1000)
+  const snap = Math.round(timeline.snap * timeline.dt * 1000)
+  const one = (stage: string) => marks.find((mark) => mark.stage === stage)
+  assert.deepEqual(one("Wind-up"), { stage: "Wind-up", from: 0, to: DEFAULTS.windup })
+  assert.deepEqual(one("Pull"), { stage: "Pull", from: DEFAULTS.windup, to: snap })
+  assert.deepEqual(one("Snap"), { stage: "Snap", from: snap, to: snap })
+  assert.deepEqual(one("After the snap"), { stage: "After the snap", from: snap, to: end })
+  assert.deepEqual(one("Rest"), { stage: "Rest", from: end, to: end })
+  const pressable = one("Pressable")
+  assert.ok(pressable && pressable.from > snap && pressable.from < end)
+  const pops = marks.filter((mark) => mark.stage === "Strands let go")
+  assert.equal(pops.length, timeline.pops.length)
+  assert.ok(
+    pops.every((mark) => mark.from === mark.to && mark.from > DEFAULTS.windup && mark.from <= snap)
+  )
+  // Every stage on the clock is one some setting has, and the merge is not on it.
+  const used = new Set(GROUPS.flatMap((group) => group.knobs.map((knob) => knob.stage)))
+  for (const mark of marks) assert.ok(used.has(mark.stage), mark.stage)
+  assert.ok(!marks.some((mark) => mark.stage === "Merge"))
+  // No wind-up, one strand: those stages are left out.
+  const plain = stagesOf(simulate(geometry, PLAIN), { ...PLAIN, squeeze: 0 })
+  assert.ok(!plain.some((mark) => mark.stage === "Wind-up" || mark.stage === "Strands let go"))
+})
+
+test("the panel shows a setting only where it does something", () => {
+  const knob = (key: string): Knob => {
+    const found = GROUPS.flatMap((group) => group.knobs).find((each) => each.key === key)
+    if (!found) throw new Error(key)
+    return found
+  }
+  const shows = (key: string, params = DEFAULTS, column = false) =>
+    knob(key).shows?.({ params, column }) ?? true
+  assert.ok(shows("pull") && !shows("columnPull") && !shows("columnHang"))
+  assert.ok(!shows("pull", DEFAULTS, true) && shows("columnBalance", DEFAULTS, true))
+  assert.ok(!shows("windup", { ...DEFAULTS, squeeze: 0 }))
+  // One strand: no order of letting go; in a column it is still a sheet.
+  const oneStrand = { ...DEFAULTS, strands: 1 }
+  assert.ok(!shows("edgesFirst", oneStrand) && !shows("holeOpen", oneStrand))
+  assert.ok(shows("holeOpen", oneStrand, true) && !shows("edgesFirst", oneStrand, true))
+  assert.ok(!shows("waveSway", { ...DEFAULTS, wave: 0 }) && shows("wave", { ...DEFAULTS, wave: 0 }))
+  // The defaults show every setting of their layout.
+  for (const group of GROUPS) {
+    for (const each of group.knobs) {
+      if (/^column/.test(each.key)) assert.ok(shows(each.key, DEFAULTS, true), each.key)
+      else if (each.key !== "pull" && each.key !== "spread") assert.ok(shows(each.key), each.key)
+    }
+  }
 })

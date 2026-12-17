@@ -53,15 +53,15 @@ production does not, and `/lab` is never indexed.
 
 Keep what ships apart from the bench:
 
-| Module         | Holds                                                              | Pure |
-| -------------- | ------------------------------------------------------------------ | ---- |
-| `params.ts`    | one flat record of numbers and its defaults                        | yes  |
-| `knobs.ts`     | each setting's slider, phase and explanation; read by the lab only | yes  |
-| `sim.ts`       | the motion: geometry and settings in, a list of frames out         | yes  |
-| `shape.ts`     | a frame as path data, or whatever the page draws                   | yes  |
-| the controller | measures the DOM, plays frames, hands over, keyboard and focus     | no   |
-| `lab.ts`       | the panel. Never imported by the controller                        | no   |
-| `<name>.css`   | written as a strm-ui component: `ui-` classes, tier 2 and 3 tokens |      |
+| Module         | Holds                                                                                                        | Pure |
+| -------------- | ------------------------------------------------------------------------------------------------------------ | ---- |
+| `params.ts`    | one flat record of numbers and its defaults                                                                  | yes  |
+| `knobs.ts`     | each setting's slider, stage, explanation and when it applies; the stages on the clock; read by the lab only | yes  |
+| `sim.ts`       | the motion: geometry and settings in, a list of frames out                                                   | yes  |
+| `shape.ts`     | a frame as path data, or whatever the page draws                                                             | yes  |
+| the controller | measures the DOM, plays frames, hands over, keyboard and focus                                               | no   |
+| `lab.ts`       | the panel. Never imported by the controller                                                                  | no   |
+| `<name>.css`   | written as a strm-ui component: `ui-` classes, tier 2 and 3 tokens                                           |      |
 
 Rules that paid for themselves:
 
@@ -89,11 +89,26 @@ Jan tunes by eye and hands back JSON. The panel exists to make that fast:
 
 - **Sliders from a schema.** One `GROUPS` list in `knobs.ts`, in the order the motion happens;
   `lab.ts` builds the rows from it. Adding a setting is one entry.
-- **A tooltip on every setting**: the phase of the motion to watch, and in plain words what higher,
-  lower and the end values do. A test keeps it true that every setting has a slider, a phase and an
-  explanation, and starts inside its slider. A setting that is only on or off carries `options` (the
-  names of 0 and 1) and the panel shows it as a toggle, not a slider; a two-state choice that must
-  show its state is a toggle, never a button that flips.
+- **Stages, not phases** (Jan's standard, 17 Dec 2026). The motion is cut into stages named so they
+  read as moments of it: spans of time (the wind-up, the pull, after the snap) and moments (each
+  strand letting go, the snap, the pair pressable, the pair at rest). A motion that is not on the
+  clock (the merge, played backwards later) is a stage of its own. Every setting belongs to the one
+  stage where a change shows; a sound belongs to the moment it sounds at.
+  `stagesOf(timeline, params)` places them on the clock, in a pure function with a test.
+- **A tooltip on every setting**: labelled **When**, the stage to watch; then in plain words what
+  higher, lower and the end values do. A test keeps it true that every setting has a slider, a stage
+  and an explanation, and starts inside its slider.
+- **The stages on the scrubber.** Over the scrubber, aligned to its thumb: spans as accent segments
+  with gaps between them, moments as ticks, the off-clock stage as a segment apart. Hover or focus
+  thickens one and labels it with its name and time. A tap on one filters the panel to that stage's
+  settings; a tap again, or Show all, clears it. A long panel is found by the motion, not by
+  scrolling.
+- **Only the settings that apply.** A setting that does nothing in the present context says so
+  (`shows`: the other settings, the layout) and the panel hides it: a row hides the column's
+  settings, no squeeze hides the wind-up's time, one strand hides the order they let go in. Hidden
+  settings keep their values in the JSON. A test names the rules. A setting that is only on or off
+  carries `options` (the names of 0 and 1) and the panel shows it as a toggle, not a slider; a
+  two-state choice that must show its state is a toggle, never a button that flips.
 - **Transport:** play / reverse, replay, speed down to 0.1×, a scrubber over the whole motion in
   milliseconds (class `lab__scrub`), one frame back and on, hold at the event that matters, loop,
   replay on change. A readout with the moment, the length and `snap <ms>` (class `lab__readout`).
@@ -104,6 +119,8 @@ Jan tunes by eye and hands back JSON. The panel exists to make that fast:
   clamps them, and ignores the rest, so an old set still loads after a setting is added. Keep the
   set in `localStorage`.
 - **The words, the theme, sound and motion** are switches on the bench, not settings in the JSON.
+- **The bench shows the object alone**, no second render of its end state beside it: the scrubber
+  shows any state, and on a phone the extra copy is in the way (Jan, 17 Dec 2026).
 - The panel is in English, like the repository. Mono for names and numbers, sans for the
   explanations.
 

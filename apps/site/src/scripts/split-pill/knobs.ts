@@ -3,17 +3,80 @@
 // params.ts alone. A test keeps the two in step: every setting has exactly one knob here.
 
 import { DEFAULTS, type SplitParams } from "./params.ts"
+import type { Timeline } from "./sim.ts"
 
-/** When in the motion a setting shows. The panel prints it over the setting's explanation. */
-export type Phase =
+/**
+ * When in the motion a setting shows: a stage. Some are spans of time (the wind-up, the pull,
+ * after the snap), some are moments (each strand letting go, the snap, the pair pressable, the
+ * pair at rest). The merge is the motion played backwards, later, so it has no place on the
+ * split's clock. The panel prints a setting's stage over its explanation ("When"), marks the
+ * stages on the scrubber, and shows only one stage's settings when it is chosen there.
+ */
+export type Stage =
   | "Wind-up"
   | "Pull"
-  | "Pull, strand by strand"
+  | "Strands let go"
   | "Snap"
   | "After the snap"
+  | "Pressable"
   | "Rest"
   | "Merge"
-  | "Sound"
+
+/** Every stage, in the order of the motion. */
+export const STAGES: Stage[] = [
+  "Wind-up",
+  "Pull",
+  "Strands let go",
+  "Snap",
+  "After the snap",
+  "Pressable",
+  "Rest",
+  "Merge",
+]
+
+/** Where a stage is on the split's clock, in milliseconds. A moment has `from` equal to `to`. */
+export interface StageMark {
+  stage: Stage
+  from: number
+  to: number
+}
+
+/**
+ * The stages of one split, on its clock: spans for the wind-up, the pull and after the snap, and
+ * moments for each strand that lets go before the snap, the snap, the first moment the pair can
+ * be pressed and the last frame, the pair at rest. A stage that does not happen (no wind-up, one
+ * strand) is left out. The merge is not on this clock.
+ */
+export function stagesOf(timeline: Timeline, params: SplitParams): StageMark[] {
+  const ms = (frame: number): number => Math.round(frame * timeline.dt * 1000)
+  const end = Math.round(timeline.duration * 1000)
+  const snap = timeline.snap >= 0 ? ms(timeline.snap) : end
+  const windup = params.squeeze > 0 ? Math.min(params.windup, snap) : 0
+  const marks: StageMark[] = []
+  const span = (stage: Stage, from: number, to: number): void => {
+    if (to > from) marks.push({ stage, from, to })
+  }
+  const moment = (stage: Stage, at: number): void => {
+    marks.push({ stage, from: at, to: at })
+  }
+  span("Wind-up", 0, windup)
+  span("Pull", windup, snap)
+  for (const pop of timeline.pops) moment("Strands let go", ms(pop))
+  if (timeline.snap >= 0) {
+    moment("Snap", snap)
+    span("After the snap", snap, end)
+    moment("Pressable", ms(timeline.ready))
+  }
+  moment("Rest", end)
+  return marks
+}
+
+/** What decides whether a setting does anything: the settings, and the pair's layout. */
+export interface Context {
+  params: SplitParams
+  /** The pair stands in a column, and the pill splits up and down. */
+  column: boolean
+}
 
 export interface Knob {
   key: keyof SplitParams
@@ -28,7 +91,10 @@ export interface Knob {
    */
   options?: [string, string]
   /** The part of the motion to watch when this changes. */
-  phase: Phase
+  stage: Stage
+  /** Whether the setting does anything in this context; the panel hides it when it does not.
+   *  Absent: always. */
+  shows?: (context: Context) => boolean
   /** What to expect from a change, in plain words: the panel's tooltip. */
   hint: string
 }
@@ -39,6 +105,18 @@ export interface KnobGroup {
   moves: boolean
   knobs: Knob[]
 }
+
+// When a setting does nothing, the panel hides it.
+const onRow = ({ column }: Context): boolean => !column
+const inColumn = ({ column }: Context): boolean => column
+const squeezes = ({ params }: Context): boolean => params.squeeze > 0
+/** Strands that let go one by one, before the snap: more than one. */
+const strandByStrand = ({ params }: Context): boolean => Math.round(params.strands) > 1
+/** A sheet and not one band: more than one strand, or a column, whose neck is always a sheet. */
+const aSheet = ({ params, column }: Context): boolean => column || Math.round(params.strands) > 1
+const waves = ({ params }: Context): boolean => params.wave > 0
+const tears = ({ params }: Context): boolean => params.tear > 0
+const bubbles = ({ params }: Context): boolean => params.bubble > 0
 
 /** The panel, in the order the motion happens. */
 export const GROUPS: KnobGroup[] = [
@@ -53,7 +131,7 @@ export const GROUPS: KnobGroup[] = [
         max: 20,
         step: 0.5,
         unit: "px",
-        phase: "Wind-up",
+        stage: "Wind-up",
         hint: "How far each end of the pill presses in before it lets go. The pill gets a little taller to keep its mass. Higher: a clearer gathering of force. 0: no wind-up, the pull starts on the click.",
       },
       {
@@ -63,7 +141,8 @@ export const GROUPS: KnobGroup[] = [
         max: 400,
         step: 10,
         unit: "ms",
-        phase: "Wind-up",
+        stage: "Wind-up",
+        shows: squeezes,
         hint: "How long the squeeze is held before the pull starts. Longer: more anticipation, and everything after it comes later. Does nothing when squeeze is 0.",
       },
     ],
@@ -79,7 +158,8 @@ export const GROUPS: KnobGroup[] = [
         max: 160,
         step: 1,
         unit: "px",
-        phase: "Pull",
+        stage: "Pull",
+        shows: onRow,
         hint: "How far past its resting place each half travels. Higher: a longer neck, a later snap and a harder recoil. 0: the halves go straight to where the buttons rest.",
       },
       {
@@ -89,8 +169,9 @@ export const GROUPS: KnobGroup[] = [
         max: 120,
         step: 1,
         unit: "px",
-        phase: "Pull",
-        hint: "The same, where the pair stands in a column (a phone) and the pill splits up and down. There is less room above and below a pill than beside it, so it travels less. Turn the stage to a column to see it.",
+        stage: "Pull",
+        shows: inColumn,
+        hint: "The same, where the pair stands in a column (a phone) and the pill splits up and down. There is less room above and below a pill than beside it, so it travels less. Set the layout to Column to see it.",
       },
       {
         key: "columnHang",
@@ -99,8 +180,9 @@ export const GROUPS: KnobGroup[] = [
         max: 1,
         step: 1,
         options: ["middle", "top"],
-        phase: "Pull",
-        hint: "Where the pill stands in a column, and where it tears from. 0, the middle: the pill rests between where the two will be, and both halves leave it. 1, the top: the pill rests where the upper button does, the upper half hangs and the lower one drops away. Turn the stage to a column to see it.",
+        stage: "Pull",
+        shows: inColumn,
+        hint: "Where the pill stands in a column, and where it tears from. 0, the middle: the pill rests between where the two will be, and both halves leave it. 1, the top: the pill rests where the upper button does, the upper half hangs and the lower one drops away. Set the layout to Column to see it.",
       },
       {
         key: "columnBalance",
@@ -108,7 +190,8 @@ export const GROUPS: KnobGroup[] = [
         min: -1,
         max: 1,
         step: 0.05,
-        phase: "Pull",
+        stage: "Pull",
+        shows: inColumn,
         hint: "How the pull is shared between the halves in a column, as a share of its distance. 0: as the pill has it (from the middle both alike; from the top the upper half hangs still). Below 0 the lower half drags the upper one down with it before the snap, and the upper springs back after. Above 0 the upper half tears away upward on energy of its own, and the snap comes sooner.",
       },
       {
@@ -118,7 +201,7 @@ export const GROUPS: KnobGroup[] = [
         max: 8,
         step: 0.05,
         unit: "Hz",
-        phase: "Pull",
+        stage: "Pull",
         hint: "How fast the halves leave. Higher: a quick, snappy stretch and an earlier snap. Lower: slow, heavy gum. It is also the speed of the wind-up squeeze.",
       },
       {
@@ -127,7 +210,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0.2,
         max: 1.5,
         step: 0.01,
-        phase: "Pull",
+        stage: "Pull",
         hint: "How the pull loses speed. Below 1 the halves rush out and are still fast when the thread snaps. Above 1 they creep towards the end, and the snap comes late and gently.",
       },
       {
@@ -136,7 +219,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0.3,
         max: 0.98,
         step: 0.01,
-        phase: "Snap",
+        stage: "Snap",
         hint: "The share of the full pull at which the last thread snaps. Lower: an early snap on a short neck. Higher: the gum stretches almost all the way first.",
       },
     ],
@@ -151,7 +234,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0.5,
         max: 6,
         step: 0.05,
-        phase: "Pull",
+        stage: "Pull",
         hint: "How soon the neck gets thin. 1: it thins evenly along the pull. Higher: it drops to a thread almost at once and stays a thread for most of the pull. With several strands it also shapes how the sheet narrows and how each strand thins.",
       },
       {
@@ -160,7 +243,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0.05,
         max: 1,
         step: 0.01,
-        phase: "Pull",
+        stage: "Pull",
         hint: "How far a body keeps its full height on the way into the neck. Higher: long, soft shoulders. Lower: the neck leaves the body abruptly. After the snap it shapes the torn ends too.",
       },
       {
@@ -169,7 +252,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0.05,
         max: 1,
         step: 0.01,
-        phase: "Pull",
+        stage: "Pull",
         hint: "How long the neck stays thin around its middle. Higher: a long, even thread with the thickening pushed out to the bodies. Lower: an hourglass, thin at one point only.",
       },
       {
@@ -178,7 +261,8 @@ export const GROUPS: KnobGroup[] = [
         min: 0,
         max: 5,
         step: 0.05,
-        phase: "Pull",
+        stage: "Pull",
+        shows: onRow,
         hint: "Keeps a short neck from looking like a notch cut into the pill: a shallow dip is spread wider, into the bodies. Higher: a wide, soft waist in the first moments of the pull. 0: off.",
       },
       {
@@ -188,7 +272,7 @@ export const GROUPS: KnobGroup[] = [
         max: 12,
         step: 0.25,
         unit: "px",
-        phase: "Snap",
+        stage: "Snap",
         hint: "How thick a thread is at the moment it lets go. Higher: it tears while it is still a band, a blunt, heavy snap. Lower: it draws out to a hair first. With several strands this is each strand's thickness as it lets go.",
       },
       {
@@ -197,7 +281,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0,
         max: 0.4,
         step: 0.01,
-        phase: "Pull",
+        stage: "Pull",
         hint: "How much flatter the two bodies get while they are pulled, as if their mass went into the neck. Higher: thinner halves at full stretch, and a bigger spring back to full height after the snap.",
       },
     ],
@@ -212,7 +296,7 @@ export const GROUPS: KnobGroup[] = [
         min: 1,
         max: 5,
         step: 1,
-        phase: "Pull",
+        stage: "Pull",
         hint: "How many strands the neck is made of. 1: one band, the plain gum, and the rest of this group does nothing. 2 to 5: a sheet with holes between the strands, each strand letting go on its own.",
       },
       {
@@ -221,7 +305,8 @@ export const GROUPS: KnobGroup[] = [
         min: 0.2,
         max: 1,
         step: 0.01,
-        phase: "Pull, strand by strand",
+        stage: "Strands let go",
+        shows: strandByStrand,
         hint: "The share of the pull at which the first strand lets go. The others follow at even steps until the snap. Lower: strands start popping early, one at a time. Near 1: they all go almost together.",
       },
       {
@@ -231,7 +316,8 @@ export const GROUPS: KnobGroup[] = [
         max: 1,
         step: 1,
         options: ["middle", "edges"],
-        phase: "Pull, strand by strand",
+        stage: "Strands let go",
+        shows: strandByStrand,
         hint: "The order. 1: the outer strands let go first and the last thread is in the middle. 0: the middle goes first, which leaves one long hole between the outer strands, and the last thread runs along an edge.",
       },
       {
@@ -240,7 +326,8 @@ export const GROUPS: KnobGroup[] = [
         min: 0,
         max: 1,
         step: 0.01,
-        phase: "Pull",
+        stage: "Pull",
+        shows: aSheet,
         hint: "How much the whole sheet narrows at its middle. 0: it stays as high as the pill and the strands run side by side. 1: it necks in like the one band and the strands come together. Lower leaves more room for holes.",
       },
       {
@@ -249,7 +336,8 @@ export const GROUPS: KnobGroup[] = [
         min: 0.1,
         max: 1,
         step: 0.01,
-        phase: "Pull",
+        stage: "Pull",
+        shows: aSheet,
         hint: "How much of its place a strand keeps once the holes are open. Lower: thin strings and big holes. 1: strands thin only by stretching, and the holes stay slits for longer.",
       },
       {
@@ -258,7 +346,8 @@ export const GROUPS: KnobGroup[] = [
         min: 0.05,
         max: 1,
         step: 0.01,
-        phase: "Pull",
+        stage: "Pull",
+        shows: aSheet,
         hint: "The share of the pull by which the holes are fully open. Lower: holes are there from the first moment. Higher: the sheet stays whole for longer and the holes open late. Holes near the middle open first.",
       },
       {
@@ -267,7 +356,8 @@ export const GROUPS: KnobGroup[] = [
         min: 0.3,
         max: 1,
         step: 0.01,
-        phase: "Pull",
+        stage: "Pull",
+        shows: aSheet,
         hint: "How much of the neck's length an open hole takes. Lower: short holes, with a web of gum left at each body. 1: holes run from body to body.",
       },
       {
@@ -276,7 +366,8 @@ export const GROUPS: KnobGroup[] = [
         min: 0,
         max: 1,
         step: 0.01,
-        phase: "Pull, strand by strand",
+        stage: "Strands let go",
+        shows: strandByStrand,
         hint: "The ends of the holes, and how deep a body caves in behind a strand that has let go. 0: pointed holes, like leaves, and a flat end. 1: round holes and a scooped end.",
       },
     ],
@@ -291,7 +382,7 @@ export const GROUPS: KnobGroup[] = [
         min: -0.5,
         max: 0.5,
         step: 0.01,
-        phase: "Pull",
+        stage: "Pull",
         hint: "Bows the bodies' straight edges while they are pulled. Above 0: they swell into barrels. Below 0: they thin in the middle. It grows with the pull. 0: the edges stay straight until the snap.",
       },
       {
@@ -300,7 +391,7 @@ export const GROUPS: KnobGroup[] = [
         min: -0.6,
         max: 0.6,
         step: 0.01,
-        phase: "After the snap",
+        stage: "After the snap",
         hint: "The kick the snap gives the bodies. Above 0: both halves puff up, then swing thinner and settle. Below 0: they pinch first. How long it rings is the jelly speed and damping.",
       },
     ],
@@ -316,7 +407,7 @@ export const GROUPS: KnobGroup[] = [
         max: 10,
         step: 0.05,
         unit: "Hz",
-        phase: "After the snap",
+        stage: "After the snap",
         hint: "How fast the two halves travel back from the end of the pull to where the buttons rest. Higher: they snap back. Lower: they drift back.",
       },
       {
@@ -325,7 +416,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0.1,
         max: 1.5,
         step: 0.01,
-        phase: "After the snap",
+        stage: "After the snap",
         hint: "Whether the halves overshoot on the way back. Below about 0.5 they run towards each other and bounce, and with a small gap they can touch. Near 1 they arrive once and stop.",
       },
       {
@@ -335,7 +426,7 @@ export const GROUPS: KnobGroup[] = [
         max: 14,
         step: 0.05,
         unit: "Hz",
-        phase: "After the snap",
+        stage: "After the snap",
         hint: "The speed of everything that wobbles in place: torn ends rounding into caps, stubs drawing back, the bodies' height and swell. Higher: a quick, tight wobble. Lower: slow and heavy.",
       },
       {
@@ -344,7 +435,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0.1,
         max: 1.5,
         step: 0.01,
-        phase: "After the snap",
+        stage: "After the snap",
         hint: "How long the jelly keeps wobbling. Lower: several bounces, the ends go flat and bulge again. Near 1: the ends round off once, with no bounce.",
       },
     ],
@@ -360,7 +451,7 @@ export const GROUPS: KnobGroup[] = [
         max: 8,
         step: 0.1,
         unit: "px",
-        phase: "After the snap",
+        stage: "After the snap",
         hint: "The height of the wave that runs along both halves from the tear. 0: no wave. Higher: an outline that ripples. The real buttons take over only when it has died away.",
       },
       {
@@ -370,7 +461,8 @@ export const GROUPS: KnobGroup[] = [
         max: 300,
         step: 5,
         unit: "px",
-        phase: "After the snap",
+        stage: "After the snap",
+        shows: waves,
         hint: "The distance from crest to crest. Short: many small ripples. Long: one slow bulge travelling along the pill.",
       },
       {
@@ -380,7 +472,8 @@ export const GROUPS: KnobGroup[] = [
         max: 3000,
         step: 25,
         unit: "px/s",
-        phase: "After the snap",
+        stage: "After the snap",
+        shows: waves,
         hint: "How fast the wave travels from the tear to the far ends. Lower: you see it crawl outwards. Higher: the whole outline shivers at once.",
       },
       {
@@ -390,7 +483,8 @@ export const GROUPS: KnobGroup[] = [
         max: 1500,
         step: 10,
         unit: "ms",
-        phase: "After the snap",
+        stage: "After the snap",
+        shows: waves,
         hint: "How long the wave lasts. Longer: more ripples, and a longer wait before the buttons can be pressed.",
       },
       {
@@ -399,7 +493,8 @@ export const GROUPS: KnobGroup[] = [
         min: 0,
         max: 1,
         step: 0.01,
-        phase: "After the snap",
+        stage: "After the snap",
+        shows: waves,
         hint: "What the wave does to the outline. 0: top and bottom move apart and together, so the body pulses thicker and thinner. 1: they move the same way, so the body sways like a ribbon.",
       },
     ],
@@ -415,7 +510,7 @@ export const GROUPS: KnobGroup[] = [
         max: 48,
         step: 1,
         unit: "px",
-        phase: "Rest",
+        stage: "Rest",
         hint: "The space between the two buttons at rest. It is also where the halves aim, so a smaller gap is a shorter neck, and a bouncy recoil is more likely to make them touch.",
       },
       {
@@ -425,7 +520,7 @@ export const GROUPS: KnobGroup[] = [
         max: 4,
         step: 0.25,
         unit: "px",
-        phase: "Rest",
+        stage: "Rest",
         hint: "The thickness of the quiet pill's outline, in the gum and in the real button.",
       },
       {
@@ -435,7 +530,7 @@ export const GROUPS: KnobGroup[] = [
         max: 600,
         step: 10,
         unit: "ms",
-        phase: "After the snap",
+        stage: "After the snap",
         hint: "How long after the snap the right half stays filled before it starts to empty.",
       },
       {
@@ -445,7 +540,7 @@ export const GROUPS: KnobGroup[] = [
         max: 1000,
         step: 10,
         unit: "ms",
-        phase: "After the snap",
+        stage: "After the snap",
         hint: "How long the right half takes to empty, from filled to an outline. Its label changes colour with it.",
       },
     ],
@@ -461,7 +556,7 @@ export const GROUPS: KnobGroup[] = [
         max: 600,
         step: 10,
         unit: "ms",
-        phase: "Wind-up",
+        stage: "Wind-up",
         hint: "How fast the one label fades once the pill is pressed. 0: gone at once. Longer: the words are still there while the neck forms under them.",
       },
       {
@@ -471,7 +566,7 @@ export const GROUPS: KnobGroup[] = [
         max: 600,
         step: 10,
         unit: "ms",
-        phase: "After the snap",
+        stage: "After the snap",
         hint: "When the two new labels begin to appear, counted from the snap. Below 0: they come in while the gum is still stretching, and ride the halves out.",
       },
       {
@@ -481,7 +576,7 @@ export const GROUPS: KnobGroup[] = [
         max: 800,
         step: 10,
         unit: "ms",
-        phase: "After the snap",
+        stage: "After the snap",
         hint: "How long the two labels take to fade in. Until everything rests they move and squash with their halves.",
       },
     ],
@@ -497,7 +592,7 @@ export const GROUPS: KnobGroup[] = [
         max: 8,
         step: 0.1,
         unit: "px",
-        phase: "After the snap",
+        stage: "Pressable",
         hint: "The two buttons can be pressed once their words are in and both bodies stay this close to where the buttons rest. The wave and the jelly may still run under them. Higher: pressable sooner, while they still settle. Lower: only once they are still. The scrubber marks the moment.",
       },
     ],
@@ -513,7 +608,7 @@ export const GROUPS: KnobGroup[] = [
         max: 6,
         step: 0.05,
         unit: "×",
-        phase: "Merge",
+        stage: "Merge",
         hint: "Escape plays the split backwards. This is how many times faster it runs. 1: the same pace. Higher: the two snap back into one.",
       },
       {
@@ -523,7 +618,7 @@ export const GROUPS: KnobGroup[] = [
         max: 10000,
         step: 100,
         unit: "ms",
-        phase: "Merge",
+        stage: "Merge",
         hint: "The pair merges back into one by itself once this long has passed with no pointer, key, focus or scroll input, counted from the moment it can be pressed. Any input starts the count again. Short: barely time to choose. Long: it waits. 0: it never merges by itself.",
       },
       {
@@ -532,7 +627,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0,
         max: 1,
         step: 0.01,
-        phase: "Merge",
+        stage: "Merge",
         hint: "The ploop turned round, played as the two close into one: the bubble falls, the body rises from where it landed back to where it began, and the tear closes it. Its loudness as a share of the volume below. 0: the merge is silent.",
       },
     ],
@@ -547,7 +642,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0,
         max: 0.8,
         step: 0.01,
-        phase: "Sound",
+        stage: "Snap",
         hint: "How loud the ploop is. The strands' pops and the bubble are shares of it, so they follow. 0: silence.",
       },
       {
@@ -557,7 +652,7 @@ export const GROUPS: KnobGroup[] = [
         max: 1600,
         step: 5,
         unit: "Hz",
-        phase: "Sound",
+        stage: "Snap",
         hint: "Where the body of the sound starts. Higher: a bright, small plip. Lower: a heavy ploop.",
       },
       {
@@ -567,7 +662,7 @@ export const GROUPS: KnobGroup[] = [
         max: 1600,
         step: 5,
         unit: "Hz",
-        phase: "Sound",
+        stage: "Snap",
         hint: "Where the pitch lands. Below the start: it drops, like mass falling back. Above the start: it rises, like a drop of water.",
       },
       {
@@ -577,7 +672,7 @@ export const GROUPS: KnobGroup[] = [
         max: 300,
         step: 1,
         unit: "ms",
-        phase: "Sound",
+        stage: "Snap",
         hint: "How fast the pitch gets from one to the other. Short: a pop, close to a click. Long: a glide you can hear.",
       },
       {
@@ -587,7 +682,7 @@ export const GROUPS: KnobGroup[] = [
         max: 600,
         step: 5,
         unit: "ms",
-        phase: "Sound",
+        stage: "Snap",
         hint: "How long the body of the sound rings. Short: dry. Long: a rounder, wetter tail.",
       },
       {
@@ -596,7 +691,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0,
         max: 1,
         step: 0.01,
-        phase: "Sound",
+        stage: "Snap",
         hint: "A short burst of noise at the very start, the wet p of the ploop, as a share of the volume. 0: a pure tone.",
       },
       {
@@ -606,7 +701,8 @@ export const GROUPS: KnobGroup[] = [
         max: 6000,
         step: 50,
         unit: "Hz",
-        phase: "Sound",
+        stage: "Snap",
+        shows: tears,
         hint: "The colour of that burst. Lower: a dull thud. Higher: a crisp, sticky click.",
       },
       {
@@ -616,7 +712,8 @@ export const GROUPS: KnobGroup[] = [
         max: 150,
         step: 1,
         unit: "ms",
-        phase: "Sound",
+        stage: "Snap",
+        shows: tears,
         hint: "How long that burst lasts. Longer: less of a p and more of a tearing hiss.",
       },
       {
@@ -625,7 +722,8 @@ export const GROUPS: KnobGroup[] = [
         min: 0,
         max: 1,
         step: 0.01,
-        phase: "Pull, strand by strand",
+        stage: "Strands let go",
+        shows: strandByStrand,
         hint: "How loud the small pop is when a strand lets go before the snap, as a share of the volume. It is the ploop pitched higher, without the bubble. 0: the strands go in silence.",
       },
       {
@@ -634,7 +732,7 @@ export const GROUPS: KnobGroup[] = [
         min: 0,
         max: 1,
         step: 0.01,
-        phase: "Sound",
+        stage: "Snap",
         hint: "A second, short note that rises and answers the ploop, as a share of the volume. 0: no answer.",
       },
       {
@@ -644,7 +742,8 @@ export const GROUPS: KnobGroup[] = [
         max: 300,
         step: 5,
         unit: "ms",
-        phase: "Sound",
+        stage: "Snap",
+        shows: bubbles,
         hint: "How long after the snap the bubble answers. Short: one sound with a tail. Long: two sounds, ploop and then plip.",
       },
       {
@@ -654,7 +753,8 @@ export const GROUPS: KnobGroup[] = [
         max: 2000,
         step: 10,
         unit: "Hz",
-        phase: "Sound",
+        stage: "Snap",
+        shows: bubbles,
         hint: "Where the bubble's pitch starts. It rises from there. Higher: a smaller drop.",
       },
     ],
