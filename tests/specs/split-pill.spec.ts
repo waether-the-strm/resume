@@ -169,3 +169,60 @@ test.describe("the idle merge", () => {
     })
   })
 })
+
+test.describe("the lab: stages, filter, only what applies", () => {
+  const knobs = (page: Page) => page.locator(".lab__knob:not([hidden])")
+
+  test("a stage filters the settings, and Show all brings them back", async ({ page }) => {
+    await page.goto("/lab/split-pill/")
+    await expect(page.locator(".lab__stagebtn").first()).toBeVisible()
+    const all = await knobs(page).count()
+    const pull = page.getByRole("button", { name: /^Pull, \d+ to \d+ ms/ })
+    // The strands' ticks sit over the middle of the pull: press its left end.
+    await pull.click({ position: { x: 3, y: 8 } })
+    await expect(pull).toHaveAttribute("aria-pressed", "true")
+    const some = await knobs(page).count()
+    expect(some).toBeGreaterThan(0)
+    expect(some).toBeLessThan(all)
+    // Every visible setting's tooltip names the stage.
+    for (const tip of await knobs(page).locator(".lab__stage-name").allTextContents()) {
+      expect(tip).toContain("Pull")
+    }
+    await expect(page.locator(".lab__filter")).toHaveText("Settings of: Pull · Show all")
+    await page.locator(".lab__filter").click()
+    await expect(page.locator(".lab__filter")).toBeHidden()
+    expect(await knobs(page).count()).toBe(all)
+  })
+
+  test("a row hides the column's settings, a column hides the row's", async ({ page }) => {
+    await page.goto("/lab/split-pill/")
+    await expect(page.locator("#lab-pull")).toBeVisible()
+    await expect(page.locator("#lab-columnPull")).toBeHidden()
+    await page.goto("/lab/split-pill/?column")
+    await expect(page.locator("#lab-columnPull")).toBeVisible()
+    await expect(page.locator("#lab-pull")).toBeHidden()
+  })
+
+  test("a moment on the stage bar sits at the thumb's centre for that time", async ({ page }) => {
+    await page.goto("/lab/split-pill/")
+    const tick = page.getByRole("button", { name: /^Snap, at \d+ ms/ })
+    await expect(tick).toBeVisible()
+    const at = Number(
+      /(\d+) ms/.exec((await tick.locator(".lab__stage-tip").textContent()) ?? "")?.[1]
+    )
+    const scrub = page.locator(".lab__scrub")
+    await scrub.evaluate((input, value) => {
+      const range = input as HTMLInputElement
+      range.value = String(value)
+      range.dispatchEvent(new Event("input", { bubbles: true }))
+    }, at)
+    const [box, tickBox] = [await scrub.boundingBox(), await tick.boundingBox()]
+    if (!box || !tickBox) throw new Error("no boxes")
+    const thumb = await page
+      .locator(".lab__scrubber")
+      .evaluate((bar) => parseFloat(getComputedStyle(bar).getPropertyValue("--thumb")))
+    const max = Number(await scrub.getAttribute("max"))
+    const centre = box.x + thumb / 2 + (at / max) * (box.width - thumb)
+    expect(Math.abs(tickBox.x + tickBox.width / 2 - centre)).toBeLessThan(2)
+  })
+})

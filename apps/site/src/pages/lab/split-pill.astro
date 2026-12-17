@@ -21,13 +21,6 @@ const fun = "#fun"
           <a class="ui-pill is-quiet" href="/cv/">{copy.split.cv}</a>
         </span>
       </span>
-      <div class="lab__rest">
-        <p class="type-micro">At rest · ui-pill, ui-pill is-quiet</p>
-        <div class="lab__pair">
-          <a class="ui-pill" href={fun}>{copy.split.fun}</a>
-          <a class="ui-pill is-quiet" href="/cv/">{copy.split.cv}</a>
-        </div>
-      </div>
     </main>
     <aside class="lab__panel" data-lab-panel aria-label="Settings"></aside>
   </div>
@@ -49,29 +42,17 @@ const fun = "#fun"
     top: 0;
     height: 100svh;
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto 1fr;
     justify-items: center;
     align-items: center;
     padding: var(--space-loose);
   }
-  .lab__title,
-  .lab__rest p {
+  .lab__title {
     margin: 0;
     color: var(--ink-mute);
   }
   .lab__title {
     justify-self: start;
-  }
-  .lab__rest {
-    display: grid;
-    justify-items: center;
-    gap: var(--space-snug);
-  }
-  .lab__pair {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-snug);
   }
 
   .lab__panel {
@@ -155,8 +136,197 @@ const fun = "#fun"
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+  /*
+   * The scrubber and the stages over it. The thumb has a known width, so the stage bar can put a
+   * moment at the centre of the thumb for that time: half a thumb in from the edge, and the rest
+   * of the width for the clock. --from and --to are fractions of the clock, set by the script.
+   */
+  .lab__scrubber {
+    --thumb: 14px;
+    --merge-w: 28px;
+    --merge-gap: 10px;
+    --stage-h: 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--merge-gap);
+    row-gap: 2px;
+    width: 100%;
+  }
+  .lab__stages {
+    position: relative;
+    grid-row: 1;
+    grid-column: 1;
+    height: var(--stage-h);
+  }
+  .lab__stages.is-merge {
+    grid-column: 2;
+    width: var(--merge-w);
+  }
   .lab__scrub {
-    flex: 1;
+    grid-row: 2;
+    grid-column: 1;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 20px;
+    margin: 0;
+    background: transparent;
+  }
+  .lab__scrub::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .lab__scrub::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .lab__scrub::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: -5px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .lab__scrub::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .lab__scrub:disabled::-webkit-slider-thumb {
+    background: var(--ink-soft);
+  }
+  .lab__scrub:disabled::-moz-range-thumb {
+    background: var(--ink-soft);
+  }
+  .lab__scrub:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* A stage: a segment for a span of time, a tick for a moment. The button is the hit area. */
+  .lab__stagebtn {
+    position: absolute;
+    top: 0;
+    height: var(--stage-h);
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+  }
+  .lab__stagebtn::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    background: var(--accent-fill);
+    transition:
+      height var(--motion-micro) var(--ease-out),
+      width var(--motion-micro) var(--ease-out),
+      opacity var(--motion-micro) var(--ease-out);
+  }
+  .lab__stagebtn.is-span {
+    left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from));
+    width: calc((100% - var(--thumb)) * (var(--to) - var(--from)));
+    min-width: 6px;
+  }
+  .lab__stages.is-merge .lab__stagebtn {
+    position: relative;
+    width: 100%;
+  }
+  .lab__stagebtn.is-span::before {
+    inset-inline: 1px;
+    height: 4px;
+    border-radius: 2px;
+  }
+  .lab__stagebtn.is-moment {
+    left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from));
+    width: 8px;
+    margin-inline-start: -4px;
+  }
+  .lab__stagebtn.is-moment::before {
+    left: 50%;
+    translate: -50% -50%;
+    width: 2px;
+    height: 10px;
+    border-radius: 1px;
+  }
+  .lab__stagebtn.is-span:is(:hover, :focus-visible)::before {
+    height: 10px;
+  }
+  .lab__stagebtn.is-moment:is(:hover, :focus-visible)::before {
+    width: 4px;
+    height: var(--stage-h);
+  }
+  .lab__stagebtn[aria-pressed="true"]::before {
+    background: var(--accent);
+  }
+  .lab__stagebtn.is-span[aria-pressed="true"]::before {
+    height: 8px;
+  }
+  .lab__stagebtn.is-moment[aria-pressed="true"]::before {
+    width: 4px;
+    height: 14px;
+  }
+  .lab__stages[data-filtered="true"] .lab__stagebtn[aria-pressed="false"]::before {
+    opacity: 0.35;
+  }
+  .lab__stagebtn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .lab__stage-tip {
+    position: absolute;
+    z-index: 4;
+    bottom: calc(100% + 2px);
+    left: 50%;
+    translate: -50% 0;
+    padding: var(--space-hair) var(--space-snug);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--paper);
+    box-shadow: var(--shadow-raised);
+    color: var(--ink);
+    white-space: nowrap;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .lab__stagebtn[data-align="start"] .lab__stage-tip {
+    left: 0;
+    translate: 0 0;
+  }
+  .lab__stagebtn[data-align="end"] .lab__stage-tip {
+    left: auto;
+    right: 0;
+    translate: 0 0;
+  }
+  .lab__stagebtn:is(:hover, :focus-visible) .lab__stage-tip {
+    visibility: visible;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lab__stagebtn::before {
+      transition: none;
+    }
+  }
+
+  /* Hidden settings and groups: their display would win over the attribute. */
+  .lab__knob[hidden],
+  .lab__group[hidden],
+  .lab__filter[hidden],
+  .lab__stages[hidden] {
+    display: none;
+  }
+  .lab__filter {
+    justify-self: start;
   }
   .lab__panel input[type="range"] {
     width: 100%;
@@ -246,7 +416,7 @@ const fun = "#fun"
     translate: 0 0;
     transition-delay: calc(var(--motion-micro) * 1.5);
   }
-  .lab__phase {
+  .lab__stage-name {
     display: block;
     margin-bottom: var(--space-hair);
     color: var(--accent-text);
@@ -256,6 +426,13 @@ const fun = "#fun"
     font-variation-settings:
       "MONO" var(--voice-mono),
       "wght" 500;
+  }
+  /* The label before a stage in a tooltip: "When · Pull". */
+  .lab__when {
+    color: var(--ink-mute);
+  }
+  .lab__when::after {
+    content: " \00b7 ";
   }
   .lab__name {
     color: var(--ink-mute);

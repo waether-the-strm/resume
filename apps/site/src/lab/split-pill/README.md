@@ -14,12 +14,28 @@ not. Bringing it onto the cover is #305.
 `apps/site/src/pages/lab/split-pill.astro`.
 
 - **Stage**, left: the pill. Click it, or focus it and press Enter or Space. Escape merges the pair
-  back. Under it, the two pills at rest, for comparison with the design system.
+  back. (The two pills at rest that stood under it are gone: not needed, and in the way on a phone.)
 - **Panel**, right: Split / Merge, Replay, speed down to 0.1×, a scrubber over the whole motion, one
   frame back and on, Hold at snap, loop, replay on change, sound, motion, light / dark. Then every
-  setting as a slider, each with a tooltip that says which part of the motion to watch and what a
-  change does. At the bottom the whole set as JSON: Copy JSON hands it over, pasting a set into the
-  field and leaving it loads one. Settings are kept in `localStorage` under `strm-lab-split-pill`.
+  setting as a slider, each with a tooltip that says **When** in the motion to watch ("When · Pull")
+  and what a change does. At the bottom the whole set as JSON: Copy JSON hands it over, pasting a
+  set into the field and leaving it loads one. Settings are kept in `localStorage` under
+  `strm-lab-split-pill`.
+- **The stage bar**, over the scrubber, drawn from `stagesOf(timeline, params)` in `knobs.ts` on the
+  scrubber's own scale (the thumb has a fixed width, so a moment sits at the thumb's centre for that
+  time). Spans (wind-up, pull, after the snap) are accent segments with gaps between them; moments
+  (each strand letting go, the snap, pressable, rest) are ticks. One more segment, after a gap to
+  the right of the clock, is the merge: the split played backwards. Hover or focus thickens a stage
+  and names it with its time. It is redrawn when the timeline changes and absent when the pair has
+  no gum.
+- **Filter by stage.** Click or tap a segment or tick and the panel shows only the settings of that
+  stage (groups open while it is on and go back after); the chosen stage stays pressed and the rest
+  dim. Click it again, or press "Settings of: <stage> · Show all" at the top of the panel. Nothing
+  is remembered across reloads.
+- **Only what applies.** A setting whose `shows` in `knobs.ts` says it does nothing now is hidden
+  (Row hides the column's settings and the reverse; no squeeze hides the wind-up's time; one strand
+  hides the order of letting go). The layout in effect is the Column toggle or a screen of 760 px or
+  less. Hidden settings keep their values in the JSON.
 
 A setting that is only on or off (`options` in `knobs.ts`) is a two-half toggle. The transport row's
 Light | Dark and Row | Column are too, so the state is always readable.
@@ -34,7 +50,7 @@ Only the panel and this README are in the lab's folder.
 | File                               | What                                                                       |
 | ---------------------------------- | -------------------------------------------------------------------------- |
 | `scripts/split-pill/params.ts`     | every setting and its default: Jan's set of 16 Dec 2026                    |
-| `scripts/split-pill/knobs.ts`      | each setting's slider, phase and explanation (the panel reads it)          |
+| `scripts/split-pill/knobs.ts`      | each setting's slider, stage and explanation (the panel reads it)          |
 | `scripts/split-pill/sim.ts`        | the motion, worked out ahead of time: geometry and settings in, frames out |
 | `scripts/split-pill/shape.ts`      | a frame as SVG path data                                                   |
 | `scripts/split-pill/ploop.ts`      | the sound, synthesised                                                     |
@@ -137,7 +153,7 @@ the film tool, and to send one setting as a link.
 **Pressable before it is still.** The simulation names the frame from which the pair can be pressed
 (`ready`): its words are in and every edge of both bodies stays within `readyPx` of its button to
 the end. The wave and the jelly may still run. At Jan's settings: snap 542 ms, pressable 842 ms,
-still 2550 ms. The panel's readout says it and the scrubber has a tick there.
+still 2550 ms. The panel's readout says it and the stage bar has a tick there.
 
 **Accessibility.** The link becomes a button with `aria-expanded`. The side that is not there is
 `visibility: hidden` or `inert`. Focus follows the object: the pair's first button from `ready`, the
@@ -148,7 +164,7 @@ pill when it is one. Escape merges, also in mid-flight. A modified click still o
 - `pnpm test`, `pnpm check`, `pnpm format:check` pass. Twelve tests here cover: the first and last
   frames, one snap, rest before the limit, a neck that only thins, strands letting go in order, the
   wave and the swell, every slider at both ends without a broken path, blending, pasted JSON, and
-  that every setting has a slider with a phase and an explanation.
+  that every setting has a slider with a stage and an explanation.
 - In a headless browser, at the defaults: no errors; light and dark; 1280 and 390 wide; Enter,
   Escape, Escape in mid-flight, focus; reduced motion; no JavaScript.
 - The last frame against the real buttons: no visible step. About 0.6% of the pixels differ, in the

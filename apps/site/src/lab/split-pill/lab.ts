@@ -4,7 +4,14 @@
 // its modules, the same ones the cover uses.
 
 import { createPrefs } from "../../lib/prefs"
-import { GROUPS, withDefaults, type Knob } from "../../scripts/split-pill/knobs.ts"
+import {
+  GROUPS,
+  stagesOf,
+  withDefaults,
+  type Knob,
+  type Stage,
+  type StageMark,
+} from "../../scripts/split-pill/knobs.ts"
 import { DEFAULTS, type SplitParams } from "../../scripts/split-pill/params.ts"
 import { splitPill, type SplitPill, type SplitState } from "../../scripts/split-pill/split-pill.ts"
 
@@ -164,9 +171,12 @@ function lab(): void {
   const forth = el("button", { type: "button", className: "lab__act", title: "One frame on" }, "+1")
   const scrub = el("input", { type: "range", className: "lab__scrub", min: "0", step: "1" })
   scrub.setAttribute("aria-label", "The moment shown")
-  // Ticks on the scrubber at the snap and at the moment the pair can be pressed.
-  const marks = el("datalist", { id: "lab-marks" })
-  scrub.setAttribute("list", marks.id)
+  // The stages of the motion, drawn over the scrubber on its own scale (see drawStages).
+  const stageBar = el("div", { className: "lab__stages" })
+  stageBar.setAttribute("role", "group")
+  stageBar.setAttribute("aria-label", "Stages of the motion")
+  const mergeSlot = el("div", { className: "lab__stages is-merge" })
+  const scrubber = el("div", { className: "lab__scrubber" }, stageBar, mergeSlot, scrub)
   const readout = el("output", { className: "lab__readout" })
 
   const speed = el("select", { className: "lab__select" })
@@ -222,6 +232,12 @@ function lab(): void {
   // --- settings --------------------------------------------------------------------------
   const sliders = new Map<keyof SplitParams, { input: HTMLInputElement; value: HTMLElement }>()
   const toggles = new Map<keyof SplitParams, Segmented>()
+  /** Each setting's row and each group's element, for showing only what applies. */
+  const rowOf = new Map<Knob, HTMLElement>()
+  const panels: { group: (typeof GROUPS)[number]; element: HTMLDetailsElement; open: boolean }[] =
+    []
+  /** The stage the panel is filtered to, or none. Not kept across reloads. */
+  let filter: Stage | undefined
   const json = el("textarea", { className: "lab__json", spellcheck: false, rows: 8 })
   json.setAttribute("aria-label", "The settings as JSON")
 
@@ -240,6 +256,115 @@ function lab(): void {
     }
     json.value = JSON.stringify(stored.params, null, 2)
     json.removeAttribute("aria-invalid")
+    refresh()
+  }
+
+  // --- only what applies, and one stage at a time ----------------------------------------
+  const narrow = matchMedia("(max-width: 760px)")
+  /** The layout in effect: the Column toggle, or a screen narrow enough to force it. */
+  const inColumn = (): boolean => root.classList.contains("is-column") || narrow.matches
+
+  const clear = el("button", { type: "button", className: "lab__act lab__filter", hidden: true })
+  const words = el("details", { className: "lab__group" })
+
+  /** Shows the settings that do something now, and, when a stage is chosen, only its own. */
+  function refresh(): void {
+    const column = inColumn()
+    for (const panel of panels) {
+      let any = false
+      for (const knob of panel.group.knobs) {
+        const applies = knob.shows?.({ params: stored.params, column }) ?? true
+        const visible = applies && (filter === undefined || knob.stage === filter)
+        const row = rowOf.get(knob)
+        if (row) row.hidden = !visible
+        any ||= visible
+      }
+      panel.element.hidden = !any
+    }
+    words.hidden = filter !== undefined
+    clear.hidden = filter === undefined
+    clear.textContent = filter === undefined ? "" : `Settings of: ${filter} · Show all`
+    paintStages()
+  }
+
+  /** Choose a stage to filter to, or none. The groups it needs are opened, and put back after. */
+  function setFilter(next: Stage | undefined): void {
+    if (filter === undefined && next !== undefined) {
+      for (const panel of panels) panel.open = panel.element.open
+    }
+    if (next !== undefined) for (const panel of panels) panel.element.open = true
+    if (next === undefined) for (const panel of panels) panel.element.open = panel.open
+    filter = next
+    refresh()
+  }
+  clear.addEventListener("click", () => setFilter(undefined))
+  narrow.addEventListener("change", refresh)
+
+  // --- the stage bar -----------------------------------------------------------------------
+  let drawn = ""
+  const stageButtons: { stage: Stage; button: HTMLButtonElement }[] = []
+
+  function paintStages(): void {
+    stageBar.dataset.filtered = filter === undefined ? "false" : "true"
+    mergeSlot.dataset.filtered = stageBar.dataset.filtered
+    for (const { stage, button } of stageButtons) {
+      button.setAttribute("aria-pressed", String(stage === filter))
+    }
+  }
+
+  /**
+   * The stages of the current timeline over the scrubber, on its scale: the CSS puts a moment at
+   * the centre of the thumb for that time (--from and --to are fractions of the whole). A span is
+   * a segment, a moment a tick; the merge is a segment of its own after the clock.
+   */
+  function drawStages(timeline: NonNullable<ReturnType<SplitPill["timeline"]>> | undefined): void {
+    const marks: StageMark[] = timeline ? stagesOf(timeline, stored.params) : []
+    const total = timeline ? Math.round(timeline.duration * 1000) : 0
+    const key = JSON.stringify([marks, total])
+    stageBar.hidden = mergeSlot.hidden = marks.length === 0
+    if (key === drawn) return
+    drawn = key
+    stageButtons.length = 0
+    const make = (
+      stage: Stage,
+      label: string,
+      aria: string,
+      moment: boolean
+    ): HTMLButtonElement => {
+      const button = el(
+        "button",
+        { type: "button", className: `lab__stagebtn ${moment ? "is-moment" : "is-span"}` },
+        el("span", { className: "lab__stage-tip" }, label)
+      )
+      button.setAttribute("aria-label", aria)
+      button.addEventListener("click", () => setFilter(filter === stage ? undefined : stage))
+      stageButtons.push({ stage, button })
+      return button
+    }
+    const buttons = marks.map((mark) => {
+      const moment = mark.to === mark.from
+      const when = moment ? `${mark.from} ms` : `${mark.from}\u2013${mark.to} ms`
+      const aria = moment
+        ? `${mark.stage}, at ${mark.from} ms: show its settings`
+        : `${mark.stage}, ${mark.from} to ${mark.to} ms: show its settings`
+      const button = make(mark.stage, `${mark.stage} \u00b7 ${when}`, aria, moment)
+      const from = mark.from / total
+      button.style.setProperty("--from", String(from))
+      button.style.setProperty("--to", String(mark.to / total))
+      // Near an end the label opens inwards, so it stays inside the panel.
+      button.dataset.align = from < 0.2 ? "start" : from > 0.75 ? "end" : "middle"
+      return button
+    })
+    const merge = make(
+      "Merge",
+      "Merge \u00b7 the split played backwards",
+      "Merge, the split played backwards: show its settings",
+      false
+    )
+    merge.dataset.align = "end"
+    stageBar.replaceChildren(...buttons)
+    mergeSlot.replaceChildren(merge)
+    paintStages()
   }
 
   /** The settings changed: the pill takes them, and the motion plays again or is redrawn. */
@@ -257,7 +382,12 @@ function lab(): void {
     const tip = el(
       "span",
       { className: "lab__tip", id: `${id}-tip` },
-      el("span", { className: "lab__phase" }, knob.stage),
+      el(
+        "span",
+        { className: "lab__stage-name" },
+        el("span", { className: "lab__when" }, "When"),
+        knob.stage
+      ),
       knob.hint
     )
     tip.setAttribute("role", "tooltip")
@@ -274,13 +404,15 @@ function lab(): void {
     toggles.set(knob.key, toggle)
     const tip = tipOf(knob, id)
     toggle.element.setAttribute("aria-describedby", tip.id)
-    return el(
+    const row = el(
       "div",
       { className: "lab__knob is-toggle" },
       el("span", { className: "lab__name" }, knob.label),
       toggle.element,
       tip
     )
+    rowOf.set(knob, row)
+    return row
   }
 
   const groups = GROUPS.map((group) => {
@@ -307,7 +439,7 @@ function lab(): void {
       input.id = id
       const tip = tipOf(knob, id)
       input.setAttribute("aria-describedby", tip.id)
-      return el(
+      const row = el(
         "div",
         { className: "lab__knob" },
         el("label", { className: "lab__name", htmlFor: id }, knob.label),
@@ -315,6 +447,8 @@ function lab(): void {
         input,
         tip
       )
+      rowOf.set(knob, row)
+      return row
     })
     const head = el("summary", {}, group.title)
     if (group.title === "Ploop") {
@@ -333,7 +467,9 @@ function lab(): void {
       })
       head.append(hear)
     }
-    return el("details", { className: "lab__group", open: true }, head, ...rows)
+    const element = el("details", { className: "lab__group", open: true }, head, ...rows)
+    panels.push({ group, element, open: true })
+    return element
   })
 
   const word = (label: string, key: keyof Stored["labels"], target: HTMLElement): HTMLElement => {
@@ -389,14 +525,22 @@ function lab(): void {
     stored.column = index === 1
     root.classList.toggle("is-column", stored.column)
     save(stored)
+    refresh()
   })
+
+  words.append(
+    el("summary", {}, "Words"),
+    word("one", "whole", whole),
+    word("left", "left", left),
+    word("right", "right", right)
+  )
 
   host.append(
     el(
       "div",
       { className: "lab__transport" },
       el("div", { className: "lab__row" }, toggle, replay, speed, theme.element, axis.element),
-      el("div", { className: "lab__row" }, scrub, marks),
+      scrubber,
       el("div", { className: "lab__row" }, back, forth, hold, readout),
       el(
         "div",
@@ -415,14 +559,8 @@ function lab(): void {
         check("motion", prefs.motionAllowed(), (on) => prefs.setMotion(on ? "full" : "reduced"))
       )
     ),
-    el(
-      "details",
-      { className: "lab__group" },
-      el("summary", {}, "Words"),
-      word("one", "whole", whole),
-      word("left", "left", left),
-      word("right", "right", right)
-    ),
+    clear,
+    words,
     ...groups,
     el(
       "div",
@@ -440,6 +578,7 @@ function lab(): void {
     toggle.textContent = held || state === "whole" || state === "merging" ? "Split" : "Merge"
     const gum = timeline !== undefined
     for (const control of [scrub, hold, back, forth]) control.disabled = !gum
+    drawStages(timeline)
     if (timeline) {
       scrub.max = ms(timeline.duration)
       scrub.value = ms(the.time())
@@ -448,10 +587,6 @@ function lab(): void {
       readout.textContent =
         `${ms(the.time())} / ${ms(timeline.duration)} ms · snap ${snap} · pressable ${pressable}` +
         (held ? " · held" : "")
-      if (marks.dataset.at !== `${snap} ${pressable}`) {
-        marks.dataset.at = `${snap} ${pressable}`
-        marks.replaceChildren(el("option", { value: snap }), el("option", { value: pressable }))
-      }
     } else {
       readout.textContent = "no gum: the pair is not on one row"
     }
