@@ -6,6 +6,7 @@ import {
   createHttpSink,
   postAndWait,
   type ClickEvent,
+  type EnvironmentWithdrawn,
   type FeedbackLang,
   type FeedbackSubmittedV2,
   type FeedbackUnlocked,
@@ -48,6 +49,11 @@ export function sessionStart(
     personaNote: persona === "other" ? personaNote : "",
     inviteKey: context.inviteKey ?? "",
   }
+}
+
+/** The tester turned the device and the place off after the session started (#330). */
+export function environmentWithdrawn(sessionId: string): EnvironmentWithdrawn {
+  return { schemaVersion: 2, type: "environment_withdrawn", sessionId }
 }
 
 export function modalDismissed(sessionId: string, openMs: number): ModalDismissed {

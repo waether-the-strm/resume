@@ -271,3 +271,85 @@ test("the rate-limiting binding decides for an address when it is bound", async 
   assert.equal(second.status, 429)
   assert.deepEqual(keys, ["ip:203.0.113.8", "ip:203.0.113.8"])
 })
+
+// #330: the environment of a session, only for a tester who shares it.
+function recordingDb(): { db: TelemetryDb; bound: { sql: string; values: unknown[] }[] } {
+  const bound: { sql: string; values: unknown[] }[] = []
+  const db: TelemetryDb = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          bound.push({ sql, values })
+          return {
+            async run() {
+              return { success: true }
+            },
+          }
+        },
+      }
+    },
+  }
+  return { db, bound }
+}
+
+const place = { country: "PL", region: "Lesser Poland", city: "Kraków", asOrganization: "UPC" }
+const device = {
+  screen: { w: 390, h: 844 },
+  dpr: 3,
+  pointer: "coarse",
+  platform: "",
+  platformVersion: "",
+  model: "",
+  browsers: "",
+}
+
+test("a shared session start carries the device and the place; the client cannot write the place", async () => {
+  const { db, bound } = recordingDb()
+  const start = {
+    ...sessionStart(context, "design"),
+    pagePath: "/t/",
+    shareEnvironment: true,
+    device,
+    environment: { city: "Forged", deviceType: "desktop" },
+  }
+  const response = await handleTelemetry(
+    post(start),
+    { TELEMETRY_DB: db },
+    { hits: new Map(), place }
+  )
+  assert.equal(response.status, 200)
+  const stored = JSON.parse(String(bound[0]?.values[2]))
+  assert.equal(stored.pagePath, "/t/")
+  assert.equal(stored.device.pointer, "coarse")
+  assert.equal(stored.environment.city, "Kraków")
+  assert.equal(stored.environment.network, "UPC")
+  assert.equal(stored.environment.host, "strm.dev")
+  // The stored row reads back with its environment.
+  const read = readStored(String(bound[0]?.values[2]), feedbackConfig)
+  assert.equal(read?.event.type === "session_start" && "environment" in read.event, true)
+})
+
+test("a tester who does not share sends no device and gets no place", async () => {
+  const { db, bound } = recordingDb()
+  const start = {
+    ...sessionStart(context, "design"),
+    shareEnvironment: false,
+    device,
+    environment: { city: "Forged", deviceType: "desktop" },
+  }
+  await handleTelemetry(post(start), { TELEMETRY_DB: db }, { hits: new Map(), place })
+  const stored = JSON.parse(String(bound[0]?.values[2]))
+  assert.equal(stored.shareEnvironment, false)
+  assert.equal(stored.device, undefined)
+  assert.equal(stored.environment, undefined)
+})
+
+test("turning it off later removes the device and the place from the session's start", async () => {
+  const { db, bound } = recordingDb()
+  const withdrawn = { schemaVersion: 2, type: "environment_withdrawn", sessionId: "session-1" }
+  const response = await handleTelemetry(post(withdrawn), { TELEMETRY_DB: db }, { hits: new Map() })
+  assert.equal(response.status, 200)
+  assert.match(bound[0]?.sql ?? "", /UPDATE events SET payload = json_set\(json_remove/)
+  assert.deepEqual(bound[0]?.values, ["session-1"])
+  assert.match(bound[1]?.sql ?? "", /INSERT INTO events/)
+})

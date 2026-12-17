@@ -31,6 +31,11 @@ export {
 } from "./schema-v1.ts"
 export {
   SCHEMA_V2,
+  readDevice,
+  readEnvironment,
+  type DeviceV2,
+  type EnvironmentV2,
+  type EnvironmentWithdrawn,
   type FeedbackSubmittedV2,
   type FollowupAnswered,
   type ScoresV2,
