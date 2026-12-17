@@ -31,11 +31,11 @@ test.describe("without JavaScript", () => {
 test.describe("with reduced motion", () => {
   test("a press shows the pair at once, focus on its first button", async ({ page }) => {
     await open(page)
-    await expect(whole(page)).toHaveAttribute("role", "button")
-    await expect(whole(page)).toHaveAttribute("aria-expanded", "false")
+    await expect(whole(page)).toHaveRole("link")
+    await expect(whole(page)).not.toHaveAttribute("role", "button")
+    await expect(whole(page)).not.toHaveAttribute("aria-expanded")
     await whole(page).click()
     await expect(split(page)).toHaveAttribute("data-state", "split")
-    await expect(whole(page)).toHaveAttribute("aria-expanded", "true")
     await expect(fun(page)).toHaveText("Boring, gimme some fun!")
     await expect(fun(page)).toHaveAttribute("href", "/play/")
     await expect(cv(page)).toHaveText("noo, I really want to see your CV!")
@@ -44,10 +44,10 @@ test.describe("with reduced motion", () => {
     await expect(page.locator(".ui-split__gum")).toBeHidden()
   })
 
-  test("the keyboard opens it, Escape closes it, focus follows", async ({ page }) => {
+  test("Space opens it, Escape closes it, focus follows", async ({ page }) => {
     await open(page)
     await whole(page).focus()
-    await page.keyboard.press("Enter")
+    await page.keyboard.press("Space")
     await expect(split(page)).toHaveAttribute("data-state", "split")
     await expect(fun(page)).toBeFocused()
     await page.keyboard.press("Tab")
@@ -55,6 +55,13 @@ test.describe("with reduced motion", () => {
     await page.keyboard.press("Escape")
     await expect(split(page)).toHaveAttribute("data-state", "whole")
     await expect(whole(page)).toBeFocused()
+  })
+
+  test("Enter follows the link to the CV", async ({ page }) => {
+    await open(page)
+    await whole(page).focus()
+    await page.keyboard.press("Enter")
+    await expect(page).toHaveURL(/\/cv\/$/)
   })
 
   test("on a wide screen the pill stays between the two it becomes", async ({ page }) => {
@@ -215,6 +222,78 @@ test.describe("the idle merge", () => {
       await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 5_000 })
     })
   })
+})
+
+test.describe("a link for screen readers", () => {
+  // ADR 0018, #334: while the pill is whole the accessibility tree has one link, "Read the CV".
+  // Enter follows it. Space and a pointer press split. A click with no pointer event follows
+  // the link. Wide and 390, as the issue asks.
+
+  const pairNames = ["Boring, gimme some fun!", "noo, I really want to see your CV!"] as const
+
+  async function assertWholeTree(page: Page) {
+    await expect(page.getByRole("link", { name: "Read the CV" })).toHaveCount(1)
+    await expect(page.getByRole("link", { name: "Read the CV" })).toHaveAttribute("href", "/cv/")
+    await expect(page.getByRole("button", { name: "Read the CV" })).toHaveCount(0)
+    for (const name of pairNames) {
+      await expect(page.getByRole("link", { name })).toHaveCount(0)
+    }
+    const tree = await split(page).ariaSnapshot()
+    expect(tree).toContain('link "Read the CV"')
+    expect(tree).not.toContain("Boring, gimme some fun!")
+    expect(tree).not.toContain("noo, I really want to see your CV!")
+  }
+
+  async function assertOpenTree(page: Page) {
+    await expect(page.getByRole("link", { name: "Read the CV" })).toHaveCount(0)
+    await expect(page.getByRole("link", { name: pairNames[0] })).toBeVisible()
+    await expect(page.getByRole("link", { name: pairNames[1] })).toBeVisible()
+    const tree = await split(page).ariaSnapshot()
+    expect(tree).toContain(pairNames[0])
+    expect(tree).toContain(pairNames[1])
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 820 },
+    { width: 390, height: 844 },
+  ] as const) {
+    test.describe(`${viewport.width} wide`, () => {
+      test.use({ viewport: { width: viewport.width, height: viewport.height } })
+
+      test("the tree is one link while the pill is whole", async ({ page }) => {
+        await open(page)
+        await assertWholeTree(page)
+      })
+
+      test("Enter goes to the CV", async ({ page }) => {
+        await open(page)
+        await whole(page).focus()
+        await page.keyboard.press("Enter")
+        await expect(page).toHaveURL(/\/cv\/$/)
+      })
+
+      test("Space splits, and the pair is then in the tree", async ({ page }) => {
+        await open(page)
+        await whole(page).focus()
+        await page.keyboard.press("Space")
+        await expect(split(page)).toHaveAttribute("data-state", "split")
+        await assertOpenTree(page)
+      })
+
+      test("a click splits, and the pair is then in the tree", async ({ page }) => {
+        await open(page)
+        await whole(page).click()
+        await expect(split(page)).toHaveAttribute("data-state", "split")
+        await assertOpenTree(page)
+      })
+
+      test("a click with no preceding pointer event follows the link", async ({ page }) => {
+        await open(page)
+        await whole(page).evaluate((element) => (element as HTMLAnchorElement).click())
+        await expect(page).toHaveURL(/\/cv\/$/)
+      })
+    })
+  }
 })
 
 test.describe("the lab: stages, filter, only what applies", () => {

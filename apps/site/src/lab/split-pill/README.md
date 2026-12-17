@@ -13,8 +13,9 @@ not. Bringing it onto the cover is #305.
 `pnpm dev`, then `/lab/split-pill/` (listed on `/lab/`). The bench is
 `apps/site/src/pages/lab/split-pill.astro`.
 
-- **Stage**, left: the pill. Click it, or focus it and press Enter or Space. Escape merges the pair
-  back. (The two pills at rest that stood under it are gone: not needed, and in the way on a phone.)
+- **Stage**, left: the pill. Click it, or focus it and press Space. Enter follows the link to the CV
+  (ADR 0018). Escape merges the pair back. (The two pills at rest that stood under it are gone: not
+  needed, and in the way on a phone.)
 - **Panel**, right: Split / Merge, Replay, speed down to 0.1×, a scrubber over the whole motion, one
   frame back and on, Hold at snap, loop, replay on change, sound, motion, light / dark. Then every
   setting as a slider, each with a tooltip that says **When** in the motion to watch ("When · Pull")
@@ -163,11 +164,15 @@ the film tool, and to send one setting as a link.
 the end. The wave and the jelly may still run. At Jan's settings: snap 542 ms, pressable 842 ms,
 still 2550 ms. The panel's readout says it and the stage bar has a tick there.
 
-**Accessibility.** The link becomes a button with `aria-expanded`. The side that is not there is
-`visibility: hidden` or `inert`. Focus follows the object: the pair's first button from `ready`, the
-pill when it is one. A pointer open on a narrow screen or a coarse pointer drops that focus at
-`ready` instead, so a tap does not leave `:focus-visible` holding the idle merge. Escape merges,
-also in mid-flight. A modified click still opens the link.
+**Accessibility.** The pill stays the link the server rendered, "Read the CV", to the CV (ADR 0018).
+The script does not turn it into a button and does not set `aria-expanded`. Enter follows the link.
+A pointer press (tap, mouse) and Space split. A click with no preceding pointer event follows the
+link. The pair and the SVG are hidden from readers while the pill is whole (`visibility: hidden`,
+`inert`, `aria-hidden` on the gum). Once the pair is open its two controls are real, focusable and
+named. The side that is not there is `visibility: hidden` or `inert`. Focus follows the object: the
+pair's first control from `ready`, the pill when it is one. A pointer open on a narrow screen or a
+coarse pointer drops that focus at `ready` instead, so a tap does not leave `:focus-visible` holding
+the idle merge. Escape merges, also in mid-flight. A modified click still opens the link.
 
 ## Checked
 
@@ -175,8 +180,8 @@ also in mid-flight. A modified click still opens the link.
   frames, one snap, rest before the limit, a neck that only thins, strands letting go in order, the
   wave and the swell, every slider at both ends without a broken path, blending, pasted JSON, and
   that every setting has a slider with a stage and an explanation.
-- In a headless browser, at the defaults: no errors; light and dark; 1280 and 390 wide; Enter,
-  Escape, Escape in mid-flight, focus; reduced motion; no JavaScript.
+- In a headless browser, at the defaults: no errors; light and dark; 1280 and 390 wide; Enter to the
+  CV, Space to split, Escape, Escape in mid-flight, focus; reduced motion; no JavaScript.
 - The last frame against the real buttons: no visible step. About 0.6% of the pixels differ, in the
   anti-aliasing of the edges.
 

@@ -12,7 +12,9 @@
 //     </span>
 //   </span>
 //
-// This script turns the link into a button that opens the pair. The buttons at both ends are
+// For assistive technology the pill stays that link (ADR 0018): Enter follows it. A pointer
+// press and Space split. A click with no preceding pointer event follows the link, so a
+// reader whose activation is only a click still reaches the CV. The buttons at both ends are
 // real elements, styled by strm-ui; the gum between them is one SVG that exists only while it
 // moves. Where it starts and where it lands is measured from those elements, so the copy, the
 // language, the font and the tokens can change without touching this file. The motion itself
@@ -213,7 +215,6 @@ function enhance(
   function setState(next: SplitState): void {
     state = next
     root.dataset.state = next
-    whole.setAttribute("aria-expanded", String(next === "split" || next === "splitting"))
     updatePressable()
     options.onChange?.()
   }
@@ -494,8 +495,7 @@ function enhance(
     }
   }
 
-  // Take over. The link becomes the button that opens the pair.
-  whole.setAttribute("role", "button")
+  // Take over. The pill stays the link the server rendered (ADR 0018).
   parts.hidden = false
   parts.setAttribute("role", "group")
   setState("whole")
@@ -504,10 +504,16 @@ function enhance(
   whole.addEventListener("pointerdown", () => {
     fromPointer = true
   })
+  whole.addEventListener("pointercancel", () => {
+    fromPointer = false
+  })
   whole.addEventListener("click", (event) => {
     // A modified click still opens the link: a new tab, a download.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return
+    // Enter, and a click with no preceding pointer event, follow the link.
+    // fromPointer stays set: a phone tap still drops focus at `ready` (#329).
+    if (!fromPointer) return
     event.preventDefault()
     split()
   })
