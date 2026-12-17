@@ -142,8 +142,9 @@ watcher for new ones. Brief Jan before each batch.
   focus). **The vertical split** (#315, built in #323): below 760 px the pair is a column and the
   pill tears up and down, a sheet of strands between the long edges; from the middle by default, or
   hanging from the top (`columnHang`), with the upper half's pull shifted by `columnBalance`. The
-  lab's two-state settings are toggles that show their state (#326). Both wait for Jan's ear and
-  phone (#324).
+  lab's two-state settings are toggles that show their state (#326); its scrubber shows the stages
+  of the motion, a tap on one filters the panel to its settings, and the panel shows only the
+  settings that apply (#328, the standard of every lab). Both wait for Jan's ear and phone (#324).
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan

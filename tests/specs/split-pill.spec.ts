@@ -178,8 +178,8 @@ test.describe("the lab: stages, filter, only what applies", () => {
     await expect(page.locator(".lab__stagebtn").first()).toBeVisible()
     const all = await knobs(page).count()
     const pull = page.getByRole("button", { name: /^Pull, \d+ to \d+ ms/ })
-    // The strands' ticks sit over the middle of the pull: press its left end.
-    await pull.click({ position: { x: 3, y: 8 } })
+    // The strands' ticks have a lane of their own: the middle of the pull is the pull's.
+    await pull.click()
     await expect(pull).toHaveAttribute("aria-pressed", "true")
     const some = await knobs(page).count()
     expect(some).toBeGreaterThan(0)

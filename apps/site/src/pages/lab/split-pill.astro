@@ -145,7 +145,9 @@ const fun = "#fun"
     --thumb: 14px;
     --merge-w: 28px;
     --merge-gap: 10px;
-    --stage-h: 16px;
+    /* Two lanes: the moments' ticks over the spans' segments, so neither covers the other. */
+    --lane: 12px;
+    --stage-h: calc(2 * var(--lane));
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: var(--merge-gap);
@@ -211,11 +213,13 @@ const fun = "#fun"
     outline-offset: 2px;
   }
 
-  /* A stage: a segment for a span of time, a tick for a moment. The button is the hit area. */
+  /* A stage: a segment for a span of time, a tick for a moment. The button is the hit area: the
+     ticks have the upper lane and the segments the lower one, so a tick over a segment does not
+     take the segment's clicks. */
   .lab__stagebtn {
     position: absolute;
     top: 0;
-    height: var(--stage-h);
+    height: var(--lane);
     padding: 0;
     border: 0;
     background: none;
@@ -235,12 +239,14 @@ const fun = "#fun"
       opacity var(--motion-micro) var(--ease-out);
   }
   .lab__stagebtn.is-span {
+    top: var(--lane);
     left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--from));
     width: calc((100% - var(--thumb)) * (var(--to) - var(--from)));
     min-width: 6px;
   }
   .lab__stages.is-merge .lab__stagebtn {
-    position: relative;
+    position: absolute;
+    left: 0;
     width: 100%;
   }
   .lab__stagebtn.is-span::before {
@@ -265,7 +271,7 @@ const fun = "#fun"
   }
   .lab__stagebtn.is-moment:is(:hover, :focus-visible)::before {
     width: 4px;
-    height: var(--stage-h);
+    height: var(--lane);
   }
   .lab__stagebtn[aria-pressed="true"]::before {
     background: var(--accent);
@@ -275,7 +281,7 @@ const fun = "#fun"
   }
   .lab__stagebtn.is-moment[aria-pressed="true"]::before {
     width: 4px;
-    height: 14px;
+    height: var(--lane);
   }
   .lab__stages[data-filtered="true"] .lab__stagebtn[aria-pressed="false"]::before {
     opacity: 0.35;
