@@ -550,6 +550,118 @@ test("dispose drops a pending settle and a running glide", () => {
   assert.deepEqual(gliding.writes, [])
 })
 
+test("a fling that crosses an unseen title card settles on the card (#242)", () => {
+  const track = layout(defaultStops)
+  const equation = track.stops.findIndex((stop) => stop.id === "equation")
+  const wordsTitle = track.stops.findIndex((stop) => stop.id === "words-title")
+  const words = track.stops.find((stop) => stop.id === "words")!
+  const from = centre(track, equation)
+  const past = (words.from + words.to) / 2
+  const h = setup({ track, position: from })
+  h.settle.scroll()
+  h.advance(170)
+  h.advance(900)
+  h.flush()
+  h.settle.touchStart()
+  h.position = past
+  h.settle.scroll()
+  h.settle.touchEnd()
+  restAndFinish(h)
+  assert.equal(h.store.get().landed, wordsTitle)
+  assert.equal(h.position, centre(track, wordsTitle))
+})
+
+test("once the title card has been seen, a later fling may leave it", () => {
+  const track = layout(defaultStops)
+  const wordsTitle = track.stops.findIndex((stop) => stop.id === "words-title")
+  const words = track.stops.findIndex((stop) => stop.id === "words")
+  const h = setup({ track, position: centre(track, wordsTitle) })
+  h.settle.scroll()
+  h.advance(170)
+  h.flush()
+  assert.equal(h.store.get().landed, wordsTitle)
+  h.settle.touchStart()
+  h.position = centre(track, words)
+  h.settle.scroll()
+  h.settle.touchEnd()
+  restAndFinish(h)
+  assert.equal(h.store.get().landed, words)
+})
+
+test("going back up is not trapped on a title card already seen", () => {
+  const track = layout(defaultStops)
+  const wordsTitle = track.stops.findIndex((stop) => stop.id === "words-title")
+  const words = track.stops.findIndex((stop) => stop.id === "words")
+  const answer = track.stops.findIndex((stop) => stop.id === "answer")
+  const h = setup({ track, position: centre(track, wordsTitle) })
+  h.settle.scroll()
+  h.advance(170)
+  h.flush()
+  h.settle.touchStart()
+  h.position = centre(track, words)
+  h.settle.scroll()
+  h.settle.touchEnd()
+  restAndFinish(h)
+  h.settle.touchStart()
+  h.position = centre(track, answer)
+  h.settle.scroll()
+  h.settle.touchEnd()
+  restAndFinish(h)
+  assert.equal(h.store.get().landed, answer)
+})
+
+test("a rail jump past a title card does not pull the next flick back to it", () => {
+  const track = layout(defaultStops)
+  const equation = track.stops.findIndex((stop) => stop.id === "equation")
+  const words = track.stops.findIndex((stop) => stop.id === "words")
+  const structureTitle = track.stops.findIndex((stop) => stop.id === "structure-title")
+  const h = setup({ track, position: centre(track, equation) })
+  h.settle.goTo(words)
+  h.advance(900)
+  h.flush()
+  assert.equal(h.store.get().landed, words)
+  const structure = track.stops.find((stop) => stop.id === "structure")!
+  h.settle.touchStart()
+  h.position = (structure.from + structure.to) / 2
+  h.settle.scroll()
+  h.settle.touchEnd()
+  restAndFinish(h)
+  assert.equal(h.store.get().landed, structureTitle)
+})
+
+test("a pause inside the title hold during a fling does not count as seeing the card", () => {
+  const track = layout(defaultStops)
+  const equation = track.stops.findIndex((stop) => stop.id === "equation")
+  const wordsTitle = track.stops.findIndex((stop) => stop.id === "words-title")
+  const words = track.stops.find((stop) => stop.id === "words")!
+  const h = setup({ track, position: centre(track, equation) })
+  h.settle.scroll()
+  h.advance(170)
+  h.flush()
+  h.settle.touchStart()
+  h.position = centre(track, wordsTitle)
+  h.settle.scroll()
+  h.settle.touchEnd()
+  h.advance(170)
+  h.flush()
+  assert.equal(h.store.get().landed, wordsTitle)
+  // Momentum carries on past the card before the fling has gone calm.
+  h.position = (words.from + words.to) / 2
+  h.settle.scroll()
+  restAndFinish(h)
+  assert.equal(h.store.get().landed, wordsTitle)
+})
+
+test("a programmatic jump is not pulled back to an unseen title card", () => {
+  const track = layout(defaultStops)
+  const equation = track.stops.findIndex((stop) => stop.id === "equation")
+  const h = setup({ track, position: 0 })
+  h.position = centre(track, equation)
+  h.settle.scroll()
+  restAndFinish(h)
+  assert.equal(h.store.get().landed, equation)
+})
+
 test("the store is told what the page kept of a write, never the fraction that was written", () => {
   // The page keeps whole pixels. A glide writes fractions of one.
   const pixel = 1 / HEIGHT
