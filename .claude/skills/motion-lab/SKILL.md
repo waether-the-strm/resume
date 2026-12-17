@@ -20,10 +20,14 @@ system from the start, as good code that is easy to bring in, or to park.
 
 - **Ask little.** Jan invites questions; the answer is one that changes the build, at most, and a
   short list of what you are assuming. Ask the rest beside the working lab.
-- **A choice between motions is a setting, not a default.** When there are two ways a thing could
-  move (the column tearing from the middle or hanging from the top, 17 Dec), build both behind a
-  setting and let Jan pick in the lab, with the current pick as the default. A choice made in code
-  and only described in an issue makes him ask to see the other one.
+- **Propose variants; build only what Jan picks** (Jan, 17 Dec 2026). He is open to options, also
+  ones he had not thought of, if they could add something, and likes to read about them in the talk
+  before building. He then says clearly which to go for and which not. So: name the variants you see
+  (what each looks like, what it costs, which you would pick), then wait for his choice. Do not
+  build every variant you come up with. Where the choice is between two motions he wants to see, the
+  one he picks becomes a setting in the lab, so he can compare them there. Built on a default and
+  only described in an issue, the other way is a question he has to ask (the column's direction, 17
+  Dec).
 - **Brief in four lines:** where it lives, what drives the motion, what happens without JavaScript
   and with reduced motion, what you are not doing.
 - **Check for a running dev server** before starting one (`astro dev` refuses a second one and
