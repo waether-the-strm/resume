@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page, type Route } from "@playwright/test"
 import { buildReport } from "../../apps/site/src/worker/feedback-data.ts"
 import { fixtureConfig, fixtureRows } from "../../apps/site/src/worker/feedback-fixture.ts"
-import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
+import { formatDate, renderPage } from "../../apps/site/src/worker/feedback-page.ts"
 import type { InviteView } from "../../apps/site/src/worker/feedback.ts"
 
 // The decision review (#259): variant matrix, persona filter, flags, the single note, the
@@ -36,6 +36,15 @@ async function serve(page: Page, invites: InviteView[] = []): Promise<void> {
   await page.goto("/_feedback-review")
 }
 
+/** Opens a folded section (#338) the way a reader does: a click on its summary, once. */
+async function openFold(page: Page, id: string): Promise<void> {
+  const details = page.locator(`${id} > details`)
+  if (!(await details.evaluate((node: HTMLDetailsElement) => node.open))) {
+    await details.locator("> summary").click()
+  }
+  await expect(details).toHaveJSProperty("open", true)
+}
+
 const cards = (page: Page) => page.locator(".fr-card")
 const variant = (page: Page, id: string) => page.locator(`.fr-variant[data-variant="${id}"]`)
 
@@ -46,6 +55,7 @@ test.describe("the decision review", () => {
     page,
   }) => {
     await serve(page)
+    await openFold(page, "#variants")
     await expect(page.locator(".fr-variant")).toHaveCount(5)
     const a = variant(page, "a")
     await expect(a.locator(".fr-testers")).toHaveText("5")
@@ -67,6 +77,7 @@ test.describe("the decision review", () => {
 
   test("the persona filter narrows the matrix, the notes and the counts", async ({ page }) => {
     await serve(page)
+    await openFold(page, "#variants")
     await expect(cards(page)).toHaveCount(20)
     await expect(page.getByRole("link", { name: /^Hiring/ })).toContainText("5")
     await page.getByRole("link", { name: /^Hiring/ }).click()
@@ -189,6 +200,8 @@ test.describe("the decision review", () => {
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
     await plain.goto("/_feedback-review")
+    await plain.locator("#variants > details > summary").click()
+    await expect(plain.locator(".fr-variant").first()).toBeVisible()
     await expect(plain.locator(".fr-variant")).toHaveCount(5)
     await expect(plain.locator("#note-sub-ada-0001-body .fr-friction")).toBeVisible()
     await bare.close()
@@ -200,6 +213,7 @@ test.describe("at 390", () => {
 
   test("the page does not scroll sideways and the matrix stacks", async ({ page }) => {
     await serve(page)
+    await openFold(page, "#variants")
     const widths = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       view: window.innerWidth,
@@ -297,6 +311,12 @@ const four: InviteView[] = [
   }),
 ]
 
+/** The page with the invitations section opened. */
+async function serveOpen(page: Page, invites: InviteView[] = []): Promise<void> {
+  await serve(page, invites)
+  await openFold(page, "#fr-invites")
+}
+
 const rows = (page: Page) => page.locator("#fr-inv-list .fr-inv-row")
 const filterButton = (page: Page, name: RegExp) =>
   page.locator("#fr-inv-filter").getByRole("button", { name })
@@ -310,7 +330,7 @@ test.describe("the invitations", () => {
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"])
     // Omar (C) is an open link, so B (3 rated) is the next copy until a link is made for it.
-    await serve(page, four.slice(1))
+    await serveOpen(page, four.slice(1))
     const bodies: unknown[] = []
     await page.route("**/api/invites", async (route) => {
       if (route.request().method() !== "POST") return route.continue()
@@ -366,7 +386,7 @@ test.describe("the invitations", () => {
   })
 
   test("an empty name is a 400 shown by the field, and nothing is added", async ({ page }) => {
-    await serve(page, four)
+    await serveOpen(page, four)
     await page.route("**/api/invites", (route) =>
       route.request().method() === "POST"
         ? route.fulfill({
@@ -395,7 +415,7 @@ test.describe("the invitations", () => {
   })
 
   test("the filter shows counts, and no feedback yet is created plus opened", async ({ page }) => {
-    await serve(page, four)
+    await serveOpen(page, four)
     await expect(filterButton(page, /^All/)).toHaveText("All 4")
     await expect(filterButton(page, /^No feedback yet/)).toHaveText("No feedback yet 2")
     await expect(filterButton(page, /^Feedback/)).toHaveText("Feedback 1")
@@ -417,7 +437,7 @@ test.describe("the invitations", () => {
   test("revoke asks first; Keep it leaves the row, confirming sends the DELETE and changes it", async ({
     page,
   }) => {
-    await serve(page, four)
+    await serveOpen(page, four)
     const deletes: string[] = []
     await page.route("**/api/invites/*", (route) => {
       if (route.request().method() !== "DELETE") return route.continue()
@@ -454,7 +474,7 @@ test.describe("the invitations", () => {
   })
 
   test("with no JavaScript the list and its links are plain HTML", async ({ page, browser }) => {
-    await serve(page, four)
+    await serveOpen(page, four)
     const origin = new URL(page.url()).origin
     const html = renderPage(report, { config: fixtureConfig, invites: four })
     const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
@@ -463,6 +483,7 @@ test.describe("the invitations", () => {
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
     await plain.goto("/_feedback-review")
+    await plain.locator("#fr-invites > details > summary").click()
     await expect(plain.locator("#fr-inv-list .fr-inv-row")).toHaveCount(4)
     await expect(plain.locator(".fr-inv-row:visible")).toHaveCount(4)
     await expect(plain.getByRole("link", { name: /tester=Nina\+Created/ })).toHaveAttribute(
@@ -475,7 +496,7 @@ test.describe("the invitations", () => {
   })
 
   test("the empty view is one quiet line", async ({ page }) => {
-    await serve(page, [])
+    await serveOpen(page, [])
     await expect(page.locator("#fr-inv-empty")).toHaveText("No invitations yet.")
     await expect(page.locator("#fr-inv-filter")).toBeHidden()
   })
@@ -483,7 +504,7 @@ test.describe("the invitations", () => {
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing in the section, ${theme}`, async ({ page }) => {
       await page.addInitScript((value) => localStorage.setItem("strm-theme", value), theme)
-      await serve(page, four)
+      await serveOpen(page, four)
       const results = await new AxeBuilder({ page }).include("#fr-invites").analyze()
       expect(results.passes.length).toBeGreaterThan(0)
       expect(results.violations).toEqual([])
@@ -496,11 +517,272 @@ test.describe("the invitations at 390", () => {
 
   test("nothing scrolls sideways, with a long name and a long note", async ({ page }) => {
     const long = "Wolfeschlegelsteinhausenbergerdorff".repeat(2)
-    await serve(page, [invite({ key: "LLLLLL", name: long, note: long }), ...four])
+    await serveOpen(page, [invite({ key: "LLLLLL", name: long, note: long }), ...four])
     const widths = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       view: window.innerWidth,
     }))
     expect(widths.scroll).toBeLessThanOrEqual(widths.view)
+  })
+})
+
+// One calm page (#338, ADR 0019): the order, the folded sections, the status block and what is
+// new since the last visit.
+test.describe("one calm page", () => {
+  test.use({ viewport: { width: 1280, height: 900 } })
+
+  const top = (page: Page, selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((node) => node.getBoundingClientRect().top + scrollY)
+
+  test("the sections come in order, from the general to the particular", async ({ page }) => {
+    await serve(page, four)
+    const order = [
+      ".fr-head",
+      ".fr-status",
+      ".fr-filters",
+      "#variants",
+      'section[aria-labelledby="notes-h"]',
+      "#fr-invites",
+      ".fr-silent:not(.fr-legacy)",
+      ".fr-legacy",
+      ".fr-foot",
+    ]
+    const tops = []
+    for (const selector of order) tops.push(await top(page, selector))
+    expect(tops, order.join(" < ")).toEqual([...tops].sort((a, b) => a - b))
+    // The folded ones are closed to begin with; the notes are open.
+    await expect(page.locator("#variants > details")).toHaveJSProperty("open", false)
+    await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", false)
+    await expect(cards(page).first()).toBeVisible()
+  })
+
+  test("every section has the one width", async ({ page }) => {
+    await serve(page, four)
+    const widths = await page
+      .locator(
+        "#variants, #fr-invites, .fr-status, .fr-filters, .fr-silent:not(.fr-legacy), .fr-legacy, .fr-notes"
+      )
+      .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().width)))
+    expect(new Set(widths).size, widths.join(", ")).toBe(1)
+  })
+
+  for (const [width, height, screens] of [
+    [1280, 900, 1.5],
+    [390, 844, 2.5],
+  ] as const) {
+    test(`the first note starts within ${screens} screens at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await serve(page, four)
+      const at = await top(page, ".fr-card")
+      expect(at / height).toBeLessThan(screens)
+    })
+  }
+
+  test("a folded section opens with a click when JavaScript is off", async ({ page, browser }) => {
+    await serve(page, four)
+    const origin = new URL(page.url()).origin
+    const html = renderPage(report, { config: fixtureConfig, invites: four })
+    const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
+    const plain = await bare.newPage()
+    await plain.route("**/_feedback-review", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
+    )
+    await plain.goto("/_feedback-review")
+    await expect(plain.locator("#fr-inv-list")).toBeHidden()
+    await plain.locator("#fr-invites > details > summary").click()
+    await expect(plain.locator("#fr-inv-list .fr-inv-row").first()).toBeVisible()
+    await expect(plain.locator("#variants .fr-variant").first()).toBeHidden()
+    await plain.locator("#variants > details > summary").click()
+    await expect(plain.locator("#variants .fr-variant").first()).toBeVisible()
+    await bare.close()
+  })
+
+  test("an address that names a section, or something inside it, opens it", async ({ page }) => {
+    await serve(page, four)
+    await page.goto("/_feedback-review#fr-invites")
+    await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
+    await expect(page.locator("#fr-inv-form")).toBeVisible()
+    await page.goto("/_feedback-review#fr-inv-name")
+    await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
+    // The same address on the page, with the hash changing, and a link to it.
+    await page.goto("/_feedback-review")
+    await page.evaluate(() => {
+      location.hash = "#variants"
+    })
+    await expect(page.locator("#variants > details")).toHaveJSProperty("open", true)
+    await page.evaluate(() => {
+      location.hash = ""
+    })
+    await page.locator("#variants > details > summary").click()
+    await expect(page.locator("#variants > details")).toHaveJSProperty("open", false)
+    await page.locator(".fr-status-link", { hasText: "Variants" }).click()
+    await expect(page.locator("#variants > details")).toHaveJSProperty("open", true)
+  })
+
+  test("the open or closed state of a section survives a reload", async ({ page }) => {
+    await serve(page, four)
+    await openFold(page, "#fr-invites")
+    await page.reload()
+    await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
+    await expect(page.locator("#variants > details")).toHaveJSProperty("open", false)
+    await page.locator("#fr-invites > details > summary").click()
+    await page.reload()
+    await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", false)
+  })
+
+  test("the status lines count what the fixture holds", async ({ page }) => {
+    await serve(page, four)
+    const line = (id: string) => page.locator(`#fr-status-${id} .fr-status-text`)
+    await expect(line("variants")).toHaveText(
+      "Most favourite votes: B (5 of 20) · 1 of 5 variants have five ratings"
+    )
+    await expect(line("people")).toHaveText(
+      "10 of 20 notes carry a flag: Understands but not convinced 5, Feels junior 4, Quick scan 3"
+    )
+    await expect(line("devices")).toContainText(
+      "5 known environments; quick scans on phone · iOS · Safari and phone · Android · Chrome"
+    )
+    await expect(line("invitations")).toHaveText(
+      "4 invited: 1 not opened, 1 opened without a note, 1 answered, 1 revoked"
+    )
+    // The folded summaries say the same.
+    await expect(page.locator("#fr-inv-answer")).toHaveText(await line("invitations").innerText())
+    // A line with a target links to its section.
+    await expect(page.locator("#fr-status-invitations a")).toHaveAttribute("href", "#fr-invites")
+    await expect(page.locator("#fr-status-devices a")).toHaveCount(0)
+  })
+
+  test("the invitations line follows a revoke", async ({ page }) => {
+    await serveOpen(page, four)
+    await page.route("**/api/invites/*", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "{}" })
+    )
+    await page.locator('.fr-inv-row[data-key="AAAAAA"] [data-revoke]').click()
+    await page.getByRole("button", { name: "Revoke link" }).click()
+    await expect(page.locator("#fr-inv-answer")).toHaveText(
+      "4 invited: 1 opened without a note, 1 answered, 2 revoked"
+    )
+    await expect(page.locator("#fr-status-invitations .fr-status-text")).toHaveText(
+      "4 invited: 1 opened without a note, 1 answered, 2 revoked"
+    )
+  })
+
+  {
+    const byTime = [...report.notes].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
+    const since = byTime[2]?.receivedAt ?? ""
+    const between = new Date(new Date(since).getTime() + 1000).toISOString()
+    const newer = report.notes.filter((n) => n.receivedAt > between).length
+    const newSessions = report.silent.filter((s) => s.startedAt > between).length
+    const seed = (page: Page, value: string | null) =>
+      page.goto("/").then(() =>
+        page.evaluate((stored) => {
+          localStorage.clear()
+          sessionStorage.clear()
+          if (stored) localStorage.setItem("fr-seen", stored)
+        }, value)
+      )
+
+    test("a stored time marks what came after it, and a reload keeps the marks", async ({
+      page,
+    }) => {
+      await seed(page, between)
+      await serve(page, four)
+      const text = page.locator("#fr-status-new .fr-status-text")
+      await expect(text).toContainText(`since ${formatDate(between)}`)
+      await expect(text).toContainText(`${newer} new note`)
+      await expect(page.locator(".fr-card.is-new")).toHaveCount(newer)
+      await expect(page.locator(".fr-silent-row.is-new")).toHaveCount(newSessions)
+      await expect(page.locator(".fr-card.is-new .fr-new .fr-sr").first()).toHaveText("new")
+      await expect(page.locator("#fr-notes-new")).toHaveText(` · ${newer} new`)
+      const stored = await page.evaluate(() => localStorage.getItem("fr-seen"))
+      expect(stored).not.toBe(between)
+      await page.reload()
+      await expect(page.locator(".fr-card.is-new")).toHaveCount(newer)
+      await expect(text).toContainText(`since ${formatDate(between)}`)
+    })
+
+    test("nothing new says so", async ({ page }) => {
+      await seed(page, "2099-01-01T00:00:00.000Z")
+      await serve(page, four)
+      await expect(page.locator("#fr-status-new .fr-status-text")).toHaveText(
+        `Nothing new since ${formatDate("2099-01-01T00:00:00.000Z")}`
+      )
+      await expect(page.locator(".is-new")).toHaveCount(0)
+      await expect(page.locator("#fr-notes-new")).toBeHidden()
+    })
+
+    test("a first visit marks nothing, and a reload in the tab is still the first visit", async ({
+      page,
+    }) => {
+      await seed(page, null)
+      await serve(page, four)
+      const text = page.locator("#fr-status-new .fr-status-text")
+      await expect(text).toHaveText("First visit on this device: nothing is marked as new")
+      await expect(page.locator(".is-new")).toHaveCount(0)
+      expect(await page.evaluate(() => localStorage.getItem("fr-seen"))).not.toBeNull()
+      await page.reload()
+      await expect(text).toHaveText("First visit on this device: nothing is marked as new")
+    })
+
+    test("an opened invitation newer than the stored time is marked", async ({ page }) => {
+      await seed(page, "2026-12-15T09:00:00.000Z")
+      await serve(page, four)
+      // Omar and Pia opened their links at 10:00 on 15 Dec (UTC), after the stored time.
+      await expect(page.locator(".fr-inv-row.is-new")).toHaveCount(2)
+      await expect(page.locator("#fr-status-new .fr-status-text")).toContainText(
+        "2 invitations opened"
+      )
+    })
+  }
+
+  for (const theme of ["light", "dark"] as const) {
+    for (const state of ["closed", "open"] as const) {
+      test(`axe finds nothing on the whole page, sections ${state}, ${theme}`, async ({ page }) => {
+        await page.addInitScript((value) => localStorage.setItem("strm-theme", value), theme)
+        await serve(page, four)
+        if (state === "open") {
+          await openFold(page, "#variants")
+          await openFold(page, "#fr-invites")
+          for (const summary of await page.locator(".fr-silent > details > summary").all()) {
+            await summary.click()
+          }
+        }
+        const results = await new AxeBuilder({ page }).analyze()
+        expect(results.passes.length).toBeGreaterThan(0)
+        expect(
+          results.violations.map(
+            (v) =>
+              `${v.id}: ${v.nodes
+                .slice(0, 3)
+                .map((n) => n.target.join(" "))
+                .join(" | ")}`
+          )
+        ).toEqual([])
+      })
+    }
+  }
+})
+
+test.describe("one calm page at 390", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test("nothing scrolls sideways, sections closed or open", async ({ page }) => {
+    await serve(page, four)
+    const wide = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(await wide()).toBeLessThanOrEqual(0)
+    await openFold(page, "#variants")
+    await openFold(page, "#fr-invites")
+    expect(await wide()).toBeLessThanOrEqual(0)
+  })
+
+  test("a summary and a status link are at least 44 px high", async ({ page }) => {
+    await serve(page, four)
+    const heights = await page
+      .locator("#variants summary, #fr-invites summary, .fr-status-link")
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))
+    for (const height of heights) expect(height).toBeGreaterThanOrEqual(44)
   })
 })
