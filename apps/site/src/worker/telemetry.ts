@@ -4,6 +4,7 @@
 
 import { bodyWithinLimit, MAX_BODY, parseEvent, type FeedbackEvent } from "@strm/feedback"
 import { feedbackConfig } from "../testing/config.ts"
+import { environmentOf, placeOf, type RequestPlace } from "./environment.ts"
 import { enqueueFeedbackMail, type MailEnv, type MailPost } from "./feedback-mail.ts"
 
 export interface TelemetryDb {
@@ -33,9 +34,15 @@ export interface TelemetryOptions {
   waitUntil?: (promise: Promise<unknown>) => void
   /** Replaces the Resend call in tests. */
   post?: MailPost
+  /** Replaces Cloudflare's reading of the request (`request.cf`) in tests. */
+  place?: RequestPlace
 }
 
 const INSERT = "INSERT INTO events (event, session_id, payload) VALUES (?, ?, ?)"
+/** The tester turned the environment off: it goes from the session's start, and the start says so. */
+const WITHDRAW =
+  "UPDATE events SET payload = json_set(json_remove(payload, '$.environment', '$.device'), " +
+  "'$.shareEnvironment', json('false')) WHERE session_id = ? AND event = 'session_start'"
 
 const sharedHits = new Map<string, number[]>()
 
@@ -83,6 +90,13 @@ export async function handleTelemetry(
   const parsedEvent = parseEvent(parsed, feedbackConfig)
   if (!parsedEvent) return text(400, "invalid")
   const event = parsedEvent.event
+  // The environment (#330) is the server's to write, and only for a tester who shares it.
+  if (event.type === "session_start" && "schemaVersion" in event) {
+    delete event.environment
+    if (event.shareEnvironment) {
+      event.environment = environmentOf(request, event.device, options.place ?? placeOf(request))
+    }
+  }
   if (!allow(hits, `session:${event.sessionId}`, sessionLimit, now(), windowMs)) {
     return text(429, "rate")
   }
@@ -93,6 +107,9 @@ export async function handleTelemetry(
     return new Response(null, { status: 200 })
   }
   try {
+    if (event.type === "environment_withdrawn") {
+      await db.prepare(WITHDRAW).bind(event.sessionId).run()
+    }
     await db.prepare(INSERT).bind(event.type, event.sessionId, JSON.stringify(event)).run()
   } catch {
     log(JSON.stringify({ telemetry: event, error: "store_failed" }))

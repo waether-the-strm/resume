@@ -14,6 +14,7 @@ import {
 } from "./events.ts"
 import type { EndSignal } from "./end.ts"
 import { copyVariant, readPersonaNote, testingKeys, type Memory } from "./session.ts"
+import { environmentShared, prefetchHints, readDevice } from "./environment.ts"
 import type { TestingLang } from "./copy.ts"
 
 export interface WatchedSession {
@@ -41,6 +42,8 @@ export function installWatch(doc: Document, session: WatchedSession, hooks?: Wat
   if (!session.memory.getItem(testingKeys.startedAt)) {
     session.memory.setItem(testingKeys.startedAt, String(Date.now()))
   }
+  // The client hints are asked for now, so a start sent as the tab closes still has them.
+  if (environmentShared()) prefetchHints(view, session.memory)
   view.addEventListener("pagehide", () => sendStart(doc, session))
   watchVariant(doc, session)
   watchScroll(doc, session, hooks)
@@ -74,9 +77,21 @@ export function pageContext(doc: Document, session: WatchedSession): PageContext
 export function sendStart(doc: Document, session: WatchedSession): void {
   if (session.memory.getItem(testingKeys.started) === "1") return
   session.memory.setItem(testingKeys.started, "1")
-  postTelemetry(
-    sessionStart(pageContext(doc, session), session.persona, readPersonaNote(session.memory))
+  const start = sessionStart(
+    pageContext(doc, session),
+    session.persona,
+    readPersonaNote(session.memory)
   )
+  // Where the session started, and the device when the tester shares it (#330). The Worker
+  // adds the place.
+  const view = doc.defaultView
+  const share = environmentShared()
+  postTelemetry({
+    ...start,
+    ...(view ? { pagePath: view.location.pathname } : {}),
+    shareEnvironment: share,
+    ...(share && view ? { device: readDevice(view, session.memory) } : {}),
+  })
 }
 
 function watchVariant(doc: Document, session: WatchedSession): void {

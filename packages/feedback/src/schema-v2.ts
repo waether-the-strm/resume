@@ -84,11 +84,68 @@ export interface SessionStartV2 {
   personaNote: string
   /** The key of the invitation the tester came in by. "" when there was none, including older events. */
   inviteKey?: string
+  /** The path the session started on, without the query (it can hold a key). Absent in older events. */
+  pagePath?: string
+  /** Whether the tester lets the device and the place be recorded (#330). Absent in older
+   *  events; false when they turned it off. */
+  shareEnvironment?: boolean
+  /** What the browser says about the device. Only when `shareEnvironment`. */
+  device?: DeviceV2
+  /** What the server adds: the place and the parsed user agent. Set by the Worker only, when
+   *  `shareEnvironment`; whatever a client sends here is replaced. */
+  environment?: EnvironmentV2
 }
 
-export type TelemetryEventV2 = SessionStartV2 | FeedbackSubmittedV2 | FollowupAnswered
+/** The device, as the browser reports it. Strings are "" where the browser does not say. */
+export interface DeviceV2 {
+  screen: Viewport
+  /** Device pixels per CSS pixel. */
+  dpr: number
+  /** The primary pointer: a finger, a mouse or trackpad, or none. */
+  pointer: "coarse" | "fine" | "none"
+  /** From client hints (Chromium only): the system's version, the model, the browsers. */
+  platform: string
+  platformVersion: string
+  model: string
+  /** The brands with full versions, e.g. "Google Chrome 131.0.6778.86". */
+  browsers: string
+}
 
-export const v2EventNames = ["session_start", "feedback_submitted", "followup_answered"] as const
+/** Where and on what the session runs, from the request. Strings are "" when unknown. */
+export interface EnvironmentV2 {
+  host: string
+  country: string
+  region: string
+  city: string
+  /** The network: the organisation of the autonomous system, e.g. "Orange Polska". */
+  network: string
+  deviceType: "phone" | "tablet" | "desktop" | ""
+  os: string
+  osVersion: string
+  browser: string
+  browserVersion: string
+}
+
+/** The tester turned the environment off after the session started: the Worker removes it
+ *  from the session's start. */
+export interface EnvironmentWithdrawn {
+  schemaVersion: 2
+  type: "environment_withdrawn"
+  sessionId: string
+}
+
+export type TelemetryEventV2 =
+  | SessionStartV2
+  | FeedbackSubmittedV2
+  | FollowupAnswered
+  | EnvironmentWithdrawn
+
+export const v2EventNames = [
+  "session_start",
+  "feedback_submitted",
+  "followup_answered",
+  "environment_withdrawn",
+] as const
 
 const MAX_TEXT = 2_000
 const MAX_PERSONA_NOTE = 80
@@ -103,7 +160,59 @@ export function parseV2(
   if (input.type === "session_start") return started(input, config)
   if (input.type === "feedback_submitted") return submitted(input, config)
   if (input.type === "followup_answered") return followup(input, config)
+  if (input.type === "environment_withdrawn") return withdrawn(input)
   return null
+}
+
+function withdrawn(input: Record<string, unknown>): EnvironmentWithdrawn | null {
+  const sessionId = readId(input.sessionId)
+  return sessionId ? { schemaVersion: SCHEMA_V2, type: "environment_withdrawn", sessionId } : null
+}
+
+const short = (value: unknown, max = 80): string =>
+  typeof value === "string" ? value.trim().slice(0, max) : ""
+
+/** A path of the site: starts with "/", no query or fragment, at most 200 characters. */
+function readPath(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.startsWith("/")) return undefined
+  return value.split(/[?#]/)[0]!.slice(0, 200)
+}
+
+/** The device; undefined when it is not one. Optional, so a bad one drops, not the event. */
+export function readDevice(value: unknown): DeviceV2 | undefined {
+  if (!isRecord(value)) return undefined
+  const screen = readViewport(value.screen)
+  const dpr = typeof value.dpr === "number" && value.dpr > 0 && value.dpr <= 10 ? value.dpr : null
+  const pointer = readOneOf(value.pointer, ["coarse", "fine", "none"])
+  if (!screen || dpr === null || pointer === null) return undefined
+  return {
+    screen,
+    dpr: Math.round(dpr * 100) / 100,
+    pointer: pointer as DeviceV2["pointer"],
+    platform: short(value.platform),
+    platformVersion: short(value.platformVersion),
+    model: short(value.model),
+    browsers: short(value.browsers, 200),
+  }
+}
+
+/** The server's part, as stored; undefined when it is not one. */
+export function readEnvironment(value: unknown): EnvironmentV2 | undefined {
+  if (!isRecord(value)) return undefined
+  const deviceType = readOneOf(value.deviceType, ["phone", "tablet", "desktop", ""])
+  if (deviceType === null) return undefined
+  return {
+    host: short(value.host),
+    country: short(value.country, 2),
+    region: short(value.region),
+    city: short(value.city),
+    network: short(value.network),
+    deviceType: deviceType as EnvironmentV2["deviceType"],
+    os: short(value.os),
+    osVersion: short(value.osVersion),
+    browser: short(value.browser),
+    browserVersion: short(value.browserVersion),
+  }
 }
 
 function started(input: Record<string, unknown>, config: FeedbackConfig): SessionStartV2 | null {
@@ -144,6 +253,23 @@ function started(input: Record<string, unknown>, config: FeedbackConfig): Sessio
     persona,
     personaNote,
     inviteKey: readOptionalKey(input.inviteKey, INVITE_KEY),
+    ...optionalEnvironment(input),
+  }
+}
+
+/** The path, the choice, and the device and the place when the tester shares them. */
+function optionalEnvironment(
+  input: Record<string, unknown>
+): Pick<SessionStartV2, "pagePath" | "shareEnvironment" | "device" | "environment"> {
+  const pagePath = readPath(input.pagePath)
+  const share = typeof input.shareEnvironment === "boolean" ? input.shareEnvironment : undefined
+  const device = share ? readDevice(input.device) : undefined
+  const environment = share ? readEnvironment(input.environment) : undefined
+  return {
+    ...(pagePath === undefined ? {} : { pagePath }),
+    ...(share === undefined ? {} : { shareEnvironment: share }),
+    ...(device === undefined ? {} : { device }),
+    ...(environment === undefined ? {} : { environment }),
   }
 }
 
