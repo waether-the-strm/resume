@@ -26,8 +26,16 @@ import { exportJson, exportMarkdown } from "./feedback-export.ts"
 import type { InviteView } from "./feedback.ts"
 import type { Invite } from "./invites.ts"
 import {
+  freshLine,
+  inviteCounts,
+  inviteLine,
+  statusLines,
+  variantsLine,
+} from "./feedback-status.ts"
+import {
   FLAG_LABELS,
   INVITE_WORDS,
+  STATUS_WORDS,
   FLAG_RULES_TEXT,
   SCALE_NAMES,
   chipName,
@@ -112,6 +120,7 @@ export function renderPage(report: FeedbackReport, options: PageOptions = {}): s
   const slug = `${persona ?? "all"}-${report.generatedAt.slice(0, 10)}`
   const dataUrl = (type: string, text: string): string =>
     `data:${type};charset=utf-8,${encodeURIComponent(text)}`
+  const invites = options.invites === undefined ? [] : options.invites
   const heading =
     persona === null
       ? "Notes, newest first"
@@ -142,18 +151,19 @@ ${link}
     <a class="fr-button" id="export-md" href="${esc(dataUrl("text/markdown", exportMarkdown(shown, exportOptions)))}" download="feedback-${esc(slug)}.md">Export Markdown</a>
   </div>
 </header>
-${renderInvites(report, config, options.invites === undefined ? [] : options.invites, persona)}
+${renderStatus(shown, persona === null ? report.silent : [], invites, config)}
 ${renderFilters(report, config, persona)}
 ${renderMatrix(shown, config)}
 <section aria-labelledby="notes-h">
   <div class="fr-notes-head">
-    <h2 id="notes-h" class="fr-h2">${heading} <span class="fr-count">${shown.length}</span></h2>
+    <h2 id="notes-h" class="fr-h2">${heading} <span class="fr-count">${shown.length}</span><span class="fr-new-count" id="fr-notes-new" hidden></span></h2>
     ${shown.length > 1 ? MODE_TOGGLE : ""}
   </div>
   ${shown.length === 0 ? `<p class="fr-empty">${report.notes.length === 0 ? "No notes yet." : "No notes from this persona."}</p>` : `<div class="fr-notes" id="notes" data-mode="list">\n${shown.map((note, index) => renderNote(note, noteId(shown, index), config)).join("\n")}\n</div>${shown.length > 1 ? PAGER(shown.length) : ""}`}
 </section>
-${renderLegacy(report.legacy)}
+${renderInvites(report, config, invites, persona)}
 ${renderSilent(report.silent)}
+${renderLegacy(report.legacy)}
 <p class="fr-meta fr-foot"><a href="/api/feedback-list" download="feedback-raw-${esc(report.generatedAt.slice(0, 10))}.json">All stored data as raw JSON</a></p>
 <dialog class="fr-dialog ui-overlay" id="confirm" aria-labelledby="confirm-h">
   <form method="dialog">
@@ -170,6 +180,35 @@ ${renderSilent(report.silent)}
 </body>
 </html>
 `
+}
+
+/** The status block: one line for each question, each with its link when it has a target. */
+function renderStatus(
+  shown: Note[],
+  silent: SilentSession[],
+  invites: InviteView[] | null,
+  config: FeedbackConfig
+): string {
+  const rows = statusLines({ notes: shown, silent, invites, config })
+    .map((line) => {
+      const label = line.href
+        ? `<a class="fr-status-link" href="${line.href}">${esc(line.label)}</a>`
+        : esc(line.label)
+      return `<li class="fr-status-row" id="fr-status-${line.id}"${line.hidden ? " hidden" : ""}><span class="fr-status-label">${label}</span><span class="fr-status-text">${esc(line.text)}</span></li>`
+    })
+    .join("\n")
+  return `<section class="fr-status" aria-labelledby="status-h">
+  <h2 id="status-h" class="fr-sr">${STATUS_WORDS.heading}</h2>
+  <ul class="fr-status-list">
+${rows}
+  </ul>
+</section>`
+}
+
+/** A time as ISO for a `data-at`, or none when it cannot be read. */
+function isoAt(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) || date.getTime() === 0 ? "" : date.toISOString()
 }
 
 /** JSON for a script tag: `<` is escaped so a tester's text cannot close the tag. */
@@ -221,7 +260,8 @@ function renderInviteRow(invite: InviteView, noteHref: string | null): string {
       <button type="button" class="fr-button fr-quiet" data-revoke data-label="${esc(invite.name)}" aria-label="${w.revoke} the link for ${esc(invite.name)}">${w.revoke}</button>
     </div>
   </div></div>`
-  return `<li class="fr-inv-row" tabindex="-1" data-key="${esc(invite.key)}" data-status="${invite.status}" data-variant="${esc(invite.variant)}">
+  const opened = invite.firstSeenAt === null ? "" : isoAt(storedTime(invite.firstSeenAt))
+  return `<li class="fr-inv-row" tabindex="-1"${opened ? ` data-at="${opened}"` : ""} data-key="${esc(invite.key)}" data-status="${invite.status}" data-variant="${esc(invite.variant)}">
   <div class="fr-inv-top"><span class="fr-name" data-slot="name">${esc(invite.name)}</span><span class="fr-tag" data-slot="variant">Variant ${esc(variantName(invite.variant))}</span><span class="fr-inv-state" data-slot="status">${w.status[invite.status]}</span></div>
   <p class="fr-meta fr-inv-dates">${dates}</p>
   ${invite.note ? `<p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>` : ""}
@@ -243,7 +283,7 @@ function renderInvites(
 ): string {
   const w = INVITE_WORDS
   if (invites === null) {
-    return `<section class="fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
+    return `<section class="fr-fold fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
   <h2 id="inv-h" class="fr-h2">${w.heading}</h2>
   <p class="fr-empty" id="fr-inv-unreadable">${w.unreadable}</p>
 </section>`
@@ -315,8 +355,11 @@ function renderInvites(
     feedbackAt: null,
   }
   const data = { order, names, words: w }
-  return `<section class="fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
-  <h2 id="inv-h" class="fr-h2">${w.heading}</h2>
+  const answer = inviteLine(inviteCounts(invites), w.summary)
+  return `<section class="fr-fold fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
+<details class="ui-expand" data-fold="invites">
+  <summary class="ui-expand__trigger"><h2 id="inv-h" class="fr-h2">${w.heading}</h2><span class="fr-answer" id="fr-inv-answer">${esc(answer)}</span></summary>
+  <div class="ui-expand__panel"><div class="ui-expand__content"><div class="fr-fold-body">
   <form class="fr-inv-form" id="fr-inv-form" novalidate>
     <div class="fr-inv-field">
       <label class="fr-gen-label" for="fr-inv-name">${w.nameLabel}</label>
@@ -356,6 +399,8 @@ ${rows}
   </ul>
   <template id="fr-inv-tpl">${renderInviteRow(blank, null)}</template>
   <script type="application/json" id="fr-inv-data">${jsonForScript(data)}</script>
+  </div></div></div>
+</details>
 </section>`
 }
 
@@ -382,12 +427,16 @@ function renderMatrix(notes: Note[], config: FeedbackConfig): string {
   const summaries = summariseVariants(notes, config)
   const onlyOne = notes.filter((n) => n.favorite === "one").length
   const cards = summaries.map((summary) => renderVariant(summary, notes, config)).join("\n")
-  return `<section class="fr-matrix" aria-labelledby="matrix-h">
-  <h2 id="matrix-h" class="fr-h2">Variants <span class="fr-count">${notes.length}</span></h2>
+  return `<section class="fr-fold fr-matrix" id="variants" aria-labelledby="matrix-h">
+<details class="ui-expand" data-fold="variants">
+  <summary class="ui-expand__trigger"><h2 id="matrix-h" class="fr-h2">Variants <span class="fr-count">${notes.length}</span></h2><span class="fr-answer">${esc(variantsLine(notes, config))}</span></summary>
+  <div class="ui-expand__panel"><div class="ui-expand__content"><div class="fr-fold-body">
   <p class="fr-meta fr-matrix-note">Each tester rated one variant. Counts per score; an average appears from 5 notes. Favourite votes count any variant a tester named, rated or not${onlyOne > 0 ? `; ${onlyOne} ${onlyOne === 1 ? "tester" : "testers"} saw only one` : ""}.</p>
   <div class="fr-variants">
 ${cards}
   </div>
+  </div></div></div>
+</details>
 </section>`
 }
 
@@ -425,7 +474,7 @@ function renderScale(
   const bars = scale.counts
     .map((count, i) => {
       const height = testers === 0 ? 0 : Math.round((count / testers) * 100)
-      return `<li><span class="fr-dist-n">${count}</span><span class="fr-dist-track" aria-hidden="true"><span class="fr-dist-fill" style="height:${height}%"></span></span><span class="fr-dist-v">${scale.min + i}</span></li>`
+      return `<div><span class="fr-dist-n">${count}</span><span class="fr-dist-track" aria-hidden="true"><span class="fr-dist-fill" style="height:${height}%"></span></span><span class="fr-dist-v">${scale.min + i}</span></div>`
     })
     .join("")
   const spoken = scale.counts.map((count, i) => `${scale.min + i}: ${count}`).join(", ")
@@ -436,7 +485,7 @@ function renderScale(
   const ends = known ? `${esc(known.anchors.low.en)} to ${esc(known.anchors.high.en)}` : ""
   return `<div class="fr-scale" data-scale="${esc(scale.scale)}">
     <p class="fr-scale-head"><span class="fr-scale-name">${esc(label)}</span>${average}</p>
-    <ol class="fr-dist" role="img" aria-label="${esc(label)}, notes per score. ${esc(spoken)}">${bars}</ol>
+    <div class="fr-dist" role="img" aria-label="${esc(label)}, notes per score. ${esc(spoken)}">${bars}</div>
     ${ends ? `<p class="fr-meta fr-scale-ends">${ends}</p>` : ""}
   </div>`
 }
@@ -515,7 +564,7 @@ function renderNote(note: Note, id: string, config: FeedbackConfig): string {
   const { clarity, level, conviction } = note.scores
   const label = `Clarity ${clarity}, level ${level}, conviction ${conviction}, out of 5`
   const persona = esc(personaLine(config, note.persona, note.personaNote))
-  return `<article class="fr-card ui-expand" id="${esc(id)}" data-session="${esc(note.sessionId)}" data-persona="${esc(note.persona)}" data-variant="${esc(note.variantRated)}">
+  return `<article class="fr-card ui-expand" id="${esc(id)}" data-at="${esc(isoAt(note.receivedAt))}" data-session="${esc(note.sessionId)}" data-persona="${esc(note.persona)}" data-variant="${esc(note.variantRated)}">
   <button type="button" class="fr-row ui-expand__trigger" aria-controls="${esc(id)}-body">
     <span class="fr-row-top"><span class="fr-name">${esc(name)}</span><span class="fr-meta">${when}</span></span>
     <span class="fr-row-meta">
@@ -616,8 +665,8 @@ function renderSilent(silent: SilentSession[]): string {
   const rows = silent
     .map((s) => {
       const label = s.testerName || "Unnamed"
-      return `<li class="fr-silent-row" data-session="${esc(s.sessionId)}">
-    <span class="fr-silent-main"><span>${esc(label)}</span> <span class="fr-meta">${esc(formatDate(s.startedAt))}</span></span>
+      return `<li class="fr-silent-row"${isoAt(s.startedAt) ? ` data-at="${isoAt(s.startedAt)}"` : ""} data-session="${esc(s.sessionId)}">
+    <span class="fr-silent-main"><span class="fr-silent-name">${esc(label)}</span> <span class="fr-meta">${esc(formatDate(s.startedAt))}</span></span>
     <span class="fr-meta">${esc(furthestText(s.furthest))}${s.device ? `, ${s.device}` : ""}</span>
     ${envLine(s.environment)}
     <button class="fr-button fr-quiet" data-delete="${esc(s.sessionId)}" data-label="${esc(label)}">Delete</button>
@@ -635,6 +684,10 @@ function renderSilent(silent: SilentSession[]): string {
 }
 
 const SCRIPT = `
+// The sentences the server also writes, from the same source and the same words.
+const inviteLine = (${inviteLine.toString()})
+const freshLine = (${freshLine.toString()})
+const STATUS_WORDS = ${JSON.stringify(STATUS_WORDS)}
 const dialog = document.getElementById("confirm")
 const text = document.getElementById("confirm-text")
 const heading = document.getElementById("confirm-h")
@@ -762,6 +815,11 @@ document.addEventListener("click", (event) => {
       for (const seg of filterBar.querySelectorAll(".fr-seg")) {
         seg.setAttribute("aria-pressed", String(seg.dataset.filter === filter))
         seg.querySelector(".fr-count").textContent = String(counts[seg.dataset.filter])
+      }
+      const line = inviteLine({ created: all.filter((r) => r.dataset.status === "created").length, opened: all.filter((r) => r.dataset.status === "opened").length, feedback: counts.feedback, revoked: counts.revoked }, W.summary)
+      for (const id of ["fr-inv-answer", "fr-status-invitations"]) {
+        const node = id === "fr-inv-answer" ? document.getElementById(id) : document.querySelector("#fr-status-invitations .fr-status-text")
+        if (node) node.textContent = line
       }
       filterBar.hidden = all.length === 0
       empty.hidden = all.length !== 0
@@ -924,6 +982,92 @@ function motionOn() {
 }
 const scroll = (el, block) => el.scrollIntoView({ block, behavior: motionOn() ? "smooth" : "auto" })
 motionOn()
+
+// The folded sections: a native details each, so a click opens one without this script. The
+// script opens one that the address names (or something inside it) and remembers the rest.
+{
+  const folds = [...document.querySelectorAll("details[data-fold]")]
+  const KEY = "fr-fold"
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {} } catch { return {} } }
+  const write = () => {
+    const state = {}
+    for (const fold of folds) state[fold.dataset.fold] = fold.open
+    try { localStorage.setItem(KEY, JSON.stringify(state)) } catch {}
+  }
+  const saved = read()
+  for (const fold of folds) if (saved[fold.dataset.fold] === true) fold.open = true
+  // Opens the section an id names or holds. True when it was closed and is open now.
+  function reveal(id) {
+    let target = null
+    try { target = document.getElementById(decodeURIComponent(id)) } catch {}
+    if (!target) return null
+    const fold = target.closest("details[data-fold]") || target.querySelector(":scope > details[data-fold]")
+    if (!fold) return null
+    if (fold.open) return target
+    fold.open = true
+    return target
+  }
+  const onHash = (scrolls) => {
+    if (!location.hash) return
+    const before = folds.filter((fold) => fold.open).length
+    const target = reveal(location.hash.slice(1))
+    if (target && scrolls && folds.filter((fold) => fold.open).length !== before) scroll(target, "start")
+  }
+  onHash(true)
+  window.addEventListener("hashchange", () => onHash(true))
+  document.addEventListener("click", (event) => {
+    const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null
+    if (link && link.getAttribute("href").length > 1) reveal(link.getAttribute("href").slice(1))
+  })
+  for (const fold of folds) fold.addEventListener("toggle", write)
+}
+
+// New since the last visit. The time lives in this browser only; nothing is recorded.
+{
+  const read = (store, key) => { try { return window[store].getItem(key) } catch { return null } }
+  const keep = (store, key, value) => { try { window[store].setItem(key, value) } catch {} }
+  let since = null
+  const kept = read("sessionStorage", "fr-since")
+  if (kept !== null) since = kept === "none" ? null : kept
+  else {
+    since = read("localStorage", "fr-seen")
+    keep("sessionStorage", "fr-since", since || "none")
+  }
+  keep("localStorage", "fr-seen", new Date().toISOString())
+  if (since !== null && Number.isNaN(Date.parse(since))) since = null
+  const fresh = STATUS_WORDS.fresh
+  const stamp = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
+  const isNew = (el) => since !== null && Date.parse(el.dataset.at) > Date.parse(since)
+  const rows = (selector) => [...document.querySelectorAll(selector + "[data-at]")].filter(isNew)
+  const mark = (row, host) => {
+    row.classList.add("is-new")
+    if (!host) return
+    const dot = document.createElement("span")
+    dot.className = "fr-new"
+    const word = document.createElement("span")
+    word.className = "fr-sr"
+    word.textContent = fresh.marker
+    dot.append(word)
+    host.after(dot)
+  }
+  const newNotes = rows(".fr-card")
+  const newSessions = rows(".fr-silent-row")
+  const newInvites = rows(".fr-inv-row")
+  for (const row of newNotes) mark(row, row.querySelector(".fr-row-top .fr-name"))
+  for (const row of newSessions) mark(row, row.querySelector(".fr-silent-name"))
+  for (const row of newInvites) mark(row, row.querySelector(".fr-inv-top .fr-name"))
+  const line = document.getElementById("fr-status-new")
+  if (line) {
+    const counts = { notes: newNotes.length, sessions: newSessions.length, invites: newInvites.length }
+    line.querySelector(".fr-status-text").textContent = freshLine(counts, since === null ? null : stamp.format(new Date(since)), fresh)
+    line.hidden = false
+  }
+  const heading = document.getElementById("fr-notes-new")
+  if (heading && newNotes.length > 0) {
+    heading.textContent = " · " + fresh.heading.replace("{n}", String(newNotes.length))
+    heading.hidden = false
+  }
+}
 
 const notes = document.getElementById("notes")
 if (notes) {
@@ -1321,7 +1465,7 @@ html{overflow-anchor:none}
 .fr-title{font-size:var(--type-title-size);line-height:var(--type-title-leading);letter-spacing:var(--type-title-tracking);font-variation-settings:"MONO" var(--type-title-voice),"wght" var(--type-title-weight)}
 .fr-h2{font-size:var(--type-lead-size);line-height:var(--type-lead-leading);font-variation-settings:"MONO" var(--voice-sans),"wght" 600;margin-block-end:var(--space-snug)}
 .fr-h3{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);font-variation-settings:"MONO" var(--voice-mono),"wght" 500;color:var(--ink-mute);margin-block:var(--space-loose) var(--space-tight)}
-.fr-summary,.fr-filters,.fr-silent{margin-block-end:var(--space-section)}
+.fr-summary,.fr-filters{margin-block-end:var(--space-block)}
 .fr-stats{display:flex;flex-wrap:wrap;gap:var(--space-base) var(--space-loose)}
 .fr-stat dd{font-size:var(--type-lead-size);line-height:1.2;font-variation-settings:"MONO" var(--voice-sans),"wght" 700}
 .fr-bars{display:grid;gap:var(--space-tight)}
@@ -1378,7 +1522,7 @@ html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-loose)}
 .fr-notes[data-mode="one"] .fr-card-head{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:baseline;justify-content:space-between}
 /* The pressed segment is a colour, which is paint, so it does not fade. The pager is what appears and leaves. */
-.fr-pager{position:sticky;z-index:2;max-inline-size:44rem;inset-block-end:var(--space-base);display:flex;gap:var(--space-snug);align-items:center;justify-content:space-between;padding:var(--space-tight);background:var(--paper-raised);border-radius:var(--radius-pill);box-shadow:var(--shadow-raised);opacity:0;transition-behavior:allow-discrete;transition-property:opacity,display;transition-duration:var(--overlay-exit);transition-timing-function:var(--ease-out)}
+.fr-pager{position:sticky;z-index:2;inset-block-end:var(--space-base);display:flex;gap:var(--space-snug);align-items:center;justify-content:space-between;padding:var(--space-tight);background:var(--paper-raised);border-radius:var(--radius-pill);box-shadow:var(--shadow-raised);opacity:0;transition-behavior:allow-discrete;transition-property:opacity,display;transition-duration:var(--overlay-exit);transition-timing-function:var(--ease-out)}
 .fr-pager:not(.is-on){display:none}
 .fr-pager.is-on{opacity:1;transition-duration:var(--overlay-enter)}
 @starting-style{.fr-pager.is-on{opacity:0}}
@@ -1412,13 +1556,11 @@ html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-dialog{border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);padding:var(--space-loose);max-inline-size:min(26rem,calc(100vw - 2 * var(--space-base)));box-shadow:var(--shadow-raised)}
 .fr-dialog::backdrop{background:var(--veil)}
 .fr-actions{display:flex;flex-wrap:wrap;gap:var(--space-snug);justify-content:flex-end;margin-block-start:var(--space-loose)}
-.fr-notes,.fr-notes-head{max-inline-size:44rem}
 .fr-export{display:flex;flex-wrap:wrap;gap:var(--space-snug)}
 .fr-label{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
 .fr-input{font:inherit;font-variation-settings:inherit;flex:1 1 12rem;min-inline-size:0;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--paper);color:var(--ink)}
-.fr-gen{display:grid;gap:var(--space-snug);padding:var(--space-base) var(--space-loose);margin-block-end:var(--space-loose);background:var(--paper-raised);border-radius:var(--radius-panel);max-inline-size:44rem}
-.fr-gen .fr-h2{margin-block-end:0}
 .fr-inv-form{display:grid;gap:var(--space-snug)}
+.fr-inv-field:last-child::before{content:"";display:none}
 .fr-inv-field{display:grid;gap:var(--space-hair);justify-items:start}
 .fr-inv-field .fr-input{inline-size:100%;flex:none}
 .fr-inv-field .fr-button{inline-size:auto}
@@ -1455,7 +1597,6 @@ html:not(.js) .fr-inv-filter,html:not(.js) .fr-inv-form,html:not(.js) .fr-inv-ou
 .fr-gen-counts li{white-space:nowrap}
 .fr-gen-n{font-variation-settings:"MONO" var(--voice-mono),"wght" 650}
 .fr-gen-wait{margin-inline-start:var(--space-hair)}
-.fr-matrix{margin-block-end:var(--space-section)}
 .fr-matrix-note{margin-block-end:var(--space-base);max-inline-size:62ch}
 .fr-variants{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17.5rem),1fr));gap:var(--space-base)}
 .fr-variant{display:grid;gap:var(--space-snug);align-content:start;padding:var(--space-base) var(--space-loose);background:var(--paper-raised);border-radius:var(--radius-panel)}
@@ -1470,7 +1611,7 @@ html:not(.js) .fr-inv-filter,html:not(.js) .fr-inv-form,html:not(.js) .fr-inv-ou
 .fr-scale-name{font-variation-settings:"MONO" var(--voice-sans),"wght" 600}
 .fr-scale-ends{font-size:var(--type-label-size)}
 .fr-dist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-tight);align-items:end}
-.fr-dist li{display:grid;justify-items:center;gap:var(--space-hair);font-size:var(--type-label-size);line-height:var(--type-label-leading)}
+.fr-dist>div{display:grid;justify-items:center;gap:var(--space-hair);font-size:var(--type-label-size);line-height:var(--type-label-leading)}
 .fr-dist-track{display:flex;align-items:end;inline-size:100%;block-size:2.25rem;background:var(--line);border-radius:var(--radius-mark);overflow:hidden}
 .fr-dist-fill{display:block;inline-size:100%;background:var(--accent);min-block-size:2px}
 .fr-dist-n{font-variation-settings:"MONO" var(--voice-mono),"wght" 650}
@@ -1489,6 +1630,33 @@ html:not(.js) .fr-inv-filter,html:not(.js) .fr-inv-form,html:not(.js) .fr-inv-ou
 .fr-legacy-row .fr-button{grid-row:1 / span 3;grid-column:2}
 .fr-legacy-text{color:var(--ink);overflow-wrap:anywhere}
 .fr-foot{margin-block-start:var(--space-loose)}
+.fr-sr{position:absolute;inline-size:1px;block-size:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+/* The status block: a label and a plain fact on each line, hairlines between. */
+.fr-status{margin-block-end:var(--space-block)}
+.fr-status-list{display:grid;border-block-start:1px solid var(--line)}
+.fr-status-row{display:grid;grid-template-columns:8rem minmax(0,1fr);column-gap:var(--space-base);align-items:center;border-block-end:1px solid var(--line)}
+.fr-status-row[hidden]{display:none}
+.fr-status-label{display:flex;align-items:center;min-block-size:2.75rem;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
+.fr-status-link{display:inline-flex;align-items:center;min-block-size:2.75rem;color:var(--ink);text-underline-offset:.2em}
+.fr-status-text{padding-block:var(--space-tight);overflow-wrap:anywhere}
+/* One section is a hairline, a heading, its one-line answer and a chevron; the content folds under it. */
+.fr-fold,.fr-silent{border-block-start:1px solid var(--line);margin-block-start:var(--space-block)}
+.fr-fold>details>summary.ui-expand__trigger,.fr-silent>details>summary.ui-expand__trigger{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--space-base);align-items:center;inline-size:100%;min-block-size:3.5rem;padding-block:var(--space-snug);box-sizing:border-box}
+.fr-fold>details>summary.ui-expand__trigger::before,.fr-silent>details>summary.ui-expand__trigger::before{grid-column:3;grid-row:1}
+.fr-fold summary .fr-h2{grid-column:1;margin:0}
+.fr-answer{grid-column:2;color:var(--ink-mute);overflow-wrap:anywhere}
+.fr-fold-body{display:grid;gap:var(--space-snug);padding-block-end:var(--space-base)}
+.fr-fold-body>.fr-variants{margin-block-start:var(--space-snug)}
+.fr-silent>details>summary.ui-expand__trigger{color:var(--ink-mute)}
+.fr-silent>details>summary.ui-expand__trigger:is(#legacy-h,#silent-h){display:grid;grid-template-columns:minmax(0,1fr) auto}
+.fr-silent>details>summary.ui-expand__trigger::before{grid-column:2}
+.fr-notes-head{margin-block-start:var(--space-block)}
+.fr-new{display:inline-block;inline-size:.5rem;block-size:.5rem;margin-inline:var(--space-snug) 0;border-radius:50%;background:var(--accent);vertical-align:middle;flex:none}
+.fr-new-count{color:var(--accent-text);font-variation-settings:"MONO" var(--voice-mono),"wght" 500;font-size:var(--type-label-size)}
+.fr-new-count[hidden]{display:none}
+@media (min-width:48rem){.fr-inv-form{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr) auto;align-items:start;gap:var(--space-base)}.fr-inv-field:last-child::before{display:block;block-size:var(--type-label-leading);margin-block-end:var(--space-hair)}}
+@media (max-width:47.99rem){.fr-fold>details>summary.ui-expand__trigger{grid-template-columns:minmax(0,1fr) auto;row-gap:0}.fr-fold summary .fr-h2{grid-column:1;grid-row:1}.fr-answer{grid-column:1 / span 2;grid-row:2;padding-block-end:var(--space-tight)}.fr-fold>details>summary.ui-expand__trigger::before{grid-column:2;grid-row:1}}
+@media (max-width:30rem){.fr-status-row{grid-template-columns:minmax(0,1fr)}.fr-status-label,.fr-status-link{min-block-size:2.75rem}.fr-status-text{padding-block-start:0;padding-block-end:var(--space-snug)}}
 .fr-foot a{color:var(--ink-mute)}
-@media (max-width:30rem){.fr-gen{padding-inline:var(--space-base)}.fr-inv-filter{display:flex;flex-wrap:wrap;border-radius:var(--radius-panel)}.fr-inv-filter .fr-seg{flex:1 1 auto}.fr-scores{gap:var(--space-snug)}.fr-bar{grid-template-columns:7rem 1fr 1.5rem}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}
+@media (max-width:30rem){.fr-inv-filter{display:flex;flex-wrap:wrap;border-radius:var(--radius-panel)}.fr-inv-filter .fr-seg{flex:1 1 auto}.fr-scores{gap:var(--space-snug)}.fr-bar{grid-template-columns:7rem 1fr 1.5rem}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}
 `

@@ -5,6 +5,14 @@ The review panel is `/_feedback-review` (`feedback.ts` handler, `feedback-data.t
 line under each note). `feedback-fixture.ts` holds fake rows for tests and local screenshots; the
 page is rendered from them with `renderPage(buildReport(fixtureRows(), now, fixtureConfig))`.
 
+The page is one calm page (#338, ADR 0019): header, a status block, the persona filter, the variants
+(folded), the notes, the invitations (folded), sessions without a note, legacy notes.
+`feedback-status.ts` counts the status lines as data; `feedback-labels.ts` holds their words. A
+folded section is a native `details` (it opens with a click and no script); the script opens one
+that the address names and remembers each in `localStorage` (`fr-fold`). "New since the last visit"
+is script only: `fr-seen` in `localStorage`, copied to `sessionStorage` (`fr-since`) so a reload in
+the tab keeps the marks. Nothing is recorded on the server.
+
 ## Sample sessions in the real panel (#330)
 
 `scripts/feedback-samples.sql` inserts six fake sessions (`sample-…`, tester names `Sample · …`)
