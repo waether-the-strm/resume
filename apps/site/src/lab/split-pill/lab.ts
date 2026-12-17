@@ -122,8 +122,16 @@ function lab(): void {
   whole.textContent = stored.labels.whole
   left.textContent = stored.labels.left
   right.textContent = stored.labels.right
-  // `?column` opens the lab with the pair in a column, for the film tool.
-  if (new URLSearchParams(location.search).has("column")) stored.column = true
+  // `?column` opens the lab with the pair in a column, and `?set=columnHang:1,pull:80` with
+  // those settings over the stored ones: for the film tool, and to send someone one setting.
+  const query = new URLSearchParams(location.search)
+  if (query.has("column")) stored.column = true
+  const set = query.get("set")
+  if (set) {
+    const pairs = set.split(",").map((pair) => pair.split(":"))
+    const given = Object.fromEntries(pairs.map(([key, value]) => [key, Number(value)]))
+    stored.params = withDefaults({ ...stored.params, ...given })
+  }
   root.classList.toggle("is-column", stored.column)
 
   let ready = false

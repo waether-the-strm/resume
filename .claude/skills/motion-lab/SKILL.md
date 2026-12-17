@@ -20,6 +20,14 @@ system from the start, as good code that is easy to bring in, or to park.
 
 - **Ask little.** Jan invites questions; the answer is one that changes the build, at most, and a
   short list of what you are assuming. Ask the rest beside the working lab.
+- **Propose variants; build only what Jan picks** (Jan, 17 Dec 2026). He is open to options, also
+  ones he had not thought of, if they could add something, and likes to read about them in the talk
+  before building. He then says clearly which to go for and which not. So: name the variants you see
+  (what each looks like, what it costs, which you would pick), then wait for his choice. Do not
+  build every variant you come up with. Where the choice is between two motions he wants to see, the
+  one he picks becomes a setting in the lab, so he can compare them there. Built on a default and
+  only described in an issue, the other way is a question he has to ask (the column's direction, 17
+  Dec).
 - **Brief in four lines:** where it lives, what drives the motion, what happens without JavaScript
   and with reduced motion, what you are not doing.
 - **Check for a running dev server** before starting one (`astro dev` refuses a second one and
@@ -90,9 +98,11 @@ Jan tunes by eye and hands back JSON. The panel exists to make that fast:
   milliseconds (class `lab__scrub`), one frame back and on, hold at the event that matters, loop,
   replay on change. A readout with the moment, the length and `snap <ms>` (class `lab__readout`).
   Moving a slider while a moment is held redraws that moment.
-- **JSON out and in.** The whole set, copied with one button; pasting a set loads it.
-  `withDefaults()` takes the keys it knows, clamps them, and ignores the rest, so an old set still
-  loads after a setting is added. Keep the set in `localStorage`.
+- **JSON out and in.** The whole set, copied with one button; pasting a set loads it. The address
+  takes settings too, `?set=key:value,key:value`, laid over the stored set: the film tool needs it
+  to film a setting, and Jan can be sent one as a link. `withDefaults()` takes the keys it knows,
+  clamps them, and ignores the rest, so an old set still loads after a setting is added. Keep the
+  set in `localStorage`.
 - **The words, the theme, sound and motion** are switches on the bench, not settings in the JSON.
 - The panel is in English, like the repository. Mono for names and numbers, sans for the
   explanations.
@@ -102,9 +112,10 @@ Jan tunes by eye and hands back JSON. The panel exists to make that fast:
 You cannot watch the motion; Jan can. So:
 
 - **Film it.** `node tests/lab-film.mjs <url> [--times …] [--zoom] [--scheme light]` holds a list of
-  moments and lays the stills out as one sheet. Read the sheet after every change of the model. Take
-  a close-up where shapes change. A shape that is wrong for 20 ms is invisible in playback and
-  obvious in a still, and Jan will find it with the scrubber.
+  moments and lays the stills out as one sheet. To compare settings, film the same moments once per
+  setting with `?set=` in the url, and read the sheets side by side. Read the sheet after every
+  change of the model. Take a close-up where shapes change. A shape that is wrong for 20 ms is
+  invisible in playback and obvious in a still, and Jan will find it with the scrubber.
 - **When a still looks wrong, draw the parts.** Dump the frame's numbers and render each contour in
   its own colour before changing the model. Twice in the first lab the "bug" was a strand that had
   already let go.

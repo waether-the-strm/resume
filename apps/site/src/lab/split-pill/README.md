@@ -121,6 +121,19 @@ less room above and below the pill than beside it. The wind-up presses the pill 
 The CSS makes the column on purpose (`split.css`), both pills as wide as the wider. In the lab, the
 Row | Column toggle, or `?column` in the address.
 
+Where it tears from is `columnHang`: the middle (0), where the pill rests between the two and both
+halves leave it, or the top (1), where it rests where the upper pill does (the controller sets
+`is-hanging`, and `split.css` puts the pill at the start of the box); it tears across its middle,
+the upper half stays and the lower one drops. `columnBalance` shifts the upper half's pull, as a
+share of `columnPull`, in either mode: below 0 the lower half drags it down before the snap and goes
+as much further itself, so the neck still stretches as far; above 0 it tears away upward as well,
+and the snap comes sooner. In the simulation the upper body's pull is
+`columnPull × ((hangs ? 0 : 1) + columnBalance)` and the lower's `columnPull + max(0, −that share)`;
+the neck snaps at the same length either way. A row ignores both.
+
+`?set=columnHang:1,columnBalance:-0.3` in the address lays those settings over the stored ones: for
+the film tool, and to send one setting as a link.
+
 **Pressable before it is still.** The simulation names the frame from which the pair can be pressed
 (`ready`): its words are in and every edge of both bodies stays within `readyPx` of its button to
 the end. The wave and the jelly may still run. At Jan's settings: snap 542 ms, pressable 842 ms,
@@ -152,7 +165,7 @@ pill when it is one. Escape merges, also in mid-flight. A modified click still o
   wave has to die away first. `waveDecay` shortens it.
 - **No gum when the pair wraps** between 760 px and the width of the row: the swap is instant.
 - **The column is not tuned.** Its defaults are the row's, with `columnPull` 36 px, and were set
-  from stills. Jan tunes it on a phone.
+  from stills. Jan tunes it on a phone, and chooses the middle or the top (#324).
 - **Merging** is the split played backwards. It was not designed as a motion of its own.
 - Transport buttons, toggles in the transport row, checkboxes and the Words fields have no tooltips.
 

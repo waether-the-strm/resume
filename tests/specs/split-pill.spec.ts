@@ -124,6 +124,20 @@ test.describe("on a phone", () => {
     expect(upper.y + upper.height).toBeLessThanOrEqual(lower.y)
     expect(Math.abs(upper.width - lower.width)).toBeLessThan(1)
   })
+
+  test("hanging from the top, the pill rests where the upper pill will", async ({ page }) => {
+    // The lab, with the setting the cover does not use yet (#324).
+    await page.goto("/lab/split-pill/?set=columnHang:1")
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await expect(split(page)).toHaveClass(/is-hanging/)
+    await page.mouse.move(5, 5)
+    const [pill, upper] = [await whole(page).boundingBox(), await fun(page).boundingBox()]
+    if (!pill || !upper) throw new Error("the pill or the pair has no box")
+    expect(Math.abs(pill.y - upper.y)).toBeLessThan(1)
+    await whole(page).click()
+    await expect(page.locator(".ui-split__gum")).toBeVisible()
+    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 5_000 })
+  })
 })
 
 test.describe("the idle merge", () => {

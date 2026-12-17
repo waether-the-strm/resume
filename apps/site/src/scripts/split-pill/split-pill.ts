@@ -19,7 +19,9 @@
 // is worked out ahead of time (sim.ts) and drawn frame by frame (shape.ts).
 //
 // With motion off the pair simply takes the pill's place. Where the pair stands in a column (a
-// narrow screen, or `is-column`), the pill splits along the vertical axis. When it is neither
+// narrow screen, or `is-column`), the pill splits along the vertical axis, from the middle of
+// the pair or, with `columnHang`, hanging from the top: then the pill rests where the upper pill
+// does (`is-hanging`, strm-ui), and the lower half drops away from it. When it is neither
 // one row nor one column, say a row that wrapped, there is no gum: the pair takes the pill's
 // place.
 
@@ -433,6 +435,8 @@ function enhance(
     disarm()
     root.style.setProperty("--split-gap", `${params.gap}px`)
     root.style.setProperty("--pill-line-width", `${params.line}px`)
+    // Where the pill stands in a column: the middle of the pair, or the top.
+    root.classList.toggle("is-hanging", params.columnHang >= 0.5)
     measure()
     // A held or running frame is drawn again from the new timeline.
     if (live(state)) show(clock)

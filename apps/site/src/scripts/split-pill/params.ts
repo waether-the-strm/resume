@@ -16,6 +16,14 @@ export interface SplitParams {
   pull: number
   /** The same where the pair stands in a column and the pill splits along the vertical axis. */
   columnPull: number
+  /** In a column, where the pill stands and tears from: 0 the middle of the pair, both halves
+   *  leaving it; 1 the top, where the upper pill rests, so the upper half hangs and the lower
+   *  one drops away. */
+  columnHang: number
+  /** In a column, the upper half's own pull, as a share of the pull: 0 the pill's own (both
+   *  leave alike from the middle; from the top, the upper hangs still). Below 0 the lower half
+   *  drags it down before the snap; above 0 it tears away upward with energy of its own. */
+  columnBalance: number
   /** The pull's spring: speed, in hertz. */
   pullHz: number
   /** The pull's spring: damping ratio. */
@@ -143,6 +151,8 @@ export const DEFAULTS: SplitParams = {
 
   pull: 94,
   columnPull: 36,
+  columnHang: 0,
+  columnBalance: 0,
   pullHz: 1.5,
   pullDamping: 0.87,
   breakAt: 0.86,
