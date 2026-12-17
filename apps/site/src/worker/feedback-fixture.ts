@@ -103,6 +103,144 @@ interface Seed {
   followup?: { question: string; chips: string[]; text: string }
 }
 
+/** What a session recorded about its environment (#330). The first sessions below have none,
+ *  as sessions from before the setting; "off" is a tester who turned it off. */
+type Env = "off" | "iphone" | "pixel" | "windows" | "mac" | "ipad"
+
+const ENVS: Record<Exclude<Env, "off">, object> = {
+  iphone: {
+    pagePath: "/t/",
+    device: {
+      screen: { w: 390, h: 844 },
+      dpr: 3,
+      pointer: "coarse",
+      platform: "",
+      platformVersion: "",
+      model: "",
+      browsers: "",
+    },
+    environment: {
+      host: "strm.dev",
+      country: "PL",
+      region: "Lesser Poland",
+      city: "Kraków",
+      network: "UPC Polska",
+      deviceType: "phone",
+      os: "iOS",
+      osVersion: "18.2",
+      browser: "Safari",
+      browserVersion: "18.2",
+    },
+  },
+  pixel: {
+    pagePath: "/t/",
+    device: {
+      screen: { w: 412, h: 915 },
+      dpr: 2.63,
+      pointer: "coarse",
+      platform: "Android",
+      platformVersion: "15.0.0",
+      model: "Pixel 8",
+      browsers: "Google Chrome 131.0.6778.104",
+    },
+    environment: {
+      host: "strm.dev",
+      country: "DE",
+      region: "Berlin",
+      city: "Berlin",
+      network: "Deutsche Telekom",
+      deviceType: "phone",
+      os: "Android",
+      osVersion: "15",
+      browser: "Chrome",
+      browserVersion: "131",
+    },
+  },
+  windows: {
+    pagePath: "/cover/",
+    device: {
+      screen: { w: 1920, h: 1080 },
+      dpr: 1,
+      pointer: "fine",
+      platform: "Windows",
+      platformVersion: "15.0.0",
+      model: "",
+      browsers: "Microsoft Edge 131.0.2903.70",
+    },
+    environment: {
+      host: "strm.dev",
+      country: "NO",
+      region: "Oslo",
+      city: "Oslo",
+      network: "Telenor",
+      deviceType: "desktop",
+      os: "Windows",
+      osVersion: "11",
+      browser: "Edge",
+      browserVersion: "131",
+    },
+  },
+  mac: {
+    pagePath: "/t/",
+    device: {
+      screen: { w: 1512, h: 982 },
+      dpr: 2,
+      pointer: "fine",
+      platform: "",
+      platformVersion: "",
+      model: "",
+      browsers: "",
+    },
+    environment: {
+      host: "strm.dev",
+      country: "PL",
+      region: "Mazovia",
+      city: "Warszawa",
+      network: "Orange Polska",
+      deviceType: "desktop",
+      os: "macOS",
+      osVersion: "10.15.7",
+      browser: "Firefox",
+      browserVersion: "133",
+    },
+  },
+  ipad: {
+    pagePath: "/t/",
+    device: {
+      screen: { w: 820, h: 1180 },
+      dpr: 2,
+      pointer: "coarse",
+      platform: "",
+      platformVersion: "",
+      model: "",
+      browsers: "",
+    },
+    environment: {
+      host: "strm.dev",
+      country: "GB",
+      region: "England",
+      city: "London",
+      network: "BT",
+      deviceType: "tablet",
+      os: "iPadOS",
+      osVersion: "18.1",
+      browser: "Safari",
+      browserVersion: "18.1",
+    },
+  },
+}
+
+const ENV_OF: Record<string, Env> = {
+  bo: "windows",
+  cy: "iphone",
+  di: "mac",
+  eli: "pixel",
+  fay: "ipad",
+  gus: "off",
+  kai: "iphone",
+  "silent-one": "iphone",
+}
+
 const LONG = Array.from(
   { length: 14 },
   (_, i) =>
@@ -366,6 +504,19 @@ function stamp(ms: number): string {
   return new Date(ms).toISOString().slice(0, 19).replace("T", " ")
 }
 
+/** A schema v2 start, with the environment as the Worker would have stored it. */
+function v2Start(context: object, variant: string, persona: string, env: Env): object {
+  return {
+    schemaVersion: 2,
+    ...context,
+    variantRated: variant,
+    persona,
+    personaNote: "",
+    inviteKey: "",
+    ...(env === "off" ? { shareEnvironment: false } : { shareEnvironment: true, ...ENVS[env] }),
+  }
+}
+
 /** The rows a database would hold for the fixture, oldest first, with ascending ids. */
 export function fixtureRows(): Row[] {
   const rows: Row[] = []
@@ -394,7 +545,15 @@ export function fixtureRows(): Row[] {
       reducedMotion: false,
     }
     const opened = seed.opened ?? seed.rated
-    add(start, "session_start", session, { ...context, copy: opened })
+    const env = ENV_OF[seed.name.toLowerCase()]
+    add(
+      start,
+      "session_start",
+      session,
+      env
+        ? v2Start({ ...context, copy: opened }, seed.rated, seed.persona, env)
+        : { ...context, copy: opened }
+    )
     if (opened !== seed.rated) {
       add(start + 20_000, "variant_switched", session, { from: opened, to: seed.rated })
     }
@@ -452,15 +611,24 @@ export function fixtureRows(): Row[] {
   }
 
   // Two sessions that sent nothing.
-  add(BASE + 21 * 50 * MINUTE, "session_start", "fixture-silent-one", {
-    testerName: "Xan",
-    feedbackLang: "en",
-    copy: "a",
-    pageLang: "en",
-    viewport: { w: 390, h: 844 },
-    theme: "light",
-    reducedMotion: false,
-  })
+  add(
+    BASE + 21 * 50 * MINUTE,
+    "session_start",
+    "fixture-silent-one",
+    v2Start(
+      {
+        testerName: "Xan",
+        feedbackLang: "en",
+        pageLang: "en",
+        viewport: { w: 390, h: 844 },
+        theme: "light",
+        reducedMotion: false,
+      },
+      "a",
+      "",
+      "iphone"
+    )
+  )
   add(BASE + 22 * 50 * MINUTE, "session_start", "fixture-silent-two", {
     testerName: "",
     feedbackLang: "en",

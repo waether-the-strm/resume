@@ -16,6 +16,12 @@ import {
 } from "@strm/feedback"
 import { feedbackConfig } from "../testing/config.ts"
 import type { FeedbackReport, LegacyNote, Note, SilentSession } from "./feedback-data.ts"
+import {
+  environmentFields,
+  environmentGroups,
+  environmentNote,
+  type SessionEnvironment,
+} from "./feedback-environment.ts"
 import { exportJson, exportMarkdown } from "./feedback-export.ts"
 import type { InviteView } from "./feedback.ts"
 import type { Invite } from "./invites.ts"
@@ -519,6 +525,7 @@ function renderNote(note: Note, id: string, config: FeedbackConfig): string {
       ${flagTags(note)}
     </span>
     <span class="fr-snippet${snippet ? "" : " fr-empty"}">${snippet ? esc(snippet) : "No friction written"}</span>
+    ${envLine(c.environment)}
   </button>
   <div class="ui-expand__panel" id="${esc(id)}-body">
   <div class="ui-expand__content">
@@ -545,6 +552,7 @@ function renderNote(note: Note, id: string, config: FeedbackConfig): string {
         <div><dt>Time to the note</dt><dd>${esc(formatDuration(c.secondsToNote))}</dd></div>
         <div><dt>Furthest point</dt><dd>${esc(furthestText(c.furthest))}</dd></div>
         <div><dt>Device</dt><dd>${c.device === "phone" ? "Phone" : "Desktop"}, ${c.viewport.w} x ${c.viewport.h}</dd></div>
+        ${envFields(c.environment)}
         <div><dt>Theme</dt><dd>${esc(c.theme || "unknown")}</dd></div>
         <div><dt>Versions switched</dt><dd>${switchedText}</dd></div>
         <div><dt>Feedback language</dt><dd>${esc(c.feedbackLang || "unknown")}</dd></div>
@@ -560,6 +568,23 @@ function renderNote(note: Note, id: string, config: FeedbackConfig): string {
   </div>
   </div>
 </article>`
+}
+
+/** The environment in one line under the note's row: place, device, screen, where. */
+function envLine(env: SessionEnvironment): string {
+  const groups = environmentGroups(env)
+  if (groups.length > 0) {
+    return `<span class="fr-env" data-env>${groups.map((g) => esc(g)).join('<span class="fr-env-sep" aria-hidden="true">·</span>')}</span>`
+  }
+  const note = environmentNote(env)
+  return note ? `<span class="fr-env fr-env-none">${esc(note)}</span>` : ""
+}
+
+/** The full fields in the context list. The Device row above stays: it is the viewport. */
+function envFields(env: SessionEnvironment): string {
+  return environmentFields(env)
+    .map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`)
+    .join("")
 }
 
 function renderLegacy(legacy: LegacyNote[]): string {
@@ -594,6 +619,7 @@ function renderSilent(silent: SilentSession[]): string {
       return `<li class="fr-silent-row" data-session="${esc(s.sessionId)}">
     <span class="fr-silent-main"><span>${esc(label)}</span> <span class="fr-meta">${esc(formatDate(s.startedAt))}</span></span>
     <span class="fr-meta">${esc(furthestText(s.furthest))}${s.device ? `, ${s.device}` : ""}</span>
+    ${envLine(s.environment)}
     <button class="fr-button fr-quiet" data-delete="${esc(s.sessionId)}" data-label="${esc(label)}">Delete</button>
   </li>`
     })
@@ -1326,6 +1352,10 @@ html{overflow-anchor:none}
 .fr-mini b{min-inline-size:1.5rem;padding-inline:var(--space-tight);text-align:center;font-variation-settings:"MONO" var(--voice-mono),"wght" 650;color:var(--ink);background:var(--paper);border-radius:var(--radius-mark)}
 .fr-tag{white-space:nowrap}
 .fr-snippet{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
+.fr-env{display:block;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
+.fr-env-sep{margin-inline:var(--space-snug)}
+.fr-env-none{font-style:italic}
+.fr-silent-row .fr-env{grid-column:1}
 .fr-snippet.fr-empty{color:var(--ink-mute)}
 .fr-row[aria-expanded="true"] .fr-snippet{display:none}
 .fr-body{display:grid;gap:var(--space-base);padding:0 var(--space-loose) var(--space-loose)}
@@ -1378,7 +1408,7 @@ html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-silent-list{display:grid;gap:var(--space-tight);padding-block-start:var(--space-tight)}
 .fr-silent-row{display:grid;grid-template-columns:1fr auto;gap:var(--space-tight) var(--space-base);align-items:center;padding-block:var(--space-tight);border-block-end:1px solid var(--line)}
 .fr-silent-row .fr-meta:nth-child(2){grid-column:1}
-.fr-silent-row .fr-button{grid-row:1 / span 2;grid-column:2}
+.fr-silent-row .fr-button{grid-row:1 / span 3;grid-column:2}
 .fr-dialog{border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);padding:var(--space-loose);max-inline-size:min(26rem,calc(100vw - 2 * var(--space-base)));box-shadow:var(--shadow-raised)}
 .fr-dialog::backdrop{background:var(--veil)}
 .fr-actions{display:flex;flex-wrap:wrap;gap:var(--space-snug);justify-content:flex-end;margin-block-start:var(--space-loose)}

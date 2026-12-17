@@ -9,6 +9,11 @@ import {
   type FlagId,
   type ScoresV2,
 } from "@strm/feedback"
+import {
+  NO_ENVIRONMENT,
+  readSessionEnvironment,
+  type SessionEnvironment,
+} from "./feedback-environment.ts"
 import { feedbackConfig, milestones, type CopyId, type FavoriteId } from "../testing/config.ts"
 
 export interface FeedbackDb {
@@ -40,6 +45,8 @@ export interface NoteContext {
   pageLang: string
   theme: string
   reducedMotion: boolean
+  /** Where and on what the session ran, when the tester shared it (#330). */
+  environment: SessionEnvironment
 }
 
 /** The answer to the one follow-up question, when the tester gave it. */
@@ -92,6 +99,7 @@ export interface SilentSession {
   testerName: string
   /** The invitation the session came in by, from its start. Empty without one. */
   inviteKey: string
+  environment: SessionEnvironment
 }
 
 export interface Summary {
@@ -155,7 +163,7 @@ export function buildReport(
         legacy.push(toLegacy(sessionId, event))
       }
     }
-    if (sent.length === 0) silent.push(toSilent(sessionId, start, events))
+    if (sent.length === 0) silent.push(toSilent(sessionId, start, events, config))
   }
   notes.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
   legacy.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
@@ -224,6 +232,7 @@ function toNote(
       pageLang: event.pageLang,
       theme: event.theme,
       reducedMotion: event.reducedMotion,
+      environment: start ? readSessionEnvironment(start.row.payload, config) : NO_ENVIRONMENT,
     },
   }
 }
@@ -258,7 +267,8 @@ function variantsSeen(
   const add = (id: string) => {
     if (!out.includes(id)) out.push(id)
   }
-  if (start) add(copy(start.payload.copy))
+  // A v1 start names the variant it showed as `copy`; a v2 start, the one it assigned.
+  if (start) add(copy(start.payload.copy ?? start.payload.variantRated))
   for (const step of seen) {
     add(step.from)
     add(step.to)
@@ -288,7 +298,12 @@ function toLegacy(sessionId: string, sent: Parsed): LegacyNote {
   }
 }
 
-function toSilent(sessionId: string, start: Parsed | undefined, all: Parsed[]): SilentSession {
+function toSilent(
+  sessionId: string,
+  start: Parsed | undefined,
+  all: Parsed[],
+  config: FeedbackConfig
+): SilentSession {
   const first = start ?? all[0]
   const viewport = readViewport(start?.payload.viewport)
   return {
@@ -298,6 +313,7 @@ function toSilent(sessionId: string, start: Parsed | undefined, all: Parsed[]): 
     device: viewport ? (viewport.w <= PHONE_MAX_WIDTH ? "phone" : "desktop") : null,
     testerName: text(start?.payload.testerName),
     inviteKey: readInviteKey(start?.payload.inviteKey),
+    environment: readSessionEnvironment(start?.row.payload, config),
   }
 }
 
