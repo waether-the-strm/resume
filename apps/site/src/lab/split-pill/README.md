@@ -21,6 +21,9 @@ not. Bringing it onto the cover is #305.
   change does. At the bottom the whole set as JSON: Copy JSON hands it over, pasting a set into the
   field and leaving it loads one. Settings are kept in `localStorage` under `strm-lab-split-pill`.
 
+A setting that is only on or off (`options` in `knobs.ts`) is a two-half toggle. The transport row's
+Light | Dark and Row | Column are too, so the state is always readable.
+
 Tuning: hold a moment with the scrubber, then move a slider; the held frame is redrawn live.
 
 ## The files
@@ -115,8 +118,8 @@ the edge the sheet hangs from are square while the sheet is as wide as it, round
 strands let go, and are the capsule's after the snap. The swell bows the bodies' flat edges along
 the axis, and the wave runs across them from the last strand. The pull is `columnPull`: there is
 less room above and below the pill than beside it. The wind-up presses the pill flatter and wider.
-The CSS makes the column on purpose (`split.css`), both pills as wide as the wider. In the lab, "Row
-/ column", or `?column` in the address.
+The CSS makes the column on purpose (`split.css`), both pills as wide as the wider. In the lab, the
+Row | Column toggle, or `?column` in the address.
 
 **Pressable before it is still.** The simulation names the frame from which the pair can be pressed
 (`ready`): its words are in and every edge of both bodies stays within `readyPx` of its button to
@@ -151,7 +154,7 @@ pill when it is one. Escape merges, also in mid-flight. A modified click still o
 - **The column is not tuned.** Its defaults are the row's, with `columnPull` 36 px, and were set
   from stills. Jan tunes it on a phone.
 - **Merging** is the split played backwards. It was not designed as a motion of its own.
-- Transport buttons, checkboxes and the Words fields have no tooltips.
+- Transport buttons, toggles in the transport row, checkboxes and the Words fields have no tooltips.
 
 ## Jan's answers, 16 Dec 2026
 

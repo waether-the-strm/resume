@@ -83,7 +83,9 @@ Jan tunes by eye and hands back JSON. The panel exists to make that fast:
   `lab.ts` builds the rows from it. Adding a setting is one entry.
 - **A tooltip on every setting**: the phase of the motion to watch, and in plain words what higher,
   lower and the end values do. A test keeps it true that every setting has a slider, a phase and an
-  explanation, and starts inside its slider.
+  explanation, and starts inside its slider. A setting that is only on or off carries `options` (the
+  names of 0 and 1) and the panel shows it as a toggle, not a slider; a two-state choice that must
+  show its state is a toggle, never a button that flips.
 - **Transport:** play / reverse, replay, speed down to 0.1×, a scrubber over the whole motion in
   milliseconds (class `lab__scrub`), one frame back and on, hold at the event that matters, loop,
   replay on change. A readout with the moment, the length and `snap <ms>` (class `lab__readout`).
