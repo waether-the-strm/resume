@@ -38,6 +38,42 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return element
 }
 
+/** A two-option toggle: two native radios in one group, the chosen half filled. */
+interface Segmented {
+  element: HTMLElement
+  /** Shows the chosen half, 0 or 1, without firing a change. */
+  set(index: number): void
+}
+
+let segmentedCount = 0
+
+function segmented(
+  name: string,
+  options: [string, string],
+  index: number,
+  change: (index: number) => void
+): Segmented {
+  const group = el("div", { className: "lab__seg" })
+  group.setAttribute("role", "radiogroup")
+  group.setAttribute("aria-label", name)
+  const field = `lab-seg-${segmentedCount++}`
+  const inputs = options.map((option, i) => {
+    const input = el("input", { type: "radio", name: field, value: String(i) })
+    input.checked = i === index
+    input.addEventListener("change", () => {
+      if (input.checked) change(i)
+    })
+    group.append(el("label", { className: "lab__seg-option" }, input, el("span", {}, option)))
+    return input
+  })
+  return {
+    element: group,
+    set(chosen) {
+      inputs.forEach((input, i) => (input.checked = i === chosen))
+    },
+  }
+}
+
 function load(labels: Stored["labels"]): Stored {
   const fresh: Stored = {
     params: { ...DEFAULTS },
@@ -177,6 +213,7 @@ function lab(): void {
 
   // --- settings --------------------------------------------------------------------------
   const sliders = new Map<keyof SplitParams, { input: HTMLInputElement; value: HTMLElement }>()
+  const toggles = new Map<keyof SplitParams, Segmented>()
   const json = el("textarea", { className: "lab__json", spellcheck: false, rows: 8 })
   json.setAttribute("aria-label", "The settings as JSON")
 
@@ -186,6 +223,7 @@ function lab(): void {
   function paint(): void {
     for (const group of GROUPS) {
       for (const knob of group.knobs) {
+        toggles.get(knob.key)?.set(stored.params[knob.key])
         const slider = sliders.get(knob.key)
         if (!slider) continue
         slider.input.value = String(stored.params[knob.key])
@@ -206,8 +244,40 @@ function lab(): void {
     replayTimer = window.setTimeout(play, REPLAY_AFTER_MS)
   }
 
+  /** The tooltip of a setting: which part of the motion to watch, and what a change does. */
+  const tipOf = (knob: Knob, id: string): HTMLElement => {
+    const tip = el(
+      "span",
+      { className: "lab__tip", id: `${id}-tip` },
+      el("span", { className: "lab__phase" }, knob.phase),
+      knob.hint
+    )
+    tip.setAttribute("role", "tooltip")
+    return tip
+  }
+
+  /** A binary setting: a toggle in place of a slider. */
+  function optionRow(knob: Knob, options: [string, string], moves: boolean): HTMLElement {
+    const id = `lab-${knob.key}`
+    const toggle = segmented(knob.label, options, stored.params[knob.key], (index) => {
+      stored.params[knob.key] = index
+      apply(moves)
+    })
+    toggles.set(knob.key, toggle)
+    const tip = tipOf(knob, id)
+    toggle.element.setAttribute("aria-describedby", tip.id)
+    return el(
+      "div",
+      { className: "lab__knob is-toggle" },
+      el("span", { className: "lab__name" }, knob.label),
+      toggle.element,
+      tip
+    )
+  }
+
   const groups = GROUPS.map((group) => {
     const rows = group.knobs.map((knob) => {
+      if (knob.options) return optionRow(knob, knob.options, group.moves)
       const input = el("input", {
         type: "range",
         min: String(knob.min),
@@ -227,13 +297,7 @@ function lab(): void {
       // the slider, so a screen reader reads it after the name and the value.
       const id = `lab-${knob.key}`
       input.id = id
-      const tip = el(
-        "span",
-        { className: "lab__tip", id: `${id}-tip` },
-        el("span", { className: "lab__phase" }, knob.phase),
-        knob.hint
-      )
-      tip.setAttribute("role", "tooltip")
+      const tip = tipOf(knob, id)
       input.setAttribute("aria-describedby", tip.id)
       return el(
         "div",
@@ -301,19 +365,20 @@ function lab(): void {
     }
   })
 
-  const theme = el("button", { type: "button", className: "lab__act" }, "Light / dark")
-  theme.addEventListener("click", () => {
-    const dark =
-      prefs.theme() === "dark" ||
-      (prefs.theme() === null && matchMedia("(prefers-color-scheme: dark)").matches)
-    prefs.setTheme(dark ? "light" : "dark")
-  })
+  const systemDark = matchMedia("(prefers-color-scheme: dark)")
+  const themeIndex = (): number =>
+    prefs.theme() === "dark" || (prefs.theme() === null && systemDark.matches) ? 1 : 0
+  const theme = segmented("Theme", ["Light", "Dark"], themeIndex(), (index) =>
+    prefs.setTheme(index === 1 ? "dark" : "light")
+  )
+  // The theme can change another way: the footer, the system.
+  prefs.subscribe(() => theme.set(themeIndex()))
+  systemDark.addEventListener("change", () => theme.set(themeIndex()))
 
   // The pair in a column, as a phone has it. Below 760 px wide it is a column anyway.
-  const axis = el("button", { type: "button", className: "lab__act" }, "Row / column")
-  axis.addEventListener("click", () => {
+  const axis = segmented("Layout", ["Row", "Column"], stored.column ? 1 : 0, (index) => {
     the.reset()
-    stored.column = !stored.column
+    stored.column = index === 1
     root.classList.toggle("is-column", stored.column)
     save(stored)
   })
@@ -322,7 +387,7 @@ function lab(): void {
     el(
       "div",
       { className: "lab__transport" },
-      el("div", { className: "lab__row" }, toggle, replay, speed, theme, axis),
+      el("div", { className: "lab__row" }, toggle, replay, speed, theme.element, axis.element),
       el("div", { className: "lab__row" }, scrub, marks),
       el("div", { className: "lab__row" }, back, forth, hold, readout),
       el(

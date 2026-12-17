@@ -124,6 +124,37 @@ const fun = "#fun"
     color: var(--ink-soft);
     cursor: default;
   }
+  /* A two-option toggle: two radios as one control, the chosen half filled. */
+  .lab__seg {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+  }
+  .lab__seg-option {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: var(--space-hair) var(--space-snug);
+    color: var(--ink-mute);
+    cursor: pointer;
+  }
+  .lab__seg-option + .lab__seg-option {
+    border-inline-start: 1px solid var(--line);
+  }
+  .lab__seg-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .lab__seg-option:has(input:checked) {
+    background: var(--accent-fill);
+    color: var(--on-accent);
+  }
+  .lab__seg-option:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   .lab__scrub {
     flex: 1;
   }
@@ -169,8 +200,13 @@ const fun = "#fun"
     column-gap: var(--space-tight);
     margin-top: var(--space-tight);
   }
-  .lab__knob input {
+  .lab__knob input,
+  .lab__knob .lab__seg {
     grid-column: 1 / -1;
+  }
+  .lab__knob.is-toggle .lab__seg {
+    justify-self: start;
+    margin-top: var(--space-hair);
   }
   /*
    * A setting's tooltip: over the row, as wide as the row, when the row is pointed at or its

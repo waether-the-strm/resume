@@ -197,6 +197,9 @@ test("every setting has a slider, and every slider says when it shows and what i
     assert.ok(knob.phase.length > 0, `${knob.key} has no phase`)
     const value = DEFAULTS[knob.key]
     assert.ok(value >= knob.min && value <= knob.max, `${knob.key} starts outside its slider`)
+    if (knob.options) {
+      assert.deepEqual([knob.min, knob.max, knob.step], [0, 1, 1], `${knob.key} is not a toggle`)
+    }
   }
 })
 

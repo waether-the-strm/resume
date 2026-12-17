@@ -22,6 +22,11 @@ export interface Knob {
   max: number
   step: number
   unit?: string
+  /**
+   * The names of 0 and 1. Such a knob runs 0 to 1 in steps of 1 and the panel shows it as a
+   * toggle.
+   */
+  options?: [string, string]
   /** The part of the motion to watch when this changes. */
   phase: Phase
   /** What to expect from a change, in plain words: the panel's tooltip. */
@@ -202,10 +207,11 @@ export const GROUPS: KnobGroup[] = [
       },
       {
         key: "edgesFirst",
-        label: "edges go first",
+        label: "goes first",
         min: 0,
         max: 1,
         step: 1,
+        options: ["middle", "edges"],
         phase: "Pull, strand by strand",
         hint: "The order. 1: the outer strands let go first and the last thread is in the middle. 0: the middle goes first, which leaves one long hole between the outer strands, and the last thread runs along an edge.",
       },
