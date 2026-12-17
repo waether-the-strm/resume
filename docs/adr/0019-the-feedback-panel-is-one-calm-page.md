@@ -1,4 +1,4 @@
-# 0018. The feedback panel is one calm page
+# 0019. The feedback panel is one calm page
 
 Status: accepted, 17 Dec 2026, by Jan. He chose the cheapest of three structures proposed for #338:
 "for now I want the situation under control, so the cheapest, B, will serve best". The two larger
