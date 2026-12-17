@@ -138,7 +138,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     comparativeBody:
       "Switch between the available text versions in the menu at the bottom (three different ones are available right now – I'll pick the best one after gathering feedback) and tell which one sounds best.",
     privacy:
-      "Your notes – and the device and place you read from – are used only to improve this site.",
+      "Your notes – and general details of the device and place you read from – are used only to improve this site.",
     environmentMore: "What I record",
     environmentTitle: "Your device and place",
     environmentBody:
@@ -156,7 +156,7 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     ],
     back: "Back to the form",
     stored:
-      "What you send (your name, your notes and how you move through the page) is used only to improve this site. If I ever want to use it another way, I will ask you first.",
+      "What you send (your name, your notes, how you move through the page and, if you agree, general details of your device and place) is used only to improve this site. If I ever want to use it another way, I will ask you first.",
     nameLabel: "Your name or nickname",
     namePlaceholder: "Your name or nickname",
     changeName: "Not you? Change name",
@@ -220,9 +220,9 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     comparativeTime: "5–7 min",
     comparativeBody:
       "Przeklikaj dostępne wersje tekstu w menu na dole (obecnie dostępne są trzy różne, po zebraniu opinii wybiorę najlepszą) i wskaż, która brzmi najlepiej.",
-    // Draft for Jan.
+    // Jan's wording, 17 Dec 2026: "ogólne dane", so it does not read as using the device.
     privacy:
-      "Twoje uwagi – a także urządzenie i miejsce, z którego czytasz – posłużą wyłącznie do ulepszania tej strony.",
+      "Twoje uwagi – a także ogólne dane o urządzeniu i miejscu, z którego czytasz – posłużą wyłącznie do ulepszania tej strony.",
     // Draft for Jan.
     environmentMore: "Co zapisuję",
     // Draft for Jan.
@@ -250,8 +250,9 @@ export const testingCopy: Record<TestingLang, TestingPhrases> = {
     // Draft for Jan.
     back: "Wróć do formularza",
     // Draft for Jan.
+    // Jan's sentence; the clause on the device and place (17 Dec 2026) is a draft for him.
     stored:
-      "To, co wyślesz (imię, uwagi i sposób, w jaki przeglądasz stronę), posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał użyć tego inaczej, najpierw zapytam.",
+      "To, co wyślesz (imię, uwagi, sposób, w jaki przeglądasz stronę, a jeśli się zgodzisz – także ogólne dane o urządzeniu i miejscu), posłuży mi wyłącznie do ulepszania tej strony. Gdybym chciał użyć tego inaczej, najpierw zapytam.",
     nameLabel: "Twoje imię lub ksywka",
     namePlaceholder: "Twoje imię lub ksywka",
     changeName: "To nie Ty? Zmień",
