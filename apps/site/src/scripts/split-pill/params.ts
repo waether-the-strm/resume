@@ -1,7 +1,8 @@
 // The settings of the pill that splits: one flat record of numbers, so the lab's panel can show
 // every one as a slider and hand the whole set back as JSON (each one's slider, phase and
 // explanation are in knobs.ts). The defaults are the set Jan settled on in the lab's panel on
-// 16 Dec 2026; a new set from the panel replaces them as it is.
+// 16 Dec 2026, which the row still plays. The column plays that set with `COLUMN_OVERRIDES`
+// where his set of 17 Dec differs (`paramsFor`). A new set from the panel replaces them as it is.
 //
 // Springs are given as a frequency (how fast, in hertz) and a damping ratio (1 settles without
 // overshoot, lower wobbles), because those are the two things an eye can tune.
@@ -109,7 +110,8 @@ export interface SplitParams {
 
   /** Merging plays the split backwards, at this many times its speed. */
   mergeRate: number
-  /** The pair merges by itself after this long without input, in milliseconds. 0: never. */
+  /** The pair merges by itself after standing this long at rest without input, counted from the
+   *  moment the open has landed, in milliseconds. 0: never. */
   mergeAfter: number
 
   /** The pair can be pressed once every edge of both bodies stays this close to its button, in
@@ -150,9 +152,9 @@ export const DEFAULTS: SplitParams = {
   windup: 230,
 
   pull: 94,
-  columnPull: 36,
-  columnHang: 0,
-  columnBalance: 0,
+  columnPull: 67,
+  columnHang: 1,
+  columnBalance: -0.15,
   pullHz: 1.5,
   pullDamping: 0.87,
   breakAt: 0.86,
@@ -215,4 +217,51 @@ export const DEFAULTS: SplitParams = {
   bubble: 0.5,
   bubbleDelay: 85,
   bubbleHz: 520,
+}
+
+/**
+ * Shared keys Jan set for the column only, on 17 Dec 2026, where they differ from `DEFAULTS`.
+ * The row keeps the shared value. `pull` in his JSON (86) is the row's distance; a column uses
+ * `columnPull`, so it is not copied here. `mergeAfter` is his 2000 ms with the return shortened
+ * by another 500 ms, the time the pair stands still before it merges by itself. It is not a `--motion-*` token:
+ * the tear is a scripted model, and this number is what times the return.
+ */
+export const COLUMN_OVERRIDES: Partial<SplitParams> = {
+  squeeze: 13.5,
+  pullHz: 1.9,
+  pullDamping: 1,
+  breakAt: 0.88,
+  neckCurve: 1.05,
+  shoulder: 0.12,
+  waist: 0.63,
+  spread: 2.15,
+  thread: 2.75,
+  squash: 0.28,
+  swellPull: -0.45,
+  strands: 5,
+  cheeseFirst: 0.6,
+  cheesePinch: 0.59,
+  strandWidth: 0.46,
+  holeOpen: 0.71,
+  holeSpan: 0.76,
+  holeRound: 0.46,
+  gap: 13,
+  mergeAfter: 1500,
+  mergeVolume: 0.14,
+}
+
+/**
+ * The settings a layout plays. A row is the record as given. A column takes `COLUMN_OVERRIDES`
+ * for each key still at the shared default, so a value set on purpose (a lab slider) still wins.
+ * One record cannot hold two values of a shared key; this overlay is the column's, not a second store.
+ */
+export function paramsFor(params: SplitParams, column: boolean): SplitParams {
+  if (!column) return params
+  const next = { ...params }
+  for (const key of Object.keys(COLUMN_OVERRIDES) as (keyof SplitParams)[]) {
+    const value = COLUMN_OVERRIDES[key]
+    if (value === undefined || params[key] !== DEFAULTS[key]) continue
+    next[key] = value
+  }
+  return next
 }

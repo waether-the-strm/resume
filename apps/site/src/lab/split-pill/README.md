@@ -117,10 +117,14 @@ click.
 turned round (`unploop`): the bubble falls, the body rises from where it landed to where it began on
 a swelling envelope, and the tear closes it, at `mergeVolume` of the volume, played when the
 backwards clock crosses the snap. Strand pops are not played on the way back. The pair also merges
-by itself: an idle timer starts when the pair can be pressed and merges it after `mergeAfter` ms (0:
-never). Any pointer, key, focus, wheel or touch input, inside the pair or outside it, starts the
-count again. A frame held by the lab's scrubber is not merged. Escape merges at once. Settled in the
-panel by ear: the delay and the sound are still Jan's to tune.
+by itself: an idle timer starts when the open has landed (state `split`) and merges it after
+`mergeAfter` ms (0: never), so `mergeAfter` is how long the pair stands still, on a row and on a
+column alike. The return never starts mid-flight. Any pointer, key, focus, wheel or touch input,
+inside the pair or outside it, starts the count again. A frame held by the lab's scrubber is not
+merged. Escape merges at once. On a row `mergeAfter` is 3500 ms and `mergeVolume` is 0.6. On a
+column both come from `COLUMN_OVERRIDES`: 1500 ms of stillness (Jan's 2000 ms, then half a second
+off the return) and 0.14. A phone tap drops focus once the pair can be pressed, so `:focus-visible`
+does not hold that return off. A keyboard open keeps the focus.
 
 **The column** (#315). On a phone the pair stands one above the other, so the pill splits along the
 vertical axis. Not the row turned round: the bodies are still horizontal capsules, and the neck
@@ -145,7 +149,11 @@ share of `columnPull`, in either mode: below 0 the lower half drags it down befo
 as much further itself, so the neck still stretches as far; above 0 it tears away upward as well,
 and the snap comes sooner. In the simulation the upper body's pull is
 `columnPull × ((hangs ? 0 : 1) + columnBalance)` and the lower's `columnPull + max(0, −that share)`;
-the neck snaps at the same length either way. A row ignores both.
+the neck snaps at the same length either way. A row ignores both. The shipped column hangs from the
+top: `columnHang` 1, `columnBalance` −0.15, `columnPull` 67. Shared keys Jan set differently for
+that layout live in `COLUMN_OVERRIDES` and `paramsFor` applies them when the layout is a column and
+the key is still at the shared default, so the row is unchanged and a lab value set on purpose still
+wins.
 
 `?set=columnHang:1,columnBalance:-0.3` in the address lays those settings over the stored ones: for
 the film tool, and to send one setting as a link.
@@ -157,7 +165,9 @@ still 2550 ms. The panel's readout says it and the stage bar has a tick there.
 
 **Accessibility.** The link becomes a button with `aria-expanded`. The side that is not there is
 `visibility: hidden` or `inert`. Focus follows the object: the pair's first button from `ready`, the
-pill when it is one. Escape merges, also in mid-flight. A modified click still opens the link.
+pill when it is one. A pointer open on a narrow screen or a coarse pointer drops that focus at
+`ready` instead, so a tap does not leave `:focus-visible` holding the idle merge. Escape merges,
+also in mid-flight. A modified click still opens the link.
 
 ## Checked
 

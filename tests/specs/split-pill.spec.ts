@@ -57,6 +57,11 @@ test.describe("with reduced motion", () => {
     await expect(whole(page)).toBeFocused()
   })
 
+  test("on a wide screen the pill stays between the two it becomes", async ({ page }) => {
+    await open(page)
+    await expect(split(page)).not.toHaveClass(/is-hanging/)
+  })
+
   test("the quiet pill goes to the CV", async ({ page }) => {
     await open(page)
     await whole(page).click()
@@ -104,15 +109,9 @@ test.describe("on a phone", () => {
 
   test("the pair stands in a column, and the pill tears into it with gum", async ({ page }) => {
     await open(page)
-    await whole(page).click()
-    // Without a column's geometry there would be no gum: the pair would take the pill's place.
-    await expect(split(page)).toHaveAttribute("data-state", "splitting")
-    await expect(page.locator(".ui-split__gum")).toBeVisible()
-    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 5_000 })
-    // Off the pills: a hovered pill is nudged sideways.
+    // Off the pills: a hovered pill is nudged sideways. Read the column where it stands.
     await page.mouse.move(5, 5)
     const boxes = async () => [await fun(page).boundingBox(), await cv(page).boundingBox()]
-    // The nudge goes back with a transition.
     await expect
       .poll(async () => {
         const [upper, lower] = await boxes()
@@ -123,10 +122,59 @@ test.describe("on a phone", () => {
     if (!upper || !lower) throw new Error("the pair has no boxes")
     expect(upper.y + upper.height).toBeLessThanOrEqual(lower.y)
     expect(Math.abs(upper.width - lower.width)).toBeLessThan(1)
+    await whole(page).click()
+    // Without a column's geometry there would be no gum: the pair would take the pill's place.
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+    await expect(page.locator(".ui-split__gum")).toBeVisible()
+  })
+
+  test("the cover hangs from the top, where the upper pill will rest", async ({ page }) => {
+    await open(page)
+    await expect(split(page)).toHaveClass(/is-hanging/)
+    await page.mouse.move(5, 5)
+    const [pill, upper] = [await whole(page).boundingBox(), await fun(page).boundingBox()]
+    if (!pill || !upper) throw new Error("the pill or the pair has no box")
+    expect(Math.abs(pill.y - upper.y)).toBeLessThan(1)
+  })
+
+  test("a tap does not keep focus, so the pair merges by itself", async ({ page }) => {
+    test.setTimeout(20_000)
+    await open(page)
+    await whole(page).click()
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+    // The click focuses the pill. Once the pair can be pressed, that focus is gone, and the
+    // idle merge is not held off by :focus-visible.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const root = document.querySelector("[data-split]")
+          const active = document.activeElement
+          return !root || !active || !root.contains(active)
+        })
+      )
+      .toBe(true)
+    await expect(fun(page)).not.toBeFocused()
+    await expect(cv(page)).not.toBeFocused()
+    await expect(whole(page)).not.toBeFocused()
+    // The open lands first: the wait to merge starts at the rest, not before.
+    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 5_000 })
+    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 8_000 })
+  })
+
+  test("the pair can be pressed while it opens, and the lower button goes to the CV", async ({
+    page,
+  }) => {
+    await open(page)
+    await whole(page).click()
+    await expect
+      .poll(() => parts(page).evaluate((element) => (element as HTMLElement).inert))
+      .toBe(false)
+    await cv(page).click()
+    await expect(page).toHaveURL(/\/cv\/$/)
   })
 
   test("hanging from the top, the pill rests where the upper pill will", async ({ page }) => {
-    // The lab, with the setting the cover does not use yet (#324).
+    // The lab, with the column's hang set on purpose.
     await page.goto("/lab/split-pill/?set=columnHang:1")
     await expect(split(page)).toHaveAttribute("data-state", "whole")
     await expect(split(page)).toHaveClass(/is-hanging/)
@@ -136,7 +184,6 @@ test.describe("on a phone", () => {
     expect(Math.abs(pill.y - upper.y)).toBeLessThan(1)
     await whole(page).click()
     await expect(page.locator(".ui-split__gum")).toBeVisible()
-    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 5_000 })
   })
 })
 
