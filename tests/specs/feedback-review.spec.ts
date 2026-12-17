@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test"
 import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
 import { fixtureConfig } from "../../apps/site/src/worker/feedback-fixture.ts"
+import { NO_ENVIRONMENT } from "../../apps/site/src/worker/feedback-environment.ts"
 import type { FeedbackReport, Note, NoteContext } from "../../apps/site/src/worker/feedback-data.ts"
 
 // The private review is a Worker page, so these specs serve its HTML on the preview
@@ -18,6 +19,7 @@ const context: NoteContext = {
   pageLang: "en",
   theme: "light",
   reducedMotion: false,
+  environment: NO_ENVIRONMENT,
 }
 
 const base: Omit<
