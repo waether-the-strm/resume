@@ -619,7 +619,7 @@ export const GROUPS: KnobGroup[] = [
         step: 100,
         unit: "ms",
         stage: "Merge",
-        hint: "The pair merges back into one by itself once this long has passed with no pointer, key, focus or scroll input, counted from the moment it can be pressed. Any input starts the count again. Short: barely time to choose. Long: it waits. 0: it never merges by itself.",
+        hint: "The pair merges back into one by itself once this long has passed with no pointer, key, focus or scroll input, counted from the moment the open has landed, so it is how long the pair stands still. Any input starts the count again. Short: barely time to choose. Long: it waits. 0: it never merges by itself.",
       },
       {
         key: "mergeVolume",

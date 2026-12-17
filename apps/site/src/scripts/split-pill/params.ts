@@ -110,7 +110,8 @@ export interface SplitParams {
 
   /** Merging plays the split backwards, at this many times its speed. */
   mergeRate: number
-  /** The pair merges by itself after this long without input, in milliseconds. 0: never. */
+  /** The pair merges by itself after standing this long at rest without input, counted from the
+   *  moment the open has landed, in milliseconds. 0: never. */
   mergeAfter: number
 
   /** The pair can be pressed once every edge of both bodies stays this close to its button, in
@@ -222,7 +223,7 @@ export const DEFAULTS: SplitParams = {
  * Shared keys Jan set for the column only, on 17 Dec 2026, where they differ from `DEFAULTS`.
  * The row keeps the shared value. `pull` in his JSON (86) is the row's distance; a column uses
  * `columnPull`, so it is not copied here. `mergeAfter` is his 2000 ms with the return shortened
- * by another 500 ms, the idle before the pair merges by itself. It is not a `--motion-*` token:
+ * by another 500 ms, the time the pair stands still before it merges by itself. It is not a `--motion-*` token:
  * the tear is a scripted model, and this number is what times the return.
  */
 export const COLUMN_OVERRIDES: Partial<SplitParams> = {

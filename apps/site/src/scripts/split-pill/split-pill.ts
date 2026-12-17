@@ -170,7 +170,8 @@ function enhance(
     if (active instanceof HTMLElement && root.contains(active)) active.blur()
   }
 
-  /** Starts the count to the merge by itself, if it is not running. */
+  /** Starts the count to the merge by itself, if it is not running. It runs only while the pair
+   *  stands at rest: the wait begins when the open has landed. */
   function arm(): void {
     if (idle !== undefined || laid.mergeAfter <= 0) return
     idle = setTimeout(() => {
@@ -178,8 +179,8 @@ function enhance(
       // A pair a keyboard reader is on does not vanish from under them: it waits while they
       // are there.
       if (parts.querySelector(":focus-visible")) return arm()
-      // A frame held by the lab's scrubber is not left alone to be merged.
-      if (state === "split" || (pressable() && request !== 0)) merge()
+      // A frame held by the lab's scrubber is not at rest, so it is not merged.
+      if (state === "split") merge()
     }, laid.mergeAfter)
   }
 
@@ -191,7 +192,7 @@ function enhance(
   /** Opens or closes the pair to presses and to focus, for the state and the moment shown. */
   function updatePressable(): void {
     const open = pressable()
-    if (open) arm()
+    if (state === "split") arm()
     else disarm()
     const opening = open && parts.inert
     // Closing the pair while focus is in it would drop focus to the page: hand it to the pill.
@@ -524,7 +525,7 @@ function enhance(
   const restart = (): void => {
     if (idle === undefined) return
     disarm()
-    if (pressable()) arm()
+    if (state === "split") arm()
   }
   for (const type of ACTIVITY) document.addEventListener(type, restart, { passive: true })
 

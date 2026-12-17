@@ -117,15 +117,14 @@ click.
 turned round (`unploop`): the bubble falls, the body rises from where it landed to where it began on
 a swelling envelope, and the tear closes it, at `mergeVolume` of the volume, played when the
 backwards clock crosses the snap. Strand pops are not played on the way back. The pair also merges
-by itself: an idle timer starts when the pair can be pressed and merges it after `mergeAfter` ms (0:
-never). Landing clears that timer and starts it again, so when the open finishes first the wait is
-from the rest, and when the wait is shorter than the tail of the open the return starts mid-flight.
-Any pointer, key, focus, wheel or touch input, inside the pair or outside it, starts the count
-again. A frame held by the lab's scrubber is not merged. Escape merges at once. On a row
-`mergeAfter` is 3500 ms and `mergeVolume` is 0.6. On a column both come from `COLUMN_OVERRIDES`:
-1500 ms (Jan's 2000 ms, then half a second off the return) and 0.14. A phone tap drops focus once
-the pair can be pressed, so `:focus-visible` does not hold that return off. A keyboard open keeps
-the focus.
+by itself: an idle timer starts when the open has landed (state `split`) and merges it after
+`mergeAfter` ms (0: never), so `mergeAfter` is how long the pair stands still, on a row and on a
+column alike. The return never starts mid-flight. Any pointer, key, focus, wheel or touch input,
+inside the pair or outside it, starts the count again. A frame held by the lab's scrubber is not
+merged. Escape merges at once. On a row `mergeAfter` is 3500 ms and `mergeVolume` is 0.6. On a
+column both come from `COLUMN_OVERRIDES`: 1500 ms of stillness (Jan's 2000 ms, then half a second
+off the return) and 0.14. A phone tap drops focus once the pair can be pressed, so `:focus-visible`
+does not hold that return off. A keyboard open keeps the focus.
 
 **The column** (#315). On a phone the pair stands one above the other, so the pill splits along the
 vertical axis. Not the row turned round: the bodies are still horizontal capsules, and the neck
