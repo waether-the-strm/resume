@@ -762,12 +762,12 @@ export const GROUPS: KnobGroup[] = [
 ]
 
 /**
- * A pasted record over the defaults: known keys with finite numbers are taken, clamped to
- * their slider, and everything else is ignored. So an old JSON still loads after a setting is
- * added or renamed.
+ * A pasted record over a layout's defaults: known keys with finite numbers are taken, clamped
+ * to their slider, and everything else is ignored. So an old JSON still loads after a setting
+ * is added or renamed. The row fills from `DEFAULTS`; the column from `COLUMN`.
  */
-export function withDefaults(given: unknown): SplitParams {
-  const params = { ...DEFAULTS }
+export function withDefaults(given: unknown, base: SplitParams = DEFAULTS): SplitParams {
+  const params = { ...base }
   if (typeof given !== "object" || given === null) return params
   const record = given as Record<string, unknown>
   for (const group of GROUPS) {

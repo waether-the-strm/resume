@@ -18,9 +18,12 @@ not. Bringing it onto the cover is #305.
 - **Panel**, right: Split / Merge, Replay, speed down to 0.1×, a scrubber over the whole motion, one
   frame back and on, Hold at snap, loop, replay on change, sound, motion, light / dark. Then every
   setting as a slider, each with a tooltip that says **When** in the motion to watch ("When · Pull")
-  and what a change does. At the bottom the whole set as JSON: Copy JSON hands it over, pasting a
-  set into the field and leaving it loads one. Settings are kept in `localStorage` under
-  `strm-lab-split-pill`.
+  and what a change does. The panel edits the record of the layout in effect (the Layout toggle, or
+  a screen of 760 px or less). Switching layout shows that layout's values. At the bottom both
+  records as JSON, `{ "row": {…}, "column": {…} }`: Copy JSON hands both over. Pasting that shape
+  loads both; pasting a single record applies it to the layout in effect. Settings are kept in
+  `localStorage` under `strm-lab-split-pill` (both records; an old stored single record loads as the
+  row, and the column starts from its shipped defaults).
 - **The stage bar**, over the scrubber, drawn from `stagesOf(timeline, params)` in `knobs.ts` on the
   scrubber's own scale (the thumb has a fixed width, so a moment sits at the thumb's centre for that
   time). Spans (wind-up, pull, after the snap) are accent segments with gaps between them; moments
@@ -35,7 +38,7 @@ not. Bringing it onto the cover is #305.
 - **Only what applies.** A setting whose `shows` in `knobs.ts` says it does nothing now is hidden
   (Row hides the column's settings and the reverse; no squeeze hides the wind-up's time; one strand
   hides the order of letting go). The layout in effect is the Column toggle or a screen of 760 px or
-  less. Hidden settings keep their values in the JSON.
+  less. Hidden settings keep their values in that layout's JSON.
 
 A setting that is only on or off (`options` in `knobs.ts`) is a two-half toggle. The transport row's
 Light | Dark and Row | Column are too, so the state is always readable.
@@ -49,7 +52,7 @@ Only the panel and this README are in the lab's folder.
 
 | File                               | What                                                                       |
 | ---------------------------------- | -------------------------------------------------------------------------- |
-| `scripts/split-pill/params.ts`     | every setting and its default: Jan's set of 16 Dec 2026                    |
+| `scripts/split-pill/params.ts`     | every setting: the row's record (`DEFAULTS`) and the column's (`COLUMN`)   |
 | `scripts/split-pill/knobs.ts`      | each setting's slider, stage and explanation (the panel reads it)          |
 | `scripts/split-pill/sim.ts`        | the motion, worked out ahead of time: geometry and settings in, frames out |
 | `scripts/split-pill/shape.ts`      | a frame as SVG path data                                                   |
@@ -122,9 +125,9 @@ by itself: an idle timer starts when the open has landed (state `split`) and mer
 column alike. The return never starts mid-flight. Any pointer, key, focus, wheel or touch input,
 inside the pair or outside it, starts the count again. A frame held by the lab's scrubber is not
 merged. Escape merges at once. On a row `mergeAfter` is 3500 ms and `mergeVolume` is 0.6. On a
-column both come from `COLUMN_OVERRIDES`: 1500 ms of stillness (Jan's 2000 ms, then half a second
-off the return) and 0.14. A phone tap drops focus once the pair can be pressed, so `:focus-visible`
-does not hold that return off. A keyboard open keeps the focus.
+column both come from `COLUMN`: 1500 ms of stillness (Jan's 2000 ms, then half a second off the
+return) and 0.14. A phone tap drops focus once the pair can be pressed, so `:focus-visible` does not
+hold that return off. A keyboard open keeps the focus.
 
 **The column** (#315). On a phone the pair stands one above the other, so the pill splits along the
 vertical axis. Not the row turned round: the bodies are still horizontal capsules, and the neck
@@ -150,13 +153,12 @@ as much further itself, so the neck still stretches as far; above 0 it tears awa
 and the snap comes sooner. In the simulation the upper body's pull is
 `columnPull × ((hangs ? 0 : 1) + columnBalance)` and the lower's `columnPull + max(0, −that share)`;
 the neck snaps at the same length either way. A row ignores both. The shipped column hangs from the
-top: `columnHang` 1, `columnBalance` −0.15, `columnPull` 67. Shared keys Jan set differently for
-that layout live in `COLUMN_OVERRIDES` and `paramsFor` applies them when the layout is a column and
-the key is still at the shared default, so the row is unchanged and a lab value set on purpose still
-wins.
+top: `columnHang` 1, `columnBalance` −0.15, `columnPull` 67. The column plays `COLUMN`, a complete
+record of its own; `paramsFor(column)` picks it, and the row plays `DEFAULTS`. A lab slider writes
+the record of the layout in effect, so moving a shared key in Column does not change the row.
 
-`?set=columnHang:1,columnBalance:-0.3` in the address lays those settings over the stored ones: for
-the film tool, and to send one setting as a link.
+`?set=columnHang:1,columnBalance:-0.3` in the address lays those settings over the stored record of
+the layout in effect: for the film tool, and to send one setting as a link.
 
 **Pressable before it is still.** The simulation names the frame from which the pair can be pressed
 (`ready`): its words are in and every edge of both bodies stays within `readyPx` of its button to
@@ -197,7 +199,9 @@ also in mid-flight. A modified click still opens the link.
 
 ## Jan's answers, 16 Dec 2026
 
-1. **The settings**: his set is `DEFAULTS`. He will tune further; a new JSON replaces it as it is.
+1. **The settings**: the row's set is `DEFAULTS`, the column's is `COLUMN`. He will tune further. A
+   new JSON of both layouts replaces them as they are: `row` becomes `DEFAULTS`, `column` becomes
+   `COLUMN`. A single record replaces the layout it was tuned in.
 2. **The pair**: left, filled, "Boring, gimme some fun!", opens a micro game (not built yet). Right,
    quiet, "noo, I really want to see your CV!", goes to the CV.
 3. **The quiet pill**: accepted.
