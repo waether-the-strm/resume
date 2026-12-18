@@ -169,8 +169,6 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Waiting for Jan
 
-- **Migration 0004, the game's shared board** (2 min, ADR 0021): apply it to the remote database,
-  then the board works on the preview.
 - **The cutover**, steps 1 to 3 of the runbook first (the deploy token, the redirect for www, and
   when the two tester items go in).
 - Before the first invitation (step 12): the welcome line "Both English and Polish versions are
