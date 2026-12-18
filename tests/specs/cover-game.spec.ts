@@ -103,4 +103,97 @@ test.describe("with motion", () => {
     await page.keyboard.press("Escape")
     await expect(game(page)).toHaveCount(0)
   })
+
+  test("the shake moves the stage, never the bricks' own boxes", async ({ page }) => {
+    test.setTimeout(90_000)
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    const boxes = () =>
+      page
+        .locator(".game__brick")
+        .evaluateAll((bricks) =>
+          bricks.map((b) => [(b as HTMLElement).style.translate, (b as HTMLElement).style.width])
+        )
+    const before = await boxes()
+    // A break shakes the world the bricks sit in.
+    await expect
+      .poll(
+        () => page.locator(".game__world").evaluate((w) => (w as HTMLElement).style.transform),
+        { timeout: 60_000, intervals: [10] }
+      )
+      .toMatch(/^translate\(/)
+    // Broken bricks leave; every brick still there stands where it stood.
+    const stood = new Set(before.map((b) => b.join("|")))
+    const after = await boxes()
+    expect(after.length).toBeGreaterThan(0)
+    for (const b of after) expect(stood.has(b.join("|"))).toBe(true)
+  })
+})
+
+// Sound: counted on a stand-in for the browser's audio, so a test can tell whether anything
+// would have played. The preference is the reader's (`strm-sound`).
+const fakeAudio = () => {
+  const w = window as unknown as { sounds: number; AudioContext: unknown }
+  w.sounds = 0
+  const param = () => ({
+    value: 0,
+    setValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+  })
+  const node = () => ({
+    connect: (next: unknown) => next,
+    gain: param(),
+    frequency: param(),
+    Q: param(),
+    start() {},
+    stop() {},
+    type: "",
+    buffer: null,
+    loop: false,
+  })
+  w.AudioContext = class {
+    state = "running"
+    currentTime = 0
+    sampleRate = 8000
+    destination = {}
+    createOscillator() {
+      w.sounds += 1
+      return node()
+    }
+    createBufferSource() {
+      w.sounds += 1
+      return node()
+    }
+    createGain = node
+    createBiquadFilter = node
+    createBuffer = () => ({ getChannelData: () => new Float32Array(8) })
+    resume = async () => undefined
+    close = async () => undefined
+  }
+}
+
+test.describe("sound", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  for (const [label, stored, heard] of [
+    ["on, the press is heard", null, true],
+    ["off, nothing plays", "0", false],
+  ] as const) {
+    test(`with sound ${label}`, async ({ page }) => {
+      await page.addInitScript(fakeAudio)
+      if (stored !== null) {
+        await page.addInitScript((v) => localStorage.setItem("strm-sound", v), stored)
+      }
+      await openPair(page)
+      await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+      await fun(page).click()
+      await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+      await page.keyboard.press("Space")
+      await page.waitForTimeout(300)
+      const sounds = await page.evaluate(() => (window as unknown as { sounds: number }).sounds)
+      if (heard) expect(sounds).toBeGreaterThan(0)
+      else expect(sounds).toBe(0)
+      await page.keyboard.press("Escape")
+    })
+  }
 })

@@ -81,6 +81,16 @@ test("a perfect player frees every letter and the win names the time", () => {
   assert.equal(events.filter((e) => e.type === "miss").length, 0)
 })
 
+test("each bounce off the paddle says where it was struck, for the rubber and the boing", () => {
+  const s = game(row(10))
+  const events = autoplay(s, 300)
+  const bounces = events.filter((e) => e.type === "paddle")
+  assert.ok(bounces.length > 0)
+  for (const e of bounces) {
+    assert.ok(e.type === "paddle" && e.off >= -1 && e.off <= 1)
+  }
+})
+
 test("a tall word takes two hits, a short one one", () => {
   const s = game([
     { rect: { x: 600, y: 100, w: 100, h: PARAMS.bigHeight }, letters: 3 },

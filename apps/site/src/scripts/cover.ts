@@ -32,7 +32,16 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
   const whole = document.querySelector<HTMLElement>(".cover__cv .ui-split__whole")
   if (!source || !fun || !whole) return
   let running = false
-  const start = async (from: HTMLElement, bot: boolean): Promise<void> => {
+  /** Made inside the press, while the browser still counts it as a gesture; only with sound on. */
+  const audio = (): AudioContext | undefined => {
+    if (!prefs.sound()) return undefined
+    try {
+      return new AudioContext()
+    } catch {
+      return undefined
+    }
+  }
+  const start = async (from: HTMLElement, bot: boolean, context?: AudioContext): Promise<void> => {
     if (running) return
     running = true
     const [{ play }, { localBoard }] = await Promise.all([
@@ -49,6 +58,8 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
     play({
       from,
       bot,
+      audio: context,
+      sound: () => prefs.sound(),
       words: JSON.parse(source.textContent ?? "{}"),
       board: localBoard(storage),
       targets: hidden(".cover__title, .cover__line, .cover__when"),
@@ -63,7 +74,8 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     if (!prefs.motionAllowed()) return
     event.preventDefault()
-    void start(fun, false)
+    if (running) return
+    void start(fun, false, audio())
   })
   const asked = new URLSearchParams(location.search).get("play")
   if (asked !== null && prefs.motionAllowed()) {

@@ -153,8 +153,11 @@ watcher for new ones. Brief Jan before each batch.
 - **The game behind "Boring, gimme some fun!" has an MVP** (#317), pulled forward by Jan on 18 Dec
   as the cover's first warmth: the words become bricks under a flood of the accent, the pill falls
   and is the paddle, the score is the time, a board in the browser. On previews and local builds
-  only (`splitsPill`); `?play` and `?play=bot` start it at once. Waiting for Jan's test on his
-  devices; then tuning, the shared board on D1, the warmth.
+  only (`splitsPill`); `?play` and `?play=bot` start it at once. **Round 2, the warmth**, is on the
+  same PR (#378): the flood is a splat of paint, the paddle is rubber, the bricks stand apart, lift,
+  pop and crack, light shakes and a hit-stop, synthesised sounds that follow the sound preference, a
+  ball trail and a combo. The looks with a choice are settings in `params.ts` (`JUICE`). Waiting for
+  Jan's test by ear and on his devices; then tuning, the shared board on D1.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan

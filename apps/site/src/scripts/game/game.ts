@@ -12,8 +12,16 @@
 // Everything is drawn as elements over the cover, moved by `translate`: the words keep the
 // page's own font (a canvas cannot set the variable axes the title uses). The cover underneath
 // is hidden while the game runs and comes back as it was on leaving. Escape leaves at any time.
+//
+// The warmth (round 2) is drawn here too, from pure helpers, and never touches the play: the
+// splat of paint (splat.ts), the rubber paddle and the shakes (jelly.ts), the sounds
+// (sound-plan.ts, sound.ts), and the bricks' pops and cracks, the ball's trail, the combo.
 
 import { cleanName, NAME_MAX, type Board, type Entry } from "./board.ts"
+import { JUICE, scaleOf } from "./params.ts"
+import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
+import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
+import { gameSound } from "./sound.ts"
 import {
   aim,
   ballRadius,
@@ -62,14 +70,29 @@ export interface PlayOptions {
   hide: readonly HTMLElement[]
   /** A bot plays: for tests, and to look at the end without playing. */
   bot?: boolean
+  /** The audio context, made inside the press so the browser lets it play. */
+  audio?: AudioContext | undefined
+  /** Whether sound is on: the reader's preference, asked before every sound. */
+  sound?: () => boolean
   /** Called once the game has left and the cover is back. */
   onLeave?: () => void
 }
 
-/** The intro's times, in ms: the flood, then the pill's fall. */
-const FLOOD_MS = 720
-const FLOOD_FADE_MS = 420
-const FALL_AFTER_MS = 260
+/** The paddle's flash on a hit, and a brick's wobble, keyframes (the times are in JUICE). */
+const WOBBLE: Keyframe[] = [
+  { rotate: "0deg", scale: "1" },
+  { rotate: "-2.5deg", scale: "1.04" },
+  { rotate: "1.8deg", scale: "0.98" },
+  { rotate: "-0.8deg", scale: "1.01" },
+  { rotate: "0deg", scale: "1" },
+]
+const SET_POP: Keyframe[] = [
+  { scale: "0.9", offset: 0 },
+  { scale: "1.07", offset: 0.45 },
+  { scale: "0.98", offset: 0.75 },
+  { scale: "1", offset: 1 },
+]
+const SPRING_EASE = "cubic-bezier(0.2, 0.7, 0.3, 1)"
 
 interface Letter {
   ch: string
@@ -160,8 +183,14 @@ const el = <K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
+/**
+ * Puts an element at a place on the board. The place is the `translate` property, and anything
+ * extra (a turn, a stretch) the `transform`: then a `scale` or `rotate` that an animation adds
+ * turns the element about its own middle where it stands, not about the board's corner.
+ */
 const place = (node: HTMLElement, x: number, y: number, extra = ""): void => {
-  node.style.transform = `translate(${x}px, ${y}px)${extra}`
+  node.style.translate = `${x}px ${y}px`
+  node.style.transform = extra.trim()
 }
 
 const formatTime = (seconds: number): string => seconds.toFixed(1)
@@ -175,15 +204,30 @@ export function play(options: PlayOptions): { leave(): void } {
 
   // The stage, laid over the whole view.
   const stage = el("div", "game")
+  const juice = JUICE
+  const sound = gameSound({
+    context: options.audio,
+    enabled: options.sound ?? (() => false),
+    volume: juice.volume,
+  })
   stage.setAttribute("role", "application")
   stage.setAttribute("aria-label", words.controls)
   stage.tabIndex = -1
   const flood = el("div", "game__flood")
+  // The world: everything a shake moves. The words on screen (the clock, the hint) stay still.
+  const world = el("div", "game__world")
   const field = el("div", "game__field")
   const ball = el("div", "game__ball")
+  const trail = Array.from({ length: juice.trail }, (_, i) => {
+    const ghost = el("div", "game__trail")
+    ghost.style.setProperty("--ghost", String(1 - (i + 1) / (juice.trail + 1)))
+    return ghost
+  })
   const paddle = el("div", "ui-pill game__paddle")
   const paddleLabel = el("span", "game__paddle-label", pillText)
-  paddle.append(paddleLabel)
+  const paddleFlash = el("span", "game__paddle-flash")
+  paddle.append(paddleLabel, paddleFlash)
+  world.append(field, ...trail, ball, paddle)
   const hud = el("div", "game__hud")
   const clock = el("span", "game__clock")
   const freed = el("span", "game__freed")
@@ -192,7 +236,7 @@ export function play(options: PlayOptions): { leave(): void } {
   hint.append(el("span", "game__hint-launch", words.launch), el("span", "", words.controls))
   const live = el("p", "game__live")
   live.setAttribute("aria-live", "polite")
-  stage.append(flood, field, ball, paddle, hud, hint, live)
+  stage.append(flood, world, hud, hint, live)
 
   let width = window.innerWidth
   let height = window.innerHeight
@@ -205,8 +249,17 @@ export function play(options: PlayOptions): { leave(): void } {
   let last = 0
   let frame = 0
   let card: HTMLElement | undefined
-  // The paddle's fall: from the pill to the bottom, with one bounce and a squash.
-  const fall = { y: 0, v: 0, squash: 0, landed: false }
+  // The paddle's fall: from the pill to the bottom, with a bounce that the jelly rings out.
+  const fall = { y: 0, v: 0, landed: false }
+  let splat: Splat
+  let jelly = createJelly()
+  let rumble = createShake()
+  /** The play is frozen until then (a hit-stop on a break). */
+  let stopUntil = 0
+  /** Breaks since the ball last touched the paddle. */
+  let combo = 0
+  /** The ball's last positions, newest first, for its trail. */
+  const past: { x: number; y: number }[] = []
   // Input.
   let target: number | undefined
   const keys = { left: false, right: false }
@@ -229,8 +282,12 @@ export function play(options: PlayOptions): { leave(): void } {
       width - state.paddle.w / 2,
       Math.max(state.paddle.w / 2, start.left + start.width / 2)
     )
+    const scatter = Math.random
     bricks = measured.map((m, i) => {
       const brick = el("div", "game__brick")
+      // Each crack runs its own way.
+      brick.style.setProperty("--crack", `${Math.round(95 + scatter() * 50)}deg`)
+      brick.style.setProperty("--crack-at", `${Math.round(30 + scatter() * 40)}%`)
       const word = el("span", "game__word", m.text)
       word.setAttribute("style", m.font)
       brick.style.setProperty("--word-color", m.color)
@@ -249,10 +306,20 @@ export function play(options: PlayOptions): { leave(): void } {
     paddle.style.height = `${state.paddle.h}px`
     fall.y = start.top + start.height / 2
     fall.v = 0
-    fall.squash = 0
     fall.landed = false
+    const cx = start.left + start.width / 2
+    const cy = start.top + start.height / 2
+    splat = makeSplat(cx, cy, width, height, Math.floor(Math.random() * 2 ** 31), juice)
+    flood.style.clipPath = `path("${splatPath(splat, 0, 0)}")`
+    jelly = createJelly()
+    rumble = createShake()
+    stopUntil = 0
+    combo = 0
+    past.length = 0
+    world.style.transform = ""
     phase = "intro"
     began = performance.now()
+    sound.play({ type: "flood", length: juice.floodMs / 1000 })
     stage.classList.remove("is-playing", "is-ended")
     for (const node of [ball, paddle, hud, hint]) node.hidden = false
     ball.hidden = true
@@ -262,42 +329,42 @@ export function play(options: PlayOptions): { leave(): void } {
     render()
   }
 
-  function floodRadius(t: number): number {
-    const cx = start.left + start.width / 2
-    const cy = start.top + start.height / 2
-    const far = Math.max(
-      Math.hypot(cx, cy),
-      Math.hypot(width - cx, cy),
-      Math.hypot(cx, height - cy),
-      Math.hypot(width - cx, height - cy)
-    )
-    const k = Math.min(1, t / FLOOD_MS)
-    // Fast out of the pill, slowing as it reaches the edges.
-    return far * (1 - (1 - k) ** 3)
+  /** A word sets into its brick: it pops, a little late or early, so a row does not tick. */
+  function setBrick(i: number): void {
+    const brick = bricks[i]
+    if (!brick || brick.classList.contains("is-set")) return
+    brick.classList.add("is-set")
+    brick.animate(SET_POP, {
+      duration: juice.setPopMs,
+      delay: Math.random() * juice.setJitterMs,
+      easing: SPRING_EASE,
+      fill: "backwards",
+    })
   }
 
   function intro(now: number, dt: number): void {
     const t = now - began
-    const cx = start.left + start.width / 2
-    const cy = start.top + start.height / 2
-    const r = floodRadius(t)
-    flood.style.clipPath = `circle(${r}px at ${cx}px ${cy}px)`
-    if (t > FLOOD_MS) {
-      flood.style.opacity = String(Math.max(0, 1 - (t - FLOOD_MS) / FLOOD_FADE_MS))
+    const k = Math.min(1, t / juice.floodMs)
+    const seconds = t / 1000
+    flood.style.clipPath = k >= 1 ? "none" : `path("${splatPath(splat, k, seconds)}")`
+    if (t > juice.floodMs) {
+      flood.style.opacity = String(Math.max(0, 1 - (t - juice.floodMs) / juice.floodFadeMs))
     }
-    // A word sets into its brick when the flood reaches its middle.
+    // A word sets into its brick when the paint reaches its middle: the front or a droplet.
     state.bricks.forEach((b, i) => {
-      const d = Math.hypot(b.rect.x + b.rect.w / 2 - cx, b.rect.y + b.rect.h / 2 - cy)
-      if (d <= r) bricks[i]?.classList.add("is-set")
+      if (k >= 1 || covers(splat, b.rect.x + b.rect.w / 2, b.rect.y + b.rect.h / 2, k, seconds)) {
+        setBrick(i)
+      }
     })
     // The fall.
-    if (t > FALL_AFTER_MS && !fall.landed) {
+    if (t > juice.fallAfterMs && !fall.landed) {
       const floor = state.paddle.y
       fall.v += 2.4 * height * (dt / 1000)
       fall.y += fall.v * (dt / 1000)
       if (fall.y >= floor) {
         fall.y = floor
-        fall.squash = Math.min(0.35, fall.v / (height * 4))
+        // The landing kicks the jelly: harder the faster it fell.
+        kick(jelly, Math.min(0.5, (juice.landDip * fall.v) / height), juice)
         fall.v = -fall.v * 0.32
         if (Math.abs(fall.v) < height * 0.12) {
           fall.v = 0
@@ -305,13 +372,13 @@ export function play(options: PlayOptions): { leave(): void } {
         }
       }
     }
-    if (fall.landed && t > FLOOD_MS + FLOOD_FADE_MS) begin()
+    if (fall.landed && t > juice.floodMs + juice.floodFadeMs) begin()
   }
 
   function begin(): void {
     phase = "play"
     flood.style.opacity = "0"
-    for (const b of bricks) b.classList.add("is-set")
+    bricks.forEach((_, i) => setBrick(i))
     stage.classList.add("is-playing")
     ball.hidden = false
     hud.hidden = false
@@ -327,15 +394,34 @@ export function play(options: PlayOptions): { leave(): void } {
   }
 
   function onEvent(e: GameEvent): void {
+    const unit = scaleOf(width, height)
     switch (e.type) {
       case "launch":
         hint.hidden = true
         break
-      case "hit":
-        bricks[e.brick]?.classList.add("is-cracked")
+      case "paddle":
+        combo = 0
+        kick(jelly, juice.hitDip, juice)
+        paddleFlash.animate([{ opacity: 0.6 }, { opacity: 0 }], {
+          duration: 220,
+          easing: "ease-out",
+        })
+        sound.play({ type: "paddle", off: e.off })
         break
+      case "hit": {
+        const brick = bricks[e.brick]
+        brick?.classList.add("is-cracked")
+        brick?.animate(WOBBLE, { duration: juice.wobbleMs, easing: "ease-out" })
+        shake(rumble, juice.shakeBreak * unit * 0.5, juice.shakeMax * unit)
+        sound.play({ type: "hit" })
+        break
+      }
       case "break":
+        combo += 1
         shatter(e.brick)
+        shake(rumble, juice.shakeBreak * unit, juice.shakeMax * unit)
+        stopUntil = performance.now() + juice.hitStopMs
+        sound.play({ type: "break", combo })
         break
       case "crumb": {
         const crumb = state.crumbs[e.crumb]
@@ -345,6 +431,11 @@ export function play(options: PlayOptions): { leave(): void } {
         break
       }
       case "catch":
+        sound.play({ type: "catch" })
+        paddleFlash.animate([{ opacity: 0.8 }, { opacity: 0 }], {
+          duration: 360,
+          easing: "ease-out",
+        })
         float(
           e.kind === "time" ? `–${state.params.timeBonus} ${words.seconds}` : words.wide,
           state.paddle.x,
@@ -352,10 +443,14 @@ export function play(options: PlayOptions): { leave(): void } {
         )
         break
       case "miss":
+        combo = 0
+        shake(rumble, juice.shakeMiss * unit, juice.shakeMax * unit)
+        sound.play({ type: "miss" })
         float(`+${state.params.missPenalty} ${words.seconds}`, state.paddle.x, height - 40)
         hint.hidden = false
         break
       case "win":
+        sound.play({ type: "win" })
         end(e.time)
         break
     }
@@ -379,14 +474,16 @@ export function play(options: PlayOptions): { leave(): void } {
       const sy = r ? r.h / m.spec.rect.h : 1
       const x = r ? r.x + (letter.x - m.spec.rect.x) * sx : letter.x
       const y = r ? r.y + (letter.y - m.spec.rect.y) * sy : letter.y
+      // A combo throws them harder.
+      const burst = 1 + Math.min(combo, juice.comboCap) * juice.comboBurst
       particles.push({
         el: node,
         x,
         y,
-        vx: (Math.random() - 0.5) * 220,
-        vy: -(140 + Math.random() * 200),
+        vx: (Math.random() - 0.5) * 220 * burst,
+        vy: -(140 + Math.random() * 200) * burst,
         turn: 0,
-        spin: (Math.random() - 0.5) * 540,
+        spin: (Math.random() - 0.5) * 540 * burst,
         age: 0,
         life: 1.4 + Math.random() * 0.6,
       })
@@ -397,7 +494,8 @@ export function play(options: PlayOptions): { leave(): void } {
   /** A short word that rises from a place and fades: a bonus, a penalty. */
   function float(text: string, x: number, y: number): void {
     const node = el("span", "game__float", text)
-    place(node, x, y)
+    // Its own `translate` is its rise (game.css), so the place goes in the transform.
+    node.style.transform = `translate(${x}px, ${y}px)`
     field.append(node)
     window.setTimeout(() => node.remove(), 1200)
   }
@@ -424,22 +522,36 @@ export function play(options: PlayOptions): { leave(): void } {
     }
   }
 
-  function render(): void {
+  function render(dt = 0): void {
     const s = state
     const r = ballRadius(s)
     place(ball, s.ball.x - r, s.ball.y - r)
+    // The trail: ghosts of where the ball was, only while it flies.
+    if (s.ball.stuck || ball.hidden) past.length = 0
+    else {
+      past.unshift({ x: s.ball.x, y: s.ball.y })
+      past.length = Math.min(past.length, juice.trail * juice.trailGap + 1)
+    }
+    trail.forEach((ghost, i) => {
+      const at = past[(i + 1) * juice.trailGap]
+      ghost.hidden = !at
+      if (at) place(ghost, at.x - r, at.y - r)
+    })
     const w = phase === "intro" ? lerpWidth() : paddleWidth(s)
     const y = phase === "intro" ? fall.y : s.paddle.y
     paddle.style.width = `${w}px`
-    const squash = fall.squash
+    const pose = stepJelly(jelly, s.paddle.x, dt / 1000, { w, h: s.paddle.h, width }, juice)
     place(
       paddle,
-      s.paddle.x - w / 2,
-      y - s.paddle.h / 2,
-      squash ? ` scale(${1 + squash}, ${1 - squash})` : ""
+      s.paddle.x - w / 2 + pose.dx,
+      y - s.paddle.h / 2 + pose.dy,
+      ` scale(${pose.sx.toFixed(4)}, ${pose.sy.toFixed(4)})`
     )
-    fall.squash *= 0.86
-    if (fall.squash < 0.002) fall.squash = 0
+    // The label keeps its shape while the rubber stretches round it.
+    paddleLabel.style.transform = `scale(${(1 / pose.sx).toFixed(4)}, ${(1 / pose.sy).toFixed(4)})`
+    const off = stepShake(rumble, dt / 1000, juice.shakeDecay)
+    world.style.transform =
+      off.x || off.y ? `translate(${off.x.toFixed(2)}px, ${off.y.toFixed(2)}px)` : ""
     const size = crumbSize(s)
     s.crumbs.forEach((c, i) => {
       const node = crumbs[i]
@@ -466,9 +578,11 @@ export function play(options: PlayOptions): { leave(): void } {
     const dt = Math.min(100, now - (last || now))
     last = now
     if (phase === "intro") intro(now, dt)
-    else if (phase === "play") for (const e of step(state, dt / 1000, input())) onEvent(e)
+    else if (phase === "play" && now >= stopUntil) {
+      for (const e of step(state, dt / 1000, input())) onEvent(e)
+    }
     moveParticles(dt)
-    render()
+    render(dt)
     frame = requestAnimationFrame(tick)
   }
 
@@ -560,11 +674,13 @@ export function play(options: PlayOptions): { leave(): void } {
     target = event.clientX
   }
   const onDown = (event: PointerEvent): void => {
+    sound.wake()
     if (phase !== "play" || (event.target as HTMLElement).closest(".game__card")) return
     target = event.clientX
     launch = true
   }
   const onKey = (event: KeyboardEvent, down: boolean): void => {
+    if (down) sound.wake()
     if (event.key === "Escape" && down) {
       event.preventDefault()
       leave()
@@ -605,6 +721,7 @@ export function play(options: PlayOptions): { leave(): void } {
 
   function leave(): void {
     cancelAnimationFrame(frame)
+    sound.close()
     stage.removeEventListener("pointermove", onPointer)
     stage.removeEventListener("pointerdown", onDown)
     document.removeEventListener("keydown", keydown)

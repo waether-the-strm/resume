@@ -86,6 +86,8 @@ export interface Input {
 
 export type GameEvent =
   | { type: "launch" }
+  /** The ball bounced off the paddle; `off` is where, -1 its left end to 1 its right. */
+  | { type: "paddle"; off: number }
   | { type: "hit"; brick: number }
   | { type: "break"; brick: number }
   | { type: "crumb"; crumb: number }
@@ -271,6 +273,7 @@ function moveBall(s: State, h: number, events: GameEvent[]): void {
     b.vx = speed * Math.sin(angle)
     b.vy = -speed * Math.cos(angle)
     b.y = p.y - p.h / 2 - r
+    events.push({ type: "paddle", off })
   }
 
   // Lost past the paddle.
