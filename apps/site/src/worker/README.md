@@ -5,13 +5,23 @@ The review panel is `/_feedback-review` (`feedback.ts` handler, `feedback-data.t
 line under each note). `feedback-fixture.ts` holds fake rows for tests and local screenshots; the
 page is rendered from them with `renderPage(buildReport(fixtureRows(), now, fixtureConfig))`.
 
-The page is one calm page (#338, ADR 0019): header, a status block, the persona filter, the variants
-(folded), the notes, the invitations (folded), sessions without a note, legacy notes.
-`feedback-status.ts` counts the status lines as data; `feedback-labels.ts` holds their words. A
-folded section is a native `details` (it opens with a click and no script); the script opens one
-that the address names and remembers each in `localStorage` (`fr-fold`). "New since the last visit"
-is script only: `fr-seen` in `localStorage`, copied to `sessionStorage` (`fr-since`) so a reload in
-the tab keeps the marks. Nothing is recorded on the server.
+The page is one calm page (#338, ADRs 0019 and 0020): the header (a theme switch and the exports), a
+status block of five tiles (New, Variants, Flags, Devices, Invitations), the persona filter, the
+variants (one row of cards beside a rail of labels; with no note at all, one calm line), the notes
+(one line each), the invitations (folded: a grid of cards, a filter that dims, a dialog to create
+them), sessions without a note, legacy notes. `feedback-status.ts` counts the status lines as data
+(the tiles also keep them as hidden text); `feedback-labels.ts` holds their words. A folded section
+is a native `details` (it opens with a click and no script); the script opens one that the address
+names and remembers each in `localStorage` (`fr-fold`). "New since the last visit" is script only:
+`fr-seen` in `localStorage`, copied to `sessionStorage` (`fr-since`) so a reload in the tab keeps
+the marks. Nothing is recorded on the server. Controls that need the script are not drawn without
+it.
+
+One kind of information has one code everywhere (ADR 0020): a score is a bar in a tone of the scale,
+a flag is a badge, a variant is a letter, a device is an icon, a date is day, month and time (the
+year in its title), an invitation's state is a tone (revoked is hatched), danger is its own red
+(quiet on a button that opens a confirmation, loud only on the confirming button). Every class of
+the panel starts with `fr-`.
 
 ## The page's code, by section (#357)
 
@@ -21,12 +31,13 @@ script. The rest is in `feedback-page/`, one file for each section of the page:
 
 | File             | Holds                                                                                                                                                                |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status.ts`      | `renderStatus`; the status block's style; the "new since the last visit" script                                                                                      |
-| `variants.ts`    | `renderMatrix` with its variant cards, scales and quotes; the matrix style                                                                                           |
-| `notes.ts`       | the view toggle, the pager, `renderNote`, the follow-up, `envLine`; the reader's script                                                                              |
-| `invites.ts`     | `renderInvites`, `renderInviteRow`, `inviteHref`; the form and list style; create/copy/revoke                                                                        |
-| `quiet-lists.ts` | `renderSilent` (sessions without a note), `renderLegacy` (the first form's notes); their style                                                                       |
-| `shared.ts`      | `esc`, `formatDate`, `formatDuration`, the persona filter, flags, `noteId`, `isoAt`; the base style, buttons, folds, confirm dialog, delete, motion and fold scripts |
+| `status.ts`      | `renderStatus`: the five tiles; their style; the "new since the last visit" script                                                                                   |
+| `variants.ts`    | `renderMatrix`: the rail, the cards (folded to strips by the script), the quotes, the key popover; the empty line; its style and script                              |
+| `notes.ts`       | the view toggle, the pager, `renderNote` (a one-line row and the open note), `deviceCell`; the reader's script                                                       |
+| `invites.ts`     | `renderInvites`, `inviteHref`; the cards, the filter and the create dialog (a footer that stays in view); create/copy/revoke                                         |
+| `quiet-lists.ts` | `renderSilent` (sessions without a note), `renderLegacy` (the first form's notes): rows of the notes' grid (`fr-quiet-row`)                                          |
+| `codes.ts`       | the shared codes, below                                                                                                                                              |
+| `shared.ts`      | `esc`, `formatDate`, `formatDuration`, the persona filter, `noteId`, `isoAt`; the base style, buttons, folds, confirm dialog, delete, motion, fold and theme scripts |
 
 A section's style and script are exported as constants (`notesStyleCards`, `invitesScript`, ...).
 The original sheet and script interleave sections, so a section may have more than one slice; the
@@ -34,8 +45,11 @@ order in which `feedback-page.ts` joins them (`STYLE`, `SCRIPT`) is the order of
 it replaced, and changing it changes the cascade. The page's snapshot test was removed with #358:
 the panel now changes on purpose, section by section.
 
-`codes.ts` holds the codes every section shares (#358): the colour block, `flagBadge`, `letterMark`,
-`deviceIcon`, `shortDate`, `shortDay`, `scoreTone`. Sections apply them; they do not redraw them.
+| `codes.ts` | see below |
+
+`codes.ts` holds the codes every section shares (#358): the colour block (the only hex colours of
+the panel), `flagBadge`, `letterMark`, `deviceIcon`, `shortDate`, `shortDay`, `scoreTone`. Sections
+apply them; they do not redraw them.
 
 ## Sample sessions in the real panel (#330)
 
