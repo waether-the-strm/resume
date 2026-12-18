@@ -12,6 +12,7 @@ import {
   FLAG_LABELS,
   FLAG_RULES_TEXT,
   SCALE_NAMES,
+  STATUS_WORDS,
   personaLine,
   reasonName,
   variantName,
@@ -25,6 +26,15 @@ const SHOWN_QUOTES = 3
 const FLAG_ORDER: FlagId[] = ["not-convinced", "feels-junior", "quick-scan"]
 
 export function renderMatrix(notes: Note[], config: FeedbackConfig): string {
+  // No note at all: one calm line instead of empty cards, a row, a key and a control.
+  if (notes.length === 0) {
+    return `<section class="fr-matrix" id="variants" aria-labelledby="matrix-h">
+  <div class="fr-matrix-head">
+    <h2 id="matrix-h" class="fr-h2">Variants <span class="fr-count">0</span></h2>
+  </div>
+  <p class="fr-empty">${esc(STATUS_WORDS.variants.noNotes)}.</p>
+</section>`
+  }
   const summaries = summariseVariants(notes, config)
   const onlyOne = notes.filter((n) => n.favorite === "one").length
   const maxFav = Math.max(1, ...summaries.map((s) => s.favoriteVotes))
@@ -263,7 +273,7 @@ html:not(.js) .fr-vall,html:not(.js) .fr-vfold{display:none}
 .fr-quote-by a{color:var(--ink)}
 html.js .fr-quotes:not(.is-all)>.is-more{display:none}
 html:not(.js) .fr-more{display:none}
-.fr-quotes.is-all{max-block-size:22rem;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:var(--space-tight);padding-block-end:var(--space-base);mask-image:linear-gradient(#000 calc(100% - 1.5rem),transparent)}
+.fr-quotes.is-all{max-block-size:22rem;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:var(--space-tight);padding-block-end:var(--space-base);mask-image:linear-gradient(black calc(100% - 1.5rem),transparent)}
 .fr-more{justify-self:start;font:inherit;color:var(--ink);background:none;border:0;padding:0;min-block-size:2.75rem;text-decoration:underline;text-underline-offset:.2em;cursor:pointer;transition:color var(--motion-micro) var(--ease-out)}
 .fr-more:focus-visible,.fr-info:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .fr-dist>b,.fr-dist i{transition:border-color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out)}
@@ -287,8 +297,7 @@ html:not(.js) .fr-more{display:none}
 .fr-pop-fold span{font-variation-settings:"MONO" var(--voice-mono),"wght" 650;color:var(--ink)}
 .fr-pop-who{display:block;inline-size:.75rem;block-size:1.25rem;background:var(--fr-who);border-radius:var(--radius-mark) var(--radius-mark) 0 0}
 .fr-pop hr{border:0;border-block-start:1px solid var(--line);margin:0;inline-size:100%}
-.fr-pop-note{margin:0;color:var(--ink-mute)}
-.fr-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;line-clamp:5;overflow:hidden}`
+.fr-pop-note{margin:0;color:var(--ink-mute)}`
 
 /** Script: folds the cards. Server-rendered cards are all open; this folds all but the top three. */
 export const variantsScript = `// The variants row: three cards open, the rest upright strips. Kept in this browser.

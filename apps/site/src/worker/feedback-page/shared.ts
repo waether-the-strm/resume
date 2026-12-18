@@ -5,7 +5,7 @@
 import type { FeedbackConfig } from "@strm/feedback"
 import type { FeedbackReport, Note } from "../feedback-data.ts"
 import { freshLine, inviteLine } from "../feedback-status.ts"
-import { FLAG_LABELS, FLAG_RULES_TEXT, STATUS_WORDS } from "../feedback-labels.ts"
+import { STATUS_WORDS } from "../feedback-labels.ts"
 
 const MILESTONE_NAMES: Record<string, string> = {
   equation: "Equation",
@@ -82,15 +82,6 @@ export function renderFilters(
   return `<nav class="fr-filters" aria-label="Filter by persona">${chips.join("")}</nav>`
 }
 
-export function flagTags(note: Note): string {
-  return note.flags
-    .map(
-      (flag) =>
-        `<span class="fr-flag" data-flag="${esc(flag)}" title="${esc(FLAG_RULES_TEXT[flag])}">${esc(FLAG_LABELS[flag])}</span>`
-    )
-    .join("")
-}
-
 /** A stable anchor per note, from its `submissionId`. The mail links to it (#273). */
 export function noteId(notes: Note[], index: number): string {
   const note = notes[index]
@@ -105,20 +96,12 @@ export const sharedStyleBase = `html{overflow-anchor:none}
 :where(.fr) :where(h1,h2,h3,p,dl,dd,ul){margin:0;padding:0}
 :where(.fr) :where(ul){list-style:none}
 .fr-head{display:flex;flex-wrap:wrap;gap:var(--space-base);align-items:end;justify-content:space-between;padding-block:var(--space-loose) var(--space-block)}
-.fr-eyebrow,.fr-meta,.fr-count,.fr-of,.fr-facts,.fr-stat dt,.fr-score dt,.fr-ctx dt,.fr-bar{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking)}
-.fr-eyebrow,.fr-stat dt,.fr-score dt,.fr-ctx dt{color:var(--ink-mute)}
-.fr-meta,.fr-of,.fr-count,.fr-empty{color:var(--ink-mute)}
+.fr-eyebrow,.fr-meta,.fr-count,.fr-facts,.fr-score dt,.fr-ctx dt{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking)}
+.fr-eyebrow,.fr-score dt,.fr-ctx dt{color:var(--ink-mute)}
+.fr-meta,.fr-count,.fr-empty{color:var(--ink-mute)}
 .fr-title{font-size:var(--type-title-size);line-height:var(--type-title-leading);letter-spacing:var(--type-title-tracking);font-variation-settings:"MONO" var(--type-title-voice),"wght" var(--type-title-weight)}
 .fr-h2{font-size:var(--type-lead-size);line-height:var(--type-lead-leading);font-variation-settings:"MONO" var(--voice-sans),"wght" 600;margin-block-end:var(--space-snug)}
-.fr-h3{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);font-variation-settings:"MONO" var(--voice-mono),"wght" 500;color:var(--ink-mute);margin-block:var(--space-loose) var(--space-tight)}
-.fr-summary,.fr-filters{margin-block-end:var(--space-block)}
-.fr-stats{display:flex;flex-wrap:wrap;gap:var(--space-base) var(--space-loose)}
-.fr-stat dd{font-size:var(--type-lead-size);line-height:1.2;font-variation-settings:"MONO" var(--voice-sans),"wght" 700}
-.fr-bars{display:grid;gap:var(--space-tight)}
-.fr-bar{display:grid;grid-template-columns:8.5rem 1fr 2rem;gap:var(--space-snug);align-items:center}
-.fr-bar-track{block-size:var(--space-snug);background:var(--line);border-radius:var(--radius-pill);overflow:hidden}
-.fr-bar-fill{display:block;block-size:100%;background:var(--accent);border-radius:var(--radius-pill)}
-.fr-bar-num{text-align:end}
+.fr-filters{margin-block-end:var(--space-block)}
 .fr-filters{display:flex;flex-wrap:wrap;gap:var(--space-tight)}
 .fr-chip{display:inline-flex;gap:var(--space-tight);align-items:center;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--line);border-radius:var(--radius-pill);color:var(--ink);text-decoration:none;background:var(--paper)}
 .fr-chip[aria-current]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
@@ -152,12 +135,10 @@ html:not(.js) .fr-theme{display:none}`
 export const sharedStyleFields = `.fr-dialog{border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);padding:var(--space-loose);max-inline-size:min(26rem,calc(100vw - 2 * var(--space-base)));box-shadow:var(--shadow-raised)}
 .fr-dialog::backdrop{background:var(--veil)}
 .fr-actions{display:flex;flex-wrap:wrap;gap:var(--space-snug);justify-content:flex-end;margin-block-start:var(--space-loose)}
-.fr-export{display:flex;flex-wrap:wrap;gap:var(--space-snug)}
+/* The export group is a flex item of the head's tools row: the theme button and both exports share one line, wrapping only when they do not fit. */
+.fr-export{display:contents}
 .fr-label{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
 .fr-input{font:inherit;font-variation-settings:inherit;flex:1 1 12rem;min-inline-size:0;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--paper);color:var(--ink)}`
-
-/** Style: the flag chip, shown on a note and under a quote. */
-export const sharedStyleFlag = `.fr-flag{display:inline-block;white-space:nowrap;padding:0 var(--space-snug);border:1px solid var(--ink-mute);border-radius:var(--radius-pill);font-size:var(--type-label-size);line-height:1.6;color:var(--ink)}`
 
 /** Style: the footer line and the screen-reader-only class. */
 export const sharedStyleUtility = `.fr-foot{margin-block-start:var(--space-loose)}
@@ -169,21 +150,19 @@ export const sharedStyleFolds = `/* One section is a hairline, a heading, its on
 .fr-fold>details>summary.ui-expand__trigger,.fr-silent>details>summary.ui-expand__trigger{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--space-base);align-items:center;inline-size:100%;min-block-size:3.5rem;padding-block:var(--space-snug);box-sizing:border-box}
 .fr-fold>details>summary.ui-expand__trigger::before,.fr-silent>details>summary.ui-expand__trigger::before{grid-column:3;grid-row:1}
 .fr-fold summary .fr-h2{grid-column:1;margin:0}
-.fr-answer{grid-column:2;color:var(--ink-mute);overflow-wrap:anywhere}
+.fr-answer{grid-column:2;overflow-wrap:anywhere}
 .fr-fold-body{display:grid;gap:var(--space-snug);padding-block-end:var(--space-base)}
-.fr-fold-body>.fr-variants{margin-block-start:var(--space-snug)}
 .fr-silent>details>summary.ui-expand__trigger{color:var(--ink-mute)}
 .fr-silent>details>summary.ui-expand__trigger:is(#legacy-h,#silent-h){display:grid;grid-template-columns:minmax(0,1fr) auto}
 .fr-silent>details>summary.ui-expand__trigger::before{grid-column:2}`
 
-/** Style: the folded section on a narrow screen. */
-export const sharedStyleFoldsNarrow = `@media (max-width:47.99rem){.fr-fold>details>summary.ui-expand__trigger{grid-template-columns:minmax(0,1fr) auto;row-gap:0}.fr-fold summary .fr-h2{grid-column:1;grid-row:1}.fr-answer{grid-column:1 / span 2;grid-row:2;padding-block-end:var(--space-tight)}.fr-fold>details>summary.ui-expand__trigger::before{grid-column:2;grid-row:1}}`
-
 /** Style: the footer link, and the rules for a phone that reach into several sections. */
 export const sharedStyleTail = `.fr-foot a{color:var(--ink-mute)}
+/* Without JavaScript the view toggle does nothing: it is not drawn. */
+html:not(.js) .fr-notes-head .fr-mode{display:none}
 /* A fade on every hover and dimming, from the tokens, so reduced motion keeps working. */
 .fr-button,.fr-seg,.fr-chip,.fr-row,.fr-theme,.fr-foot a,.fr-quote-by a,.fr-inv-notelink,summary.ui-expand__trigger{transition:color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
-@media (max-width:30rem){.fr-inv-filter{display:flex;flex-wrap:wrap;border-radius:var(--radius-panel)}.fr-inv-filter .fr-seg{flex:1 1 auto}.fr-scores{gap:var(--space-snug)}.fr-bar{grid-template-columns:7rem 1fr 1.5rem}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}`
+@media (max-width:30rem){.fr-head-tools .fr-button{padding-inline:var(--space-snug)}.fr-inv-filter{display:flex;flex-wrap:wrap;border-radius:var(--radius-panel)}.fr-inv-filter .fr-seg{flex:1 1 auto}.fr-scores{gap:var(--space-snug)}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}`
 
 /** Script: the sentences the server also writes, the confirm dialog and the delete button. */
 export const sharedScriptHead = `// The sentences the server also writes, from the same source and the same words.

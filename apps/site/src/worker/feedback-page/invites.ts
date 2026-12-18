@@ -208,7 +208,7 @@ export function renderInvites(
   const answer = String(invites.length)
   return `<section class="fr-fold fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
 <details class="ui-expand" data-fold="invites">
-  <summary class="ui-expand__trigger"><h2 id="inv-h" class="fr-h2">${w.heading}</h2><span class="fr-answer" id="fr-inv-answer">${esc(answer)}</span></summary>
+  <summary class="ui-expand__trigger"><h2 id="inv-h" class="fr-h2">${w.heading}</h2><span class="fr-answer fr-count" id="fr-inv-answer">${esc(answer)}</span></summary>
   <div class="ui-expand__panel"><div class="ui-expand__content"><div class="fr-fold-body">
   <div class="fr-inv-barline" id="fr-inv-bar">
     <div class="fr-mode fr-inv-filter fr-inv-segs" id="fr-inv-filter" role="group" aria-label="Show invitations"${invites.length === 0 ? " hidden" : ""}>${segs}</div>
@@ -255,7 +255,9 @@ ${rows}
 /** Style: the invitations list and its form. */
 export const invitesStyle = `.fr-inv-dlg{inline-size:min(46rem,calc(100vw - 2 * var(--space-base)));max-block-size:calc(100dvh - 2 * var(--space-base));padding:0;border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);box-shadow:var(--shadow-raised);box-sizing:border-box}
 .fr-inv-dlg::backdrop{background:var(--veil)}
-.fr-inv-dlg-in{display:grid;gap:var(--space-base);padding:var(--space-base)}
+.fr-inv-dlg[open]{display:flex}
+/* The head, the table (the only part that scrolls), the result line and the buttons: the last two stay in view while the rows scroll. */
+.fr-inv-dlg-in{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;inline-size:100%;min-block-size:0;max-block-size:100%;gap:var(--space-base);padding:var(--space-base);box-sizing:border-box}
 .fr-inv-dlg-head{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base);align-items:flex-start;justify-content:space-between}
 .fr-inv-dlg-head .fr-h2{margin:0}
 .fr-inv-bars{display:grid;grid-auto-flow:column;grid-auto-columns:2.25rem;gap:var(--space-tight);block-size:3.75rem;margin:0;padding:0;list-style:none}
@@ -266,7 +268,7 @@ export const invitesStyle = `.fr-inv-dlg{inline-size:min(46rem,calc(100vw - 2 * 
 .fr-inv-bars i.is-rated{background:var(--fr-bar)}
 .fr-inv-bars .is-next{color:var(--ink);font-variation-settings:"MONO" var(--voice-sans),"wght" 650}
 .fr-inv-bars .is-next i.is-rated{background:var(--fr-scale)}
-.fr-inv-table{display:grid;gap:var(--space-snug)}
+.fr-inv-table{display:grid;align-content:start;gap:var(--space-snug);min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--space-hair);margin:calc(var(--space-hair) * -1)}
 .fr-inv-cols{display:none}
 .fr-inv-trow{display:grid;grid-template-columns:minmax(0,1fr) 2rem;gap:var(--space-tight);align-items:center;padding-block-end:var(--space-snug);border-block-end:1px solid var(--line)}
 .fr-inv-trow .fr-input{inline-size:100%;min-inline-size:0;box-sizing:border-box;flex:none}
@@ -284,6 +286,7 @@ export const invitesStyle = `.fr-inv-dlg{inline-size:min(46rem,calc(100vw - 2 * 
 .fr-inv-foot-dlg{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base);align-items:center;justify-content:space-between}
 .fr-inv-keys{margin:0;display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-snug);align-items:center}
 .fr-inv-keys kbd{font:inherit;font-variation-settings:"MONO" var(--voice-mono),"wght" 500;padding:0 var(--space-tight);border-radius:var(--radius-mark);background:var(--paper);color:var(--ink)}
+@media (hover:none){.fr-inv-keys{display:none}}
 .fr-inv-dlg-actions{display:flex;gap:var(--space-tight);margin-inline-start:auto}
 .fr-inv-dlg-actions .fr-button{white-space:nowrap}
 .fr-inv-dlg-actions .fr-button[disabled]{opacity:.5;cursor:default}
@@ -338,8 +341,6 @@ html:not(.js) .fr-inv-row{grid-template-rows:auto minmax(0,1fr) auto auto}
 html:not(.js) .fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0;opacity:1}
 html:not(.js) .fr-inv-row .fr-inv-link{display:block}
 html:not(.js) .fr-inv-row .fr-inv-actions{display:none}
-.fr-gen-label{font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
-.fr-gen-row{display:flex;flex-wrap:wrap;gap:var(--space-snug)}
 .fr-gen-counts{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base)}
 .fr-gen-counts li{white-space:nowrap}
 .fr-gen-n{font-variation-settings:"MONO" var(--voice-mono),"wght" 650}

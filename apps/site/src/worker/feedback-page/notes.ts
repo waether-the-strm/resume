@@ -97,19 +97,19 @@ export function renderNote(note: Note, id: string, config: FeedbackConfig): stri
     `<b class="fr-tone" title="${title} ${score}" style="--s:${score};--tone:${scoreTone(score)}">${score}</b>`
   return `<article class="fr-card ui-expand" id="${esc(id)}" data-at="${esc(isoAt(note.receivedAt))}" data-session="${esc(note.sessionId)}" data-persona="${esc(note.persona)}" data-variant="${esc(note.variantRated)}">
   <button type="button" class="fr-row ui-expand__trigger" aria-controls="${esc(id)}-body">
-    <span class="pn-var">${letter}</span>
+    <span class="fr-note-var">${letter}</span>
     <span class="fr-row-top"><span class="fr-name">${esc(name)}</span></span>
     <span class="fr-mini" role="img" aria-label="${esc(label)}" title="${esc(label)}">${bar("Clarity", clarity)}${bar("Level", level)}${bar("Conviction", conviction)}</span>
     <span class="fr-snippet${snippet ? "" : " fr-empty"}">${snippet ? esc(snippet) : "No friction written"}</span>
-    <span class="pn-flags">${note.flags.map(flagBadge).join("")}</span>
-    <span class="pn-dev">${deviceCell(c.environment, c.device)}</span>
-    <span class="pn-meta"><span class="pn-nums">${clarity} · ${level} · ${conviction}</span><span class="pn-persona">${persona}</span><span class="pn-date">${shortDate(note.receivedAt)}</span></span>
+    <span class="fr-note-flags">${note.flags.map(flagBadge).join("")}</span>
+    <span class="fr-note-dev">${deviceCell(c.environment, c.device)}</span>
+    <span class="fr-note-meta"><span class="fr-note-nums">${clarity} · ${level} · ${conviction}</span><span class="fr-note-persona">${persona}</span><span class="fr-note-date">${shortDate(note.receivedAt)}</span></span>
   </button>
   <div class="ui-expand__panel" id="${esc(id)}-body">
   <div class="ui-expand__content">
   <div class="fr-body">
     <header class="fr-card-head">
-      <h3 class="fr-name-big"><span class="pn-var">${letter}</span>${esc(name)}<span class="fr-signed">${signed}</span></h3>
+      <h3 class="fr-name-big"><span class="fr-note-var">${letter}</span>${esc(name)}<span class="fr-signed">${signed}</span></h3>
       ${shortDate(note.receivedAt)}
     </header>
     ${note.friction ? `<p class="fr-comment fr-friction">${esc(note.friction)}</p>` : `<p class="fr-empty">No friction written.</p>`}
@@ -168,31 +168,31 @@ export const notesStyleCards = `.fr-card{background:var(--paper-raised);border-r
 .fr-row::before{grid-area:chev;align-self:center}
 .fr-row:hover{background:color-mix(in oklab,var(--paper) 40%,var(--paper-raised))}
 .fr-row[aria-expanded="true"]{cursor:default;background:transparent}
-.pn-var{grid-area:var;font-variation-settings:"MONO" var(--voice-sans),"wght" 650}
+.fr-note-var{grid-area:var;font-variation-settings:"MONO" var(--voice-sans),"wght" 650}
 .fr-row-top{grid-area:name;display:flex;align-items:baseline;min-inline-size:0}
 .fr-name{font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-inline-size:0}
 .fr-mini{grid-area:scores;display:inline-flex;align-items:end;gap:2px;block-size:1.25rem;border-block-end:2px solid var(--line);transition:opacity var(--motion-micro) var(--ease-out),visibility var(--motion-micro) var(--ease-out)}
 .fr-mini b{inline-size:.5rem;block-size:calc(var(--s) * 20%);font-size:0;border-radius:var(--radius-mark) var(--radius-mark) 0 0}
 .fr-snippet{grid-area:snip;min-inline-size:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
 .fr-snippet.fr-empty{color:var(--ink-mute)}
-.pn-flags{grid-area:flags;display:inline-flex;gap:var(--space-hair);justify-content:flex-end;transition:opacity var(--motion-micro) var(--ease-out),visibility var(--motion-micro) var(--ease-out)}
-.pn-dev{grid-area:dev;display:inline-flex;inline-size:1rem}
-.pn-meta{grid-area:meta;display:inline-flex;gap:var(--space-snug);align-items:baseline;white-space:nowrap;overflow:hidden;max-inline-size:0;opacity:0;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);transition:max-inline-size var(--motion-enter) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
-.pn-nums{font-variation-settings:"MONO" var(--voice-mono),"wght" 500}
-@media (hover:hover){.fr-row:hover .pn-meta,.fr-row:focus-visible .pn-meta{max-inline-size:26rem;opacity:1}}
-@media (hover:none){.pn-meta{max-inline-size:26rem;opacity:1}}
+.fr-note-flags{grid-area:flags;display:inline-flex;gap:var(--space-hair);justify-content:flex-end;transition:opacity var(--motion-micro) var(--ease-out),visibility var(--motion-micro) var(--ease-out)}
+.fr-note-dev{grid-area:dev;display:inline-flex;inline-size:1rem}
+.fr-note-meta{grid-area:meta;display:inline-flex;gap:var(--space-snug);align-items:baseline;white-space:nowrap;overflow:hidden;max-inline-size:0;opacity:0;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);transition:max-inline-size var(--motion-enter) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
+.fr-note-nums{font-variation-settings:"MONO" var(--voice-mono),"wght" 500}
+@media (hover:hover){.fr-row:hover .fr-note-meta,.fr-row:focus-visible .fr-note-meta{max-inline-size:26rem;opacity:1}}
+@media (hover:none){.fr-note-meta{max-inline-size:26rem;opacity:1}}
 /* An open note: the head keeps the letter, the name and the date. The body says the rest. */
-.fr-row[aria-expanded="true"] .pn-meta{max-inline-size:26rem;opacity:1}
-.fr-row[aria-expanded="true"] :is(.pn-nums,.pn-persona,.fr-snippet){display:none}
-.fr-row[aria-expanded="true"] :is(.fr-mini,.pn-flags){opacity:0;visibility:hidden}
+.fr-row[aria-expanded="true"] .fr-note-meta{max-inline-size:26rem;opacity:1}
+.fr-row[aria-expanded="true"] :is(.fr-note-nums,.fr-note-persona,.fr-snippet){display:none}
+.fr-row[aria-expanded="true"] :is(.fr-mini,.fr-note-flags){opacity:0;visibility:hidden}
 @media (max-width:47.99rem){
   .fr-row{block-size:auto;min-block-size:2.75rem;grid-template-columns:auto 2.25rem minmax(0,1fr) auto auto 1rem;grid-template-areas:"chev var name scores flags dev" "chev snip snip snip snip snip"}
-  .pn-meta{display:none}
-  .fr-row[aria-expanded="true"] .pn-meta{display:inline-flex;grid-area:snip}
+  .fr-note-meta{display:none}
+  .fr-row[aria-expanded="true"] .fr-note-meta{display:inline-flex;grid-area:snip}
 }
 .fr-body{display:grid;gap:var(--space-base);padding:0 var(--space-loose) var(--space-loose)}
 .fr-name-big{font-size:var(--type-lead-size);line-height:1.25;font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow-wrap:anywhere}
-.fr-name-big .pn-var{color:var(--ink-mute);margin-inline-end:var(--space-snug)}
+.fr-name-big .fr-note-var{color:var(--ink-mute);margin-inline-end:var(--space-snug)}
 .fr-card-head{display:none}
 .fr-card-head time{font-size:var(--type-label-size);color:var(--ink-mute)}
 .fr-notes[data-mode="one"] .fr-row{display:none}
@@ -235,12 +235,12 @@ html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-notes[data-mode="one"] details.fr-context.is-kept:not([open])::details-content{transition:none;height:0;opacity:0}
 .fr-ctx{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:var(--space-snug) var(--space-base);padding-block-start:var(--space-tight)}
 .fr-card-foot{display:flex;justify-content:flex-end}
-html:not(.js) .pn-meta{display:inline-flex;max-inline-size:26rem;opacity:1}
+html:not(.js) .fr-note-meta{display:inline-flex;max-inline-size:26rem;opacity:1}
 @media (max-width:47.99rem){html:not(.js) .fr-card-head{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:baseline;justify-content:space-between;padding-block-start:var(--space-base)}}`
 
 /** Style: flags in a note, its friction and its follow-up. */
 export const notesStyleDetail = `.fr-flags{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base)}
-.fr-flags .fr-flag{display:inline-flex;gap:var(--space-tight);align-items:baseline;padding:0;border:0;border-radius:0;color:var(--fr-warn-text)}
+.fr-flags .fr-flag{display:inline-flex;gap:var(--space-tight);align-items:baseline;white-space:nowrap;font-size:var(--type-label-size);line-height:1.6;color:var(--fr-warn-text)}
 .fr-friction{font-size:var(--type-lead-size);line-height:1.35}
 .fr-followup{display:grid;gap:var(--space-tight);padding:var(--space-snug) var(--space-base);border:1px dashed var(--line);border-radius:var(--radius-mark)}`
 
