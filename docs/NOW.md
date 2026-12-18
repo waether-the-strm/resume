@@ -1,6 +1,6 @@
 # NOW
 
-Updated 17 Dec 2026.
+Updated 18 Dec 2026.
 
 ## Goal
 
@@ -145,6 +145,15 @@ watcher for new ones. Brief Jan before each batch.
   lab's two-state settings are toggles that show their state (#326); its scrubber shows the stages
   of the motion, a tap on one filters the panel to its settings, and the panel shows only the
   settings that apply (#328, the standard of every lab). Both wait for Jan's ear and phone (#324).
+  **The strain** (#382, built in #384 on 18 Dec): a mouse or a pen held on the pill for more than
+  150 ms strains it, a playhead on the split's own frames that stops short of the first strand
+  letting go, with a synthesised creak; letting go on the pill tears it from there, letting go
+  elsewhere eases it back. The lab has a stage Strain, its ten settings and a Hold toggle. Touch
+  does not strain. It waits for Jan's eye and ear (#385).
+- **The cover's game** (#317) is in two pull requests from a cloud session, both `ready for review`:
+  #378 the game, #381 its shared board on the Worker and D1. #381 was reviewed on 18 Dec: four
+  things to fix before the merge, in a comment on it. Its migration `0004_board.sql` is on that
+  branch only.
 - **The feedback panel has one code for each kind of information** (ADR 0020 on the structure of ADR
   0019; #338, built in #356 to #365 on 18 Dec): five status tiles, the variants as one row of cards
   beside a rail of labels (three open, the rest strips), quotes as bubbles with "this person", the
@@ -172,6 +181,9 @@ watcher for new ones. Brief Jan before each batch.
 - **#366, the feedback panel on the preview** (25 min): the visual language is built; his check is
   the look and the feel against the prototype he chose, on a phone and in Safari too, which nobody
   has checked. The issue lists what to look at and three things the build decided for him.
+- **#385, the pill's strain and its creak** (20 min), on the laptop with a mouse and sound: the
+  creak nobody has heard, how far it goes, the jerks, the words that leave, and three things the
+  build decided for him (touch, production, the drag).
 - **The pill that splits:** ADR 0016 to accept or correct (opened for him on 17 Dec); the words of
   `/lab/` and of the game's stand-in `/play/` (drafts) and the capitals of the pair's words, on a
   preview; #316, a package of effects or the site's scripts; where the pill lives after the
