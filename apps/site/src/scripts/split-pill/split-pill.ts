@@ -21,6 +21,12 @@
 // this file. The motion itself
 // is worked out ahead of time (sim.ts) and drawn frame by frame (shape.ts).
 //
+// While a mouse or a pen is held on the pill it strains (strain.ts, creak.ts): the same gum, shown
+// at a playhead that is a function of the time held, as if it were about to tear and does not.
+// Letting go on the pill tears it from where the gum had got to; letting go anywhere else eases
+// it back to the one pill and nothing happens. Touch, the keyboard and reduced motion do not
+// strain.
+//
 // With motion off the pair simply takes the pill's place. Where the pair stands in a column (a
 // narrow screen, or `is-column`), the pill splits along the vertical axis, from the middle of
 // the pair or, with `columnHang`, hanging from the top: then the pill rests where the upper pill
@@ -28,12 +34,14 @@
 // one row nor one column, say a row that wrapped, there is no gum: the pair takes the pill's
 // place.
 
+import { startCreak, type Creak } from "./creak.ts"
 import { COLUMN, type SplitParams } from "./params.ts"
 import { ploop, unploop, unploopLead } from "./ploop.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
 import { frameAt, simulate, type Frame, type Geometry, type Timeline } from "./sim.ts"
+import { jerks, labelAt, strainAt, strainLimits } from "./strain.ts"
 
-export type SplitState = "whole" | "splitting" | "split" | "merging"
+export type SplitState = "whole" | "straining" | "splitting" | "split" | "merging"
 
 export interface SplitPillOptions {
   /** The row's settings. */
@@ -68,6 +76,17 @@ export interface SplitPill {
   pop(): void
   /** Plays the merge's sound now. For the lab. */
   unpop(): void
+  /** Holds the strain without a mouse: true starts it, false lets go off the pill. Returns
+   *  whether it is held. For the lab. */
+  hold(on: boolean): boolean
+  /** The strain is held without a mouse. */
+  holding(): boolean
+  /** The milliseconds the strain has lasted, while it is on. */
+  held(): number | undefined
+  /** Shows the strain as it is after `held` milliseconds, frozen; with `after`, the split that
+   *  many milliseconds after letting go on the pill at that moment. Exact: a pure function. For
+   *  the lab and for stills. */
+  strain(held: number, after?: number): void
 }
 
 const SVG = "http://www.w3.org/2000/svg"
@@ -98,7 +117,13 @@ const ACTIVITY = [
   "touchmove",
 ]
 
-const live = (state: SplitState): boolean => state === "splitting" || state === "merging"
+const live = (state: SplitState): boolean =>
+  state === "straining" || state === "splitting" || state === "merging"
+
+/** The presses that can strain: a mouse and a pen. A finger's long press belongs to the system. */
+const STRAINING_POINTERS = ["mouse", "pen"]
+/** The pointer is still on the pill within this many pixels of its box when it was pressed. */
+const ON_PILL_PX = 2
 
 /** Takes over the split under `root`. Undefined when its markup is not all there. */
 export function splitPill(root: HTMLElement, options: SplitPillOptions): SplitPill | undefined {
@@ -151,6 +176,22 @@ function enhance(
   let idle: ReturnType<typeof setTimeout> | undefined
   /** The merge's sound has been played on this way back. */
   let sealed = false
+  /** A mouse or pen press is on, from its pointerdown to its pointerup. */
+  let pressing = false
+  let pressBox: DOMRect | undefined
+  let pressTimer: ReturnType<typeof setTimeout> | undefined
+  /** The click that ends a press that let go off the pill is not a split and not a link. */
+  let swallow = false
+  /** Milliseconds the strain has lasted. */
+  let heldMs = 0
+  /** The strain is kept by the lab, not by a mouse. */
+  let manual = false
+  /** The way back runs at the strain's return rate, not the merge's. */
+  let easing = false
+  let creak: Creak | undefined
+  /** The split being drawn began as a strain: its label stays until the pull (`labelAt`), and
+   *  `heldMs` goes on counting through the tear. */
+  let strained = false
 
   // The gum: one group at the centre of the one pill, and a path for each thing it can be.
   const svg = document.createElementNS(SVG, "svg")
@@ -232,6 +273,7 @@ function enhance(
   function setState(next: SplitState): void {
     state = next
     root.dataset.state = next
+    root.dataset.moment = String(Math.round(clock * 1000))
     updatePressable()
     options.onChange?.()
   }
@@ -341,7 +383,8 @@ function enhance(
 
     // The labels ride their bodies: each moves with the middle of its body and is squashed
     // with it, so the words are part of the gum and not a layer over it.
-    whole.style.opacity = String(frame.one)
+    const kept = strained && timeline ? labelAt(heldMs, strainLimits(timeline, laid), laid) : 0
+    whole.style.opacity = String(Math.max(frame.one, kept))
     left.style.opacity = right.style.opacity = String(frame.two)
     root.style.setProperty("--split-quiet", String(frame.quiet))
     if (geometry.axis === "column") return drawColumnLabels(frame, geometry)
@@ -367,6 +410,7 @@ function enhance(
   function show(time: number): void {
     if (!timeline) return
     clock = Math.min(timeline.duration, Math.max(0, time))
+    root.dataset.moment = String(Math.round(clock * 1000))
     draw(frameAt(timeline, clock))
     updatePressable()
     options.onChange?.()
@@ -381,6 +425,8 @@ function enhance(
     stop()
     disarm()
     clock = next === "split" ? (timeline?.duration ?? 0) : 0
+    easing = false
+    strained = false
     const focusLost =
       document.activeElement === document.body || root.contains(document.activeElement)
     clearLabels()
@@ -398,8 +444,10 @@ function enhance(
     if (!timeline) return
     const elapsed = Math.min(LONGEST_FRAME_S, (now - previous) / 1000) * (options.rate?.() ?? 1)
     previous = now
+    if (strained && direction === 1) heldMs += elapsed * 1000
     const before = clock
-    const next = clock + elapsed * (direction === 1 ? 1 : -laid.mergeRate)
+    const back = easing ? laid.strainReturn : laid.mergeRate
+    const next = clock + elapsed * (direction === 1 ? 1 : -back)
     const snapTime = timeline.snap * timeline.dt
     if (direction === 1 && before < snapTime && next >= snapTime) pop()
     // On the way back the snap is where the sound is: the ploop turned round.
@@ -430,6 +478,7 @@ function enhance(
   function play(towards: 1 | -1): void {
     direction = towards
     sealed = false
+    if (towards === 1) easing = false
     setState(towards === 1 ? "splitting" : "merging")
     if (request) return
     previous = performance.now()
@@ -467,8 +516,138 @@ function enhance(
     unploop(audio, { ...laid, volume: laid.volume * laid.mergeVolume })
   }
 
+  // --- the strain ------------------------------------------------------------------------
+
+  /** A strain can start: there is gum, motion is allowed, and the reach is not 0. */
+  const strainable = (): boolean => !!timeline && options.motion() && laid.strainReach > 0
+
+  function stopCreak(): void {
+    creak?.stop()
+    creak = undefined
+  }
+
+  /** The creak follows the gum: started on the first frame it is wanted, stopped when it is not. */
+  function sound(held: number, before: number, tension: number, speed: number): void {
+    if (!options.sound() || laid.creakVolume <= 0) return stopCreak()
+    if (!creak && audio && audio.state === "running") creak = startCreak(audio)
+    if (!creak || !timeline) return
+    creak.update(tension, speed, laid)
+    for (const jerk of jerks(held, strainLimits(timeline, laid), laid, before)) {
+      creak.squeak(jerk.depth, tension, laid)
+    }
+  }
+
+  function beginStrain(): void {
+    pressTimer = undefined
+    if (state !== "whole" || !strainable()) return
+    heldMs = 0
+    strained = true
+    wake()
+    setState("straining")
+    show(0)
+    previous = performance.now()
+    request = requestAnimationFrame(strainTick)
+  }
+
+  function strainTick(now: number): void {
+    if (state !== "straining" || !timeline) return
+    // Motion switched off, or the reach set to 0, while it was held: back to the one pill.
+    if (!strainable()) {
+      endStrain()
+      return land("whole")
+    }
+    const elapsed = Math.min(LONGEST_FRAME_S, (now - previous) / 1000) * (options.rate?.() ?? 1)
+    previous = now
+    const before = heldMs
+    heldMs += elapsed * 1000
+    const strain = strainAt(heldMs, strainLimits(timeline, laid), laid)
+    show(strain.playhead)
+    sound(heldMs, before, strain.tension, strain.speed)
+    request = requestAnimationFrame(strainTick)
+  }
+
+  /** Leaves the strain: the loop and the creak stop. */
+  function endStrain(): void {
+    stop()
+    stopCreak()
+    manual = false
+  }
+
+  /** Letting go on the pill: the split plays on from the playhead, with no return to the whole. */
+  function tear(): void {
+    if (state !== "straining") return
+    endStrain()
+    play(1)
+  }
+
+  /** Letting go anywhere else: the gum eases back to the one pill, and nothing happens. */
+  function letGo(): void {
+    if (state !== "straining") return
+    endStrain()
+    easing = true
+    play(-1)
+  }
+
+  function endPress(): void {
+    clearTimeout(pressTimer)
+    pressTimer = undefined
+    pressing = false
+    document.removeEventListener("pointermove", onPressMove)
+    document.removeEventListener("pointerup", onPressUp, true)
+    document.removeEventListener("pointercancel", onPressCancel, true)
+    document.removeEventListener("keydown", onPressKey, true)
+  }
+
+  const onPill = (event: PointerEvent): boolean =>
+    !pressBox ||
+    (event.clientX >= pressBox.left - ON_PILL_PX &&
+      event.clientX <= pressBox.right + ON_PILL_PX &&
+      event.clientY >= pressBox.top - ON_PILL_PX &&
+      event.clientY <= pressBox.bottom + ON_PILL_PX)
+
+  function onPressMove(event: PointerEvent): void {
+    if (onPill(event)) return
+    // Off the pill while held: no strain starts, and one that has started lets go.
+    clearTimeout(pressTimer)
+    pressTimer = undefined
+    if (state === "straining") {
+      swallow = true
+      letGo()
+    }
+  }
+
+  function onPressUp(event: PointerEvent): void {
+    if (state === "straining") {
+      if (onPill(event)) tear()
+      else {
+        swallow = true
+        letGo()
+      }
+    }
+    // The click that follows is in the same task; after it the flag is no longer wanted.
+    if (swallow) setTimeout(() => (swallow = false), 0)
+    endPress()
+  }
+
+  function onPressCancel(): void {
+    swallow = false
+    letGo()
+    endPress()
+  }
+
+  function onPressKey(event: KeyboardEvent): void {
+    if (event.key !== "Escape" || state !== "straining") return
+    swallow = true
+    letGo()
+  }
+
   function split(): void {
     if (state === "split" || state === "splitting") return
+    if (state === "straining") {
+      // The click of a press that strained: on from where the gum got to.
+      endStrain()
+      return play(1)
+    }
     if (!timeline || !options.motion()) return land("split")
     // Inside the click, so the context may start.
     wake()
@@ -477,6 +656,7 @@ function enhance(
   }
 
   function merge(): void {
+    if (state === "straining") return letGo()
     if (state === "whole" || state === "merging") return
     if (!timeline || !options.motion()) return land("whole")
     if (state === "split") show(timeline.duration)
@@ -485,6 +665,10 @@ function enhance(
 
   function reset(): void {
     stop()
+    stopCreak()
+    manual = false
+    easing = false
+    strained = false
     disarm()
     clock = 0
     clearLabels()
@@ -495,7 +679,10 @@ function enhance(
   function seek(time: number): void {
     if (!timeline) return
     stop()
-    if (!live(state)) setState("splitting")
+    stopCreak()
+    manual = false
+    strained = false
+    if (!live(state) || state === "straining") setState("splitting")
     show(time)
   }
 
@@ -523,6 +710,32 @@ function enhance(
     fromPointer = true
     shortPress = false
     pressedAt = event.timeStamp
+    swallow = false
+    endPress()
+    const plain = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+    if (
+      !STRAINING_POINTERS.includes(event.pointerType) ||
+      event.button !== 0 ||
+      !plain ||
+      state !== "whole" ||
+      !strainable()
+    ) {
+      return
+    }
+    // A held press strains it after `strainDelay`; one that ends sooner is a click as before.
+    pressing = true
+    pressBox = whole.getBoundingClientRect()
+    // Inside the press, so the context may start.
+    wake()
+    pressTimer = setTimeout(beginStrain, laid.strainDelay)
+    document.addEventListener("pointermove", onPressMove)
+    document.addEventListener("pointerup", onPressUp, true)
+    document.addEventListener("pointercancel", onPressCancel, true)
+    document.addEventListener("keydown", onPressKey, true)
+  })
+  // A link is dragged by the mouse; while a press is on, it is held and not dragged.
+  whole.addEventListener("dragstart", (event) => {
+    if (pressing) event.preventDefault()
   })
   whole.addEventListener("pointerup", (event) => {
     if (!fromPointer) return
@@ -535,6 +748,14 @@ function enhance(
     shortPress = false
   })
   whole.addEventListener("click", (event) => {
+    // The click of a press that let go off the pill, or after Escape: nothing, not the link.
+    if (swallow) {
+      swallow = false
+      fromPointer = false
+      shortPress = false
+      event.preventDefault()
+      return
+    }
     // A modified click still opens the link: a new tab, a download.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return
@@ -552,6 +773,7 @@ function enhance(
   })
   whole.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
+      swallow = false
       fromPointer = false
       shortPress = false
       openedByPointer = false
@@ -595,5 +817,30 @@ function enhance(
     configure,
     pop: () => pop(),
     unpop,
+    hold(on) {
+      if (!on) {
+        if (manual) letGo()
+        return false
+      }
+      if (state === "straining" && manual && request) return true
+      if (state !== "whole") reset()
+      if (!strainable()) return false
+      manual = true
+      beginStrain()
+      return state === "straining"
+    },
+    holding: () => manual && state === "straining",
+    held: () => (state === "straining" ? heldMs : undefined),
+    strain(held, after = 0) {
+      if (!timeline) return
+      stop()
+      stopCreak()
+      manual = false
+      const strain = strainAt(held, strainLimits(timeline, laid), laid)
+      heldMs = held + Math.max(0, after)
+      strained = true
+      setState(after > 0 ? "splitting" : "straining")
+      show(strain.playhead + Math.max(0, after) / 1000)
+    },
   }
 }
