@@ -132,7 +132,21 @@ export const sharedStyleSegments = `.fr-mode{display:inline-flex;border:1px soli
 /** Style: buttons. */
 export const sharedStyleButtons = `.fr-button{font:inherit;font-variation-settings:inherit;display:inline-flex;align-items:center;justify-content:center;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--ink);border-radius:var(--radius-pill);background:var(--paper);color:var(--ink);cursor:pointer;text-decoration:none}
 .fr-quiet{border-color:var(--line);color:var(--ink-mute)}
-.fr-danger{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--on-accent)}`
+/* Danger in two volumes. Quiet: calm at rest, the danger tone on hover or focus (at rest where
+   there is no hover). Loud: the dialog's confirming button, filled at rest. */
+.fr-danger-quiet:is(:hover,:focus-visible){color:var(--fr-danger-text);border-color:color-mix(in oklab,var(--fr-danger-text) 55%,transparent);background:color-mix(in oklab,var(--fr-danger-text) 9%,transparent)}
+@media (hover:none){.fr-danger-quiet{color:var(--fr-danger-text);border-color:color-mix(in oklab,var(--fr-danger-text) 55%,transparent);background:color-mix(in oklab,var(--fr-danger-text) 9%,transparent)}}
+.fr-danger{background:var(--fr-danger-fill);border-color:var(--fr-danger-fill);color:var(--fr-danger-on)}
+.fr-danger:hover{background:color-mix(in oklab,var(--fr-danger-fill) 85%,black);border-color:color-mix(in oklab,var(--fr-danger-fill) 85%,black)}
+.fr-head-tools{display:flex;flex-wrap:wrap;gap:var(--space-snug);align-items:center}
+/* The theme switch: a round quiet button, shown only when the script runs. */
+.fr-theme{display:inline-flex;align-items:center;justify-content:center;inline-size:2.75rem;block-size:2.75rem;padding:0;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink-mute);cursor:pointer}
+.fr-theme:hover{color:var(--ink);border-color:var(--ink-mute)}
+.fr-theme svg{inline-size:1.25rem;block-size:1.25rem}
+.fr-theme .fr-moon{display:none}
+html[data-theme="dark"] .fr-theme .fr-sun{display:none}
+html[data-theme="dark"] .fr-theme .fr-moon{display:inline}
+html:not(.js) .fr-theme{display:none}`
 
 /** Style: the confirm dialog, the actions row, the export row, labels and inputs. */
 export const sharedStyleFields = `.fr-dialog{border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);padding:var(--space-loose);max-inline-size:min(26rem,calc(100vw - 2 * var(--space-base)));box-shadow:var(--shadow-raised)}
@@ -167,6 +181,8 @@ export const sharedStyleFoldsNarrow = `@media (max-width:47.99rem){.fr-fold>deta
 
 /** Style: the footer link, and the rules for a phone that reach into several sections. */
 export const sharedStyleTail = `.fr-foot a{color:var(--ink-mute)}
+/* A fade on every hover and dimming, from the tokens, so reduced motion keeps working. */
+.fr-button,.fr-seg,.fr-chip,.fr-row,.fr-theme,.fr-foot a,.fr-quote-by a,.fr-inv-notelink,summary.ui-expand__trigger{transition:color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
 @media (max-width:30rem){.fr-inv-filter{display:flex;flex-wrap:wrap;border-radius:var(--radius-panel)}.fr-inv-filter .fr-seg{flex:1 1 auto}.fr-scores{gap:var(--space-snug)}.fr-bar{grid-template-columns:7rem 1fr 1.5rem}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}`
 
 /** Script: the sentences the server also writes, the confirm dialog and the delete button. */
@@ -260,4 +276,26 @@ export const sharedScriptFolds = `// The folded sections: a native details each,
     if (link && link.getAttribute("href").length > 1) reveal(link.getAttribute("href").slice(1))
   })
   for (const fold of folds) fold.addEventListener("toggle", write)
+}`
+
+/** Script: the theme switch. Sets `data-theme` on `<html>` (it only switches `color-scheme`),
+ *  remembers it, applies the stored value on load. Storage may fail: the page still works. */
+export const sharedScriptTheme = `// The theme switch: light or dark, kept in this browser.
+{
+  const KEY = "fr-theme"
+  const root = document.documentElement
+  const button = document.getElementById("fr-theme")
+  const apply = (theme) => {
+    root.dataset.theme = theme
+    if (button) button.setAttribute("aria-label", theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme")
+  }
+  let stored = null
+  try { stored = localStorage.getItem(KEY) } catch {}
+  if (stored === "light" || stored === "dark") apply(stored)
+  if (button) button.addEventListener("click", () => {
+    const dark = root.dataset.theme === "dark" || (root.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
+    const next = dark ? "light" : "dark"
+    apply(next)
+    try { localStorage.setItem(KEY, next) } catch {}
+  })
 }`

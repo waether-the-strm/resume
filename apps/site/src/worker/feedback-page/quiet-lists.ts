@@ -14,7 +14,7 @@ export function renderLegacy(legacy: LegacyNote[]): string {
     <span class="fr-legacy-top"><span class="fr-name">${esc(name)}</span> <span class="fr-meta">${esc(formatDate(n.receivedAt))}</span></span>
     <span class="fr-row-meta"><span class="fr-tag">Visuals ${n.scores.visuals} · Clarity ${n.scores.clarity} · Tone ${n.scores.tone}</span><span class="fr-tag">Favourite ${esc(variantName(n.favorite))}</span><span class="fr-tag">Saw ${esc(variantName(n.copy))}</span></span>
     <span class="fr-legacy-text">${n.comment ? esc(n.comment) : '<span class="fr-empty">No comment</span>'}</span>
-    <button class="fr-button fr-quiet" data-delete="${esc(n.sessionId)}" data-label="${esc(name)}">Delete</button>
+    <button class="fr-button fr-quiet fr-danger-quiet" data-delete="${esc(n.sessionId)}" data-label="${esc(name)}">Delete</button>
   </li>`
     })
     .join("")
@@ -38,7 +38,7 @@ export function renderSilent(silent: SilentSession[]): string {
     <span class="fr-silent-main"><span class="fr-silent-name">${esc(label)}</span> <span class="fr-meta">${esc(formatDate(s.startedAt))}</span></span>
     <span class="fr-meta">${esc(furthestText(s.furthest))}${s.device ? `, ${s.device}` : ""}</span>
     ${envLine(s.environment)}
-    <button class="fr-button fr-quiet" data-delete="${esc(s.sessionId)}" data-label="${esc(label)}">Delete</button>
+    <button class="fr-button fr-quiet fr-danger-quiet" data-delete="${esc(s.sessionId)}" data-label="${esc(label)}">Delete</button>
   </li>`
     })
     .join("")

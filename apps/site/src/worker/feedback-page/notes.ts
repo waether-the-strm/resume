@@ -118,7 +118,7 @@ export function renderNote(note: Note, id: string, config: FeedbackConfig): stri
       </div></div>
     </details>
     <footer class="fr-card-foot">
-      <button type="button" class="fr-button fr-quiet" data-delete="${esc(note.sessionId)}" data-label="${esc(name)}">Delete session</button>
+      <button type="button" class="fr-button fr-quiet fr-danger-quiet" data-delete="${esc(note.sessionId)}" data-label="${esc(name)}">Delete session</button>
     </footer>
   </div>
   </div>
@@ -153,7 +153,7 @@ export const notesStyleCards = `.fr-card{background:var(--paper-raised);border-r
 .fr-row{font:inherit;font-variation-settings:inherit;text-align:start;inline-size:100%;display:grid;grid-template-columns:auto 1fr;gap:var(--space-tight);padding:var(--space-base) var(--space-loose);border:0;background:transparent;color:var(--ink);cursor:pointer;min-block-size:2.75rem}
 .fr-row::before{grid-row:1 / span 3;align-self:center}
 .fr-row>*{grid-column:2}
-.fr-row:hover{background:var(--paper)}
+.fr-row:hover{background:color-mix(in oklab,var(--paper) 40%,var(--paper-raised))}
 .fr-row[aria-expanded="true"]{cursor:default;background:transparent}
 .fr-row-top{display:flex;flex-wrap:wrap;gap:var(--space-hair) var(--space-base);justify-content:space-between;align-items:baseline}
 .fr-name{font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow-wrap:anywhere}
