@@ -9,6 +9,9 @@ export interface Entry {
   ms: number
   /** When it was played, ISO 8601. */
   at: string
+  /** The play clock alone, in milliseconds, without the penalties and bonuses in `ms`: what the
+   * shared board checks against its own clock. Sent, never kept. */
+  play?: number
 }
 
 export interface Added {
@@ -92,7 +95,7 @@ export function localBoard(storage: Store | undefined, key = "strm-play-board"):
   return {
     top: async () => read(),
     add: async (entry) => {
-      const result = insert(read(), { ...entry, name: cleanName(entry.name) })
+      const result = insert(read(), { name: cleanName(entry.name), ms: entry.ms, at: entry.at })
       write(result.entries)
       return result
     },
@@ -103,6 +106,10 @@ export function localBoard(storage: Store | undefined, key = "strm-play-board"):
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 
 const API = "/api/board"
+/** A request that has not answered by then has failed: the board falls back to this browser's. */
+export const BOARD_TIMEOUT_MS = 5_000
+const timeout = (): { signal?: AbortSignal } =>
+  typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(BOARD_TIMEOUT_MS) } : {}
 
 /**
  * The shared board on the Worker (ADR 0021). Any failure to reach it hands over to `fallback`
@@ -116,6 +123,7 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: body === undefined ? "" : JSON.stringify(body),
+      ...timeout(),
     })
   const read = async (response: Response): Promise<Entry[] | null> => {
     if (!response.ok) return null
@@ -133,7 +141,7 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
     async top() {
       if (shared) {
         try {
-          const entries = await read(await fetcher(API))
+          const entries = await read(await fetcher(API, timeout()))
           if (entries) return entries
         } catch {
           // Unreachable: this browser's board instead.
@@ -146,7 +154,12 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
       const id = shared ? await run : null
       if (id) {
         try {
-          const response = await post(API, { run: id, name: entry.name, ms: entry.ms })
+          const response = await post(API, {
+            run: id,
+            name: entry.name,
+            ms: entry.ms,
+            play: entry.play ?? entry.ms,
+          })
           if (response.status === 422 || response.status === 400) {
             const { error } = (await response.json()) as { error?: string }
             if (error === "name") return { entries: await this.top(), rank: -1, refused: "name" }

@@ -23,14 +23,17 @@ browser measured from its own screen and font, and is several times the work.
 - **Cheap thresholds against fakes:**
   - a game asks the server for a run on its first launch (`POST /api/board/runs`); a time is saved
     only with an unused run of the same stage, once;
-  - the claimed time can be no longer than what the server saw pass since the run, plus 2 s, and no
-    shorter than 8 s (a perfect bot takes about 21 s on the cover);
+  - the game sends the score and its play clock (the score is the clock plus 5 s for each lost ball,
+    less 2 s for each crumb caught, so it may run past the wall clock); the clock can be no longer
+    than what the server saw pass since the run, plus 2 s, and neither is shorter than 8 s (a
+    perfect bot takes about 21 s on the cover). The run is spent only once the time passes (amended
+    after review, 18 Dec 2026);
   - a rate limit per address (`BOARD_LIMIT`, 20 a minute), same-origin writes only.
   - A bot's time (`?play=bot`) goes to the shared board only on a local server, for the tests.
 - **Names are shown at once.** They are cleaned (16 characters, one space) and checked against a
   short list of stems in English and Polish; a refused name leaves the run unused, so the player can
-  try another. The panel lists every time with **Hide** (`DELETE /api/board/<id>`, behind the
-  panel's password); a hidden row stays on record.
+  try another. The panel lists every time (at most 50 per stage, production first) with **Hide**
+  (`DELETE /api/board/<id>`, behind the panel's password); a hidden row stays on record.
 - **The browser's board is the fallback.** When the shared board cannot be reached, or refuses a
   time, the game ends on this browser's board and says so.
 

@@ -263,6 +263,31 @@ test.describe("sound", () => {
   }
 })
 
+test.describe("the shared board, slow", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("the end card works before the board arrives: a name saved at once stays on the page", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    // Reading the board hangs for a while; starting a run and saving answer at once.
+    await page.route("**/api/board", async (route) => {
+      if (route.request().method() === "GET") await new Promise((r) => setTimeout(r, 4_000))
+      await route.continue()
+    })
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await expect(page.locator(".game__input")).toBeFocused()
+    await page.locator(".game__input").fill("Quick")
+    await page.keyboard.press("Enter")
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Quick")
+    expect(new URL(page.url()).search).toBe("?play=bot")
+    // The late board does not paint over the saved one.
+    await page.waitForTimeout(4_500)
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Quick")
+  })
+})
+
 test.describe("the shared board, unreachable", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } })
 

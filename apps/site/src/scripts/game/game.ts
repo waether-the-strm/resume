@@ -624,6 +624,8 @@ export function play(options: PlayOptions): { leave(): void } {
     ball.hidden = true
     hint.hidden = true
     const ms = Math.round(time * 1000)
+    // The clock alone, without the penalties and bonuses: what the shared board checks.
+    const play = Math.round(state.clock * 1000)
     live.textContent = `${words.won}. ${words.yourTime}: ${formatTime(time)} ${words.seconds}`
     await new Promise((done) => window.setTimeout(done, 700))
     stage.classList.add("is-ended")
@@ -676,8 +678,8 @@ export function play(options: PlayOptions): { leave(): void } {
           : [el("li", "game__entry is-empty", words.empty)])
       )
     }
-    show(await board.top())
-    tell()
+    // The card works at once; the board fills in when it arrives, unless a save answered first.
+    let saved = false
     form.addEventListener("submit", async (event) => {
       event.preventDefault()
       const name = cleanName(nameInput.value)
@@ -686,8 +688,10 @@ export function play(options: PlayOptions): { leave(): void } {
       const { entries, rank, refused } = await board.add({
         name,
         ms,
+        play,
         at: new Date().toISOString(),
       })
+      saved = true
       show(entries, rank)
       tell()
       if (refused === "name") {
@@ -707,6 +711,11 @@ export function play(options: PlayOptions): { leave(): void } {
       nameInput.value = "Bot"
     }
     nameInput.focus({ preventScroll: true })
+    void board.top().then((entries) => {
+      if (saved) return
+      show(entries)
+      tell()
+    })
   }
 
   function restart(): void {
