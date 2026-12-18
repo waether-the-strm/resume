@@ -129,10 +129,17 @@ test.describe("the head and the create dialog on a phone", () => {
     page,
   }) => {
     await serve(page)
-    const tops = await page
-      .locator("#fr-theme, #export-json, #export-md")
-      .evaluateAll((nodes) => nodes.map((n) => Math.round(n.getBoundingClientRect().top)))
-    expect(new Set(tops).size).toBe(1)
+    // One line: the three overlap in height, and none runs past the page's edge.
+    const boxes = await page.locator("#fr-theme, #export-json, #export-md").evaluateAll((nodes) =>
+      nodes.map((n) => {
+        const r = n.getBoundingClientRect()
+        return { top: r.top, bottom: r.bottom, right: r.right }
+      })
+    )
+    const lowestTop = Math.max(...boxes.map((b) => b.top))
+    const highestBottom = Math.min(...boxes.map((b) => b.bottom))
+    expect(lowestTop, "the three share a line").toBeLessThan(highestBottom)
+    expect(Math.max(...boxes.map((b) => b.right))).toBeLessThanOrEqual(390)
     const heading = await page.locator("#inv-h").boundingBox()
     const answer = await page.locator("#fr-inv-answer").boundingBox()
     expect(Math.abs((answer?.y ?? 0) - (heading?.y ?? 99))).toBeLessThan(20)
