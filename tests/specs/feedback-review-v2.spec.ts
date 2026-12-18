@@ -55,7 +55,6 @@ test.describe("the decision review", () => {
     page,
   }) => {
     await serve(page)
-    await openFold(page, "#variants")
     await expect(page.locator(".fr-variant")).toHaveCount(5)
     const a = variant(page, "a")
     await expect(a.locator(".fr-testers")).toHaveText("5")
@@ -63,8 +62,8 @@ test.describe("the decision review", () => {
     await expect(a.locator(".fr-dist")).toHaveCount(3)
     const b = variant(page, "b")
     await expect(b.locator(".fr-testers")).toHaveText("3")
-    await expect(b.locator('[data-scale="clarity"]')).toContainText("average from 5 notes")
-    await expect(b.locator(".fr-votes")).toContainText("Favourite 5")
+    await expect(b.locator('[data-scale="clarity"]')).not.toContainText("average")
+    await expect(b.locator(".fr-vfav .fr-vnum")).toContainText("5")
     // The friction is quoted under the variant it was written about.
     await expect(b.locator(".fr-quotes")).toContainText("The first screen is bold")
     await expect(a.locator(".fr-quotes")).not.toContainText("The first screen is bold")
@@ -77,7 +76,6 @@ test.describe("the decision review", () => {
 
   test("the persona filter narrows the matrix, the notes and the counts", async ({ page }) => {
     await serve(page)
-    await openFold(page, "#variants")
     await expect(cards(page)).toHaveCount(20)
     await expect(page.getByRole("link", { name: /^Hiring/ })).toContainText("5")
     await page.getByRole("link", { name: /^Hiring/ }).click()
@@ -200,7 +198,6 @@ test.describe("the decision review", () => {
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
     await plain.goto("/_feedback-review")
-    await plain.locator("#variants > details > summary").click()
     await expect(plain.locator(".fr-variant").first()).toBeVisible()
     await expect(plain.locator(".fr-variant")).toHaveCount(5)
     await expect(plain.locator("#note-sub-ada-0001-body .fr-friction")).toBeVisible()
@@ -213,16 +210,16 @@ test.describe("at 390", () => {
 
   test("the page does not scroll sideways and the matrix stacks", async ({ page }) => {
     await serve(page)
-    await openFold(page, "#variants")
     const widths = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       view: window.innerWidth,
     }))
     expect(widths.scroll).toBeLessThanOrEqual(widths.view)
-    const tops = await page
-      .locator(".fr-variant")
-      .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)))
-    expect(new Set(tops).size).toBe(1)
+    // The row scrolls inside its own container (#360); it does not stack.
+    const row = await page
+      .locator(".fr-vscroll")
+      .evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }))
+    expect(row.scroll).toBeGreaterThan(row.client)
   })
 
   test("the note's context link does not cover the sticky Previous button (#243)", async ({
@@ -554,7 +551,6 @@ test.describe("one calm page", () => {
     for (const selector of order) tops.push(await top(page, selector))
     expect(tops, order.join(" < ")).toEqual([...tops].sort((a, b) => a - b))
     // The folded ones are closed to begin with; the notes are open.
-    await expect(page.locator("#variants > details")).toHaveJSProperty("open", false)
     await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", false)
     await expect(cards(page).first()).toBeVisible()
   })
@@ -594,8 +590,7 @@ test.describe("one calm page", () => {
     await expect(plain.locator("#fr-inv-list")).toBeHidden()
     await plain.locator("#fr-invites > details > summary").click()
     await expect(plain.locator("#fr-inv-list .fr-inv-row").first()).toBeVisible()
-    await expect(plain.locator("#variants .fr-variant").first()).toBeHidden()
-    await plain.locator("#variants > details > summary").click()
+    // The variants are not folded any more (#360): the first card is there at once.
     await expect(plain.locator("#variants .fr-variant").first()).toBeVisible()
     await bare.close()
   })
@@ -607,19 +602,10 @@ test.describe("one calm page", () => {
     await expect(page.locator("#fr-inv-form")).toBeVisible()
     await page.goto("/_feedback-review#fr-inv-name")
     await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
-    // The same address on the page, with the hash changing, and a link to it.
+    // The status link to the variants still goes to the section, which is always open.
     await page.goto("/_feedback-review")
-    await page.evaluate(() => {
-      location.hash = "#variants"
-    })
-    await expect(page.locator("#variants > details")).toHaveJSProperty("open", true)
-    await page.evaluate(() => {
-      location.hash = ""
-    })
-    await page.locator("#variants > details > summary").click()
-    await expect(page.locator("#variants > details")).toHaveJSProperty("open", false)
     await page.locator(".fr-status-link", { hasText: "Variants" }).click()
-    await expect(page.locator("#variants > details")).toHaveJSProperty("open", true)
+    await expect(page.locator("#variants .fr-variant").first()).toBeVisible()
   })
 
   test("the open or closed state of a section survives a reload", async ({ page }) => {
@@ -627,7 +613,6 @@ test.describe("one calm page", () => {
     await openFold(page, "#fr-invites")
     await page.reload()
     await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
-    await expect(page.locator("#variants > details")).toHaveJSProperty("open", false)
     await page.locator("#fr-invites > details > summary").click()
     await page.reload()
     await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", false)
@@ -744,7 +729,6 @@ test.describe("one calm page", () => {
         await page.addInitScript((value) => localStorage.setItem("strm-theme", value), theme)
         await serve(page, four)
         if (state === "open") {
-          await openFold(page, "#variants")
           await openFold(page, "#fr-invites")
           for (const summary of await page.locator(".fr-silent > details > summary").all()) {
             await summary.click()
@@ -773,7 +757,6 @@ test.describe("one calm page at 390", () => {
     await serve(page, four)
     const wide = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(await wide()).toBeLessThanOrEqual(0)
-    await openFold(page, "#variants")
     await openFold(page, "#fr-invites")
     expect(await wide()).toBeLessThanOrEqual(0)
   })
@@ -781,7 +764,7 @@ test.describe("one calm page at 390", () => {
   test("a summary and a status link are at least 44 px high", async ({ page }) => {
     await serve(page, four)
     const heights = await page
-      .locator("#variants summary, #fr-invites summary, .fr-status-link")
+      .locator("#fr-invites summary, .fr-status-link")
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))
     for (const height of heights) expect(height).toBeGreaterThanOrEqual(44)
   })
