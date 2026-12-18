@@ -163,8 +163,8 @@ watcher for new ones. Brief Jan before each batch.
   pop and crack, light shakes and a hit-stop, synthesised sounds that follow the sound preference, a
   ball trail and a combo. The looks with a choice are settings in `params.ts` (`JUICE`). Jan played
   it on his phone and laptop and liked it. **The shared board** (ADR 0021) is its own PR on top of
-  #378: the ten fastest per stage in D1, cheap checks against fakes, Hide in the panel. It needs Jan
-  to apply migration 0004 to the remote database.
+  #378: the ten fastest per stage in D1, cheap checks against fakes, Hide in the panel. Migration
+  0004 is applied (18 Dec); waiting for review and merge after #378.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
