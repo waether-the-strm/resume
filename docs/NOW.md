@@ -164,7 +164,11 @@ watcher for new ones. Brief Jan before each batch.
   ball trail and a combo. The looks with a choice are settings in `params.ts` (`JUICE`). Jan played
   it on his phone and laptop and liked it. **The shared board** (ADR 0021) is its own PR on top of
   #378: the ten fastest per stage in D1, cheap checks against fakes, Hide in the panel. Migration
-  0004 is applied (18 Dec); waiting for review and merge after #378.
+  0004 is applied (18 Dec). Fable's review of #381 (4 fixes, 2 nits) is answered on the PR. **The
+  game's menu** is a third PR on top of #381: the site's blob in a compact draft (`is-compact`,
+  `is-down` in strm-ui, at `/ui`), a round button with a hamburger in the top corner; open, it
+  pauses the play and shows the board and the settings (sound, shakes, theme). Merge order: #378,
+  #381, the menu.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan

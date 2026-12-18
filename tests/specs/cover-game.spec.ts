@@ -76,6 +76,64 @@ test.describe("with motion", () => {
     await expect(page.locator("html")).not.toHaveClass(/is-gaming/)
   })
 
+  test("the menu in the corner: the burger opens it and pauses the play, it shows the board and the settings, Escape folds it first", async ({
+    page,
+  }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    const menu = page.locator(".game__menu .ui-blob")
+    const burger = page.getByRole("button", { name: "Game menu" })
+    await expect(menu).toHaveClass(/is-compact/)
+    await expect(burger).toHaveAttribute("aria-expanded", "false")
+    const box = await burger.boundingBox()
+    expect(box?.width).toBeGreaterThanOrEqual(44)
+    expect(box?.height).toBeGreaterThanOrEqual(44)
+    await page.keyboard.press("Space")
+    await expect(page.locator(".game__clock")).not.toHaveText(/^0\.0/)
+
+    // Open: the play stops, the board shows first.
+    await burger.click()
+    await expect(burger).toHaveAttribute("aria-expanded", "true")
+    await expect(page.locator(".game.is-paused")).toBeVisible()
+    await expect(menu).toHaveClass(/is-board/)
+    await expect(page.locator(".game__menu .game__board")).toBeVisible()
+    const paused = await page.locator(".game__clock").textContent()
+    await page.waitForTimeout(400)
+    await expect(page.locator(".game__clock")).toHaveText(paused ?? "")
+
+    // The settings: sound and shakes are kept where the rest of the site keeps them.
+    await page.getByRole("button", { name: "settings" }).click()
+    await expect(menu).toHaveClass(/is-settings/)
+    const sound = page.locator(".game__menu .ui-blob__strip > button").first()
+    const before = await page.evaluate(() => localStorage.getItem("strm-sound"))
+    await sound.click()
+    expect(await page.evaluate(() => localStorage.getItem("strm-sound"))).not.toBe(before)
+    await page.locator(".game__menu .ui-blob__strip > button", { hasText: "shakes" }).click()
+    expect(await page.evaluate(() => localStorage.getItem("strm-play-shakes"))).toBe("0")
+
+    // Escape folds the menu and the play goes on; a second Escape leaves.
+    await page.keyboard.press("Escape")
+    await expect(burger).toHaveAttribute("aria-expanded", "false")
+    await expect(game(page)).toBeVisible()
+    await expect(page.locator(".game.is-paused")).toHaveCount(0)
+    await expect(page.locator(".game__clock")).not.toHaveText(paused ?? "")
+    await page.keyboard.press("Escape")
+    await expect(game(page)).toHaveCount(0)
+  })
+
+  test("the menu's leave gives the cover back", async ({ page }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    await page.getByRole("button", { name: "Game menu" }).click()
+    await page.getByRole("button", { name: "leave" }).click()
+    await expect(game(page)).toHaveCount(0)
+    await expect(page.locator(".cover__words")).toHaveCSS("visibility", "visible")
+  })
+
   test("a bot plays to the end; the time goes on the shared board, and Again plays again", async ({
     page,
     browser,
@@ -85,7 +143,9 @@ test.describe("with motion", () => {
     const card = page.locator(".game__card")
     await expect(card).toBeVisible({ timeout: 150_000 })
     await expect(page.locator(".game__won")).toHaveText("Every letter is free")
-    await expect(page.locator(".game__note")).toHaveText("Everyone who played: the ten fastest.")
+    await expect(page.locator(".game__card .game__note")).toHaveText(
+      "Everyone who played: the ten fastest."
+    )
     const time = (await page.locator(".game__result-time").innerText()).trim()
     expect(time).toMatch(/^\d+\.\d s$/)
     await expect(page.locator(".game__input")).toBeFocused()
@@ -211,7 +271,7 @@ test.describe("the shared board, unreachable", () => {
     await page.route("**/api/board**", (route) => route.abort())
     await page.goto(`${PATH}?play=bot`)
     await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
-    await expect(page.locator(".game__note")).toHaveText(
+    await expect(page.locator(".game__card .game__note")).toHaveText(
       "The shared board could not be reached, so this one lives in this browser."
     )
     await page.locator(".game__input").fill("Offline")

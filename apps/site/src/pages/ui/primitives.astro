@@ -143,6 +143,87 @@ import "@strm/ui/components/keys-podium.css"
           />
         </div>
       </div>
+      <p class="type-lead intro">
+        Draft (#317): the compact blob, the cover game's menu. Folded, one round button with a
+        hamburger; open, the blob as anywhere else, opening downwards from the top corner (<code
+          >is-compact</code
+        >, <code>is-down</code>).
+      </p>
+      <div class="blob-states">
+        <div>
+          <p id="blob-compact" class="state">Compact, folded</p>
+          <nav aria-labelledby="blob-compact">
+            <div class="ui-blob is-compact is-down">
+              <div class="ui-blob__menu" inert>
+                <div class="ui-blob__menu-clip"></div>
+              </div>
+              <button
+                type="button"
+                class="ui-blob__title"
+                aria-expanded="false"
+                aria-label="Game menu"
+              >
+                <span class="ui-blob__burger" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="ui-blob__stops"
+                  ><span class="ui-blob__stop is-current"
+                    ><span class="ui-blob__label">Game menu</span></span
+                  ></span
+                >
+              </button>
+            </div>
+          </nav>
+        </div>
+        <div>
+          <p id="blob-compact-open" class="state">Compact, open downwards</p>
+          <nav aria-labelledby="blob-compact-open">
+            <div class="ui-blob is-compact is-down is-open">
+              <div class="ui-blob__menu">
+                <div class="ui-blob__menu-clip">
+                  <div class="ui-blob__grid">
+                    <button type="button"
+                      ><span>fastest</span><span class="ui-blob__mark" aria-hidden="true">↓</span
+                      ></button
+                    >
+                    <button type="button"
+                      ><span>again</span><span class="ui-blob__mark" aria-hidden="true">→</span
+                      ></button
+                    >
+                    <button type="button"
+                      ><span>leave</span><span class="ui-blob__mark" aria-hidden="true">←</span
+                      ></button
+                    >
+                    <button type="button" class="ui-blob__more"
+                      ><span>settings</span><span
+                        class="ui-blob__mark ui-blob__dots"
+                        aria-hidden="true"
+                        ><svg viewBox="0 0 13 3"
+                          ><circle cx="1.5" cy="1.5" r="1.25"></circle><circle
+                            cx="6.5"
+                            cy="1.5"
+                            r="1.25"></circle><circle cx="11.5" cy="1.5" r="1.25"></circle></svg
+                        ></span
+                      ></button
+                    >
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="ui-blob__title"
+                aria-expanded="true"
+                aria-label="Game menu"
+              >
+                <span class="ui-blob__burger" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="ui-blob__stops"
+                  ><span class="ui-blob__stop is-current"
+                    ><span class="ui-blob__label">Game menu</span></span
+                  ></span
+                >
+              </button>
+            </div>
+          </nav>
+        </div>
+      </div>
     </section>
 
     <section aria-labelledby="h-motion">

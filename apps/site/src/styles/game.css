@@ -428,3 +428,60 @@
   display: grid;
   gap: var(--space-tight);
 }
+
+/* The menu (menu.ts): the site's blob, compact, in the top corner, clear of the paddle. Folded,
+   a round button with a hamburger; open, the blob as anywhere else, opening downwards. Open, it
+   pauses the play. It sits over the end card. */
+.game__menu {
+  position: absolute;
+  top: var(--space-base);
+  right: var(--space-base);
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  max-width: calc(100% - 2 * var(--space-base));
+  cursor: auto;
+}
+.game.is-paused {
+  cursor: auto;
+}
+.game__menu .ui-blob.is-board .game__menu-fastest {
+  color: var(--accent-text);
+}
+.game__menu-fastest .ui-blob__mark {
+  display: inline-block;
+  transition: rotate var(--motion-move) var(--ease-spring);
+}
+.ui-blob.is-board .game__menu-fastest .ui-blob__mark {
+  rotate: 180deg;
+}
+/* The board, unfolded under the grid like the strip of settings. */
+.game__menu-board {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--motion-move) var(--ease-spring),
+    opacity var(--motion-enter) var(--ease-out);
+}
+.ui-blob.is-board .game__menu-board {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.game__menu-board-clip {
+  overflow: hidden;
+  min-height: 0;
+  display: grid;
+  gap: var(--space-tight);
+  width: min(320px, calc(100vw - 4 * var(--space-base)));
+  white-space: normal;
+  color: var(--ink);
+  font-size: var(--type-body-size);
+}
+.ui-blob.is-board .game__menu-board-clip {
+  padding-block: var(--space-tight) var(--space-base);
+  padding-inline: var(--space-tight);
+}
+.game__menu .game__note {
+  font-size: var(--type-body-size);
+}
