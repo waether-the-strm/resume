@@ -63,6 +63,8 @@ import {
   statusStyleNew,
 } from "./feedback-page/status.ts"
 import { renderMatrix, variantsScript, variantsStyle } from "./feedback-page/variants.ts"
+import { boardScript, boardStyle, renderBoard } from "./feedback-page/board.ts"
+import type { BoardEntry } from "./board.ts"
 
 // What other files import from here. The code lives in ./feedback-page/, one file for each section.
 export { esc, formatDate, formatDuration } from "./feedback-page/shared.ts"
@@ -79,6 +81,8 @@ export interface PageOptions {
   config?: FeedbackConfig
   /** The invitations, newest first. `null` when they could not be read; none given is none made. */
   invites?: InviteView[] | null | undefined
+  /** The game's board, every stage, hidden too. `null` when it could not be read. */
+  board?: BoardEntry[] | null | undefined
 }
 
 export function renderPage(report: FeedbackReport, options: PageOptions = {}): string {
@@ -137,6 +141,7 @@ ${renderMatrix(shown, config)}
   ${shown.length === 0 ? `<p class="fr-empty">${report.notes.length === 0 ? "No notes yet." : "No notes from this persona."}</p>` : `<div class="fr-notes" id="notes" data-mode="list">\n${shown.map((note, index) => renderNote(note, noteId(shown, index), config)).join("\n")}\n</div>${shown.length > 1 ? PAGER(shown.length) : ""}`}
 </section>
 ${renderInvites(report, config, invites, persona)}
+${options.board === undefined ? "" : renderBoard(options.board)}
 ${renderSilent(report.silent)}
 ${renderLegacy(report.legacy)}
 <p class="fr-meta fr-foot"><a href="/api/feedback-list" download="feedback-raw-${esc(report.generatedAt.slice(0, 10))}.json">All stored data as raw JSON</a></p>
@@ -182,6 +187,7 @@ ${[
   invitesStyleWide,
   statusStyleNarrow,
   sharedStyleTail,
+  boardStyle,
 ].join("\n")}
 `
 
@@ -195,5 +201,6 @@ ${[
   statusScript,
   variantsScript,
   notesScript,
+  boardScript,
 ].join("\n\n")}
 `

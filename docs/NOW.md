@@ -161,12 +161,16 @@ watcher for new ones. Brief Jan before each batch.
   only (`splitsPill`); `?play` and `?play=bot` start it at once. **Round 2, the warmth**, is on the
   same PR (#378): the flood is a splat of paint, the paddle is rubber, the bricks stand apart, lift,
   pop and crack, light shakes and a hit-stop, synthesised sounds that follow the sound preference, a
-  ball trail and a combo. The looks with a choice are settings in `params.ts` (`JUICE`). Waiting for
-  Jan's test by ear and on his devices; then tuning, the shared board on D1.
+  ball trail and a combo. The looks with a choice are settings in `params.ts` (`JUICE`). Jan played
+  it on his phone and laptop and liked it. **The shared board** (ADR 0021) is its own PR on top of
+  #378: the ten fastest per stage in D1, cheap checks against fakes, Hide in the panel. It needs Jan
+  to apply migration 0004 to the remote database.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
 
+- **Migration 0004, the game's shared board** (2 min, ADR 0021): apply it to the remote database,
+  then the board works on the preview.
 - **The cutover**, steps 1 to 3 of the runbook first (the deploy token, the redirect for www, and
   when the two tester items go in).
 - Before the first invitation (step 12): the welcome line "Both English and Polish versions are

@@ -52,6 +52,11 @@
       "namespace_id": "1651",
       "simple": { "limit": 30, "period": 60 },
     },
+    {
+      "name": "BOARD_LIMIT",
+      "namespace_id": "1652",
+      "simple": { "limit": 20, "period": 60 },
+    },
   ],
   // Required by `wrangler preview`. Previews do not inherit bindings, so the
   // bindings above are repeated here: testers use preview addresses, and previews sharing
@@ -75,6 +80,11 @@
         "name": "FEEDBACK_LIMIT",
         "namespace_id": "1651",
         "simple": { "limit": 30, "period": 60 },
+      },
+      {
+        "name": "BOARD_LIMIT",
+        "namespace_id": "1652",
+        "simple": { "limit": 20, "period": 60 },
       },
     ],
     "vars": {

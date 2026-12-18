@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { PARAMS } from "./params.ts"
-import { cleanName, insert, localBoard, type Entry } from "./board.ts"
+import { cleanName, insert, localBoard, remoteBoard, type Entry } from "./board.ts"
 import {
   aim,
   ballRadius,
@@ -202,4 +202,76 @@ test("the local board survives bad storage", async () => {
   const none = localBoard(undefined)
   await none.add(entry("Ada", 1))
   assert.equal((await none.top()).length, 1)
+})
+
+// The shared board's client (board.ts, remoteBoard): it talks to the Worker and falls back to
+// this browser's board.
+const shared = (routes: Record<string, (init?: RequestInit) => Response>) => {
+  const calls: string[] = []
+  const fetcher = async (url: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? "GET"} ${url}`)
+    const route = routes[`${init?.method ?? "GET"} ${url}`]
+    if (!route) throw new Error("offline")
+    return route(init)
+  }
+  return { calls, fetcher }
+}
+const reply = (status: number, body: unknown) => () =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+const scored = (name: string, ms: number): Entry => ({ name, ms, at: "2026-12-18 10:00:00" })
+
+test("the shared board: a started game is saved with its run and comes back with its place", async () => {
+  const { calls, fetcher } = shared({
+    "POST /api/board/runs": reply(201, { run: "r".repeat(32) }),
+    "GET /api/board": reply(200, { entries: [] }),
+    "POST /api/board": (init) => {
+      assert.equal(JSON.parse(String(init?.body)).run, "r".repeat(32))
+      return reply(201, { entries: [scored("Ada", 30_000)], rank: 0 })()
+    },
+  })
+  const board = remoteBoard(fetcher, localBoard(undefined))
+  board.start?.()
+  assert.deepEqual(await board.top(), [])
+  const added = await board.add(scored("Ada", 30_000))
+  assert.equal(added.rank, 0)
+  assert.equal(board.shared?.(), true)
+  assert.deepEqual(calls, ["POST /api/board/runs", "GET /api/board", "POST /api/board"])
+})
+
+test("the shared board: offline, this browser keeps the time", async () => {
+  const { fetcher } = shared({})
+  const board = remoteBoard(fetcher, localBoard(undefined))
+  board.start?.()
+  assert.deepEqual(await board.top(), [])
+  assert.equal(board.shared?.(), false)
+  const added = await board.add(scored("Ada", 30_000))
+  assert.deepEqual(
+    added.entries.map((e) => e.name),
+    ["Ada"]
+  )
+})
+
+test("the shared board: a refused name asks for another; a refused time is kept here", async () => {
+  const names = shared({
+    "POST /api/board/runs": reply(201, { run: "r".repeat(32) }),
+    "GET /api/board": reply(200, { entries: [] }),
+    "POST /api/board": reply(422, { error: "name" }),
+  })
+  const a = remoteBoard(names.fetcher, localBoard(undefined))
+  a.start?.()
+  assert.equal((await a.add(scored("x", 30_000))).refused, "name")
+  assert.equal(a.shared?.(), true)
+  const times = shared({
+    "POST /api/board/runs": reply(201, { run: "r".repeat(32) }),
+    "POST /api/board": reply(422, { error: "time" }),
+  })
+  const b = remoteBoard(times.fetcher, localBoard(undefined))
+  b.start?.()
+  const kept = await b.add(scored("Ada", 30_000))
+  assert.equal(kept.refused, "time")
+  assert.deepEqual(
+    kept.entries.map((e) => e.name),
+    ["Ada"]
+  )
+  assert.equal(b.shared?.(), false)
 })

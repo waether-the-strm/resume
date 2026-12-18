@@ -76,15 +76,16 @@ test.describe("with motion", () => {
     await expect(page.locator("html")).not.toHaveClass(/is-gaming/)
   })
 
-  test("a bot plays to the end; the time goes on the board, and Again plays again", async ({
+  test("a bot plays to the end; the time goes on the shared board, and Again plays again", async ({
     page,
+    browser,
   }) => {
     test.setTimeout(180_000)
     await page.goto(`${PATH}?play=bot`)
     const card = page.locator(".game__card")
     await expect(card).toBeVisible({ timeout: 150_000 })
     await expect(page.locator(".game__won")).toHaveText("Every letter is free")
-    await expect(page.locator(".game__board")).toHaveText("Nobody yet. Be first.")
+    await expect(page.locator(".game__note")).toHaveText("Everyone who played: the ten fastest.")
     const time = (await page.locator(".game__result-time").innerText()).trim()
     expect(time).toMatch(/^\d+\.\d s$/)
     await expect(page.locator(".game__input")).toBeFocused()
@@ -94,9 +95,13 @@ test.describe("with motion", () => {
     await expect(mine).toContainText("Ada Lovelace")
     await expect(mine).toContainText(time)
     await expect(page.locator(".game__again")).toBeFocused()
-    // Kept in this browser.
+    // Kept on the shared board, not in this browser: another visitor sees it.
     const stored = await page.evaluate(() => localStorage.getItem("strm-play-board"))
-    expect(JSON.parse(stored ?? "[]")).toHaveLength(1)
+    expect(stored).toBeNull()
+    const other = await browser.newPage()
+    const board = await (await other.request.get(new URL("/api/board", page.url()).href)).json()
+    expect(board.entries.map((e: { name: string }) => e.name)).toContain("Ada Lovelace")
+    await other.close()
     await page.locator(".game__again").click()
     await expect(card).toHaveCount(0)
     await expect(page.locator(".game__brick").first()).toBeVisible()
@@ -196,4 +201,23 @@ test.describe("sound", () => {
       await page.keyboard.press("Escape")
     })
   }
+})
+
+test.describe("the shared board, unreachable", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("the game still ends on a board: this browser's, and it says so", async ({ page }) => {
+    test.setTimeout(180_000)
+    await page.route("**/api/board**", (route) => route.abort())
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await expect(page.locator(".game__note")).toHaveText(
+      "The shared board could not be reached, so this one lives in this browser."
+    )
+    await page.locator(".game__input").fill("Offline")
+    await page.locator(".game__save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Offline")
+    const stored = await page.evaluate(() => localStorage.getItem("strm-play-board"))
+    expect(JSON.parse(stored ?? "[]")).toHaveLength(1)
+  })
 })

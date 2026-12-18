@@ -1,0 +1,344 @@
+// The game's shared board (#317, ADR 0021): the ten fastest times of everyone who played.
+//
+//   POST   /api/board/runs   a game starts: the server notes the time and answers with a run id
+//   GET    /api/board        the ten fastest, visible, of this stage
+//   POST   /api/board        { run, name, ms }: saves a time; answers with the board and its place
+//   DELETE /api/board/<id>   hides a time (the panel's Hide; behind the panel's password)
+//
+// The time is the browser's, so it can be faked. What stops the cheap fakes (Jan's choice,
+// 18 Dec 2026): a rate limit per address; a run is used once and must have been started on the
+// server, so a claimed time can be no longer than what the server saw pass, and no shorter than
+// MIN_MS, which no perfect bot beats; a name is cleaned and checked against a short list. A
+// determined player could still wait out a run and claim a time a little under it; Jan hides it.
+//
+// Previews share production's database, so every row carries the stage of the host it came from.
+
+import { authorize, type FeedbackAuthEnv } from "./feedback-auth.ts"
+import { allow, type TelemetryLimiter } from "./telemetry.ts"
+
+export const BOARD_PATH = "/api/board"
+export const RUNS_PATH = "/api/board/runs"
+const BOARD_PREFIX = "/api/board/"
+
+/** The board shows this many. */
+export const BOARD_SIZE = 10
+export const NAME_MAX = 16
+/** No time under this is believed: a perfect bot takes about 21 s on the cover. */
+export const MIN_MS = 8_000
+/** Nor over an hour. */
+export const MAX_MS = 60 * 60 * 1000
+/** The claimed time may exceed the server's by this much: the launch reaches it a little late. */
+export const SLACK_MS = 2_000
+/** A run older than this cannot be saved, and is swept. */
+export const RUN_LIFE_MS = 24 * 60 * 60 * 1000
+const MAX_BODY = 1_000
+
+export type Stage = "production" | "preview" | "local"
+
+export interface BoardEntry {
+  id: number
+  name: string
+  ms: number
+  /** When it was saved, SQLite's UTC datetime. */
+  at: string
+  stage: Stage
+  hidden: boolean
+}
+
+export interface BoardStore {
+  /** Notes a new run; sweeps runs older than `RUN_LIFE_MS`. */
+  start(id: string, stage: Stage, now: number): Promise<void>
+  /** Marks the run used and returns when it started; null if unknown, used or of another stage. */
+  use(id: string, stage: Stage, now: number): Promise<number | null>
+  add(entry: { stage: Stage; name: string; ms: number; run: string }): Promise<number>
+  /** The fastest visible entries of a stage. */
+  top(stage: Stage, size: number): Promise<BoardEntry[]>
+  /** Every entry, hidden too, fastest first: for the panel. */
+  all(size: number): Promise<BoardEntry[]>
+  /** Hides one. False when the id is unknown. */
+  hide(id: number): Promise<boolean>
+}
+
+/** The stage a request was made on: production on strm.dev, local on a loopback, else preview. */
+export function stageOf(url: URL): Stage {
+  const host = url.hostname
+  if (host === "strm.dev" || host === "www.strm.dev") return "production"
+  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]") return "local"
+  return "preview"
+}
+
+/** A name as it is kept: one space between words, trimmed, at most `NAME_MAX` characters. */
+export const cleanName = (name: string): string =>
+  name
+    .replace(/[\p{C}]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, NAME_MAX)
+
+// Stems of words no name on Jan's page should carry, in English and Polish. Matched after the name
+// is folded: lower case, no accents, digits read as the letters they stand in for, only letters
+// kept. Short on purpose: it catches the obvious, the panel's Hide catches the rest.
+const BLOCKED = [
+  "fuck",
+  "shit",
+  "cunt",
+  "nigg",
+  "fagg",
+  "nazi",
+  "hitler",
+  "whore",
+  "kurw",
+  "chuj",
+  "huj",
+  "pierdol",
+  "pizd",
+  "jeban",
+  "jebac",
+  "cwel",
+  "pedal",
+  "szmat",
+  "dziwk",
+]
+const LEET: Record<string, string> = {
+  "0": "o",
+  "1": "i",
+  "3": "e",
+  "4": "a",
+  "5": "s",
+  "7": "t",
+  "@": "a",
+  $: "s",
+}
+
+export function blockedName(name: string): boolean {
+  const folded = name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/\u0142/g, "l")
+    .replace(/[0-9@$]/g, (c) => LEET[c] ?? c)
+    .replace(/[^a-z]/g, "")
+  return BLOCKED.some((stem) => folded.includes(stem))
+}
+
+export type Verdict = { ok: true } | { ok: false; error: string }
+
+/** Whether a claimed time can stand, given when the server saw its run start. Pure. */
+export function judge(ms: number, startedAt: number, now: number): Verdict {
+  if (!Number.isInteger(ms) || ms < MIN_MS || ms > MAX_MS) return { ok: false, error: "time" }
+  if (now - startedAt > RUN_LIFE_MS) return { ok: false, error: "run" }
+  if (ms > now - startedAt + SLACK_MS) return { ok: false, error: "time" }
+  return { ok: true }
+}
+
+export interface BoardEnv extends FeedbackAuthEnv {
+  /** The real D1, which has every method `BoardDb` names; other modules name fewer. */
+  TELEMETRY_DB?: unknown
+  BOARD_LIMIT?: TelemetryLimiter
+}
+
+export interface BoardOptions {
+  /** Defaults to D1; tests and the local preview pass `memoryBoard()`. */
+  store?: BoardStore
+  now?: () => number
+  hits?: Map<string, number[]>
+  newId?: () => string
+}
+
+export function isBoardPath(pathname: string): boolean {
+  return pathname === BOARD_PATH || pathname.startsWith(BOARD_PREFIX)
+}
+
+const sharedHits = new Map<string, number[]>()
+/** Requests per address and minute when there is no rate-limit binding (local, tests). */
+const LOCAL_LIMIT = 30
+
+export async function handleBoard(
+  request: Request,
+  env: BoardEnv,
+  options: BoardOptions = {}
+): Promise<Response> {
+  const url = new URL(request.url)
+  const now = options.now ?? Date.now
+  const stage = stageOf(url)
+  const store = options.store ?? (env.TELEMETRY_DB ? d1Board(env.TELEMETRY_DB as BoardDb) : null)
+  if (!store) return json(503, { error: "no database" })
+
+  // Hiding is the panel's: its password, its own limit.
+  if (url.pathname.startsWith(BOARD_PREFIX) && url.pathname !== RUNS_PATH) {
+    if (request.method !== "DELETE") return json(405, { error: "method" })
+    const denied = await authorize(request, env)
+    if (denied) return denied
+    if (foreign(request, url)) return json(403, { error: "origin" })
+    const id = Number(url.pathname.slice(BOARD_PREFIX.length))
+    if (!Number.isInteger(id) || id <= 0) return json(400, { error: "invalid" })
+    return (await store.hide(id)) ? json(200, { hidden: true }) : json(404, { error: "not found" })
+  }
+
+  if (url.pathname === BOARD_PATH && (request.method === "GET" || request.method === "HEAD")) {
+    return json(200, { entries: (await store.top(stage, BOARD_SIZE)).map(publicEntry) })
+  }
+  if (request.method !== "POST") return json(405, { error: "method" })
+  if (foreign(request, url)) return json(403, { error: "origin" })
+
+  const ip = request.headers.get("cf-connecting-ip") ?? "local"
+  const within = env.BOARD_LIMIT
+    ? (await env.BOARD_LIMIT.limit({ key: `board:${ip}` })).success
+    : allow(options.hits ?? sharedHits, `board:${ip}`, LOCAL_LIMIT, now(), 60_000)
+  if (!within) return json(429, { error: "rate" })
+
+  if (url.pathname === RUNS_PATH) {
+    const id = (options.newId ?? newRunId)()
+    await store.start(id, stage, now())
+    return json(201, { run: id })
+  }
+  if (url.pathname !== BOARD_PATH) return json(404, { error: "not found" })
+
+  const raw = await request.text()
+  if (raw.length > MAX_BODY) return json(413, { error: "size" })
+  let body: unknown
+  try {
+    body = JSON.parse(raw)
+  } catch {
+    return json(400, { error: "invalid" })
+  }
+  const { run, name, ms } = (body ?? {}) as Record<string, unknown>
+  if (typeof run !== "string" || !/^[a-z0-9]{16,40}$/.test(run)) {
+    return json(400, { error: "run" })
+  }
+  if (typeof name !== "string" || typeof ms !== "number") return json(400, { error: "invalid" })
+  const clean = cleanName(name)
+  if (!clean) return json(400, { error: "name" })
+  if (blockedName(clean)) return json(422, { error: "name" })
+  const at = now()
+  const startedAt = await store.use(run, stage, at)
+  if (startedAt === null) return json(409, { error: "run" })
+  const verdict = judge(ms, startedAt, at)
+  if (!verdict.ok) return json(422, { error: verdict.error })
+  const id = await store.add({ stage, name: clean, ms, run })
+  const entries = await store.top(stage, BOARD_SIZE)
+  return json(201, {
+    entries: entries.map(publicEntry),
+    rank: entries.findIndex((e) => e.id === id),
+  })
+}
+
+const publicEntry = (e: BoardEntry) => ({ name: e.name, ms: e.ms, at: e.at })
+
+function newRunId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")
+}
+
+function foreign(request: Request, url: URL): boolean {
+  const origin = request.headers.get("origin")
+  return origin !== null && origin !== url.origin
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  })
+}
+
+// The stores.
+
+export interface BoardStatement {
+  run(): Promise<{ meta?: { changes?: number; last_row_id?: number } }>
+  all<T = unknown>(): Promise<{ results: T[] }>
+  first<T = unknown>(): Promise<T | null>
+}
+
+export interface BoardDb {
+  prepare(sql: string): BoardStatement & { bind(...values: unknown[]): BoardStatement }
+}
+
+const COLUMNS = "id, name, ms, created_at AS at, stage, hidden_at IS NOT NULL AS hidden"
+
+export const SQL = {
+  sweep: "DELETE FROM board_runs WHERE started_at < ?",
+  start: "INSERT INTO board_runs (id, stage, started_at) VALUES (?, ?, ?)",
+  use: `UPDATE board_runs SET used_at = ? WHERE id = ? AND stage = ? AND used_at IS NULL
+  RETURNING started_at AS startedAt`,
+  add: "INSERT INTO board (stage, name, ms, run_id) VALUES (?, ?, ?, ?)",
+  top: `SELECT ${COLUMNS} FROM board WHERE stage = ? AND hidden_at IS NULL ORDER BY ms, id LIMIT ?`,
+  all: `SELECT ${COLUMNS} FROM board ORDER BY stage, ms, id LIMIT ?`,
+  hide: "UPDATE board SET hidden_at = COALESCE(hidden_at, datetime('now')) WHERE id = ?",
+} as const
+
+const fromRow = (row: BoardEntry): BoardEntry => ({ ...row, hidden: Boolean(row.hidden) })
+
+export function d1Board(db: BoardDb): BoardStore {
+  return {
+    async start(id, stage, now) {
+      await db
+        .prepare(SQL.sweep)
+        .bind(now - RUN_LIFE_MS)
+        .run()
+      await db.prepare(SQL.start).bind(id, stage, now).run()
+    },
+    async use(id, stage, now) {
+      const row = await db.prepare(SQL.use).bind(now, id, stage).first<{ startedAt: number }>()
+      return row ? Number(row.startedAt) : null
+    },
+    async add({ stage, name, ms, run }) {
+      const result = await db.prepare(SQL.add).bind(stage, name, ms, run).run()
+      return Number(result.meta?.last_row_id ?? 0)
+    },
+    async top(stage, size) {
+      return (await db.prepare(SQL.top).bind(stage, size).all<BoardEntry>()).results.map(fromRow)
+    },
+    async all(size) {
+      return (await db.prepare(SQL.all).bind(size).all<BoardEntry>()).results.map(fromRow)
+    },
+    async hide(id) {
+      const result = await db.prepare(SQL.hide).bind(id).run()
+      return (result.meta?.changes ?? 0) > 0
+    },
+  }
+}
+
+/** The same in memory: tests and the local preview server. */
+export function memoryBoard(seed: Omit<BoardEntry, "id">[] = []): BoardStore {
+  const runs = new Map<string, { stage: Stage; startedAt: number; used: boolean }>()
+  const rows: BoardEntry[] = seed.map((e, i) => ({ ...e, id: i + 1 }))
+  const fastest = (a: BoardEntry, b: BoardEntry) => a.ms - b.ms || a.id - b.id
+  return {
+    async start(id, stage, now) {
+      for (const [key, run] of runs) if (run.startedAt < now - RUN_LIFE_MS) runs.delete(key)
+      runs.set(id, { stage, startedAt: now, used: false })
+    },
+    async use(id, stage, _now) {
+      const run = runs.get(id)
+      if (!run || run.used || run.stage !== stage) return null
+      run.used = true
+      return run.startedAt
+    },
+    async add({ stage, name, ms }) {
+      const id = rows.length + 1
+      const at = new Date().toISOString().slice(0, 19).replace("T", " ")
+      rows.push({ id, stage, name, ms, at, hidden: false })
+      return id
+    },
+    async top(stage, size) {
+      return rows
+        .filter((r) => r.stage === stage && !r.hidden)
+        .sort(fastest)
+        .slice(0, size)
+        .map((r) => ({ ...r }))
+    },
+    async all(size) {
+      return [...rows]
+        .sort((a, b) => a.stage.localeCompare(b.stage) || fastest(a, b))
+        .slice(0, size)
+        .map((r) => ({ ...r }))
+    },
+    async hide(id) {
+      const row = rows.find((r) => r.id === id)
+      if (!row) return false
+      row.hidden = true
+      return true
+    },
+  }
+}

@@ -53,6 +53,9 @@ export interface GameWords {
   saved: string
   board: string
   boardNote: string
+  boardLocal: string
+  nameRefused: string
+  timeRefused: string
   empty: string
   again: string
   back: string
@@ -258,6 +261,8 @@ export function play(options: PlayOptions): { leave(): void } {
   let stopUntil = 0
   /** Breaks since the ball last touched the paddle. */
   let combo = 0
+  /** The board has been told this game started (on its first launch). */
+  let told = false
   /** The ball's last positions, newest first, for its trail. */
   const past: { x: number; y: number }[] = []
   // Input.
@@ -315,6 +320,7 @@ export function play(options: PlayOptions): { leave(): void } {
     rumble = createShake()
     stopUntil = 0
     combo = 0
+    told = false
     past.length = 0
     world.style.transform = ""
     phase = "intro"
@@ -398,6 +404,10 @@ export function play(options: PlayOptions): { leave(): void } {
     switch (e.type) {
       case "launch":
         hint.hidden = true
+        if (!told) {
+          told = true
+          board.start?.()
+        }
         break
       case "paddle":
         combo = 0
@@ -617,6 +627,9 @@ export function play(options: PlayOptions): { leave(): void } {
     const list = el("ol", "game__board")
     const boardTitle = el("h3", "game__board-title", words.board)
     const note = el("p", "game__note", words.boardNote)
+    const tell = (): void => {
+      note.textContent = board.shared?.() === false ? words.boardLocal : words.boardNote
+    }
     const actions = el("div", "game__actions")
     const again = el("button", "ui-pill game__again", words.again)
     again.type = "button"
@@ -641,13 +654,27 @@ export function play(options: PlayOptions): { leave(): void } {
       )
     }
     show(await board.top())
+    tell()
     form.addEventListener("submit", async (event) => {
       event.preventDefault()
       const name = cleanName(nameInput.value)
       if (!name) return
       nameInput.disabled = save.disabled = true
-      const { entries, rank } = await board.add({ name, ms, at: new Date().toISOString() })
+      const { entries, rank, refused } = await board.add({
+        name,
+        ms,
+        at: new Date().toISOString(),
+      })
       show(entries, rank)
+      tell()
+      if (refused === "name") {
+        // Another name may pass: the time is still the player's to save.
+        note.textContent = words.nameRefused
+        nameInput.disabled = save.disabled = false
+        nameInput.select()
+        return
+      }
+      if (refused === "time") note.textContent = words.timeRefused
       save.textContent = words.saved
       again.focus()
     })
