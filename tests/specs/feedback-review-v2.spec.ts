@@ -99,11 +99,18 @@ test.describe("the decision review", () => {
 
   test("flags show on the row by rule, and a clean note has none", async ({ page }) => {
     await serve(page)
+    // A row carries each flag as a short badge; the title is the name and the rule (#362).
     const flags = (session: string) =>
-      page.locator(`.fr-card[data-session="${session}"] .fr-row .fr-flag`)
-    await expect(flags("fixture-noa")).toHaveText(["Understands but not convinced", "Feels junior"])
-    await expect(flags("fixture-kai")).toHaveText(["Quick scan"])
-    await expect(flags("fixture-ivo")).toHaveText(["Feels junior"])
+      page.locator(`.fr-card[data-session="${session}"] .fr-row .fr-badge`)
+    await expect(flags("fixture-noa")).toHaveCount(2)
+    await expect(flags("fixture-noa").nth(0)).toHaveAttribute(
+      "title",
+      /^Understands but not convinced: /
+    )
+    await expect(flags("fixture-noa").nth(1)).toHaveAttribute("title", /^Feels junior: /)
+    await expect(flags("fixture-kai")).toHaveCount(1)
+    await expect(flags("fixture-kai")).toHaveAttribute("title", /^Quick scan: /)
+    await expect(flags("fixture-ivo")).toHaveAttribute("title", /^Feels junior: /)
     await expect(flags("fixture-oli")).toHaveCount(0)
     // A flag says its rule, so it is not a colour or a guess.
     await expect(flags("fixture-kai")).toHaveAttribute("title", /under 50%/)
