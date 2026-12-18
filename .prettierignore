@@ -4,4 +4,5 @@ apps/site/public/
 docs/spec/
 docs/design/testing-flow/*.html
 docs/design/guide-attention/*.html
+apps/site/src/worker/feedback-page-snapshots/
 docs/spec-panel/prototype/

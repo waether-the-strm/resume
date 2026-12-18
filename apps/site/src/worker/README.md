@@ -13,6 +13,28 @@ that the address names and remembers each in `localStorage` (`fr-fold`). "New si
 is script only: `fr-seen` in `localStorage`, copied to `sessionStorage` (`fr-since`) so a reload in
 the tab keeps the marks. Nothing is recorded on the server.
 
+## The page's code, by section (#357)
+
+`feedback-page.ts` keeps `renderPage` (the head, the notes section's frame, the confirm dialog),
+re-exports `esc`, `formatDate`, `formatDuration` and `inviteHref`, and joins the sections' style and
+script. The rest is in `feedback-page/`, one file for each section of the page:
+
+| File             | Holds                                                                                                                                                                |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status.ts`      | `renderStatus`; the status block's style; the "new since the last visit" script                                                                                      |
+| `variants.ts`    | `renderMatrix` with its variant cards, scales and quotes; the matrix style                                                                                           |
+| `notes.ts`       | the view toggle, the pager, `renderNote`, the follow-up, `envLine`; the reader's script                                                                              |
+| `invites.ts`     | `renderInvites`, `renderInviteRow`, `inviteHref`; the form and list style; create/copy/revoke                                                                        |
+| `quiet-lists.ts` | `renderSilent` (sessions without a note), `renderLegacy` (the first form's notes); their style                                                                       |
+| `shared.ts`      | `esc`, `formatDate`, `formatDuration`, the persona filter, flags, `noteId`, `isoAt`; the base style, buttons, folds, confirm dialog, delete, motion and fold scripts |
+
+A section's style and script are exported as constants (`notesStyleCards`, `invitesScript`, ...).
+The original sheet and script interleave sections, so a section may have more than one slice; the
+order in which `feedback-page.ts` joins them (`STYLE`, `SCRIPT`) is the order of the single string
+it replaced, and changing it changes the cascade. `feedback-page.test.ts` compares the page, for the
+fixture and a few option sets, with files in `feedback-page-snapshots/`; after a meant change,
+render them again with `UPDATE_SNAPSHOTS=1 pnpm test` and review the diff.
+
 ## Sample sessions in the real panel (#330)
 
 `scripts/feedback-samples.sql` inserts six fake sessions (`sample-…`, tester names `Sample · …`)
