@@ -1,6 +1,6 @@
 # NOW
 
-Updated 17 Dec 2026.
+Updated 18 Dec 2026.
 
 ## Goal
 
@@ -150,6 +150,11 @@ watcher for new ones. Brief Jan before each batch.
   folded. "New since the last visit" is a marker from `localStorage`. With the fixture the first
   note is 0.76 screens down on a desktop (was 6.75) and 1.55 on a phone (was 11.37). The two larger
   structures, views and people, are parked in #346.
+- **The game behind "Boring, gimme some fun!" has an MVP** (#317), pulled forward by Jan on 18 Dec
+  as the cover's first warmth: the words become bricks under a flood of the accent, the pill falls
+  and is the paddle, the score is the time, a board in the browser. On previews and local builds
+  only (`splitsPill`); `?play` and `?play=bot` start it at once. Waiting for Jan's test on his
+  devices; then tuning, the shared board on D1, the warmth.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
