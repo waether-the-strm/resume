@@ -4,9 +4,9 @@
 import { nextVariant, type FeedbackConfig } from "@strm/feedback"
 import type { FeedbackReport } from "../feedback-data.ts"
 import { INVITE_WORDS, variantName } from "../feedback-labels.ts"
-import { inviteCounts, inviteLine } from "../feedback-status.ts"
 import type { InviteView } from "../feedback.ts"
 import type { Invite } from "../invites.ts"
+import { letterMark, shortDay, variantLetter } from "./codes.ts"
 import { esc, formatDate, isoAt, noteId } from "./shared.ts"
 
 /** JSON for a script tag: `<` is escaped so a tester's text cannot close the tag. */
@@ -30,40 +30,62 @@ export function inviteHref(invite: Pick<Invite, "key" | "name" | "variant">): st
 
 const OPEN: ReadonlySet<string> = new Set(["created", "opened"])
 
+/** How a card says its state: the word and the share of the scale its swatch is drawn at. */
+const STATE_CARD: Record<string, { word: string; tone: string }> = {
+  feedback: { word: "answered", tone: "100%" },
+  opened: { word: "opened", tone: "56%" },
+  created: { word: "not opened", tone: "26%" },
+  revoked: { word: "revoked", tone: "" },
+}
+
+/** The swatch of a state: a tone of the scale, or the stripes of a link that is void. */
+function stateSwatch(status: string): string {
+  const tone = STATE_CARD[status]?.tone ?? ""
+  return tone === ""
+    ? `<i class="fr-sw is-void" aria-hidden="true"></i>`
+    : `<i class="fr-sw fr-tone" style="--tone:${tone}" aria-hidden="true"></i>`
+}
+
 function renderInviteRow(invite: InviteView, noteHref: string | null): string {
   const w = INVITE_WORDS
   const revoked = invite.status === "revoked"
   const href = inviteHref(invite)
   const dates = [
-    `<span data-slot="created">${w.created} ${esc(formatDate(storedTime(invite.createdAt)))}</span>`,
+    `${w.created} ${formatDate(storedTime(invite.createdAt))}`,
     invite.firstSeenAt === null
       ? ""
-      : `<span>${w.firstOpened} ${esc(formatDate(storedTime(invite.firstSeenAt)))}</span>`,
+      : `${w.firstOpened} ${formatDate(storedTime(invite.firstSeenAt))}`,
     invite.lastSeenAt === null
       ? ""
-      : `<span>${w.lastOpened} ${esc(formatDate(storedTime(invite.lastSeenAt)))}</span>`,
-    invite.feedbackAt === null
-      ? ""
-      : `<span>${w.feedback} ${esc(formatDate(invite.feedbackAt))}</span>`,
-  ]
-    .filter((part) => part !== "")
-    .join("")
+      : `${w.lastOpened} ${formatDate(storedTime(invite.lastSeenAt))}`,
+    invite.feedbackAt === null ? "" : `${w.feedback} ${formatDate(invite.feedbackAt)}`,
+    revoked && invite.revokedAt !== null
+      ? `${w.status.revoked} ${formatDate(storedTime(invite.revokedAt))}`
+      : "",
+  ].filter((part) => part !== "")
+  const last =
+    revoked && invite.revokedAt !== null
+      ? storedTime(invite.revokedAt)
+      : invite.feedbackAt !== null
+        ? invite.feedbackAt
+        : storedTime(invite.lastSeenAt ?? invite.firstSeenAt ?? invite.createdAt)
+  const card = STATE_CARD[invite.status] ?? { word: invite.status, tone: "" }
   const tools = revoked
     ? ""
     : `
-  <div class="fr-inv-tools"><div class="fr-inv-tools-in">
+  <div class="fr-inv-tools">
     <p class="fr-inv-link"><a class="fr-inv-href" data-slot="link" href="${esc(href)}">${esc(href)}</a></p>
     <div class="fr-inv-actions">
-      <button type="button" class="fr-button" data-copy aria-label="${w.copyLink} for ${esc(invite.name)}">${w.copyLink}</button>
+      <button type="button" class="fr-button" data-copy title="${esc(href)}" aria-label="${w.copyLink} for ${esc(invite.name)}">${w.copyLink}</button>
       <button type="button" class="fr-button fr-quiet fr-danger-quiet" data-revoke data-label="${esc(invite.name)}" aria-label="${w.revoke} the link for ${esc(invite.name)}">${w.revoke}</button>
     </div>
-  </div></div>`
+  </div>`
   const opened = invite.firstSeenAt === null ? "" : isoAt(storedTime(invite.firstSeenAt))
-  return `<li class="fr-inv-row" tabindex="-1"${opened ? ` data-at="${opened}"` : ""} data-key="${esc(invite.key)}" data-status="${invite.status}" data-variant="${esc(invite.variant)}">
-  <div class="fr-inv-top"><span class="fr-name" data-slot="name">${esc(invite.name)}</span><span class="fr-tag" data-slot="variant">Variant ${esc(variantName(invite.variant))}</span><span class="fr-inv-state" data-slot="status">${w.status[invite.status]}</span></div>
-  <p class="fr-meta fr-inv-dates">${dates}</p>
-  ${invite.note ? `<p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>` : ""}
-  ${noteHref ? `<p class="fr-meta"><a class="fr-inv-notelink" href="${esc(noteHref)}">${w.seeNote}</a></p>` : ""}${tools}
+  return `<li class="fr-inv-row pi" tabindex="-1"${opened ? ` data-at="${opened}"` : ""} data-key="${esc(invite.key)}" data-status="${invite.status}" data-variant="${esc(invite.variant)}">
+  <div class="pi-head" data-slot="variant">${letterMark(variantName(invite.variant))}<span class="fr-name" data-slot="name">${esc(invite.name)}</span></div>
+  ${invite.note ? `<p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>` : `<p class="fr-inv-note" data-slot="note" hidden></p>`}
+  <div class="pi-foot" data-slot="dates" title="${esc(dates.join(" · "))}"><span class="fr-inv-state">${stateSwatch(invite.status)}<span data-slot="status">${esc(card.word)}</span></span><span class="pi-date" data-slot="last">${shortDay(last)}</span></div>
+  ${noteHref ? `<p class="fr-meta pi-notelink"><a class="fr-inv-notelink" href="${esc(noteHref)}">${w.seeNote}</a></p>` : ""}${tools}
 </li>`
 }
 
@@ -127,14 +149,14 @@ export function renderInvites(
     invites.filter((invite) => match(invite.status)).length
   const filters: [string, string, number][] = [
     ["all", w.filters.all, invites.length],
-    ["pending", w.filters.pending, count((s) => OPEN.has(s))],
-    ["feedback", w.filters.feedback, count((s) => s === "feedback")],
-    ["revoked", w.filters.revoked, count((s) => s === "revoked")],
+    ...(["feedback", "opened", "created", "revoked"] as const).map(
+      (id): [string, string, number] => [id, STATE_CARD[id]?.word ?? id, count((s) => s === id)]
+    ),
   ]
   const segs = filters
     .map(
       ([id, label, n]) =>
-        `<button type="button" class="fr-seg" data-filter="${id}" aria-pressed="${id === "all"}">${label} <span class="fr-count">${n}</span></button>`
+        `<button type="button" class="fr-seg" data-filter="${id}" aria-pressed="${id === "all"}">${id === "all" ? "" : stateSwatch(id)}${esc(label)} <span class="fr-count">${n}</span></button>`
     )
     .join("")
   const rows = invites
@@ -152,12 +174,23 @@ export function renderInvites(
     status: "created",
     feedbackAt: null,
   }
-  const data = { order, names, words: w }
-  const answer = inviteLine(inviteCounts(invites), w.summary)
+  const letters = Object.fromEntries(order.map((id) => [id, variantLetter(names[id] ?? id)]))
+  const data = { order, names, letters, words: w, states: STATE_CARD }
+  const answer = String(invites.length)
   return `<section class="fr-fold fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
 <details class="ui-expand" data-fold="invites">
   <summary class="ui-expand__trigger"><h2 id="inv-h" class="fr-h2">${w.heading}</h2><span class="fr-answer" id="fr-inv-answer">${esc(answer)}</span></summary>
   <div class="ui-expand__panel"><div class="ui-expand__content"><div class="fr-fold-body">
+  <div class="pi-bar" id="fr-inv-bar"${invites.length === 0 ? " hidden" : ""}>
+    <div class="fr-mode fr-inv-filter pi-filter" id="fr-inv-filter" role="group" aria-label="Show invitations">${segs}</div>
+    <label class="pi-hide" id="fr-inv-hide" data-idle><input type="checkbox" id="fr-inv-hide-box">Hide dimmed</label>
+    <div class="pi-create" id="fr-inv-create-slot"></div>
+  </div>
+  <p class="fr-empty" id="fr-inv-empty"${invites.length === 0 ? "" : " hidden"}>${w.empty}</p>
+  <p class="fr-empty" id="fr-inv-none" hidden>${w.none}</p>
+  <ul class="fr-inv-list pi-grid" id="fr-inv-list">
+${rows}
+  </ul>
   <form class="fr-inv-form" id="fr-inv-form" novalidate>
     <div class="fr-inv-field">
       <label class="fr-gen-label" for="fr-inv-name">${w.nameLabel}</label>
@@ -189,12 +222,6 @@ export function renderInvites(
   <p class="fr-meta" id="fr-inv-status" role="status"></p>
   <p class="fr-meta" id="fr-inv-next">${w.next}: <strong>${esc(names[next])}</strong></p>
   <ul class="fr-gen-counts" id="fr-inv-counts" aria-label="${w.split}">${counts}</ul>
-  <div class="fr-mode fr-inv-filter" id="fr-inv-filter" role="group" aria-label="Show invitations"${invites.length === 0 ? " hidden" : ""}>${segs}</div>
-  <p class="fr-empty" id="fr-inv-empty"${invites.length === 0 ? "" : " hidden"}>${w.empty}</p>
-  <p class="fr-empty" id="fr-inv-none" hidden>${w.none}</p>
-  <ul class="fr-inv-list" id="fr-inv-list">
-${rows}
-  </ul>
   <template id="fr-inv-tpl">${renderInviteRow(blank, null)}</template>
   <script type="application/json" id="fr-inv-data">${jsonForScript(data)}</script>
   </div></div></div>
@@ -214,27 +241,54 @@ export const invitesStyle = `.fr-inv-form{display:grid;gap:var(--space-snug)}
 .fr-inv-out.is-on{grid-template-rows:1fr;opacity:1}
 .fr-inv-out-in{min-block-size:0;overflow:hidden;display:grid;gap:var(--space-tight);padding:var(--space-hair)}
 .fr-inv [hidden]{display:none}
-.fr-inv-filter{justify-self:start;max-inline-size:100%}
-html:not(.js) .fr-inv-filter,html:not(.js) .fr-inv-form,html:not(.js) .fr-inv-out{display:none}
-.fr-inv-list{display:grid;gap:var(--space-snug)}
-.fr-inv-row{display:grid;gap:var(--space-tight);padding:var(--space-snug) var(--space-base);background:var(--paper);border-radius:var(--radius-mark);outline-offset:2px;transition-behavior:allow-discrete;transition-property:opacity,translate,display;transition-duration:var(--overlay-exit);transition-timing-function:var(--ease-out)}
-.fr-inv-row.is-off{display:none;opacity:0;translate:0 calc(var(--overlay-from-travel) * -1)}
-.fr-inv-row:not(.is-off){transition-duration:var(--overlay-enter)}
-@starting-style{.fr-inv-list.is-live .fr-inv-row:not(.is-off){opacity:0;translate:0 calc(var(--overlay-from-travel) * -1)}}
-.fr-inv-top{display:flex;flex-wrap:wrap;gap:var(--space-hair) var(--space-snug);align-items:baseline}
-.fr-inv-state{margin-inline-start:auto;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);font-variation-settings:"MONO" var(--voice-mono),"wght" 500}
+html:not(.js) .pi-bar,html:not(.js) .fr-inv-form,html:not(.js) .fr-inv-out{display:none}
+.pi-bar{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base);align-items:center;justify-content:space-between;margin-block-end:var(--space-snug)}
+.pi-bar>*{flex:none;inline-size:auto;max-inline-size:100%;margin:0}
+.pi-bar,.pi-bar .fr-button,.pi-hide{white-space:nowrap}
+.pi-filter .fr-seg{display:inline-flex;align-items:center;gap:var(--space-tight);white-space:nowrap;padding-inline:var(--space-snug)}
+.pi-filter .fr-seg[aria-pressed="true"] .fr-count{color:inherit}
+.pi-filter .fr-seg[aria-pressed="true"] .fr-sw.fr-tone{background:color-mix(in oklab,var(--on-accent) var(--tone,100%),transparent)}
+.pi-filter .fr-seg[aria-pressed="true"] .fr-sw.is-void{background:repeating-linear-gradient(135deg,var(--on-accent) 0 2px,transparent 2px 5px)}
+.pi-create:empty{display:none}
+@media (max-width:47.99rem){.pi-filter{flex-wrap:wrap;white-space:normal}.pi-hide[data-idle]{display:none}}
+.pi-hide{display:inline-flex;align-items:center;gap:var(--space-tight);min-block-size:2.75rem;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);cursor:pointer;margin-inline-end:auto}
+.pi-hide[data-idle]{visibility:hidden}
+.pi-hide input{appearance:none;inline-size:2rem;block-size:1.125rem;margin:0;border-radius:var(--radius-pill);background:var(--line);position:relative;cursor:pointer;transition:background var(--motion-micro) var(--ease-out)}
+.pi-hide input::after{content:"";position:absolute;inset-block:2px;inset-inline-start:2px;inline-size:calc(1.125rem - 4px);border-radius:50%;background:var(--paper-raised);transition:translate var(--motion-micro) var(--ease-out)}
+.pi-hide input:checked{background:var(--ink)}
+.pi-hide input:checked::after{translate:calc(2rem - 1.125rem) 0}
+.pi-hide input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.pi-hide:has(input:checked){color:var(--ink)}
+.pi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:var(--space-snug);padding:0;margin:0 0 var(--space-base);list-style:none}
+.fr-inv-row.pi{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--space-tight);min-block-size:7.75rem;padding:var(--space-snug) var(--space-base) var(--space-base);box-sizing:border-box;background:var(--paper-raised);border-radius:var(--radius-panel);overflow:hidden;outline-offset:2px;transition:opacity var(--motion-micro) var(--ease-out)}
+.fr-inv-row.pi[data-status="revoked"]{background:color-mix(in oklab,var(--paper-raised) 45%,transparent)}
+.fr-inv-row.pi[hidden]{display:none}
+.fr-inv-row.pi.is-off{opacity:.1}
+.fr-inv-row.pi.is-off:hover,.fr-inv-row.pi.is-off:focus-within{opacity:.5}
+.fr-inv-row.pi.is-off .fr-inv-tools{display:none}
+.fr-inv-row.pi.is-new{box-shadow:inset 0 0 0 2px var(--fr-ok)}
+.pi-head{display:flex;gap:var(--space-snug);align-items:baseline;min-inline-size:0}
+.pi-head .fr-name{font-size:var(--type-lead-size);line-height:1.2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pi-head .fr-letter{color:var(--ink-mute)}
 .fr-inv-row[data-status="revoked"] .fr-name{color:var(--ink-mute);text-decoration:line-through}
+.fr-inv-row.pi .fr-inv-note{margin:0;font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.pi-foot{grid-row:3;display:flex;justify-content:space-between;align-items:center;gap:var(--space-snug)}
+.fr-inv-state{display:inline-flex;align-items:center;gap:var(--space-tight);font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);font-variation-settings:"MONO" var(--voice-mono),"wght" 500}
 .fr-inv-row[data-status="revoked"] .fr-inv-state{color:var(--ink-mute)}
-.fr-inv-dates{display:flex;flex-wrap:wrap;gap:0 var(--space-base)}
-.fr-inv-note{overflow-wrap:anywhere;white-space:pre-wrap}
+.pi-date{font-size:var(--type-micro-size);line-height:var(--type-micro-leading);color:var(--ink-mute);white-space:nowrap}
+.pi-notelink{margin:0;position:relative;grid-row:2;align-self:end}
 .fr-inv-notelink,.fr-inv-href{color:var(--ink);overflow-wrap:anywhere}
-.fr-inv-href{word-break:break-all}
-.fr-seg[aria-pressed="true"] .fr-count{color:inherit}
-.fr-inv-href{font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking)}
-.fr-inv-tools{display:grid;grid-template-rows:1fr;transition:grid-template-rows var(--expand-close) var(--ease-out),opacity var(--expand-close) var(--ease-out)}
-.fr-inv-row[data-status="revoked"] .fr-inv-tools{grid-template-rows:0fr;opacity:0}
-.fr-inv-tools-in{min-block-size:0;overflow:hidden;display:grid;gap:var(--space-tight);padding:var(--space-hair)}
-.fr-inv-actions{display:flex;flex-wrap:wrap;gap:var(--space-snug)}
+.fr-inv-href{word-break:break-all;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking)}
+.fr-inv-row.pi .fr-inv-link{display:none;margin:0}
+.fr-inv-row.pi .fr-inv-tools{display:block;position:absolute;inset-inline:0;inset-block-end:0;padding:var(--space-snug) var(--space-base);background:var(--paper-raised);opacity:0;transition:opacity var(--motion-micro) var(--ease-out)}
+.fr-inv-row.pi:hover .fr-inv-tools,.fr-inv-row.pi:focus-within .fr-inv-tools{opacity:1}
+.fr-inv-row.pi .fr-inv-actions{display:flex;gap:var(--space-tight);margin:0}
+.fr-inv-row.pi .fr-button{min-block-size:2.25rem;padding-block:0;padding-inline:var(--space-snug);font-size:var(--type-label-size)}
+@media (hover:none){.fr-inv-row.pi{grid-template-rows:auto minmax(0,1fr) auto auto}.fr-inv-row.pi .fr-inv-tools{position:static;grid-row:4;padding:0;opacity:1}}
+html:not(.js) .fr-inv-row.pi{grid-template-rows:auto minmax(0,1fr) auto auto}
+html:not(.js) .fr-inv-row.pi .fr-inv-tools{position:static;grid-row:4;padding:0;opacity:1}
+html:not(.js) .fr-inv-row.pi .fr-inv-link{display:block}
+html:not(.js) .fr-inv-row.pi .fr-inv-actions{display:none}
 .fr-gen-label{font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
 .fr-gen-row{display:flex;flex-wrap:wrap;gap:var(--space-snug)}
 .fr-gen-counts{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base)}
@@ -266,6 +320,9 @@ export const invitesScript = `// The invitations. The list and the links are alr
     const variantField = document.getElementById("fr-inv-variant")
     const submit = form.querySelector('button[type="submit"]')
     const filterBar = document.getElementById("fr-inv-filter")
+    const bar = document.getElementById("fr-inv-bar")
+    const hideLabel = document.getElementById("fr-inv-hide")
+    const hideBox = document.getElementById("fr-inv-hide-box")
     const empty = document.getElementById("fr-inv-empty")
     const none = document.getElementById("fr-inv-none")
     const nextNode = document.getElementById("fr-inv-next")
@@ -275,15 +332,10 @@ export const invitesScript = `// The invitations. The list and the links are alr
     let copiedTimer = 0
 
     const stamp = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
+    const dayFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", day: "numeric", month: "short" })
     const when = (iso) => {
       const date = new Date(iso.length === 19 && iso[10] === " " ? iso.replace(" ", "T") + "Z" : iso)
       return Number.isNaN(date.getTime()) ? W.unknownTime : stamp.format(date)
-    }
-    const cssMs = (name) => {
-      const time = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-      const amount = parseFloat(time)
-      if (!amount) return 0
-      return time.endsWith("ms") ? amount : amount * 1000
     }
     const href = (invite) => {
       const params = new URLSearchParams()
@@ -314,39 +366,37 @@ export const invitesScript = `// The invitations. The list and the links are alr
     }
 
     const rows = () => [...list.querySelectorAll(".fr-inv-row")]
-    const matches = (row) => {
-      const state = row.dataset.status
-      if (filter === "pending") return state === "created" || state === "opened"
-      return filter === "all" || state === filter
-    }
+    const matches = (row) => filter === "all" || row.dataset.status === filter
     function applyFilter() {
       const all = rows()
       let shown = 0
+      let dimmed = 0
       for (const row of all) {
         const on = matches(row)
         row.classList.toggle("is-off", !on)
-        row.inert = !on
         if (on) shown += 1
+        else dimmed += 1
       }
-      const counts = { all: all.length, pending: 0, feedback: 0, revoked: 0 }
-      for (const row of all) {
-        const state = row.dataset.status
-        if (state === "created" || state === "opened") counts.pending += 1
-        else counts[state] += 1
-      }
+      // "Hide dimmed" is only offered while something is dimmed; with nothing dimmed it rests off.
+      if (dimmed === 0) hideBox.checked = false
+      for (const row of all) row.hidden = hideBox.checked && !matches(row)
+      hideLabel.toggleAttribute("data-idle", dimmed === 0)
+      const counts = { all: all.length, feedback: 0, opened: 0, created: 0, revoked: 0 }
+      for (const row of all) counts[row.dataset.status] += 1
       for (const seg of filterBar.querySelectorAll(".fr-seg")) {
         seg.setAttribute("aria-pressed", String(seg.dataset.filter === filter))
         seg.querySelector(".fr-count").textContent = String(counts[seg.dataset.filter])
       }
-      const line = inviteLine({ created: all.filter((r) => r.dataset.status === "created").length, opened: all.filter((r) => r.dataset.status === "opened").length, feedback: counts.feedback, revoked: counts.revoked }, W.summary)
-      for (const id of ["fr-inv-answer", "fr-status-invitations"]) {
-        const node = id === "fr-inv-answer" ? document.getElementById(id) : document.querySelector("#fr-status-invitations .fr-status-text")
-        if (node) node.textContent = line
-      }
-      filterBar.hidden = all.length === 0
+      const line = inviteLine({ created: counts.created, opened: counts.opened, feedback: counts.feedback, revoked: counts.revoked }, W.summary)
+      const head = document.getElementById("fr-inv-answer")
+      if (head) head.textContent = String(all.length)
+      const tile = document.querySelector("#fr-status-invitations .fr-status-text")
+      if (tile) tile.textContent = line
+      bar.hidden = all.length === 0
       empty.hidden = all.length !== 0
       none.hidden = all.length === 0 || shown !== 0
     }
+    hideBox.addEventListener("change", applyFilter)
     filterBar.addEventListener("click", (event) => {
       const seg = event.target instanceof Element ? event.target.closest(".fr-seg") : null
       if (!seg) return
@@ -354,20 +404,43 @@ export const invitesScript = `// The invitations. The list and the links are alr
       applyFilter()
     })
 
+    // A card made here is a card like the server's: the template is rendered by the same function.
+    function paintState(row, status) {
+      const state = data.states[status]
+      row.dataset.status = status
+      const swatch = row.querySelector(".fr-inv-state .fr-sw")
+      swatch.className = state.tone ? "fr-sw fr-tone" : "fr-sw is-void"
+      if (state.tone) swatch.style.setProperty("--tone", state.tone)
+      else swatch.style.removeProperty("--tone")
+      row.querySelector('[data-slot="status"]').textContent = state.word
+    }
     function addRow(invite) {
       const row = tpl.content.firstElementChild.cloneNode(true)
       row.dataset.key = invite.key
       row.dataset.variant = invite.variant
+      row.classList.add("is-new")
       row.querySelector('[data-slot="name"]').textContent = invite.name
-      row.querySelector('[data-slot="variant"]').textContent = "Variant " + (data.names[invite.variant] || invite.variant)
-      row.querySelector('[data-slot="created"]').textContent = W.created + " " + when(invite.createdAt)
+      const letter = row.querySelector(".fr-letter")
+      letter.textContent = data.letters[invite.variant] || invite.variant
+      letter.title = "Variant " + (data.names[invite.variant] || invite.variant)
+      row.querySelector('[data-slot="dates"]').title = W.created + " " + when(invite.createdAt)
+      const day = row.querySelector('[data-slot="last"] time')
+      const created = new Date(invite.createdAt.length === 19 && invite.createdAt[10] === " " ? invite.createdAt.replace(" ", "T") + "Z" : invite.createdAt)
+      if (!Number.isNaN(created.getTime())) {
+        day.dateTime = created.toISOString()
+        day.textContent = dayFormat.format(created)
+      }
+      day.title = when(invite.createdAt)
       const note = row.querySelector('[data-slot="note"]')
-      if (invite.note) note.textContent = invite.note
+      if (invite.note) { note.textContent = invite.note; note.hidden = false }
       else note.remove()
+      paintState(row, invite.status || "created")
       const link = row.querySelector('[data-slot="link"]')
       link.href = href(invite)
       link.textContent = href(invite)
-      row.querySelector("[data-copy]").setAttribute("aria-label", W.copyLink + " for " + invite.name)
+      const copyButton = row.querySelector("[data-copy]")
+      copyButton.setAttribute("aria-label", W.copyLink + " for " + invite.name)
+      copyButton.title = href(invite)
       const revoke = row.querySelector("[data-revoke]")
       revoke.dataset.label = invite.name
       revoke.setAttribute("aria-label", W.revoke + " the link for " + invite.name)
@@ -445,13 +518,9 @@ export const invitesScript = `// The invitations. The list and the links are alr
     function markRevoked(row) {
       const state = row.dataset.status
       if (state === "created" || state === "opened") bump(row.dataset.variant, -1)
-      row.dataset.status = "revoked"
-      row.querySelector('[data-slot="status"]').textContent = W.status.revoked
+      paintState(row, "revoked")
       const tools = row.querySelector(".fr-inv-tools")
-      if (tools) {
-        tools.inert = true
-        setTimeout(() => tools.remove(), cssMs("--expand-close") + 40)
-      }
+      if (tools) tools.remove()
       applyFilter()
       row.focus({ preventScroll: true })
     }
@@ -489,7 +558,5 @@ export const invitesScript = `// The invitations. The list and the links are alr
     })
     paintSplit()
     applyFilter()
-    // Rows that arrive after this fade in; the ones the page was sent with do not.
-    requestAnimationFrame(() => list.classList.add("is-live"))
   }
 }`
