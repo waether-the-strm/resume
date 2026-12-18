@@ -17,5 +17,61 @@ function countdown(): void {
   days.hidden = false
 }
 
-blobMenu(createPrefs())
+/**
+ * The game (#317): "Boring, gimme some fun!" plays it on the cover instead of going to /play/.
+ * Only where the pill splits: the game's words are in the page only there. Without JavaScript,
+ * with motion off, or with a modified click, the pill stays the link to /play/. The game's code
+ * is loaded on the press. `?play` starts it at once from the whole pill, for testing, and
+ * `?play=bot` lets a bot play.
+ */
+function game(prefs: ReturnType<typeof createPrefs>): void {
+  const source = document.querySelector<HTMLScriptElement>("script[data-game-words]")
+  const fun = document.querySelector<HTMLElement>(
+    ".cover__cv .ui-split__parts .ui-pill:not(.is-quiet)"
+  )
+  const whole = document.querySelector<HTMLElement>(".cover__cv .ui-split__whole")
+  if (!source || !fun || !whole) return
+  let running = false
+  const start = async (from: HTMLElement, bot: boolean): Promise<void> => {
+    if (running) return
+    running = true
+    const [{ play }, { localBoard }] = await Promise.all([
+      import("./game/game"),
+      import("./game/board"),
+    ])
+    let storage: Storage | undefined
+    try {
+      storage = window.localStorage
+    } catch {
+      storage = undefined
+    }
+    const hidden = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
+    play({
+      from,
+      bot,
+      words: JSON.parse(source.textContent ?? "{}"),
+      board: localBoard(storage),
+      targets: hidden(".cover__title, .cover__line, .cover__when"),
+      hide: hidden(".cover__words, .blob"),
+      // Leaving puts the cover back; the next press plays again.
+      onLeave: () => {
+        running = false
+      },
+    })
+  }
+  fun.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (!prefs.motionAllowed()) return
+    event.preventDefault()
+    void start(fun, false)
+  })
+  const asked = new URLSearchParams(location.search).get("play")
+  if (asked !== null && prefs.motionAllowed()) {
+    void document.fonts.ready.then(() => start(whole, asked === "bot"))
+  }
+}
+
+const prefs = createPrefs()
+blobMenu(prefs)
 countdown()
+game(prefs)

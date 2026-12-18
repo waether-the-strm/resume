@@ -18,6 +18,24 @@ const en = {
     /** The quiet one: goes to the CV. */
     cv: "noo, I really want to see your CV!",
   },
+  /** The game behind "Boring, gimme some fun!" (#317). The lead session's working draft. */
+  game: {
+    launch: "Click, tap or press Space to launch",
+    controls: "Move with the mouse, a finger or the arrow keys. Esc leaves.",
+    seconds: "s",
+    freed: "letters free",
+    won: "Every letter is free",
+    yourTime: "Your time",
+    name: "Your name for the board",
+    save: "Put me on the board",
+    saved: "On the board",
+    board: "Fastest",
+    boardNote: "For now the board lives in this browser only.",
+    empty: "Nobody yet. Be first.",
+    again: "Again",
+    back: "Back to the cover",
+    wide: "Wider",
+  },
   /** What the folded blob shows on the cover. */
   blob: "STRM · Jan Mirecki",
 }

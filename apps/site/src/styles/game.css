@@ -1,0 +1,335 @@
+/*
+ * The game behind "Boring, gimme some fun!" (#317), the MVP. Loaded with the game, never with
+ * the cover. First version of the look: the flood, the bricks, the ball, the paddle and the end
+ * card are plain shapes in the page's tokens, to be warmed in the next phase.
+ */
+
+:root.is-gaming,
+:root.is-gaming body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.game {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  outline: none;
+}
+.game.is-playing {
+  cursor: none;
+}
+.game.is-ended {
+  cursor: auto;
+}
+.game [hidden] {
+  display: none !important;
+}
+
+.game__flood {
+  position: absolute;
+  inset: 0;
+  background: var(--accent-fill);
+  clip-path: circle(0 at 50% 50%);
+  pointer-events: none;
+}
+.game__field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* A brick: the word where it stood, in its own face and colour, until the flood sets it into a
+   block of the accent. */
+.game__brick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-control);
+  color: var(--word-color);
+  background: transparent;
+  transition:
+    background-color var(--motion-move) var(--ease-out),
+    color var(--motion-move) var(--ease-out),
+    opacity var(--motion-micro) var(--ease-out),
+    scale var(--motion-micro) var(--ease-out);
+}
+.game__brick.is-set {
+  color: var(--on-accent);
+  background: var(--accent-fill);
+}
+.game__brick.is-cracked {
+  background: color-mix(in oklab, var(--accent-fill) 55%, var(--paper));
+}
+.game__brick.is-broken {
+  opacity: 0;
+  scale: 1.15;
+}
+.game__word {
+  display: block;
+  width: 100%;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* A freed letter: back in the word's own colour, floating away. */
+.game__letter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--word-color);
+  line-height: 1;
+  white-space: pre;
+  will-change: transform, opacity;
+}
+
+.game__ball {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--ball);
+  height: var(--ball);
+  border-radius: 50%;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+/* The paddle: the pill that was pressed, fallen to the bottom. Its words stay on it while they
+   fit. */
+.game__paddle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding-inline: var(--space-tight);
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+.game__paddle-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.game__crumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--crumb);
+  height: var(--crumb);
+  pointer-events: none;
+}
+/* Two kinds, told apart by shape as well as by fill: a square of the accent takes time off, a
+   ring of ink makes the paddle wider. */
+.game__crumb.is-time {
+  background: var(--accent-fill);
+  border-radius: 2px;
+  rotate: 45deg;
+}
+.game__crumb.is-wide {
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.game__float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: -50% 0;
+  color: var(--ink);
+  font-size: var(--type-body-size);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  animation: game-float 1.2s var(--ease-out) forwards;
+}
+@keyframes game-float {
+  to {
+    opacity: 0;
+    translate: -50% -48px;
+  }
+}
+
+.game__hud {
+  position: absolute;
+  top: var(--space-loose);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: var(--space-loose);
+  color: var(--ink);
+  font-size: var(--type-body-size);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.game__clock {
+  font-weight: 700;
+}
+.game__freed {
+  color: var(--ink-mute);
+}
+
+.game__hint {
+  position: absolute;
+  left: var(--space-loose);
+  right: var(--space-loose);
+  bottom: 22%;
+  margin: 0;
+  display: grid;
+  gap: var(--space-hair);
+  text-align: center;
+  color: var(--ink-mute);
+  font-size: var(--type-body-size);
+  pointer-events: none;
+}
+.game__hint-launch {
+  color: var(--ink);
+}
+
+.game__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The end: one column, the time first, then a name, then the board. */
+.game__card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  display: grid;
+  gap: var(--space-base);
+  padding: var(--space-block) var(--space-loose);
+  border-radius: var(--radius-panel);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-raised);
+  color: var(--ink);
+  font-size: var(--type-body-size);
+  animation: game-card var(--motion-enter) var(--ease-out) backwards;
+}
+@keyframes game-card {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+.game__won,
+.game__board-title,
+.game__result,
+.game__note {
+  margin: 0;
+}
+.game__won {
+  font-size: var(--type-title-size);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.game__result {
+  display: grid;
+}
+.game__result-label {
+  color: var(--ink-mute);
+}
+.game__result-time {
+  color: var(--accent);
+  font-size: var(--type-title-size);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.game__form {
+  display: grid;
+  gap: var(--space-tight);
+}
+.game__label {
+  color: var(--ink-mute);
+}
+.game__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-tight) var(--space-base);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+.game__input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.game__save,
+.game__again,
+.game__back {
+  justify-self: stretch;
+  justify-content: center;
+  min-height: 44px;
+  font-size: var(--type-body-size);
+}
+.game__board-title {
+  font-size: var(--type-body-size);
+  color: var(--ink-mute);
+  font-weight: 400;
+}
+.game__board {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  counter-reset: place;
+}
+.game__entry {
+  display: grid;
+  grid-template-columns: 2ch 1fr auto;
+  gap: var(--space-tight);
+  padding-block: var(--space-hair);
+  border-top: 1px solid var(--line);
+  counter-increment: place;
+  font-variant-numeric: tabular-nums;
+}
+.game__entry::before {
+  content: counter(place);
+  color: var(--ink-mute);
+}
+.game__entry.is-mine {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.game__entry.is-empty {
+  grid-template-columns: 1fr;
+  color: var(--ink-mute);
+}
+.game__entry.is-empty::before {
+  content: none;
+}
+.game__entry-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.game__note {
+  color: var(--ink-mute);
+}
+.game__actions {
+  display: grid;
+  gap: var(--space-tight);
+}
