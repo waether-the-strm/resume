@@ -55,7 +55,7 @@ function renderInviteRow(invite: InviteView, noteHref: string | null): string {
     <p class="fr-inv-link"><a class="fr-inv-href" data-slot="link" href="${esc(href)}">${esc(href)}</a></p>
     <div class="fr-inv-actions">
       <button type="button" class="fr-button" data-copy aria-label="${w.copyLink} for ${esc(invite.name)}">${w.copyLink}</button>
-      <button type="button" class="fr-button fr-quiet" data-revoke data-label="${esc(invite.name)}" aria-label="${w.revoke} the link for ${esc(invite.name)}">${w.revoke}</button>
+      <button type="button" class="fr-button fr-quiet fr-danger-quiet" data-revoke data-label="${esc(invite.name)}" aria-label="${w.revoke} the link for ${esc(invite.name)}">${w.revoke}</button>
     </div>
   </div></div>`
   const opened = invite.firstSeenAt === null ? "" : isoAt(storedTime(invite.firstSeenAt))
@@ -208,7 +208,7 @@ export const invitesStyle = `.fr-inv-form{display:grid;gap:var(--space-snug)}
 .fr-inv-field{display:grid;gap:var(--space-hair);justify-items:start}
 .fr-inv-field .fr-input{inline-size:100%;flex:none}
 .fr-inv-field .fr-button{inline-size:auto}
-.fr-inv-err{color:var(--ink)}
+.fr-inv-err{color:var(--fr-danger-text)}
 .fr-inv [aria-invalid="true"]{border-color:var(--ink);border-width:2px}
 .fr-inv-out{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--expand-open) var(--ease-out),opacity var(--expand-open) var(--ease-out)}
 .fr-inv-out.is-on{grid-template-rows:1fr;opacity:1}

@@ -36,6 +36,7 @@ import {
   renderLegacy,
   renderSilent,
 } from "./feedback-page/quiet-lists.ts"
+import { codesStyle } from "./feedback-page/codes.ts"
 import {
   FALLBACK,
   esc,
@@ -45,6 +46,7 @@ import {
   sharedScriptFolds,
   sharedScriptHead,
   sharedScriptMotion,
+  sharedScriptTheme,
   sharedStyleBase,
   sharedStyleButtons,
   sharedStyleFields,
@@ -118,9 +120,12 @@ ${link}
     <h1 class="fr-title">Feedback review</h1>
     <p class="fr-meta">Read ${esc(stamp)} (Oslo) · ${report.summary.notes} ${report.summary.notes === 1 ? "note" : "notes"}, ${report.summary.sessions} ${report.summary.sessions === 1 ? "session" : "sessions"}</p>
   </div>
+  <div class="fr-head-tools">
+    <button type="button" class="fr-theme" id="fr-theme" aria-label="Switch to the dark theme"><svg class="fr-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg><svg class="fr-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></svg></button>
   <div class="fr-export" role="group" aria-label="Export the notes shown${persona === null ? "" : ` (${esc(personaName(config, persona))})`}">
     <a class="fr-button" id="export-json" href="${esc(dataUrl("application/json", exportJson(shown, exportOptions)))}" download="feedback-${esc(slug)}.json">Export JSON</a>
     <a class="fr-button" id="export-md" href="${esc(dataUrl("text/markdown", exportMarkdown(shown, exportOptions)))}" download="feedback-${esc(slug)}.md">Export Markdown</a>
+  </div>
   </div>
 </header>
 ${renderStatus(shown, persona === null ? report.silent : [], invites, config)}
@@ -160,6 +165,7 @@ ${renderLegacy(report.legacy)}
 const STYLE = `
 ${[
   sharedStyleBase,
+  codesStyle,
   notesStyleHead,
   sharedStyleSegments,
   notesStyleCards,
@@ -189,6 +195,7 @@ ${[
   invitesScript,
   sharedScriptMotion,
   sharedScriptFolds,
+  sharedScriptTheme,
   statusScript,
   notesScript,
 ].join("\n\n")}

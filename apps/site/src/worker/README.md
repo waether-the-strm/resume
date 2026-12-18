@@ -31,9 +31,11 @@ script. The rest is in `feedback-page/`, one file for each section of the page:
 A section's style and script are exported as constants (`notesStyleCards`, `invitesScript`, ...).
 The original sheet and script interleave sections, so a section may have more than one slice; the
 order in which `feedback-page.ts` joins them (`STYLE`, `SCRIPT`) is the order of the single string
-it replaced, and changing it changes the cascade. `feedback-page.test.ts` compares the page, for the
-fixture and a few option sets, with files in `feedback-page-snapshots/`; after a meant change,
-render them again with `UPDATE_SNAPSHOTS=1 pnpm test` and review the diff.
+it replaced, and changing it changes the cascade. The page's snapshot test was removed with #358:
+the panel now changes on purpose, section by section.
+
+`codes.ts` holds the codes every section shares (#358): the colour block, `flagBadge`, `letterMark`,
+`deviceIcon`, `shortDate`, `shortDay`, `scoreTone`. Sections apply them; they do not redraw them.
 
 ## Sample sessions in the real panel (#330)
 

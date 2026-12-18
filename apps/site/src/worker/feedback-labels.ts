@@ -19,6 +19,13 @@ export const FLAG_LABELS: Record<FlagId, string> = {
   "quick-scan": "Quick scan",
 }
 
+/** The short form of a flag, for a badge. The full name and the rule go in its title. */
+export const FLAG_SHORT: Record<FlagId, string> = {
+  "not-convinced": "UnC",
+  "feels-junior": "FJ",
+  "quick-scan": "QS",
+}
+
 /** What each flag means in one line, for a tooltip and the export's legend. */
 export const FLAG_RULES_TEXT: Record<FlagId, string> = {
   "not-convinced": "clarity 4 or more and conviction 3 or less",
