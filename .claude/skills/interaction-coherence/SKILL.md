@@ -57,7 +57,8 @@ right.
   graded bar, a marker a small badge and a state a tone, they are that in the summary, the card, the
   list, the detail and the key. Before adding an element, list the kinds of information it shows and
   reuse their codes. A new code is made only for a new kind, and then applied everywhere that kind
-  appears.
+  appears. Plain facts count too: a date, a device and a name each have one form on the view, with
+  the longer form in a tooltip.
 - **One colour, one meaning.** Count the meanings in a view and give each its colour: the one thing
   that leads, a warning, "this person", success. If two meanings share a colour, or one meaning has
   two, the reader has to read the words again. New colours are tokens (the `strm-ui` skill).
@@ -116,6 +117,16 @@ its grip; a modal or a sheet may not.
   loose words at the same weight as the title.
 - One control per meaning. If the page and the tool both have a language, say which is which, or
   show only one.
+- **Danger has its own colour and two volumes** (Jan, 18 Dec 2026). It is never the accent: a
+  destructive button in the accent's colour reads as the primary action. **Loud**, a saturated red
+  fill, is the click that destroys: the confirming button of a dialog. It is loud at rest, there is
+  one on a surface at most, and focus opens on the safe button. **Quiet** is a button that only
+  opens that confirmation, or a destructive action in a list: calm at rest, the danger tone on hover
+  or focus with a `--motion-micro` fade, and at once on touch, where there is no hover. A failed
+  action is reported in the danger colour as well. The loud fill stays saturated in the dark theme;
+  it does not flip to a pale tint. The tokens are not in strm-ui yet (#351).
+- Every hover and every dimming fades at `--motion-micro`. Nothing switches colour or opacity in one
+  frame.
 
 ## Forms
 
@@ -160,7 +171,9 @@ its grip; a modal or a sheet may not.
 
 8. For each kind of information on the view: is it drawn one way everywhere, and does each colour
    carry one meaning? Is anything said in a sentence that a figure, a bar or a badge would show?
-9. Are things of one kind on one grid, with the same fact at the same place? Does anything change
-   size on hover? Was the view drawn with many items, not only a few?
+9. Is anything said twice on one screen: in a summary and again under it, in the head of an open
+   item and again in its body?
+10. Are things of one kind on one grid, with the same fact at the same place? Does anything change
+    size on hover? Was the view drawn with many items, not only a few?
 
 Put the screenshots of step 1 in the pull request. Jan reviews the states, not the diff.
