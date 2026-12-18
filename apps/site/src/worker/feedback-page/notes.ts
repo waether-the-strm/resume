@@ -164,7 +164,7 @@ export const notesStyleCards = `.fr-card{background:var(--paper-raised);border-r
 .fr-notes[data-mode="one"]>.fr-card{margin-block-end:var(--space-snug)}
 .fr-card.is-open{box-shadow:var(--shadow-raised)}
 /* A row is one line of 44px: chevron, letter, name, three bars, the friction, flags, device, and the facts that come on hover. */
-.fr-row{font:inherit;font-variation-settings:inherit;text-align:start;inline-size:100%;box-sizing:border-box;display:grid;grid-template-columns:auto 2.25rem 6rem auto minmax(0,1fr) auto 1rem auto;grid-template-areas:"chev var name scores snip flags dev meta";align-items:center;gap:var(--space-hair) var(--space-snug);padding:var(--space-tight) var(--space-base);border:0;background:transparent;color:var(--ink);cursor:pointer;block-size:2.75rem}
+.fr-row{font:inherit;font-variation-settings:inherit;text-align:start;inline-size:100%;box-sizing:border-box;display:grid;grid-template-columns:auto 2.25rem 10rem auto minmax(0,1fr) auto 1rem auto;grid-template-areas:"chev var name scores snip flags dev meta";align-items:center;gap:var(--space-hair) var(--space-snug);padding:var(--space-tight) var(--space-base);border:0;background:transparent;color:var(--ink);cursor:pointer;block-size:2.75rem}
 .fr-row::before{grid-area:chev;align-self:center}
 .fr-row:hover{background:color-mix(in oklab,var(--paper) 40%,var(--paper-raised))}
 .fr-row[aria-expanded="true"]{cursor:default;background:transparent}

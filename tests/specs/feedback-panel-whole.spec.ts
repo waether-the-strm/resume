@@ -201,3 +201,43 @@ test.describe("the measurements", () => {
     })
   }
 })
+
+test.describe("a return visit, with the script as the Worker's bundler leaves it", () => {
+  // The script carries `freshLine` as source text. The bundler keeps function names by wrapping
+  // a nested function in `__name(fn, "name")`, so that call is in the text the page receives.
+  // `freshLine` only runs fully on a return visit: there the page threw "__name is not defined"
+  // and every script after the status, the notes' rows included, never started.
+  test("the rows still open and the New tile counts", async ({ page }) => {
+    const errors: string[] = []
+    page.on("pageerror", (error) => errors.push(String(error)))
+    await page.goto("/")
+    const href = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => {
+      for (const link of links) {
+        const value = link.getAttribute("href")
+        if (value?.startsWith("/_astro/") && value.endsWith(".css")) return value
+      }
+      return null
+    })
+    await page.evaluate(() => localStorage.setItem("fr-seen", "2026-12-01T00:00:00.000Z"))
+    const plain = renderPage(report, {
+      stylesheet: href as string,
+      config: fixtureConfig,
+      invites,
+    })
+    const bundled = plain.replace(
+      /const add = (\([^)]*\)[^=]*=>\s*\{[\s\S]*?\n {2}\})/,
+      'const add = /* @__PURE__ */ __name($1, "add")'
+    )
+    expect(bundled, "the nested function is wrapped as the bundler wraps it").toContain("__name((")
+    await page.route("**/_feedback-review**", async (route: Route) => {
+      if (route.request().resourceType() !== "document") return route.continue()
+      return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: bundled })
+    })
+    await page.goto("/_feedback-review")
+    await expect(page.locator("#fr-status-new")).toContainText("since 1 Dec")
+    const row = page.locator(".fr-notes .fr-card .fr-row").first()
+    await row.click()
+    await expect(row).toHaveAttribute("aria-expanded", "true")
+    expect(errors).toEqual([])
+  })
+})

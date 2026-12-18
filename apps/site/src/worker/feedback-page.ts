@@ -185,7 +185,14 @@ ${[
 ].join("\n")}
 `
 
+// The script carries three functions as their source text (`inviteLine`, `freshLine`,
+// `nextVariant`), so the page and the server write the same sentence from one source. The Worker's
+// bundler keeps function names by wrapping a nested function in a helper, `__name(fn, "name")`,
+// and that call travels inside the source text: without the first line below the page threw
+// "__name is not defined" the first time such a function ran (a return visit), and every script
+// after it, the notes' rows included, never started.
 const SCRIPT = `
+const __name = (fn) => fn
 ${[
   sharedScriptHead,
   invitesScript,

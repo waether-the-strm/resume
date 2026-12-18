@@ -102,13 +102,15 @@ do not repeat the sentence a tile says.
 
 ### Variants (#360)
 
-Renders `02-variants`, `03-variants-all`. The rail is 9.75rem (5.25rem on a phone, without the scale
-ends) and sticks to the left; a card is 13.5rem (11rem on a phone). In a card, top to bottom: the
-name and "N rated", with a control that folds it; the favourite bar and figure, with its words under
-it; three histograms, five bars each, on a baseline, the average to the right when there are five
-ratings; the flags as badge, name and count; the quotes' count. A folded card is an upright strip:
-the name, the favourite figure, an upright bar, the number of flags in the warning colour, a control
-that opens it. Three are open by default; "Show all N" above the row opens every one.
+Renders `02-variants`, `03-variants-all`. The rail is 12.5rem in the build (9.75rem in the
+prototype, whose scale ends were short: the real ones are a line each and wrap inside the rail;
+5.25rem on a phone, without the scale ends) and sticks to the left; a card is 13.5rem (11rem on a
+phone). In a card, top to bottom: the name and "N rated", with a control that folds it; the
+favourite bar and figure, with its words under it; three histograms, five bars each, on a baseline,
+the average to the right when there are five ratings; the flags as badge, name and count; the
+quotes' count. A folded card is an upright strip: the name, the favourite figure, an upright bar,
+the number of flags in the warning colour, a control that opens it. Three are open by default; "Show
+all N" above the row opens every one.
 
 ### Quotes and the key (#361)
 

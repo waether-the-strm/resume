@@ -53,7 +53,7 @@ export function renderMatrix(notes: Note[], config: FeedbackConfig): string {
   const rail = `<div class="fr-vrail"><span class="fr-vrail-key"><button type="button" class="fr-info" popovertarget="fr-key"><i aria-hidden="true">i</i>Key</button></span><span class="fr-vrail-fav">Favourite</span>${scales
     .map(
       (s) =>
-        `<span>${esc(SCALE_NAMES[s.id] ?? s.id)}<small>${esc(s.anchors.low.en)} → ${esc(s.anchors.high.en)}</small></span>`
+        `<span>${esc(SCALE_NAMES[s.id] ?? s.id)}<small><span>${esc(s.anchors.low.en)} →</span> <span>${esc(s.anchors.high.en)}</span></small></span>`
     )
     .join("")}<span class="fr-vrail-fr">Friction</span></div>`
   const cards = summaries
@@ -209,13 +209,15 @@ export const variantsStyle = `.fr-matrix{border-block-start:1px solid var(--line
 html:not(.js) .fr-vall,html:not(.js) .fr-vfold{display:none}
 .fr-vall:focus-visible,.fr-vfold:focus-visible,.fr-vstrip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .fr-vscroll{position:relative;inline-size:100vw;margin-inline-start:calc(50% - 50vw);box-sizing:border-box;overflow-x:auto;padding:var(--space-tight) var(--space-base) var(--space-snug);scroll-padding-inline-start:calc(var(--space-base) + 5.25rem + var(--space-snug))}
-.fr-vrow{--fr-vcol:13.5rem;--fr-vrail:9.75rem;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--fr-vrows,6),auto);grid-template-columns:var(--fr-vrail);grid-auto-columns:auto;gap:var(--space-snug);inline-size:max-content;margin-inline:auto}
+.fr-vrow{--fr-vcol:13.5rem;--fr-vrail:12.5rem;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--fr-vrows,6),auto);grid-template-columns:var(--fr-vrail);grid-auto-columns:auto;gap:var(--space-snug);inline-size:max-content;margin-inline:auto}
 @media (max-width:47.99rem){.fr-vrow{--fr-vcol:11rem;--fr-vrail:5.25rem}}
 .fr-vrail{display:grid;grid-row:1/-1;grid-template-rows:subgrid;position:sticky;inset-inline-start:0;z-index:1;box-sizing:border-box;padding:var(--space-base) var(--space-snug) var(--space-base) 0;background:var(--paper);box-shadow:calc(var(--space-base) * -1) 0 0 var(--paper);font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink)}
 .fr-vrail>span{display:grid;align-content:end}
 .fr-vrail>.fr-vrail-key,.fr-vrail>.fr-vrail-fav{align-content:start}
 .fr-vrail>.fr-vrail-fr{align-content:start;padding-block-start:var(--space-snug)}
-.fr-vrail small{white-space:nowrap;font-size:var(--type-micro-size);line-height:var(--type-micro-leading);color:var(--ink-mute)}
+.fr-vrail>span{min-inline-size:0}
+.fr-vrail small{display:block;overflow-wrap:anywhere;font-size:var(--type-micro-size);line-height:var(--type-micro-leading);color:var(--ink-mute)}
+.fr-vrail small>span{display:block}
 @media (max-width:47.99rem){.fr-vrail small{display:none}}
 .fr-vcard{display:grid;grid-row:1/-1;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);inline-size:var(--fr-vcol);padding:var(--space-base);box-sizing:border-box;min-inline-size:0;overflow:hidden;background:var(--paper-raised);border-radius:var(--radius-panel);transition:inline-size var(--motion-micro) var(--ease-out)}
 .fr-vcard>:not(.fr-vstrip){transition:opacity var(--motion-micro) var(--ease-out),display var(--motion-micro) allow-discrete}
@@ -225,7 +227,8 @@ html:not(.js) .fr-vall,html:not(.js) .fr-vfold{display:none}
 .fr-vstrip{display:none;grid-row:1/-1;inline-size:100%;font:inherit;color:var(--ink);background:none;border:0;border-radius:var(--radius-panel);padding:var(--space-base) 0;cursor:pointer;justify-items:center;align-content:start;gap:var(--space-snug)}
 .fr-vcard.is-min>.fr-vstrip{display:grid}
 .fr-vstrip-name{font-variation-settings:"MONO" var(--voice-sans),"wght" 650;font-size:var(--type-lead-size);line-height:1.2}
-.fr-vstrip-name.is-long{writing-mode:vertical-rl}
+/* A longer letter ("Def") stays upright, smaller, on the same line as the others. */
+.fr-vstrip-name.is-long{font-size:var(--type-body-size);line-height:calc(var(--type-lead-size) * 1.2)}
 .fr-vstrip-bar{inline-size:var(--space-tight);block-size:3.5rem;background:var(--line);border-radius:var(--radius-pill);display:flex;align-items:end;overflow:hidden}
 .fr-vstrip-bar i{display:block;inline-size:100%;block-size:var(--h);background:var(--fr-bar);border-radius:var(--radius-pill)}
 .fr-vcard.is-lead .fr-vstrip-bar i{background:var(--accent)}
