@@ -101,11 +101,11 @@ test.describe("quotes and the key", () => {
     const card = page.locator('.fr-vcard[data-variant="a"]')
     await card.locator(".fr-vquotes > summary").click()
     const lit = (scope: ReturnType<Page["locator"]>) => scope.locator(".fr-dist > b.is-hit")
-    await expect(lit(page)).toHaveCount(0)
+    await expect(lit(page.locator("body"))).toHaveCount(0)
     const first = card.locator(".fr-quote").first()
     await first.locator(".fr-quote-text").hover()
     await expect(lit(card)).toHaveCount(3)
-    await expect(lit(page)).toHaveCount(3)
+    await expect(lit(page.locator("body"))).toHaveCount(3)
     await expect(first).toHaveClass(/is-on/)
     const colours = await lit(card).evaluateAll((bars) => {
       const who = getComputedStyle(document.documentElement).getPropertyValue("--fr-who")
@@ -127,12 +127,12 @@ test.describe("quotes and the key", () => {
     expect(new Set(settled).size).toBe(1)
     expect(settled[0]).toBe(colours[0]?.[1])
     await page.mouse.move(5, 5)
-    await expect(lit(page)).toHaveCount(0)
+    await expect(lit(page.locator("body"))).toHaveCount(0)
     // Focus lights them too.
     await first.locator("a").focus()
     await expect(lit(card)).toHaveCount(3)
     await card.locator(".fr-vquotes > summary").focus()
-    await expect(lit(page)).toHaveCount(0)
+    await expect(lit(page.locator("body"))).toHaveCount(0)
   })
 
   test("the key opens and closes from the keyboard", async ({ page }) => {
