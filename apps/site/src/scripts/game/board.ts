@@ -108,8 +108,8 @@ export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 const API = "/api/board"
 /** A request that has not answered by then has failed: the board falls back to this browser's. */
 export const BOARD_TIMEOUT_MS = 5_000
-const timeout = (): AbortSignal | undefined =>
-  typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(BOARD_TIMEOUT_MS) : undefined
+const timeout = (): { signal?: AbortSignal } =>
+  typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(BOARD_TIMEOUT_MS) } : {}
 
 /**
  * The shared board on the Worker (ADR 0021). Any failure to reach it hands over to `fallback`
@@ -123,7 +123,7 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: body === undefined ? "" : JSON.stringify(body),
-      signal: timeout(),
+      ...timeout(),
     })
   const read = async (response: Response): Promise<Entry[] | null> => {
     if (!response.ok) return null
@@ -141,7 +141,7 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
     async top() {
       if (shared) {
         try {
-          const entries = await read(await fetcher(API, { signal: timeout() }))
+          const entries = await read(await fetcher(API, timeout()))
           if (entries) return entries
         } catch {
           // Unreachable: this browser's board instead.
