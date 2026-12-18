@@ -165,10 +165,11 @@ watcher for new ones. Brief Jan before each batch.
   and three default decisions of the column (the middle or the top, now a toggle in the lab, with
   the balance; the 760 px breakpoint; equal widths).
 - **#338, the feedback panel** (15 min): the page is built as one calm page (#349). Its visual
-  language was then redrawn in a local prototype over nine rounds and closed with a consistency
-  sweep (`resume-notes/feedback-panel-338/variants/ceiling.html`, each round kept; the comments on
-  #338 list them). Nothing of it is built. Wanted from him: "build", and a look at the two things
-  left on purpose (the accent for both "selected" and "leads"; the variant letter's tone).
+  language was then redrawn in a local prototype over ten rounds and closed with a consistency sweep
+  (`resume-notes/feedback-panel-338/variants/ceiling.html`, each round kept; the comments on #338
+  list them). Nothing of it is built. Wanted from him: "build", and a look at the two things left on
+  purpose (the accent for both "selected" and "leads"; the variant letter's tone), and his view of
+  the softer light theme of round 10 (#351).
 - **The pill that splits:** ADR 0016 to accept or correct (opened for him on 17 Dec); the words of
   `/lab/` and of the game's stand-in `/play/` (drafts) and the capitals of the pair's words, on a
   preview; #316, a package of effects or the site's scripts; where the pill lives after the
