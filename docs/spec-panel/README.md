@@ -113,11 +113,11 @@ that opens it. Three are open by default; "Show all N" above the row opens every
 ### Quotes and the key (#361)
 
 Renders `04-quotes`, `05-quotes-many`, `06-quote-lights-ratings`, `07-key`. A bubble is a quiet
-panel with the quote, clamped at four lines; under it the author as a link to the note, the persona,
+panel with the quote, clamped at five lines; under it the author as a link to the note, the persona,
 the short badges. Flagged quotes come first; three show; "+N more" opens the rest in a box of 22rem
-that scrolls inside the card. Hovering or focusing a quote gives the bubble a steel edge and turns
-the author's bar in each of the three histograms steel. The key opens from "Key" at the top of the
-rail.
+that scrolls inside the card. Hovering or focusing a quote gives the bubble a steel edge at its
+start (an inset line of 2px) and turns the author's bar in each of the three histograms steel. The
+key opens from "Key" at the top of the rail.
 
 ### Notes (#362)
 
