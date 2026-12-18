@@ -144,7 +144,7 @@ const f = (n: number): string => (Math.round(n * 10) / 10).toString()
 
 /**
  * The splat as path data, in the board's pixels: the edge as one smooth closed curve (through
- * `points` points, Catmull-Rom turned into cubic Béziers), then each droplet as a circle. Every
+ * `points` points, Catmull-Rom turned into cubic Bezier curves), then each droplet as a circle. Every
  * part turns the same way, so under the default fill rule they paint as one.
  */
 export function splatPath(s: Splat, k: number, t: number, points = 64): string {
