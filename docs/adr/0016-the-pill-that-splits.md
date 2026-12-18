@@ -134,6 +134,49 @@ To the questions this record left open, the same evening:
 7. **Phones**: the pair stands in a column there, so the split should run along the vertical axis.
    Much more code, worth it for the effect.
 
+## The strain (18 Dec 2026)
+
+Jan's idea, 18 Dec 2026 (#382): while the mouse button is held on "Read the CV", the pill moves as
+if it were trying to tear in half and does not, creaking like stretched rubber: a hint that there is
+more behind the button. His decision the same day: **letting go on the pill tears it**, from where
+the gum had got to.
+
+**Decision.** Holding the mouse or a pen on the pill for longer than `strainDelay` (150 ms) strains
+it; letting go on the pill plays the split on from there; letting go anywhere else (the pointer
+leaves the pill, the press is cancelled, Escape) eases the gum back to the one pill and nothing
+happens, and the click that still arrives is swallowed. The strain is a playhead on the split's own
+frames, a pure function of the time held (`strain.ts`): through the wind-up, a rise towards a share
+of the way to the first strand letting go (`strainReach`), then stick and slip in uneven jerks with
+a tremble. Its ceiling is a few frames before the first strand lets go, so no torn strand is on
+screen while it is held, at any setting; a reach of 0 turns it off. There is no second shape model,
+and the tear has nothing to match: the frame after the release is the frame before it, moved on. The
+creak is synthesised (`creak.ts`, as the ploop is), follows the gum's speed and tension, and follows
+the reader's sound preference. The pill's words, which the split fades in 120 ms from the click,
+stay through the wind-up for a split that began as a strain, so a held pill is not an empty blob.
+Every setting is in the lab's panel under the stage "Strain", with a Hold toggle that keeps it going
+without a mouse.
+
+**Option rejected: letting go springs back, and only a short click splits.** The hold would then be
+only a tease: a long press would never pay off, the reader who held it to the end would be sent back
+to where they started, and the click that ends a press would have to be silenced, which is the event
+a pointer user expects to do something. With the decision above, holding is a slow way of the same
+action, and a quick click is unchanged.
+
+**Not changed.** The split's own motion and defaults, the merge, the keyboard (Space and Enter stay
+as ADR 0018 has them), a reader's synthesized press (shorter than 10 ms, it follows the link), and
+reduced motion (no strain, no creak).
+
+**Cost.** The cover's script grows by 2.3 KB gzip (6.7 KB raw); production, where `splitsPill` is
+off, loads none of it.
+
+**Open.**
+
+1. **Touch.** A long press on a phone opens the system's menu on a link, so a touch press does not
+   strain. Whether it should, with the menu suppressed, is Jan's.
+2. **Production.** The strain comes with the split: it is on wherever `splitsPill` is.
+3. **The look and the creak** are set from stills and by synthesis; nobody has watched or heard
+   them. The defaults are for Jan to tune in the lab.
+
 ## Open
 
 1. **The merge** (answer 5, as amended): built (#322): `mergeRate` 3.6, the ploop turned round whose

@@ -1,7 +1,7 @@
 /*
  * Split: a pill that tears into two. The motion is a script of the site (ADR 0016); this is the
- * object's look and its states, which the script sets on `data-state`: whole, splitting, split,
- * merging.
+ * object's look and its states, which the script sets on `data-state`: whole, straining (the
+ * mouse is held on the pill), splitting, split, merging.
  *   <span class="ui-split" data-split>
  *     <a class="ui-pill ui-split__whole" href="…">Read the CV</a>
  *     <span class="ui-split__parts" hidden>
@@ -100,14 +100,23 @@
   overflow: visible;
   pointer-events: none;
 }
-.ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-split__gum {
+.ui-split:is([data-state="straining"], [data-state="splitting"], [data-state="merging"])
+  .ui-split__gum {
   display: block;
 }
-.ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-pill {
+.ui-split:is([data-state="straining"], [data-state="splitting"], [data-state="merging"]) .ui-pill {
   background: none;
   box-shadow: none;
-  pointer-events: none;
   transition: none;
+}
+.ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-pill {
+  pointer-events: none;
+}
+/* While the mouse is held the pill keeps the pointer, so it stays hovered and the object does
+   not move from under it. The press is on the pill, and the script watches it from the document. */
+.ui-split[data-state="straining"] .ui-split__whole {
+  user-select: none;
+  -webkit-user-drag: none;
 }
 /* The quiet pill's words are the filled pill's until the fill under them has gone. */
 .ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-pill.is-quiet {
