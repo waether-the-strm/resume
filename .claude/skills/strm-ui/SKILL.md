@@ -29,6 +29,8 @@ component reads from tier 2 directly.
 ## Colour
 
 - Colour only where it means something. Lines sit between things, never around them.
+- One colour, one meaning, across a whole view: the rule and its neighbours are in
+  `.claude/skills/interaction-coherence/SKILL.md`, "One code for one kind of information".
 - **Signal and text pairs.** `--accent` is a signal: lines, marks, type of 24px and up (3:1). Small
   coloured text uses `--accent-text` (4.5:1). The same for the notes.
 - **Fill and on.** A surface filled with the accent is `--accent-fill`; text on it is `--on-accent`.
