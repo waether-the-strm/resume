@@ -57,12 +57,20 @@ test("the stage comes from the host: production, a preview, a local run", () => 
 })
 
 test("a time is believed only between the floor and what the server saw pass", () => {
-  assert.deepEqual(judge(30_000, 0, 31_000), { ok: true })
-  assert.deepEqual(judge(30_000, 0, 30_000 - SLACK_MS + 1), { ok: true })
-  assert.equal(judge(30_000, 0, 20_000).ok, false)
-  assert.equal(judge(MIN_MS - 1, 0, 60_000).ok, false)
-  assert.equal(judge(12_345.5, 0, 60_000).ok, false)
-  assert.equal(judge(30_000, 0, RUN_LIFE_MS + 1).ok, false)
+  assert.deepEqual(judge(30_000, 30_000, 0, 31_000), { ok: true })
+  assert.deepEqual(judge(30_000, 30_000, 0, 30_000 - SLACK_MS + 1), { ok: true })
+  assert.equal(judge(30_000, 30_000, 0, 20_000).ok, false)
+  assert.equal(judge(MIN_MS - 1, 30_000, 0, 60_000).ok, false)
+  assert.equal(judge(30_000, MIN_MS - 1, 0, 60_000).ok, false)
+  assert.equal(judge(12_345.5, 30_000, 0, 60_000).ok, false)
+  assert.equal(judge(30_000, 30_000, 0, RUN_LIFE_MS + 1).ok, false)
+})
+
+test("the score may outrun the wall clock: penalties count, the play clock is what is bounded", () => {
+  // The review's case: 40 s of play, three lost balls, 55 s on the card, saved 6 s later.
+  assert.deepEqual(judge(55_000, 40_000, 0, 46_000), { ok: true })
+  // A clock longer than the run is still refused.
+  assert.equal(judge(55_000, 50_000, 0, 46_000).ok, false)
 })
 
 test("a name is cleaned, and the obvious insults are refused, folded or disguised", () => {
@@ -108,6 +116,42 @@ test("a time longer than the run is refused, and so is one under the floor", asy
   const fast = await r.start()
   r.wait(60_000)
   assert.equal((await r.save({ run: fast, name: "Ada", ms: 1_000 })).status, 422)
+})
+
+test("an honest time with lost balls is saved, and a refused one leaves the run to try again", async () => {
+  const r = rig()
+  const run = await r.start()
+  r.wait(46_000)
+  // A clock past the run: refused, and the run is not spent.
+  assert.equal((await r.save({ run, name: "Ada", ms: 55_000, play: 50_000 })).status, 422)
+  assert.equal((await r.save({ run, name: "Ada", ms: 55_000, play: 40_000 })).status, 201)
+})
+
+test("a body declared too long is refused before it is read", async () => {
+  const r = rig()
+  const response = await r.call("/api/board", {
+    method: "POST",
+    headers: { "content-length": "5000" },
+    body: "{}",
+  })
+  assert.equal(response.status, 413)
+})
+
+test("the panel's list keeps each stage to its limit, production first", async () => {
+  const many = (stage: "production" | "preview", count: number) =>
+    Array.from({ length: count }, (_, i) => ({
+      name: `${stage}${i}`,
+      ms: 20_000 + i,
+      at: "2026-12-18 10:00:00",
+      stage,
+      hidden: false,
+    }))
+  const store = memoryBoard([...many("preview", 5), ...many("production", 2)])
+  const all = await store.all(3)
+  assert.deepEqual(
+    all.map((e) => e.stage),
+    ["production", "production", "preview", "preview", "preview"]
+  )
 })
 
 test("a refused name leaves the run unused, so another name can still save the time", async () => {

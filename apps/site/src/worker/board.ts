@@ -7,9 +7,10 @@
 //
 // The time is the browser's, so it can be faked. What stops the cheap fakes (Jan's choice,
 // 18 Dec 2026): a rate limit per address; a run is used once and must have been started on the
-// server, so a claimed time can be no longer than what the server saw pass, and no shorter than
-// MIN_MS, which no perfect bot beats; a name is cleaned and checked against a short list. A
-// determined player could still wait out a run and claim a time a little under it; Jan hides it.
+// server; the play clock sent with the time (the score without its penalties and bonuses) can be
+// no longer than what the server saw pass, and neither is shorter than MIN_MS, which no perfect
+// bot beats; a name is cleaned and checked against a short list. A determined player could still
+// wait out a run and claim a time a little under it; Jan hides it.
 //
 // Previews share production's database, so every row carries the stage of the host it came from.
 
@@ -29,6 +30,8 @@ export const MIN_MS = 8_000
 export const MAX_MS = 60 * 60 * 1000
 /** The claimed time may exceed the server's by this much: the launch reaches it a little late. */
 export const SLACK_MS = 2_000
+/** How long the board's answer may be kept by the edge: a burst of reads costs one query. */
+export const BOARD_CACHE_S = 10
 /** A run older than this cannot be saved, and is swept. */
 export const RUN_LIFE_MS = 24 * 60 * 60 * 1000
 const MAX_BODY = 1_000
@@ -48,12 +51,15 @@ export interface BoardEntry {
 export interface BoardStore {
   /** Notes a new run; sweeps runs older than `RUN_LIFE_MS`. */
   start(id: string, stage: Stage, now: number): Promise<void>
+  /** When an unused run of this stage started; null if unknown, used or of another stage. */
+  peek(id: string, stage: Stage): Promise<number | null>
   /** Marks the run used and returns when it started; null if unknown, used or of another stage. */
   use(id: string, stage: Stage, now: number): Promise<number | null>
   add(entry: { stage: Stage; name: string; ms: number; run: string }): Promise<number>
   /** The fastest visible entries of a stage. */
   top(stage: Stage, size: number): Promise<BoardEntry[]>
-  /** Every entry, hidden too, fastest first: for the panel. */
+  /** Every entry, hidden too, fastest first, at most `size` of each stage, production first:
+   * for the panel, so a flood of previews never pushes production's rows off it. */
   all(size: number): Promise<BoardEntry[]>
   /** Hides one. False when the id is unknown. */
   hide(id: number): Promise<boolean>
@@ -123,11 +129,17 @@ export function blockedName(name: string): boolean {
 
 export type Verdict = { ok: true } | { ok: false; error: string }
 
-/** Whether a claimed time can stand, given when the server saw its run start. Pure. */
-export function judge(ms: number, startedAt: number, now: number): Verdict {
-  if (!Number.isInteger(ms) || ms < MIN_MS || ms > MAX_MS) return { ok: false, error: "time" }
+/**
+ * Whether a claimed time can stand, given when the server saw its run start. Pure. `ms` is the
+ * score (the play clock, plus a penalty for every lost ball, less a bonus for every crumb), so
+ * it can outrun the wall clock; `play` is the clock alone, and that is what the server's own
+ * clock bounds.
+ */
+export function judge(ms: number, play: number, startedAt: number, now: number): Verdict {
+  const whole = (n: number) => Number.isInteger(n) && n >= MIN_MS && n <= MAX_MS
+  if (!whole(ms) || !whole(play)) return { ok: false, error: "time" }
   if (now - startedAt > RUN_LIFE_MS) return { ok: false, error: "run" }
-  if (ms > now - startedAt + SLACK_MS) return { ok: false, error: "time" }
+  if (play > now - startedAt + SLACK_MS) return { ok: false, error: "time" }
   return { ok: true }
 }
 
@@ -176,7 +188,7 @@ export async function handleBoard(
   }
 
   if (url.pathname === BOARD_PATH && (request.method === "GET" || request.method === "HEAD")) {
-    return json(200, { entries: (await store.top(stage, BOARD_SIZE)).map(publicEntry) })
+    return readBoard(request, () => store.top(stage, BOARD_SIZE))
   }
   if (request.method !== "POST") return json(405, { error: "method" })
   if (foreign(request, url)) return json(403, { error: "origin" })
@@ -194,6 +206,10 @@ export async function handleBoard(
   }
   if (url.pathname !== BOARD_PATH) return json(404, { error: "not found" })
 
+  // Refused on what it declares before it is read, then on what it is.
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) {
+    return json(413, { error: "size" })
+  }
   const raw = await request.text()
   if (raw.length > MAX_BODY) return json(413, { error: "size" })
   let body: unknown
@@ -202,19 +218,24 @@ export async function handleBoard(
   } catch {
     return json(400, { error: "invalid" })
   }
-  const { run, name, ms } = (body ?? {}) as Record<string, unknown>
+  const { run, name, ms, play = ms } = (body ?? {}) as Record<string, unknown>
   if (typeof run !== "string" || !/^[a-z0-9]{16,40}$/.test(run)) {
     return json(400, { error: "run" })
   }
-  if (typeof name !== "string" || typeof ms !== "number") return json(400, { error: "invalid" })
+  if (typeof name !== "string" || typeof ms !== "number" || typeof play !== "number") {
+    return json(400, { error: "invalid" })
+  }
   const clean = cleanName(name)
   if (!clean) return json(400, { error: "name" })
   if (blockedName(clean)) return json(422, { error: "name" })
+  // The verdict first, so a refused time leaves the run as it was; then the run is used, at
+  // most once even when two saves race.
   const at = now()
-  const startedAt = await store.use(run, stage, at)
+  const startedAt = await store.peek(run, stage)
   if (startedAt === null) return json(409, { error: "run" })
-  const verdict = judge(ms, startedAt, at)
+  const verdict = judge(ms, play, startedAt, at)
   if (!verdict.ok) return json(422, { error: verdict.error })
+  if ((await store.use(run, stage, at)) === null) return json(409, { error: "run" })
   const id = await store.add({ stage, name: clean, ms, run })
   const entries = await store.top(stage, BOARD_SIZE)
   return json(201, {
@@ -235,11 +256,34 @@ function foreign(request: Request, url: URL): boolean {
   return origin !== null && origin !== url.origin
 }
 
-function json(status: number, body: unknown): Response {
+function json(status: number, body: unknown, cache = "no-store"): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache },
   })
+}
+
+/** The edge's cache, where there is one (the Worker on a zone; not tests, not workers.dev). */
+const edge = (): Cache | undefined =>
+  typeof caches === "undefined" ? undefined : (caches as unknown as { default?: Cache }).default
+
+/**
+ * Reading is open and unlimited, so it is cached for `BOARD_CACHE_S`: a burst of readers costs
+ * one query on the database that feedback and telemetry share. A save answers with the board
+ * itself, so the saver never waits on the cache.
+ */
+async function readBoard(request: Request, read: () => Promise<BoardEntry[]>): Promise<Response> {
+  const cache = edge()
+  const key = new Request(new URL(request.url).origin + BOARD_PATH)
+  const hit = await cache?.match(key).catch(() => undefined)
+  if (hit) return hit
+  const response = json(
+    200,
+    { entries: (await read()).map(publicEntry) },
+    `public, max-age=${BOARD_CACHE_S}`
+  )
+  await cache?.put(key, response.clone()).catch(() => undefined)
+  return response
 }
 
 // The stores.
@@ -259,11 +303,15 @@ const COLUMNS = "id, name, ms, created_at AS at, stage, hidden_at IS NOT NULL AS
 export const SQL = {
   sweep: "DELETE FROM board_runs WHERE started_at < ?",
   start: "INSERT INTO board_runs (id, stage, started_at) VALUES (?, ?, ?)",
+  peek: "SELECT started_at AS startedAt FROM board_runs WHERE id = ? AND stage = ? AND used_at IS NULL",
   use: `UPDATE board_runs SET used_at = ? WHERE id = ? AND stage = ? AND used_at IS NULL
   RETURNING started_at AS startedAt`,
   add: "INSERT INTO board (stage, name, ms, run_id) VALUES (?, ?, ?, ?)",
   top: `SELECT ${COLUMNS} FROM board WHERE stage = ? AND hidden_at IS NULL ORDER BY ms, id LIMIT ?`,
-  all: `SELECT ${COLUMNS} FROM board ORDER BY stage, ms, id LIMIT ?`,
+  all: `SELECT ${COLUMNS} FROM (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY stage ORDER BY ms, id) AS place FROM board
+  ) WHERE place <= ?
+  ORDER BY CASE stage WHEN 'production' THEN 0 WHEN 'preview' THEN 1 ELSE 2 END, ms, id`,
   hide: "UPDATE board SET hidden_at = COALESCE(hidden_at, datetime('now')) WHERE id = ?",
 } as const
 
@@ -277,6 +325,10 @@ export function d1Board(db: BoardDb): BoardStore {
         .bind(now - RUN_LIFE_MS)
         .run()
       await db.prepare(SQL.start).bind(id, stage, now).run()
+    },
+    async peek(id, stage) {
+      const row = await db.prepare(SQL.peek).bind(id, stage).first<{ startedAt: number }>()
+      return row ? Number(row.startedAt) : null
     },
     async use(id, stage, now) {
       const row = await db.prepare(SQL.use).bind(now, id, stage).first<{ startedAt: number }>()
@@ -309,6 +361,10 @@ export function memoryBoard(seed: Omit<BoardEntry, "id">[] = []): BoardStore {
       for (const [key, run] of runs) if (run.startedAt < now - RUN_LIFE_MS) runs.delete(key)
       runs.set(id, { stage, startedAt: now, used: false })
     },
+    async peek(id, stage) {
+      const run = runs.get(id)
+      return !run || run.used || run.stage !== stage ? null : run.startedAt
+    },
     async use(id, stage, _now) {
       const run = runs.get(id)
       if (!run || run.used || run.stage !== stage) return null
@@ -329,10 +385,14 @@ export function memoryBoard(seed: Omit<BoardEntry, "id">[] = []): BoardStore {
         .map((r) => ({ ...r }))
     },
     async all(size) {
-      return [...rows]
-        .sort((a, b) => a.stage.localeCompare(b.stage) || fastest(a, b))
-        .slice(0, size)
-        .map((r) => ({ ...r }))
+      const order: Stage[] = ["production", "preview", "local"]
+      return order.flatMap((stage) =>
+        rows
+          .filter((r) => r.stage === stage)
+          .sort(fastest)
+          .slice(0, size)
+          .map((r) => ({ ...r }))
+      )
     },
     async hide(id) {
       const row = rows.find((r) => r.id === id)

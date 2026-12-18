@@ -89,7 +89,7 @@ async function route(
       focus: url.searchParams.get("note"),
       config,
       invites: await loadInviteViews(store, report),
-      board: await (options.board ?? d1Board(db as unknown as BoardDb)).all(100).catch(() => null),
+      board: await (options.board ?? d1Board(db as unknown as BoardDb)).all(50).catch(() => null),
       stylesheet: await findStylesheet(request, env),
     })
     return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })
