@@ -86,8 +86,8 @@ test("the list shows each status with its dates, note and controls, in the order
     ["created", "opened", "feedback", "revoked"]
   )
   assert.deepEqual(
-    rows.map((row) => /data-slot="status">(\w+)</.exec(row)?.[1]),
-    ["created", "opened", "feedback", "revoked"]
+    rows.map((row) => /data-slot="status">([\w ]+)</.exec(row)?.[1]),
+    ["not opened", "opened", "answered", "revoked"]
   )
   // Dates are the page's format, in Oslo time: 09:00 UTC is 10:00.
   assert.ok(rows[0]?.includes("Created 16 Dec 2026, 10:00"))
@@ -161,7 +161,7 @@ test("an invitation with feedback links to its note, and a revoked one keeps tha
   assert.ok(section(filtered).includes('href="?note=sub-ada-0001"'))
 })
 
-test("the filter shows its counts; no feedback yet is created plus opened", () => {
+test("the filter shows a count for each state, and the four add up to All", () => {
   const html = section(
     page([
       invite({ key: "AAAAAA" }),
@@ -172,15 +172,16 @@ test("the filter shows its counts; no feedback yet is created plus opened", () =
     ])
   )
   const seg = (id: string): string => {
-    const match = new RegExp(`data-filter="${id}"[^>]*>([^<]*)<span class="fr-count">(\\d+)`).exec(
-      html
-    )
+    const match = new RegExp(
+      `data-filter="${id}"[^>]*>(?:<i[^>]*></i>)?([^<]*)<span class="fr-count">(\\d+)`
+    ).exec(html)
     return `${match?.[1]?.trim()} ${match?.[2]}`
   }
   assert.equal(seg("all"), "All 5")
-  assert.equal(seg("pending"), "No feedback yet 2")
-  assert.equal(seg("feedback"), "Feedback 1")
-  assert.equal(seg("revoked"), "Revoked 2")
+  assert.equal(seg("created"), "not opened 1")
+  assert.equal(seg("opened"), "opened 1")
+  assert.equal(seg("feedback"), "answered 1")
+  assert.equal(seg("revoked"), "revoked 2")
   assert.ok(html.includes('data-filter="all" aria-pressed="true"'))
 })
 

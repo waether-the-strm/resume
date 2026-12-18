@@ -97,11 +97,18 @@ test.describe("the decision review", () => {
 
   test("flags show on the row by rule, and a clean note has none", async ({ page }) => {
     await serve(page)
+    // A row carries each flag as a short badge; the title is the name and the rule (#362).
     const flags = (session: string) =>
-      page.locator(`.fr-card[data-session="${session}"] .fr-row .fr-flag`)
-    await expect(flags("fixture-noa")).toHaveText(["Understands but not convinced", "Feels junior"])
-    await expect(flags("fixture-kai")).toHaveText(["Quick scan"])
-    await expect(flags("fixture-ivo")).toHaveText(["Feels junior"])
+      page.locator(`.fr-card[data-session="${session}"] .fr-row .fr-badge`)
+    await expect(flags("fixture-noa")).toHaveCount(2)
+    await expect(flags("fixture-noa").nth(0)).toHaveAttribute(
+      "title",
+      /^Understands but not convinced: /
+    )
+    await expect(flags("fixture-noa").nth(1)).toHaveAttribute("title", /^Feels junior: /)
+    await expect(flags("fixture-kai")).toHaveCount(1)
+    await expect(flags("fixture-kai")).toHaveAttribute("title", /^Quick scan: /)
+    await expect(flags("fixture-ivo")).toHaveAttribute("title", /^Feels junior: /)
     await expect(flags("fixture-oli")).toHaveCount(0)
     // A flag says its rule, so it is not a colour or a guess.
     await expect(flags("fixture-kai")).toHaveAttribute("title", /under 50%/)
@@ -357,7 +364,7 @@ test.describe("the invitations", () => {
     await expect(first).toContainText("Zed Tester")
     await expect(first).toContainText("From the talk")
     await expect(first).toHaveAttribute("data-status", "created")
-    await expect(first.getByRole("link")).toHaveAttribute(
+    await expect(first.locator('[data-slot="link"]')).toHaveAttribute(
       "href",
       "/t/?tester=Zed+Tester&k=ZZZZZZ&copy=b"
     )
@@ -411,24 +418,28 @@ test.describe("the invitations", () => {
     await expect(message).toBeHidden()
   })
 
-  test("the filter shows counts, and no feedback yet is created plus opened", async ({ page }) => {
+  test("the filter shows a count per state, and the cards that do not match are dimmed", async ({
+    page,
+  }) => {
     await serveOpen(page, four)
     await expect(filterButton(page, /^All/)).toHaveText("All 4")
-    await expect(filterButton(page, /^No feedback yet/)).toHaveText("No feedback yet 2")
-    await expect(filterButton(page, /^Feedback/)).toHaveText("Feedback 1")
-    await expect(filterButton(page, /^Revoked/)).toHaveText("Revoked 1")
-    const visible = () =>
-      page.locator("#fr-inv-list .fr-inv-row:visible .fr-name").allTextContents()
+    await expect(filterButton(page, /^not opened/)).toHaveText("not opened 1")
+    await expect(filterButton(page, /^opened/)).toHaveText("opened 1")
+    await expect(filterButton(page, /^answered/)).toHaveText("answered 1")
+    await expect(filterButton(page, /^revoked/)).toHaveText("revoked 1")
+    // The filter dims what does not match (#363): the cards that match are the undimmed ones.
+    const matching = () =>
+      page.locator("#fr-inv-list .fr-inv-row:not(.is-off) .fr-name").allTextContents()
 
-    await filterButton(page, /^No feedback yet/).click()
-    await expect(filterButton(page, /^No feedback yet/)).toHaveAttribute("aria-pressed", "true")
-    await expect.poll(visible).toEqual(["Nina Created", "Omar Opened"])
-    await filterButton(page, /^Feedback/).click()
-    await expect.poll(visible).toEqual(["Pia Answered"])
-    await filterButton(page, /^Revoked/).click()
-    await expect.poll(visible).toEqual(["Rolf Revoked"])
+    await filterButton(page, /^not opened/).click()
+    await expect(filterButton(page, /^not opened/)).toHaveAttribute("aria-pressed", "true")
+    await expect.poll(matching).toEqual(["Nina Created"])
+    await filterButton(page, /^answered/).click()
+    await expect.poll(matching).toEqual(["Pia Answered"])
+    await filterButton(page, /^revoked/).click()
+    await expect.poll(matching).toEqual(["Rolf Revoked"])
     await filterButton(page, /^All/).click()
-    await expect.poll(visible).toHaveLength(4)
+    await expect.poll(matching).toHaveLength(4)
   })
 
   test("revoke asks first; Keep it leaves the row, confirming sends the DELETE and changes it", async ({
@@ -464,8 +475,8 @@ test.describe("the invitations", () => {
     await expect(row.locator('[data-slot="status"]')).toHaveText("revoked")
     await expect(row.getByRole("button")).toHaveCount(0)
     await expect(row.getByRole("link")).toHaveCount(0)
-    await expect(filterButton(page, /^Revoked/)).toHaveText("Revoked 2")
-    await expect(filterButton(page, /^No feedback yet/)).toHaveText("No feedback yet 1")
+    await expect(filterButton(page, /^revoked/)).toHaveText("revoked 2")
+    await expect(filterButton(page, /^opened/)).toHaveText("opened 0")
     // C is no longer an open link, so the split loses it too.
     await expect(page.locator('#fr-inv-counts li[data-variant="c"]')).not.toContainText("open")
   })
@@ -487,7 +498,7 @@ test.describe("the invitations", () => {
       "href",
       "/t/?tester=Nina+Created&k=AAAAAA&copy=b"
     )
-    await expect(plain.locator("#fr-inv-filter")).toBeHidden()
+    await expect(plain.locator("#fr-inv-bar")).toBeHidden()
     await expect(plain.locator("#fr-inv-form")).toBeHidden()
     await bare.close()
   })
@@ -495,7 +506,7 @@ test.describe("the invitations", () => {
   test("the empty view is one quiet line", async ({ page }) => {
     await serveOpen(page, [])
     await expect(page.locator("#fr-inv-empty")).toHaveText("No invitations yet.")
-    await expect(page.locator("#fr-inv-filter")).toBeHidden()
+    await expect(page.locator("#fr-inv-bar")).toBeHidden()
   })
 
   for (const theme of ["light", "dark"] as const) {
@@ -633,8 +644,8 @@ test.describe("one calm page", () => {
     await expect(line("invitations")).toHaveText(
       "4 invited: 1 not opened, 1 opened without a note, 1 answered, 1 revoked"
     )
-    // The folded summaries say the same.
-    await expect(page.locator("#fr-inv-answer")).toHaveText(await line("invitations").innerText())
+    // The folded head is the heading and the count (#363); the sentence is the tile's alone.
+    await expect(page.locator("#fr-inv-answer")).toHaveText("4")
     // A line with a target links to its section.
     await expect(page.locator("#fr-status-invitations a")).toHaveAttribute("href", "#fr-invites")
     await expect(page.locator("#fr-status-devices a")).toHaveCount(0)
@@ -647,9 +658,7 @@ test.describe("one calm page", () => {
     )
     await page.locator('.fr-inv-row[data-key="AAAAAA"] [data-revoke]').click()
     await page.getByRole("button", { name: "Revoke link" }).click()
-    await expect(page.locator("#fr-inv-answer")).toHaveText(
-      "4 invited: 1 opened without a note, 1 answered, 2 revoked"
-    )
+    await expect(page.locator("#fr-inv-answer")).toHaveText("4")
     await expect(page.locator("#fr-status-invitations .fr-status-text")).toHaveText(
       "4 invited: 1 opened without a note, 1 answered, 2 revoked"
     )
