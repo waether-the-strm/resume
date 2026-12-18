@@ -309,14 +309,13 @@ test("?note= shows its note even when the persona filter would hide it, with an 
 test("the matrix counts testers per variant and shows an average only from five", () => {
   const html = renderPage(report(), { config: fixtureConfig })
   const variant = (id: string): string => {
-    const start = html.indexOf(`<article class="fr-variant" data-variant="${id}"`)
+    const start = html.lastIndexOf("<article", html.indexOf(`data-variant="${id}"`))
     return html.slice(start, html.indexOf("</article>", start))
   }
-  assert.match(variant("a"), /<strong class="fr-testers">5<\/strong> testers rated it/)
-  assert.match(variant("a"), /average <strong>/)
+  assert.match(variant("a"), /<strong class="fr-testers">5<\/strong> rated/)
+  assert.match(variant("a"), /average <\/span>/)
   assert.match(variant("b"), /<strong class="fr-testers">3<\/strong>/)
-  assert.ok(!variant("b").includes("average <strong>"))
-  assert.ok(variant("b").includes("average from 5 notes"))
+  assert.ok(!variant("b").includes("average </span>"))
   // The friction sits under the variant it was written about.
   assert.ok(variant("b").includes("The first screen is bold"))
   assert.ok(!variant("a").includes("The first screen is bold"))

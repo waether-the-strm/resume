@@ -64,7 +64,7 @@ import {
   statusStyleNarrow,
   statusStyleNew,
 } from "./feedback-page/status.ts"
-import { renderMatrix, variantsStyle } from "./feedback-page/variants.ts"
+import { renderMatrix, variantsScript, variantsStyle } from "./feedback-page/variants.ts"
 
 // What other files import from here. The code lives in ./feedback-page/, one file for each section.
 export { esc, formatDate, formatDuration } from "./feedback-page/shared.ts"
@@ -197,6 +197,7 @@ ${[
   sharedScriptFolds,
   sharedScriptTheme,
   statusScript,
+  variantsScript,
   notesScript,
 ].join("\n\n")}
 `
