@@ -35,6 +35,8 @@ component reads from tier 2 directly.
   coloured text uses `--accent-text` (4.5:1). The same for the notes.
 - **Fill and on.** A surface filled with the accent is `--accent-fill`; text on it is `--on-accent`.
 - `--ink-soft` is for marks and deliberately faint words. It is not a text colour.
+- The accent is orange to Jan, whatever its primitives are called (`--p-red-*`). It is not the
+  colour of danger or of an error: those get their own hue (tokens pending, #351).
 - Every colour is written once: `light-dark(light, dark)`. Do not add theme blocks.
 - A new or changed colour is a look decision: propose it, show it at `/ui`, Jan decides. `/ui`
   measures the contrast from the CSS; "Every pair below passes" must stay true.
