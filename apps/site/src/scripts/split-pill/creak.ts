@@ -80,11 +80,16 @@ export interface Creak {
   stop(): void
 }
 
+const noises = new WeakMap<AudioContext, AudioBuffer>()
+
 /** A second of white noise, looped as the roughness. Made once per context. */
 function noiseBuffer(context: AudioContext): AudioBuffer {
+  const made = noises.get(context)
+  if (made) return made
   const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate)
   const data = buffer.getChannelData(0)
   for (let index = 0; index < data.length; index++) data[index] = Math.random() * 2 - 1
+  noises.set(context, buffer)
   return buffer
 }
 

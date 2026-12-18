@@ -577,6 +577,9 @@ function enhance(
   function tear(): void {
     if (state !== "straining") return
     endStrain()
+    // The click that follows may land on the parent and never reach the link: the bookkeeping
+    // of a pointer open is done here, not there.
+    openedByPointer = true
     play(1)
   }
 
@@ -596,7 +599,33 @@ function enhance(
     document.removeEventListener("pointerup", onPressUp, true)
     document.removeEventListener("pointercancel", onPressCancel, true)
     document.removeEventListener("keydown", onPressKey, true)
+    window.removeEventListener("blur", onPressAway)
   }
+
+  /** The window lost focus: the release may never be heard. Let go as if elsewhere. */
+  function onPressAway(): void {
+    if (state === "straining") {
+      swallow = true
+      letGo()
+    }
+    endPress()
+  }
+
+  /** The page was hidden or is leaving: nothing may keep straining or creaking, a hold of the
+   *  lab's included. */
+  function onHidden(): void {
+    if (document.visibilityState === "hidden" || document.visibilityState === undefined) away()
+  }
+  function away(): void {
+    if (state === "straining") {
+      if (pressing) swallow = true
+      letGo()
+    }
+    stopCreak()
+    endPress()
+  }
+  document.addEventListener("visibilitychange", onHidden)
+  window.addEventListener("pagehide", away)
 
   const onPill = (event: PointerEvent): boolean =>
     !pressBox ||
@@ -618,8 +647,15 @@ function enhance(
 
   function onPressUp(event: PointerEvent): void {
     if (state === "straining") {
-      if (onPill(event)) tear()
-      else {
+      if (onPill(event)) {
+        tear()
+        // A click that did not reach the link must not leave its press behind for a later
+        // click with no pointer event, which follows the link (ADR 0018).
+        setTimeout(() => {
+          fromPointer = false
+          shortPress = false
+        }, 0)
+      } else {
         swallow = true
         letGo()
       }
@@ -732,6 +768,7 @@ function enhance(
     document.addEventListener("pointerup", onPressUp, true)
     document.addEventListener("pointercancel", onPressCancel, true)
     document.addEventListener("keydown", onPressKey, true)
+    window.addEventListener("blur", onPressAway)
   })
   // A link is dragged by the mouse; while a press is on, it is held and not dragged.
   whole.addEventListener("dragstart", (event) => {

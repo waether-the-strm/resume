@@ -248,6 +248,35 @@ test.describe("the strain: a held mouse", () => {
     await expect(page).toHaveURL(/\/cv\/$/)
   })
 
+  test("the window losing focus while held lets go: back to whole, no split, no link", async ({
+    page,
+  }) => {
+    await open(page)
+    await hold(page, 600)
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")))
+    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 3_000 })
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await expect(page).toHaveURL(/\/cover\/$/)
+  })
+
+  test("the page being hidden while held lets go too", async ({ page }) => {
+    await open(page)
+    await hold(page, 600)
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true })
+      document.dispatchEvent(new Event("visibilitychange"))
+    })
+    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 3_000 })
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await expect(page).toHaveURL(/\/cover\/$/)
+  })
+
   test("a touch press does not strain", async ({ page }) => {
     await open(page)
     await whole(page).evaluate((element) => {
