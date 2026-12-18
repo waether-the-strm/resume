@@ -131,6 +131,203 @@ test.describe("with motion", () => {
   })
 })
 
+test.describe("the strain: a held mouse", () => {
+  // #382: holding the mouse on the pill strains it, as if it would tear and does not. Letting go
+  // on the pill tears it from where the gum had got to; letting go anywhere else eases it back.
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  /** Records the state and the moment shown (`data-moment`) at every change, in the page. */
+  async function record(page: Page) {
+    await page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>("[data-split]")
+      if (!root) throw new Error("no split")
+      const seen: { state: string; moment: number }[] = []
+      const note = () =>
+        seen.push({ state: root.dataset.state ?? "", moment: Number(root.dataset.moment) })
+      new MutationObserver(note).observe(root, {
+        attributes: true,
+        attributeFilter: ["data-state", "data-moment"],
+      })
+      ;(window as unknown as { seen: typeof seen }).seen = seen
+    })
+    return () =>
+      page.evaluate(() => (window as unknown as { seen: { state: string; moment: number }[] }).seen)
+  }
+
+  async function hold(page: Page, ms: number) {
+    const box = await whole(page).boundingBox()
+    if (!box) throw new Error("the pill has no box")
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(ms)
+  }
+
+  test("held, the pill strains and the pair is not open; letting go on it tears it on", async ({
+    page,
+  }) => {
+    await open(page)
+    const seen = await record(page)
+    await hold(page, 900)
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+    await expect(page.locator(".ui-split__gum")).toBeVisible()
+    expect(await parts(page).evaluate((element) => (element as HTMLElement).inert)).toBe(true)
+    await expect(fun(page)).not.toBeFocused()
+    await page.mouse.up()
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+    // Still on the page, still the cover: the click did not follow the link.
+    await expect(page).toHaveURL(/\/cover\/$/)
+    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 6_000 })
+
+    const states = await seen()
+    const straining = states.filter((sample) => sample.state === "straining")
+    expect(straining.length).toBeGreaterThan(10)
+    const first = states.findIndex((sample) => sample.state === "splitting")
+    expect(first).toBeGreaterThan(0)
+    // The gum strained to a good way along the split's clock, and never went back to 0.
+    const reached = straining.findIndex((sample) => sample.moment >= 250)
+    expect(reached).toBeGreaterThan(-1)
+    const afterwards = states.slice(states.indexOf(straining[reached] as never))
+    expect(Math.min(...afterwards.map((sample) => sample.moment))).toBeGreaterThan(100)
+    // No jump on letting go: the first frame of the tear is the frame before it, moved on.
+    const before = states[first - 1]
+    const after = states[first]
+    expect(before?.state).toBe("straining")
+    expect(after?.moment).toBeGreaterThan(250)
+    expect(Math.abs((after?.moment ?? 0) - (before?.moment ?? 0))).toBeLessThan(60)
+  })
+
+  test("a quick click splits as before, and never strains", async ({ page }) => {
+    await open(page)
+    const seen = await record(page)
+    await press(page)
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 6_000 })
+    expect((await seen()).some((sample) => sample.state === "straining")).toBe(false)
+  })
+
+  test("the pointer leaving while held eases back: no split, no link", async ({ page }) => {
+    await open(page)
+    await hold(page, 600)
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+    await page.mouse.move(5, 5)
+    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 3_000 })
+    await expect(page.locator(".ui-split__gum")).toBeHidden()
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await expect(page).toHaveURL(/\/cover\/$/)
+  })
+
+  test("coming back to the pill after leaving it does not split it either", async ({ page }) => {
+    await open(page)
+    await hold(page, 600)
+    const box = await whole(page).boundingBox()
+    if (!box) throw new Error("no box")
+    await page.mouse.move(5, 5)
+    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 3_000 })
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await expect(page).toHaveURL(/\/cover\/$/)
+  })
+
+  test("Escape while held eases back, and the click after it is swallowed", async ({ page }) => {
+    await open(page)
+    await hold(page, 600)
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+    await page.keyboard.press("Escape")
+    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 3_000 })
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await expect(page).toHaveURL(/\/cover\/$/)
+    // The swallowed click is gone: the keyboard still follows the link.
+    await whole(page).focus()
+    await page.keyboard.press("Enter")
+    await expect(page).toHaveURL(/\/cv\/$/)
+  })
+
+  test("a touch press does not strain", async ({ page }) => {
+    await open(page)
+    await whole(page).evaluate((element) => {
+      element.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 7,
+          pointerType: "touch",
+          isPrimary: true,
+          button: 0,
+          buttons: 1,
+        })
+      )
+    })
+    await page.waitForTimeout(500)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+  })
+
+  test("a synthesized press by a mouse-typed pointer still follows the link", async ({ page }) => {
+    await open(page)
+    await whole(page).evaluate((element) => {
+      const target = element as HTMLElement
+      const pointer = {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerId: 1,
+        pointerType: "mouse",
+        isPrimary: true,
+        button: 0,
+      }
+      target.dispatchEvent(new PointerEvent("pointerdown", { ...pointer, buttons: 1 }))
+      target.dispatchEvent(new PointerEvent("pointerup", { ...pointer, buttons: 0 }))
+      target.click()
+    })
+    await expect(page).toHaveURL(/\/cv\/$/)
+  })
+
+  test("a press that is not the main button, or has a modifier, does not strain", async ({
+    page,
+  }) => {
+    await open(page)
+    const box = await whole(page).boundingBox()
+    if (!box) throw new Error("no box")
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.keyboard.down("Shift")
+    await page.mouse.down()
+    await page.waitForTimeout(500)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await page.mouse.up()
+    await page.keyboard.up("Shift")
+  })
+
+  test("on a phone-wide screen it strains in a column too", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page)
+    await hold(page, 700)
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+    await page.mouse.up()
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+  })
+})
+
+test.describe("the strain with reduced motion", () => {
+  test("holding the mouse does not strain: the press still opens the pair at once", async ({
+    page,
+  }) => {
+    await open(page)
+    const box = await whole(page).boundingBox()
+    if (!box) throw new Error("no box")
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(500)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await page.mouse.up()
+    await expect(split(page)).toHaveAttribute("data-state", "split")
+  })
+})
+
 test.describe("on a phone", () => {
   // Below 760 px the pair is a column on purpose, and the pill splits up and down (#315).
   test.use({
@@ -431,5 +628,88 @@ test.describe("the lab: stages, filter, only what applies", () => {
     const max = Number(await scrub.getAttribute("max"))
     const centre = box.x + thumb / 2 + (at / max) * (box.width - thumb)
     expect(Math.abs(tickBox.x + tickBox.width / 2 - centre)).toBeLessThan(2)
+  })
+
+  test("the strain: a stage of its own, and a toggle that holds it without a mouse", async ({
+    page,
+  }) => {
+    await page.goto("/lab/split-pill/")
+    await page.evaluate(() => localStorage.clear())
+    await page.goto("/lab/split-pill/")
+    await expect(page.locator(".lab__stagebtn").first()).toBeVisible()
+    // Off the clock, beside the merge: a stage whose settings are the strain's and the creak's.
+    const stage = page.getByRole("button", { name: /^Strain, the mouse held on the pill/ })
+    await expect(stage).toBeVisible()
+    const all = await knobs(page).count()
+    await stage.click()
+    const some = await knobs(page).count()
+    expect(some).toBe(10)
+    expect(some).toBeLessThan(all)
+    for (const tip of await knobs(page).locator(".lab__stage-name").allTextContents()) {
+      expect(tip).toContain("Strain")
+    }
+    await page.locator(".lab__filter").click()
+    // A reach of 0 turns the strain off and hides its other settings.
+    const reach = page.locator("#lab-strainReach")
+    await expect(page.locator("#lab-strainSlip")).toBeVisible()
+    await reach.fill("0")
+    await reach.dispatchEvent("input")
+    await expect(page.locator("#lab-strainSlip")).toBeHidden()
+    await expect(page.locator("#lab-creakVolume")).toBeHidden()
+    await reach.fill("0.85")
+    await reach.dispatchEvent("input")
+    await expect(page.locator("#lab-strainSlip")).toBeVisible()
+    // No creak, no pitch and no roughness.
+    const volume = page.locator("#lab-creakVolume")
+    await volume.fill("0")
+    await volume.dispatchEvent("input")
+    await expect(page.locator("#lab-creakPitch")).toBeHidden()
+    await expect(page.locator("#lab-creakRough")).toBeHidden()
+  })
+
+  test.describe("with motion", () => {
+    test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+    test("Hold keeps the strain on; a slider applies at once; Off lets go", async ({ page }) => {
+      await page.goto("/lab/split-pill/")
+      await page.evaluate(() => localStorage.clear())
+      await page.goto("/lab/split-pill/")
+      await expect(split(page)).toHaveAttribute("data-state", "whole")
+      const toggle = page.locator(".lab__seg[aria-label='Hold the strain']")
+      await toggle.getByText("Hold").click()
+      await expect(split(page)).toHaveAttribute("data-state", "straining")
+      await expect(page.locator(".lab__readout")).toContainText("straining")
+      // It runs on, and a setting moved while it holds is in force on the next frame.
+      await page.waitForTimeout(800)
+      const reach = page.locator("#lab-strainReach")
+      await reach.fill("0.3")
+      await reach.dispatchEvent("input")
+      await page.waitForTimeout(900)
+      await expect(split(page)).toHaveAttribute("data-state", "straining")
+      const low = Number(await split(page).getAttribute("data-moment"))
+      expect(low).toBeLessThan(400)
+      await reach.fill("0.95")
+      await reach.dispatchEvent("input")
+      await expect
+        .poll(async () => Number(await split(page).getAttribute("data-moment")))
+        .toBeGreaterThan(low + 30)
+      await toggle.getByText("Off").click()
+      await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 3_000 })
+    })
+
+    test("?strain=<ms> holds that moment of the strain, and &after= the tear that follows", async ({
+      page,
+    }) => {
+      await page.goto("/lab/split-pill/?strain=600")
+      await expect(split(page)).toHaveAttribute("data-state", "straining")
+      const moment = Number(await split(page).getAttribute("data-moment"))
+      expect(moment).toBeGreaterThan(250)
+      // Frozen: it does not move.
+      await page.waitForTimeout(300)
+      expect(Number(await split(page).getAttribute("data-moment"))).toBe(moment)
+      await page.goto("/lab/split-pill/?strain=600&after=40")
+      await expect(split(page)).toHaveAttribute("data-state", "splitting")
+      expect(Number(await split(page).getAttribute("data-moment"))).toBe(moment + 40)
+    })
   })
 })
