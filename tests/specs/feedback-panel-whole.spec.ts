@@ -1,0 +1,203 @@
+import AxeBuilder from "@axe-core/playwright"
+import { expect, test, type Page, type Route } from "@playwright/test"
+import { buildReport } from "../../apps/site/src/worker/feedback-data.ts"
+import { fixtureConfig, fixtureRows } from "../../apps/site/src/worker/feedback-fixture.ts"
+import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
+import type { InviteView } from "../../apps/site/src/worker/feedback.ts"
+
+// The panel as one page (#365): axe over every fold open, over the delete confirmation, the
+// create dialog's footer on a phone, and the measurements the rebuild is judged by.
+
+const report = buildReport(fixtureRows(), new Date("2026-12-14T09:00:00Z"), fixtureConfig)
+const invite = (key: string, name: string, over: Partial<InviteView>): InviteView => ({
+  key,
+  name,
+  variant: "a",
+  note: "",
+  createdAt: "2026-12-10 10:00:00",
+  firstSeenAt: null,
+  lastSeenAt: null,
+  revokedAt: null,
+  status: "created",
+  feedbackAt: null,
+  ...over,
+})
+const invites: InviteView[] = [
+  invite("AAAAAA", "Nina", { variant: "b", note: "Met at a meetup" }),
+  invite("BBBBBB", "Omar", {
+    variant: "c",
+    status: "opened",
+    firstSeenAt: "2026-12-11 10:00:00",
+    lastSeenAt: "2026-12-11 12:30:00",
+  }),
+  invite("CCCCCC", "Pia", {
+    status: "feedback",
+    firstSeenAt: "2026-12-11 10:00:00",
+    lastSeenAt: "2026-12-11 10:00:00",
+    feedbackAt: "2026-12-11T10:20:00.000Z",
+  }),
+  invite("DDDDDD", "Quin", {
+    status: "revoked",
+    revokedAt: "2026-12-12 09:00:00",
+  }),
+]
+
+async function serve(page: Page, theme?: "light" | "dark"): Promise<void> {
+  await page.goto("/")
+  const href = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => {
+    for (const link of links) {
+      const value = link.getAttribute("href")
+      if (value?.startsWith("/_astro/") && value.endsWith(".css")) return value
+    }
+    return null
+  })
+  expect(href, "the built strm-ui stylesheet").toBeTruthy()
+  await page.route("**/_feedback-review**", (route: Route) => {
+    if (route.request().resourceType() !== "document") return route.continue()
+    return route.fulfill({
+      status: 200,
+      contentType: "text/html; charset=utf-8",
+      body: renderPage(report, { stylesheet: href as string, config: fixtureConfig, invites }),
+    })
+  })
+  if (theme) await page.addInitScript((value) => localStorage.setItem("fr-theme", value), theme)
+  await page.goto("/_feedback-review")
+}
+
+test.describe("the panel as one page", () => {
+  test.use({ viewport: { width: 1280, height: 900 } })
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`axe finds nothing on the whole page with every fold open, ${theme}`, async ({ page }) => {
+      await serve(page, theme)
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme)
+      await page.evaluate(() =>
+        document.querySelectorAll("details").forEach((d) => ((d as HTMLDetailsElement).open = true))
+      )
+      await page.locator(".fr-notes .fr-row").first().click()
+      const results = await new AxeBuilder({ page }).analyze()
+      expect(results.passes.length).toBeGreaterThan(0)
+      expect(results.violations).toEqual([])
+    })
+  }
+
+  test("axe finds nothing in the delete confirmation", async ({ page }) => {
+    await serve(page)
+    await page.locator(".fr-notes .fr-row").first().click()
+    await page.locator(".fr-notes .fr-card.is-open [data-delete]").click()
+    await expect(page.locator("dialog#confirm")).toBeVisible()
+    const results = await new AxeBuilder({ page }).include("dialog#confirm").analyze()
+    expect(results.passes.length).toBeGreaterThan(0)
+    expect(results.violations).toEqual([])
+  })
+
+  test("with no note at all the variants are one calm line", async ({ page }) => {
+    await page.goto("/")
+    await page.route("**/_feedback-review", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        body: renderPage(buildReport([], new Date("2026-12-14T09:00:00Z"), fixtureConfig), {
+          config: fixtureConfig,
+          invites: [],
+        }),
+      })
+    )
+    await page.goto("/_feedback-review")
+    await expect(page.locator("#variants .fr-empty")).toHaveText("Nobody rated a variant yet.")
+    await expect(page.locator("#variants .fr-vcard")).toHaveCount(0)
+    await expect(page.locator("#variants button, #variants .fr-vrow")).toHaveCount(0)
+  })
+})
+
+test.describe("without JavaScript", () => {
+  test.use({ viewport: { width: 1280, height: 900 }, javaScriptEnabled: false })
+
+  test("no control that needs the script is drawn", async ({ page }) => {
+    await serve(page)
+    await expect(page.locator("#fr-theme")).toBeHidden()
+    await expect(page.locator(".fr-notes-head .fr-mode")).toBeHidden()
+    await expect(page.locator(".fr-vall")).toBeHidden()
+    await expect(page.locator(".fr-vfold").first()).toBeHidden()
+  })
+})
+
+test.describe("the head and the create dialog on a phone", () => {
+  test.use({ viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true })
+
+  test("the theme button and both exports share one line; the count sits beside Invitations", async ({
+    page,
+  }) => {
+    await serve(page)
+    // One line: the three overlap in height, and none runs past the page's edge.
+    const boxes = await page.locator("#fr-theme, #export-json, #export-md").evaluateAll((nodes) =>
+      nodes.map((n) => {
+        const r = n.getBoundingClientRect()
+        return { top: r.top, bottom: r.bottom, right: r.right }
+      })
+    )
+    const lowestTop = Math.max(...boxes.map((b) => b.top))
+    const highestBottom = Math.min(...boxes.map((b) => b.bottom))
+    expect(lowestTop, "the three share a line").toBeLessThan(highestBottom)
+    expect(Math.max(...boxes.map((b) => b.right))).toBeLessThanOrEqual(390)
+    const heading = await page.locator("#inv-h").boundingBox()
+    const answer = await page.locator("#fr-inv-answer").boundingBox()
+    expect(Math.abs((answer?.y ?? 0) - (heading?.y ?? 99))).toBeLessThan(20)
+  })
+
+  test("the hints are gone on touch, and the result line and buttons stay in view with many rows", async ({
+    page,
+  }) => {
+    await serve(page)
+    await page.locator("#fr-invites > details > summary").tap()
+    await page.getByRole("button", { name: "Create invitations" }).first().tap()
+    const dialog = page.locator("#fr-inv-dialog")
+    await expect(dialog).toBeVisible()
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.type(`Tester ${i}`)
+      await page.keyboard.press("Enter")
+    }
+    await expect(dialog.locator(".fr-inv-keys")).toBeHidden()
+    const viewport = page.viewportSize()?.height ?? 0
+    for (const selector of ["[data-create]", "[data-cancel]", "#fr-inv-dlg-msg"]) {
+      const box = await dialog.locator(selector).boundingBox()
+      expect(box, selector).not.toBeNull()
+      expect((box?.y ?? 0) + (box?.height ?? 0), selector).toBeLessThanOrEqual(viewport)
+    }
+    const scrolls = await dialog
+      .locator("#fr-inv-table")
+      .evaluate((node) => node.scrollHeight > node.clientHeight)
+    expect(scrolls, "the rows scroll inside the dialog").toBe(true)
+  })
+})
+
+test.describe("the measurements", () => {
+  for (const [width, height] of [
+    [1440, 900],
+    [390, 844],
+  ] as const) {
+    test(`first note, page height, note rows and overflow at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await serve(page)
+      const m = await page.evaluate(() => {
+        const first = document.querySelector(".fr-notes .fr-card")?.getBoundingClientRect()
+        const notes = document.querySelector("#notes")?.getBoundingClientRect()
+        return {
+          firstNoteTop: Math.round((first?.top ?? 0) + scrollY),
+          pageHeight: document.documentElement.scrollHeight,
+          notesHeight: Math.round(notes?.height ?? 0),
+          rows: document.querySelectorAll(".fr-notes .fr-card").length,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        }
+      })
+      test.info().annotations.push({
+        type: `measure ${width}`,
+        description: `first note ${m.firstNoteTop}px (${(m.firstNoteTop / height).toFixed(2)} screens); page ${m.pageHeight}px (${(m.pageHeight / height).toFixed(2)} screens); ${m.rows} rows ${m.notesHeight}px; overflow ${m.overflow}`,
+      })
+      expect(m.rows).toBe(20)
+      expect(m.overflow).toBe(0)
+      expect(m.firstNoteTop / height).toBeLessThan(width === 1440 ? 1.5 : 2.5)
+      expect(m.notesHeight).toBeLessThan(20 * 130)
+    })
+  }
+})

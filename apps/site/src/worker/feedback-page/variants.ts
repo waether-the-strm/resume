@@ -10,17 +10,31 @@ import {
 import type { Note } from "../feedback-data.ts"
 import {
   FLAG_LABELS,
+  FLAG_RULES_TEXT,
   SCALE_NAMES,
+  STATUS_WORDS,
   personaLine,
   reasonName,
   variantName,
 } from "../feedback-labels.ts"
 import { flagBadge, scoreTone, variantLetter } from "./codes.ts"
-import { esc, flagTags, noteId } from "./shared.ts"
+import { esc, noteId } from "./shared.ts"
 
 const OPEN_CARDS = 3
+/** Bubbles shown before "+N more". */
+const SHOWN_QUOTES = 3
+const FLAG_ORDER: FlagId[] = ["not-convinced", "feels-junior", "quick-scan"]
 
 export function renderMatrix(notes: Note[], config: FeedbackConfig): string {
+  // No note at all: one calm line instead of empty cards, a row, a key and a control.
+  if (notes.length === 0) {
+    return `<section class="fr-matrix" id="variants" aria-labelledby="matrix-h">
+  <div class="fr-matrix-head">
+    <h2 id="matrix-h" class="fr-h2">Variants <span class="fr-count">0</span></h2>
+  </div>
+  <p class="fr-empty">${esc(STATUS_WORDS.variants.noNotes)}.</p>
+</section>`
+  }
   const summaries = summariseVariants(notes, config)
   const onlyOne = notes.filter((n) => n.favorite === "one").length
   const maxFav = Math.max(1, ...summaries.map((s) => s.favoriteVotes))
@@ -36,7 +50,7 @@ export function renderMatrix(notes: Note[], config: FeedbackConfig): string {
     )
   const open = new Set(ranked.slice(0, OPEN_CARDS))
   const scales = config.scales
-  const rail = `<div class="fr-vrail"><span class="fr-vrail-key"></span><span class="fr-vrail-fav">Favourite</span>${scales
+  const rail = `<div class="fr-vrail"><span class="fr-vrail-key"><button type="button" class="fr-info" popovertarget="fr-key"><i aria-hidden="true">i</i>Key</button></span><span class="fr-vrail-fav">Favourite</span>${scales
     .map(
       (s) =>
         `<span>${esc(SCALE_NAMES[s.id] ?? s.id)}<small>${esc(s.anchors.low.en)} → ${esc(s.anchors.high.en)}</small></span>`
@@ -64,7 +78,31 @@ ${rail}
 ${cards}
     </div>
   </div>
+  ${renderKey(spoken)}
 </section>`
+}
+
+/** The key: a popover drawn in the codes it explains. Opens without script. */
+function renderKey(spoken: string): string {
+  const row = (mark: string, title: string, text: string) =>
+    `<div class="fr-pop-row">${mark}<p><b>${esc(title)}</b>${esc(text)}</p></div>`
+  const strip = `<span class="fr-dist" aria-hidden="true">${[30, 45, 60, 80, 100]
+    .map((h, i) => `<b><i class="fr-tone" style="--tone:${scoreTone(i + 1)};--h:${h}%"></i></b>`)
+    .join("")}</span>`
+  const flags = FLAG_ORDER.map((flag) =>
+    row(flagBadge(flag), FLAG_LABELS[flag], FLAG_RULES_TEXT[flag])
+  ).join("")
+  return `<div id="fr-key" class="fr-pop" popover aria-label="Key to the variants">
+    ${row(strip, "Ratings, 1 \u2192 5", "Share of the ratings at each score. Darker is higher.")}
+    ${row('<span class="fr-vnum">3.8</span>', "Average", "Shown from 5 ratings.")}
+    ${row('<span class="fr-vtrack fr-pop-lead" aria-hidden="true"><i style="inline-size:100%"></i></span>', "Most favourite votes", "The leader's bar is in the accent colour.")}
+    ${row('<span class="fr-pop-fold" aria-hidden="true"><b>A</b><span>3</span></span>', "A folded card", "Its letter, its favourite votes, a bar of them, and how many notes were flagged.")}
+    <hr>
+    ${flags}
+    <hr>
+    ${row('<span class="fr-pop-who" aria-hidden="true"></span>', "One person's ratings", "Hover or focus a quote, or tap it, to light that person's score in each bar.")}
+    <p class="fr-pop-note">${esc(spoken)}</p>
+  </div>`
 }
 
 interface CardOptions {
@@ -97,7 +135,10 @@ function renderVariant(
     summary.testers === 0
       ? `<p class="fr-vnone" style="grid-row:3 / span ${config.scales.length}">Nobody rated this one yet.</p>`
       : summary.scales.map((s) => renderScale(s, summary.testers)).join("")
+  // Flagged quotes first, then the others in their order.
   const quotes = own.filter((n) => n.friction.trim() !== "")
+  quotes.sort((a, b) => Number(b.flags.length > 0) - Number(a.flags.length > 0))
+  const extra = quotes.length - SHOWN_QUOTES
   const flagLines = flags
     .map(
       ([flag, n]) =>
@@ -107,7 +148,7 @@ function renderVariant(
   const quoteList =
     quotes.length === 0
       ? ""
-      : `<details class="fr-vquotes"><summary>${quotes.length} friction ${quotes.length === 1 ? "quote" : "quotes"}</summary><ul class="fr-quotes" aria-label="Friction under ${esc(name)}">${quotes.map((n) => renderQuote(n, noteId(notes, notes.indexOf(n)), config)).join("")}</ul></details>`
+      : `<details class="fr-vquotes"><summary>${quotes.length} friction ${quotes.length === 1 ? "quote" : "quotes"}</summary><ul class="fr-quotes" id="q-${id}" aria-label="Friction under ${esc(name)}">${quotes.map((n, k) => renderQuote(n, noteId(notes, notes.indexOf(n)), config, summary, k >= SHOWN_QUOTES)).join("")}</ul>${extra > 0 ? `<button type="button" class="fr-more" aria-controls="q-${id}" aria-expanded="false" data-n="${extra}">+${extra} more</button>` : ""}</details>`
   return `<article class="fr-variant fr-vcard${options.lead ? " is-lead" : ""}" data-variant="${id}" data-default="${options.folded ? "min" : "open"}" aria-labelledby="v-${id}-h">
   <button type="button" class="fr-vstrip" aria-expanded="false" hidden><span class="fr-sr">Show </span><span class="fr-vstrip-name${[...letter].length > 1 ? " is-long" : ""}">${esc(letter)}</span><span class="fr-sr">, favourite votes </span><span class="fr-vnum">${summary.favoriteVotes}</span><span class="fr-vstrip-bar" aria-hidden="true"><i style="--h:${share}%"></i></span>${flagged ? `<span class="fr-vstrip-warn" title="${flagged} flagged">${flagged}<span class="fr-sr"> flagged</span></span>` : ""}<span class="fr-sr">, ${summary.testers} rated</span><span class="fr-vstrip-plus" aria-hidden="true">+</span></button>
   <header class="fr-vhead">
@@ -140,9 +181,25 @@ function renderScale(scale: VariantSummary["scales"][number], testers: number): 
   return `<div class="fr-vaxis" data-scale="${esc(scale.scale)}"><span class="fr-dist" role="img" aria-label="${esc(label)}, notes per score. ${esc(spoken)}">${bars}</span>${average}</div>`
 }
 
-function renderQuote(note: Note, id: string, config: FeedbackConfig): string {
+function renderQuote(
+  note: Note,
+  id: string,
+  config: FeedbackConfig,
+  summary: VariantSummary,
+  more: boolean
+): string {
   const who = note.testerName || note.signature || "Anonymous"
-  return `<li class="fr-quote"><blockquote class="fr-quote-text">${esc(note.friction)}</blockquote><p class="fr-meta fr-quote-by"><a href="#${esc(id)}">${esc(who)}</a> · ${esc(personaLine(config, note.persona, note.personaNote))}${note.flags.length ? ` ${flagTags(note)}` : ""}</p></li>`
+  // The author's three scores, as the index of the bar each one falls in, in the order of the
+  // histograms. The note holds the figures; the page only points at the bars.
+  const scores = summary.scales
+    .map((scale) => {
+      const raw = (note.scores as unknown as Record<string, number>)[scale.scale]
+      const index = Math.round(Number(raw)) - scale.min
+      return Number.isFinite(index) && index >= 0 && index < scale.counts.length ? index : -1
+    })
+    .join(" ")
+  const badges = note.flags.map((flag) => flagBadge(flag)).join("")
+  return `<li class="fr-quote${more ? " is-more" : ""}" data-bars="${scores}"><blockquote class="fr-quote-text"><span class="fr-clamp">${esc(note.friction)}</span></blockquote><p class="fr-meta fr-quote-by"><a href="#${esc(id)}">${esc(who)}</a><span>${esc(personaLine(config, note.persona, note.personaNote))}</span>${badges}</p></li>`
 }
 
 /** Style: the variants row, the rail and the cards. */
@@ -204,18 +261,43 @@ html:not(.js) .fr-vall,html:not(.js) .fr-vfold{display:none}
 .fr-vquotes>summary::marker{content:""}
 .fr-vquotes>summary::after{content:"+";font-variation-settings:"MONO" var(--voice-mono)}
 .fr-vquotes[open]>summary::after{content:"\\2212"}
-.fr-vquotes .fr-quotes{border:0;padding:0;grid-template-columns:minmax(0,1fr)}
-.fr-vquotes .fr-quote{min-inline-size:0;grid-template-columns:minmax(0,1fr)}
-.fr-vquotes .fr-quote-by{overflow-wrap:anywhere;white-space:normal}
-.fr-vquotes .fr-flag{white-space:normal}
 .fr-vall,.fr-vfold,.fr-vstrip{transition:color var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
 .fr-tags{display:flex;flex-wrap:wrap;gap:var(--space-tight)}
 .fr-h3-plain{font-size:var(--type-lead-size);line-height:1.2;font-variation-settings:"MONO" var(--voice-sans),"wght" 650}
-.fr-quotes{display:grid;gap:var(--space-snug);padding-block-start:var(--space-tight);border-block-start:1px solid var(--line)}
-.fr-quote{display:grid;gap:var(--space-hair)}
-.fr-quote-text{margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden;white-space:pre-line;overflow-wrap:anywhere}
-.fr-quote-by a{color:var(--ink);overflow-wrap:anywhere}
-.fr-quote-by .fr-flag{margin-inline-start:var(--space-tight)}`
+.fr-quotes{display:grid;gap:var(--space-snug);margin:0;padding:0;list-style:none}
+.fr-quote{display:grid;gap:var(--space-hair);justify-items:start;min-inline-size:0}
+.fr-quote-text{margin:0;display:block;padding:var(--space-tight) var(--space-snug);background:var(--paper);border-radius:var(--radius-panel);border-end-start-radius:var(--radius-mark);font-size:var(--type-label-size);line-height:var(--type-body-leading);letter-spacing:normal;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere;box-shadow:inset 0 0 0 0 var(--fr-who);transition:box-shadow var(--motion-micro) var(--ease-out)}
+.fr-clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;line-clamp:5;overflow:hidden}
+.fr-quote.is-on .fr-quote-text{box-shadow:inset 2px 0 0 0 var(--fr-who)}
+.fr-quote-by{display:flex;flex-wrap:wrap;gap:var(--space-hair) var(--space-tight);align-items:center;padding-inline-start:var(--space-snug);overflow-wrap:anywhere;white-space:normal}
+.fr-quote-by a{color:var(--ink)}
+html.js .fr-quotes:not(.is-all)>.is-more{display:none}
+html:not(.js) .fr-more{display:none}
+.fr-quotes.is-all{max-block-size:22rem;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:var(--space-tight);padding-block-end:var(--space-base);mask-image:linear-gradient(black calc(100% - 1.5rem),transparent)}
+.fr-more{justify-self:start;font:inherit;color:var(--ink);background:none;border:0;padding:0;min-block-size:2.75rem;text-decoration:underline;text-underline-offset:.2em;cursor:pointer;transition:color var(--motion-micro) var(--ease-out)}
+.fr-more:focus-visible,.fr-info:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.fr-dist>b,.fr-dist i{transition:border-color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out)}
+.fr-dist>b.is-hit{border-block-end-color:var(--fr-who)}
+.fr-dist>b.is-hit i{background:var(--fr-who)}
+.fr-info{font:inherit;color:var(--ink);background:none;border:0;padding:0;min-block-size:2.75rem;display:inline-flex;align-items:center;gap:var(--space-tight);cursor:pointer;justify-self:start;anchor-name:--fr-key}
+.fr-info i{display:inline-grid;place-items:center;inline-size:1.375rem;block-size:1.375rem;border-radius:50%;border:1px solid var(--ink-mute);font-style:normal;font-variation-settings:"MONO" var(--voice-mono),"wght" 600;font-size:var(--type-micro-size);line-height:1}
+.fr-pop{box-sizing:border-box;inset:0;inline-size:min(23rem,calc(100vw - 2rem));max-block-size:calc(100dvh - 2rem);overflow-y:auto;margin:auto;padding:var(--space-base);border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);box-shadow:var(--shadow-raised);font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking)}
+.fr-pop:popover-open{display:grid;gap:var(--space-snug)}
+@media (min-width:48rem){@supports (position-anchor:--fr-key){.fr-pop{position-anchor:--fr-key;inset:auto;inset-block-start:calc(anchor(bottom) + var(--space-tight));inset-inline-start:max(var(--space-snug),min(anchor(left),calc(100vw - 23rem - var(--space-snug))));margin:0;position-try-fallbacks:flip-block}}}
+.fr-pop-row{display:grid;grid-template-columns:3.5rem minmax(0,1fr);gap:var(--space-snug);align-items:center}
+.fr-pop-row>:first-child{justify-self:start}
+.fr-pop-row p{margin:0;color:var(--ink-mute)}
+.fr-pop-row p b{display:block;color:var(--ink);font-weight:inherit;font-variation-settings:"MONO" var(--voice-sans),"wght" 600}
+.fr-pop .fr-dist{inline-size:3.5rem;block-size:1.25rem}
+.fr-pop .fr-vnum{font-size:var(--type-label-size)}
+.fr-pop-lead{inline-size:3.5rem}
+.fr-pop-lead i{background:var(--accent)}
+.fr-pop-fold{display:inline-flex;gap:var(--space-tight);align-items:baseline}
+.fr-pop-fold b{font-variation-settings:"MONO" var(--voice-sans),"wght" 650;color:var(--ink)}
+.fr-pop-fold span{font-variation-settings:"MONO" var(--voice-mono),"wght" 650;color:var(--ink)}
+.fr-pop-who{display:block;inline-size:.75rem;block-size:1.25rem;background:var(--fr-who);border-radius:var(--radius-mark) var(--radius-mark) 0 0}
+.fr-pop hr{border:0;border-block-start:1px solid var(--line);margin:0;inline-size:100%}
+.fr-pop-note{margin:0;color:var(--ink-mute)}`
 
 /** Script: folds the cards. Server-rendered cards are all open; this folds all but the top three. */
 export const variantsScript = `// The variants row: three cards open, the rest upright strips. Kept in this browser.
@@ -262,5 +344,42 @@ export const variantsScript = `// The variants row: three cards open, the rest u
     for (const card of cards) set(card, folded || card.dataset.default !== "min", false)
     write()
     sync()
+  })
+
+  // "+N more": the rest of the quotes in a box that scrolls inside the card.
+  document.querySelector(".fr-vrow")?.addEventListener("click", (event) => {
+    const more = event.target instanceof Element ? event.target.closest(".fr-more") : null
+    if (!more) return
+    const list = document.getElementById(more.getAttribute("aria-controls"))
+    const all = list.classList.toggle("is-all")
+    more.setAttribute("aria-expanded", String(all))
+    more.textContent = all ? "Show 3" : "+" + more.dataset.n + " more"
+    if (!all) list.scrollTop = 0
+  })
+  // A quote lights its author's score in each of the card's bars. Hover or focus; a tap pins it.
+  const light = (card) => {
+    const bars = [...card.querySelectorAll(".fr-vaxis .fr-dist")]
+    for (const b of card.querySelectorAll(".fr-dist > b.is-hit")) b.classList.remove("is-hit")
+    for (const li of card.querySelectorAll(".fr-quote.is-on")) {
+      li.dataset.bars.split(" ").forEach((n, k) => bars[k]?.children[Number(n)]?.classList.add("is-hit"))
+    }
+  }
+  const setOn = (li, on) => {
+    li.classList.toggle("is-on", on)
+    light(li.closest(".fr-vcard"))
+  }
+  const quote = (event) => event.target instanceof Element ? event.target.closest(".fr-quote") : null
+  const row = document.querySelector(".fr-vrow")
+  row?.addEventListener("mouseover", (event) => { const li = quote(event); if (li) setOn(li, true) })
+  row?.addEventListener("mouseout", (event) => { const li = quote(event); if (li && !li.dataset.pin && !li.contains(event.relatedTarget) && !li.matches(":focus-within")) setOn(li, false) })
+  row?.addEventListener("focusin", (event) => { const li = quote(event); if (li) setOn(li, true) })
+  row?.addEventListener("focusout", (event) => { const li = quote(event); if (li && !li.dataset.pin && !li.contains(event.relatedTarget)) setOn(li, false) })
+  row?.addEventListener("click", (event) => {
+    const li = quote(event)
+    if (!li || event.target.closest("a")) return
+    if (li.dataset.pin) { delete li.dataset.pin; setOn(li, false); return }
+    for (const other of li.closest(".fr-vcard").querySelectorAll(".fr-quote[data-pin]")) { delete other.dataset.pin; setOn(other, false) }
+    li.dataset.pin = "1"
+    setOn(li, true)
   })
 }`

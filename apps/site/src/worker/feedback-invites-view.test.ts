@@ -46,12 +46,12 @@ function keyed(key: string): Row[] {
   })
 }
 
-test("with no invitations the view says so, once, and keeps the form", () => {
+test("with no invitations the view says so, once, and keeps the creation dialog", () => {
   const html = section(page([]))
   assert.ok(html.includes('id="fr-inv-empty">No invitations yet.</p>'))
   assert.ok(!/id="fr-inv-empty"[^>]*hidden/.test(html))
   assert.equal(rowsOf(html).length, 0)
-  assert.ok(html.includes('id="fr-inv-form"'))
+  assert.ok(html.includes('<dialog class="fr-inv-dlg" id="fr-inv-dialog"'))
   // No option for the default copy: an empty variant means "auto" to the API.
   assert.ok(html.includes('<option value="a">A</option>'))
   assert.ok(!html.includes('<option value="">Default'))
@@ -217,7 +217,7 @@ test("when the invitations cannot be read the page says so and still renders", (
   const html = page(null)
   const part = section(html)
   assert.ok(part.includes("The invitations could not be read."))
-  assert.ok(!part.includes("fr-inv-form") && !part.includes("fr-inv-list"))
+  assert.ok(!part.includes("fr-inv-dialog") && !part.includes("fr-inv-list"))
   assert.ok(html.includes("Feedback review") && html.includes('class="fr-card '))
 })
 

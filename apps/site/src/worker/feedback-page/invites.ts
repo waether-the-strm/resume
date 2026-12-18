@@ -30,6 +30,34 @@ export function inviteHref(invite: Pick<Invite, "key" | "name" | "variant">): st
 
 const OPEN: ReadonlySet<string> = new Set(["created", "opened"])
 
+/** The words of the creation dialog (#364); the sentences with a number carry `{n}`. */
+const DIALOG_WORDS = {
+  open: "Create invitations",
+  name: "Name",
+  note: "Note, optional",
+  notePlaceholder: "Who they are, where the link went",
+  variant: "Variant",
+  table: "New invitations",
+  remove: "Remove this row",
+  cancel: "Cancel",
+  create: "Create invitations",
+  createOne: "Create 1 invitation",
+  createMany: "Create {n} invitations",
+  creating: "Creating…",
+  hintNext: "next row",
+  hintCreate: "create",
+  hintRemove: "on an empty row removes it",
+  created: "{n} invitations created.",
+  createdOne: "1 invitation created.",
+  made: "{n} created. ",
+  notCreated: "Not created: {name}. {reason} It stays here; try again.",
+  discard: "Press Esc again to discard {n} rows.",
+  discardOne: "Press Esc again to discard 1 row.",
+  balance: "rated and open, per variant",
+  rated: "rated",
+  next: "Auto gives this one next.",
+} as const
+
 /** How a card says its state: the word and the share of the scale its swatch is drawn at. */
 const STATE_CARD: Record<string, { word: string; tone: string }> = {
   feedback: { word: "answered", tone: "100%" },
@@ -102,6 +130,7 @@ export function renderInvites(
   persona: string | null
 ): string {
   const w = INVITE_WORDS
+  const D = DIALOG_WORDS
   if (invites === null) {
     return `<section class="fr-fold fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
   <h2 id="inv-h" class="fr-h2">${w.heading}</h2>
@@ -175,15 +204,15 @@ export function renderInvites(
     feedbackAt: null,
   }
   const letters = Object.fromEntries(order.map((id) => [id, variantLetter(names[id] ?? id)]))
-  const data = { order, names, letters, words: w, states: STATE_CARD }
+  const data = { order, names, letters, words: w, dialog: DIALOG_WORDS, states: STATE_CARD }
   const answer = String(invites.length)
   return `<section class="fr-fold fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
 <details class="ui-expand" data-fold="invites">
-  <summary class="ui-expand__trigger"><h2 id="inv-h" class="fr-h2">${w.heading}</h2><span class="fr-answer" id="fr-inv-answer">${esc(answer)}</span></summary>
+  <summary class="ui-expand__trigger"><h2 id="inv-h" class="fr-h2">${w.heading}</h2><span class="fr-answer fr-count" id="fr-inv-answer">${esc(answer)}</span></summary>
   <div class="ui-expand__panel"><div class="ui-expand__content"><div class="fr-fold-body">
-  <div class="fr-inv-barline" id="fr-inv-bar"${invites.length === 0 ? " hidden" : ""}>
-    <div class="fr-mode fr-inv-filter fr-inv-segs" id="fr-inv-filter" role="group" aria-label="Show invitations">${segs}</div>
-    <label class="fr-inv-hideswitch" id="fr-inv-hide" data-idle><input type="checkbox" id="fr-inv-hide-box">Hide dimmed</label>
+  <div class="fr-inv-barline" id="fr-inv-bar">
+    <div class="fr-mode fr-inv-filter fr-inv-segs" id="fr-inv-filter" role="group" aria-label="Show invitations"${invites.length === 0 ? " hidden" : ""}>${segs}</div>
+    <label class="fr-inv-hideswitch" id="fr-inv-hide" data-idle${invites.length === 0 ? " hidden" : ""}><input type="checkbox" id="fr-inv-hide-box">Hide dimmed</label>
     <div class="fr-inv-create" id="fr-inv-create-slot"></div>
   </div>
   <p class="fr-empty" id="fr-inv-empty"${invites.length === 0 ? "" : " hidden"}>${w.empty}</p>
@@ -191,34 +220,28 @@ export function renderInvites(
   <ul class="fr-inv-list fr-inv-grid" id="fr-inv-list">
 ${rows}
   </ul>
-  <form class="fr-inv-form" id="fr-inv-form" novalidate>
-    <div class="fr-inv-field">
-      <label class="fr-gen-label" for="fr-inv-name">${w.nameLabel}</label>
-      <input class="fr-input" id="fr-inv-name" name="name" type="text" maxlength="80" autocomplete="off" aria-describedby="fr-inv-err-name">
-      <p class="fr-meta fr-inv-err" id="fr-inv-err-name" role="alert" hidden></p>
+  <dialog class="fr-inv-dlg" id="fr-inv-dialog" aria-labelledby="fr-inv-dlg-h">
+    <div class="fr-inv-dlg-in">
+      <div class="fr-inv-dlg-head">
+        <h2 class="fr-h2" id="fr-inv-dlg-h">${D.open}</h2>
+        <ul class="fr-inv-bars" id="fr-inv-bars" aria-label="${w.split}, ${D.balance}"></ul>
+      </div>
+      <div class="fr-inv-table" id="fr-inv-table" role="group" aria-label="${D.table}">
+        <div class="fr-inv-cols" aria-hidden="true"><span>${D.name}</span><span>${D.note}</span><span>${D.variant}</span><span></span></div>
+      </div>
+      <p class="fr-meta fr-inv-msg" id="fr-inv-dlg-msg" role="status"></p>
+      <div class="fr-inv-foot-dlg">
+        <p class="fr-meta fr-inv-keys"><kbd>Enter</kbd><span>${D.hintNext}</span><kbd>Cmd/Ctrl Enter</kbd><span>${D.hintCreate}</span><kbd>Backspace</kbd><span>${D.hintRemove}</span></p>
+        <div class="fr-inv-dlg-actions"><button type="button" class="fr-button fr-quiet" data-cancel>${D.cancel}</button><button type="button" class="fr-button" data-create disabled>${D.create}</button></div>
+      </div>
     </div>
-    <div class="fr-inv-field">
-      <label class="fr-gen-label" for="fr-inv-note">${w.noteLabel}</label>
-      <input class="fr-input" id="fr-inv-note" name="note" type="text" maxlength="200" autocomplete="off" aria-describedby="fr-inv-hint-note fr-inv-err-note">
-      <p class="fr-meta" id="fr-inv-hint-note">${w.noteHint}</p>
-      <p class="fr-meta fr-inv-err" id="fr-inv-err-note" role="alert" hidden></p>
-    </div>
-    <div class="fr-inv-field">
-      <label class="fr-gen-label" for="fr-inv-variant">${w.variantLabel}</label>
-      <select class="fr-input" id="fr-inv-variant" name="variant" aria-describedby="fr-inv-err-variant">
-        <option value="">${w.autoPrefix}${esc(names[next])}</option>${options}
-      </select>
-      <p class="fr-meta fr-inv-err" id="fr-inv-err-variant" role="alert" hidden></p>
-    </div>
-    <div class="fr-inv-field"><button class="fr-button" type="submit">${w.create}</button></div>
-  </form>
-  <div class="fr-inv-out" id="fr-inv-out" inert><div class="fr-inv-out-in">
-    <label class="fr-gen-label" for="fr-inv-link" id="fr-inv-who"></label>
-    <div class="fr-gen-row">
-      <input class="fr-input" id="fr-inv-link" type="text" readonly>
-      <button class="fr-button" type="button" id="fr-inv-copy">${w.copy}</button>
-    </div>
-  </div></div>
+    <template id="fr-inv-rowtpl"><div class="fr-inv-trow">
+      <input class="fr-input" name="name" type="text" maxlength="80" autocomplete="off" placeholder="${D.name}" aria-label="${D.name}">
+      <input class="fr-input" name="note" type="text" maxlength="200" autocomplete="off" placeholder="${D.notePlaceholder}" aria-label="${D.note}">
+      <select class="fr-input" name="variant" aria-label="${D.variant}"><option value="">${w.autoPrefix}${esc(names[next])}</option>${options}</select>
+      <button type="button" class="fr-inv-x" aria-label="${D.remove}" title="${D.remove}">&times;</button>
+    </div></template>
+  </dialog>
   <p class="fr-meta" id="fr-inv-status" role="status"></p>
   <p class="fr-meta" id="fr-inv-next">${w.next}: <strong>${esc(names[next])}</strong></p>
   <ul class="fr-gen-counts" id="fr-inv-counts" aria-label="${w.split}">${counts}</ul>
@@ -230,18 +253,47 @@ ${rows}
 }
 
 /** Style: the invitations list and its form. */
-export const invitesStyle = `.fr-inv-form{display:grid;gap:var(--space-snug)}
-.fr-inv-field:last-child::before{content:"";display:none}
-.fr-inv-field{display:grid;gap:var(--space-hair);justify-items:start}
-.fr-inv-field .fr-input{inline-size:100%;flex:none}
-.fr-inv-field .fr-button{inline-size:auto}
-.fr-inv-err{color:var(--fr-danger-text)}
-.fr-inv [aria-invalid="true"]{border-color:var(--ink);border-width:2px}
-.fr-inv-out{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--expand-open) var(--ease-out),opacity var(--expand-open) var(--ease-out)}
-.fr-inv-out.is-on{grid-template-rows:1fr;opacity:1}
-.fr-inv-out-in{min-block-size:0;overflow:hidden;display:grid;gap:var(--space-tight);padding:var(--space-hair)}
+export const invitesStyle = `.fr-inv-dlg{inline-size:min(46rem,calc(100vw - 2 * var(--space-base)));max-block-size:calc(100dvh - 2 * var(--space-base));padding:0;border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);box-shadow:var(--shadow-raised);box-sizing:border-box}
+.fr-inv-dlg::backdrop{background:var(--veil)}
+.fr-inv-dlg[open]{display:flex}
+/* The head, the table (the only part that scrolls), the result line and the buttons: the last two stay in view while the rows scroll. */
+.fr-inv-dlg-in{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;inline-size:100%;min-block-size:0;max-block-size:100%;gap:var(--space-base);padding:var(--space-base);box-sizing:border-box}
+.fr-inv-dlg-head{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base);align-items:flex-start;justify-content:space-between}
+.fr-inv-dlg-head .fr-h2{margin:0}
+.fr-inv-bars{display:grid;grid-auto-flow:column;grid-auto-columns:2.25rem;gap:var(--space-tight);block-size:3.75rem;margin:0;padding:0;list-style:none}
+.fr-inv-bars>li{display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;gap:var(--space-hair);font-size:var(--type-micro-size);line-height:var(--type-micro-leading);color:var(--ink-mute)}
+.fr-inv-bars>li>b{display:flex;flex-direction:column;justify-content:flex-end;inline-size:100%;block-size:100%;border-block-end:2px solid var(--line)}
+.fr-inv-bars i{display:block;inline-size:100%;block-size:var(--h)}
+.fr-inv-bars i.is-open{background:color-mix(in oklab,var(--fr-scale) 26%,var(--fr-scale-0));border-radius:var(--radius-mark) var(--radius-mark) 0 0}
+.fr-inv-bars i.is-rated{background:var(--fr-bar)}
+.fr-inv-bars .is-next{color:var(--ink);font-variation-settings:"MONO" var(--voice-sans),"wght" 650}
+.fr-inv-bars .is-next i.is-rated{background:var(--fr-scale)}
+.fr-inv-table{display:grid;align-content:start;gap:var(--space-snug);min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--space-hair);margin:calc(var(--space-hair) * -1)}
+.fr-inv-cols{display:none}
+.fr-inv-trow{display:grid;grid-template-columns:minmax(0,1fr) 2rem;gap:var(--space-tight);align-items:center;padding-block-end:var(--space-snug);border-block-end:1px solid var(--line)}
+.fr-inv-trow .fr-input{inline-size:100%;min-inline-size:0;box-sizing:border-box;flex:none}
+.fr-inv-trow>[name="name"]{grid-row:1;grid-column:1}
+.fr-inv-trow>.fr-inv-x{grid-row:1;grid-column:2}
+.fr-inv-trow>[name="note"],.fr-inv-trow>[name="variant"]{grid-column:1/-1}
+.fr-inv-x{font:inherit;inline-size:2rem;block-size:2.75rem;padding:0;border:0;background:none;color:var(--ink-mute);cursor:pointer;font-variation-settings:"MONO" var(--voice-mono)}
+.fr-inv-x:hover{color:var(--ink)}
+.fr-inv-x:focus-visible{outline:2px solid var(--ink);outline-offset:-2px;border-radius:var(--radius-mark)}
+.fr-inv-table[data-single] .fr-inv-x{visibility:hidden}
+.fr-inv-trow.is-fail .fr-input[name="name"]{outline:2px solid var(--fr-danger-text);outline-offset:-2px}
+.fr-inv-msg{margin:0;min-block-size:var(--type-label-leading)}
+.fr-inv-msg[data-kind="ok"]{color:var(--fr-ok)}
+.fr-inv-msg[data-kind="fail"]{color:var(--fr-danger-text)}
+.fr-inv-foot-dlg{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base);align-items:center;justify-content:space-between}
+.fr-inv-keys{margin:0;display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-snug);align-items:center}
+.fr-inv-keys kbd{font:inherit;font-variation-settings:"MONO" var(--voice-mono),"wght" 500;padding:0 var(--space-tight);border-radius:var(--radius-mark);background:var(--paper);color:var(--ink)}
+@media (hover:none){.fr-inv-keys{display:none}}
+.fr-inv-dlg-actions{display:flex;gap:var(--space-tight);margin-inline-start:auto}
+.fr-inv-dlg-actions .fr-button{white-space:nowrap}
+.fr-inv-dlg-actions .fr-button[disabled]{opacity:.5;cursor:default}
+.fr-inv-x,.fr-inv-dlg-actions .fr-button{transition:color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
+html.js #fr-inv-next,html.js #fr-inv-counts{display:none}
 .fr-inv [hidden]{display:none}
-html:not(.js) .fr-inv-barline,html:not(.js) .fr-inv-form,html:not(.js) .fr-inv-out{display:none}
+html:not(.js) .fr-inv-barline{display:none}
 .fr-inv-barline{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base);align-items:center;justify-content:space-between;margin-block-end:var(--space-snug)}
 .fr-inv-barline>*{flex:none;inline-size:auto;max-inline-size:100%;margin:0}
 .fr-inv-barline,.fr-inv-barline .fr-button,.fr-inv-hideswitch{white-space:nowrap}
@@ -289,45 +341,37 @@ html:not(.js) .fr-inv-row{grid-template-rows:auto minmax(0,1fr) auto auto}
 html:not(.js) .fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0;opacity:1}
 html:not(.js) .fr-inv-row .fr-inv-link{display:block}
 html:not(.js) .fr-inv-row .fr-inv-actions{display:none}
-.fr-gen-label{font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
-.fr-gen-row{display:flex;flex-wrap:wrap;gap:var(--space-snug)}
 .fr-gen-counts{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base)}
 .fr-gen-counts li{white-space:nowrap}
 .fr-gen-n{font-variation-settings:"MONO" var(--voice-mono),"wght" 650}
 .fr-gen-wait{margin-inline-start:var(--space-hair)}`
 
-/** Style: the form's four columns on a wide screen. */
-export const invitesStyleWide = `@media (min-width:48rem){.fr-inv-form{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr) auto;align-items:start;gap:var(--space-base)}.fr-inv-field:last-child::before{display:block;block-size:var(--type-label-leading);margin-block-end:var(--space-hair)}}`
+/** Style: the dialog's table in four columns, from a tablet up; below it each row is stacked. */
+export const invitesStyleWide = `@media (min-width:40rem){.fr-inv-dlg-in{padding:var(--space-loose)}.fr-inv-cols,.fr-inv-trow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 11.5rem 2rem;gap:var(--space-tight);align-items:center}.fr-inv-cols{font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}.fr-inv-trow{padding-block-end:0;border-block-end:0}.fr-inv-trow>[name="note"],.fr-inv-trow>[name="variant"],.fr-inv-trow>[name="name"],.fr-inv-trow>.fr-inv-x{grid-row:auto;grid-column:auto}}`
 
 /** Script: create, copy and revoke an invitation. */
 export const invitesScript = `// The invitations. The list and the links are already in the page; this creates, copies and
 // revokes without leaving it. The rotation is the package's nextVariant, carried as source.
 {
-  const form = document.getElementById("fr-inv-form")
   const dataNode = document.getElementById("fr-inv-data")
-  if (form && dataNode) {
+  const dlg = document.getElementById("fr-inv-dialog")
+  if (dataNode && dlg) {
     const nextVariant = (${nextVariant.toString()})
     const data = JSON.parse(dataNode.textContent)
     const W = data.words
     const list = document.getElementById("fr-inv-list")
     const tpl = document.getElementById("fr-inv-tpl")
     const status = document.getElementById("fr-inv-status")
-    const out = document.getElementById("fr-inv-out")
-    const linkField = document.getElementById("fr-inv-link")
-    const who = document.getElementById("fr-inv-who")
-    const nameField = document.getElementById("fr-inv-name")
-    const noteField = document.getElementById("fr-inv-note")
-    const variantField = document.getElementById("fr-inv-variant")
-    const submit = form.querySelector('button[type="submit"]')
+    const D = data.dialog
     const filterBar = document.getElementById("fr-inv-filter")
-    const bar = document.getElementById("fr-inv-bar")
     const hideLabel = document.getElementById("fr-inv-hide")
     const hideBox = document.getElementById("fr-inv-hide-box")
     const empty = document.getElementById("fr-inv-empty")
     const none = document.getElementById("fr-inv-none")
     const nextNode = document.getElementById("fr-inv-next")
     const countNodes = [...document.querySelectorAll("#fr-inv-counts li")]
-    const fields = { name: nameField, note: noteField, variant: variantField }
+    const rowTpl = document.getElementById("fr-inv-rowtpl")
+    const bars = document.getElementById("fr-inv-bars")
     let filter = "all"
     let copiedTimer = 0
 
@@ -358,7 +402,37 @@ export const invitesScript = `// The invitations. The list and the links are alr
       }
       const name = data.names[nextVariant(total, data.order)]
       nextNode.querySelector("strong").textContent = name
-      variantField.options[0].textContent = W.autoPrefix + name
+      const auto = W.autoPrefix + name
+      for (const option of dlg.querySelectorAll('select option[value=""]')) option.textContent = auto
+      for (const option of rowTpl.content.querySelectorAll('select option[value=""]')) option.textContent = auto
+      paintBars(total, nextVariant(total, data.order))
+    }
+    // The balance in the dialog's head: a bar per variant, open links on top of the rated notes;
+    // the variant "Auto" would give next is marked.
+    function paintBars(total, next) {
+      const most = Math.max(1, ...Object.values(total))
+      bars.replaceChildren(...data.order.map((id) => {
+        const own = split[id] || { rated: 0, open: 0 }
+        const li = document.createElement("li")
+        const text = (data.names[id] || id) + ": " + own.rated + " " + D.rated + ", " + own.open + " " + W.open + (id === next ? ". " + D.next : "")
+        li.title = text
+        if (id === next) li.className = "is-next"
+        const column = document.createElement("b")
+        for (const [kind, value] of [["is-open", own.open], ["is-rated", own.rated]]) {
+          const part = document.createElement("i")
+          part.className = kind
+          part.style.setProperty("--h", Math.round((value / most) * 100) + "%")
+          column.append(part)
+        }
+        const hidden = document.createElement("span")
+        hidden.className = "fr-sr"
+        hidden.textContent = text
+        const letter = document.createElement("span")
+        letter.setAttribute("aria-hidden", "true")
+        letter.textContent = data.letters[id] || id
+        li.append(column, hidden, letter)
+        return li
+      }))
     }
     const bump = (variant, step) => {
       if (split[variant]) split[variant].open = Math.max(0, split[variant].open + step)
@@ -392,7 +466,8 @@ export const invitesScript = `// The invitations. The list and the links are alr
       if (head) head.textContent = String(all.length)
       const tile = document.querySelector("#fr-status-invitations .fr-status-text")
       if (tile) tile.textContent = line
-      bar.hidden = all.length === 0
+      filterBar.hidden = all.length === 0
+      hideLabel.hidden = all.length === 0
       empty.hidden = all.length !== 0
       none.hidden = all.length === 0 || shown !== 0
     }
@@ -454,65 +529,168 @@ export const invitesScript = `// The invitations. The list and the links are alr
       if (!ok) { try { ok = document.execCommand("copy") } catch {} }
       done(ok)
     }
-    document.getElementById("fr-inv-copy").addEventListener("click", () => {
-      copy(linkField, (ok) => say(ok ? W.copied : W.copyFailed))
-    })
 
-    function showLink(invite) {
-      linkField.value = location.origin + href(invite)
-      who.textContent = W.linkFor.replace("{name}", invite.name)
-      out.inert = false
-      out.classList.add("is-on")
-      linkField.focus()
-      linkField.select()
+    // The creation dialog (#364): a table of rows, driven from the keyboard. One request per row,
+    // in order, so the server balances "Auto" from the result before.
+    const slot = document.getElementById("fr-inv-create-slot")
+    const opener = document.createElement("button")
+    opener.type = "button"
+    opener.className = "fr-button"
+    opener.textContent = D.open
+    opener.setAttribute("aria-haspopup", "dialog")
+    slot.append(opener)
+    const table = document.getElementById("fr-inv-table")
+    const msgNode = document.getElementById("fr-inv-dlg-msg")
+    const createButton = dlg.querySelector("[data-create]")
+    let busy = false
+    let armed = false
+    let closeTimer = 0
+    const tableRows = () => [...table.querySelectorAll(".fr-inv-trow")]
+    const field = (row, name) => row.querySelector('[name="' + name + '"]')
+    const val = (row, name) => field(row, name).value.trim()
+    const filled = () => tableRows().filter((row) => val(row, "name"))
+    const msg = (text, kind) => { msgNode.textContent = text; msgNode.dataset.kind = kind || "" }
+    const count = (template, n) => template.replace("{n}", String(n))
+    function label() {
+      const n = filled().length
+      if (!busy) createButton.textContent = n === 0 ? D.create : n === 1 ? D.createOne : count(D.createMany, n)
+      createButton.disabled = busy || n === 0
+      table.toggleAttribute("data-single", tableRows().length === 1)
+    }
+    function addTableRow() {
+      const row = rowTpl.content.firstElementChild.cloneNode(true)
+      table.append(row)
+      label()
+      return row
+    }
+    function reset() {
+      for (const row of tableRows()) row.remove()
+      addTableRow()
+      msg("", "")
+      armed = false
+      label()
+    }
+    function focusName(row) { if (row) field(row, "name").focus() }
+    function removeRow(row, focusRow) {
+      row.remove()
+      if (tableRows().length === 0) addTableRow()
+      label()
+      focusName(focusRow && focusRow.isConnected ? focusRow : tableRows()[0])
     }
 
-    function clearErrors() {
-      say("")
-      for (const key of Object.keys(fields)) {
-        const message = document.getElementById("fr-inv-err-" + key)
-        message.hidden = true
-        message.textContent = ""
-        fields[key].removeAttribute("aria-invalid")
+    async function create() {
+      if (busy) return
+      const todo = filled()
+      if (todo.length === 0) return
+      clearTimeout(closeTimer)
+      for (const row of tableRows()) {
+        row.classList.remove("is-fail")
+        field(row, "name").removeAttribute("aria-invalid")
       }
-    }
-    function showError(key, message) {
-      const field = fields[key]
-      if (!field) { say(message); return }
-      const node = document.getElementById("fr-inv-err-" + key)
-      node.textContent = message
-      node.hidden = false
-      field.setAttribute("aria-invalid", "true")
-      field.focus()
+      armed = false
+      busy = true
+      createButton.textContent = D.creating
+      label()
+      msg("", "")
+      let made = 0
+      let failure = null
+      for (const row of todo) {
+        const body = { name: field(row, "name").value, note: field(row, "note").value }
+        if (field(row, "variant").value) body.variant = field(row, "variant").value
+        let reason = ""
+        try {
+          const response = await fetch("/api/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+          if (response.status === 201) {
+            const { invite } = await response.json()
+            filter = "all"
+            addRow(invite)
+            bump(invite.variant, 1)
+            applyFilter()
+            row.remove()
+            made += 1
+            continue
+          }
+          if (response.status === 400) {
+            let code = "invalid"
+            try { code = (await response.json()).error || "invalid" } catch {}
+            reason = W.errors[code] || W.errors.invalid
+          } else reason = W.errors.failed
+        } catch { reason = W.errors.failed }
+        failure = { row, reason }
+        break
+      }
+      busy = false
+      if (failure) {
+        for (const row of tableRows()) if (row !== failure.row && !val(row, "name") && !val(row, "note")) row.remove()
+        failure.row.classList.add("is-fail")
+        field(failure.row, "name").setAttribute("aria-invalid", "true")
+        label()
+        msg((made ? count(D.made, made) : "") + D.notCreated.replace("{name}", val(failure.row, "name")).replace("{reason}", failure.reason), "fail")
+        focusName(failure.row)
+        return
+      }
+      if (tableRows().length === 0) addTableRow()
+      label()
+      msg(made === 1 ? D.createdOne : count(D.created, made), "ok")
+      closeTimer = setTimeout(() => dlg.close(), 1100)
     }
 
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault()
-      clearErrors()
-      const body = { name: nameField.value, note: noteField.value }
-      if (variantField.value) body.variant = variantField.value
-      submit.disabled = true
-      try {
-        let response
-        try {
-          response = await fetch("/api/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
-        } catch { say(W.errors.failed); return }
-        if (response.status === 201) {
-          const { invite } = await response.json()
-          filter = "all"
-          addRow(invite)
-          bump(invite.variant, 1)
-          applyFilter()
-          showLink(invite)
-          nameField.value = ""
-          noteField.value = ""
-          variantField.value = ""
-        } else if (response.status === 400) {
-          let code = "invalid"
-          try { code = (await response.json()).error || "invalid" } catch {}
-          showError(code, W.errors[code] || W.errors.invalid)
-        } else say(W.errors.failed)
-      } finally { submit.disabled = false }
+    opener.addEventListener("click", () => {
+      clearTimeout(closeTimer)
+      reset()
+      dlg.showModal()
+      focusName(tableRows()[0])
+    })
+    dlg.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); create(); return }
+      const target = event.target instanceof Element ? event.target : null
+      const row = target ? target.closest(".fr-inv-trow") : null
+      if (!row || busy) return
+      if (event.key === "Enter" && target.tagName !== "BUTTON") {
+        event.preventDefault()
+        const all = tableRows()
+        const next = all[all.indexOf(row) + 1] || (val(row, "name") ? addTableRow() : null)
+        focusName(next || row)
+      }
+      if (event.key === "Backspace" && target.name === "name" && !target.value && !val(row, "note") && tableRows().length > 1) {
+        event.preventDefault()
+        const all = tableRows()
+        const at = all.indexOf(row)
+        removeRow(row, all[at - 1] || all[at + 1])
+      }
+    })
+    dlg.addEventListener("input", () => {
+      clearTimeout(closeTimer)
+      if (armed || msgNode.dataset.kind === "ok") { armed = false; msg("", "") }
+      label()
+    })
+    dlg.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null
+      if (!target || busy) return
+      if (target.closest("[data-create]")) create()
+      else if (target.closest("[data-cancel]")) dlg.close()
+      else {
+        const remove = target.closest(".fr-inv-x")
+        if (!remove) return
+        const row = remove.closest(".fr-inv-trow")
+        const all = tableRows()
+        removeRow(row, all[all.indexOf(row) - 1] || all[1])
+      }
+    })
+    // Escape closes at once when nothing is typed; with text in the table it asks once.
+    dlg.addEventListener("cancel", (event) => {
+      if (busy) { event.preventDefault(); return }
+      const n = filled().length
+      if (n && !armed) {
+        event.preventDefault()
+        armed = true
+        msg(n === 1 ? D.discardOne : count(D.discard, n), "")
+      }
+    })
+    dlg.addEventListener("close", () => {
+      clearTimeout(closeTimer)
+      if (list.querySelector(".is-new")) list.querySelector(".is-new").scrollIntoView({ block: "nearest" })
+      opener.focus()
     })
 
     function markRevoked(row) {

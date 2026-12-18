@@ -68,7 +68,7 @@ test.describe("at 1440", () => {
   }) => {
     await serve(page)
     const row = card(page, "fixture-noa").locator(".fr-row")
-    const meta = row.locator(".pn-meta")
+    const meta = row.locator(".fr-note-meta")
     const before = await row.evaluate((node) => ({
       h: node.getBoundingClientRect().height,
       name: node.querySelector(".fr-name")?.getBoundingClientRect().left,
@@ -77,9 +77,9 @@ test.describe("at 1440", () => {
     await expect(meta).toHaveCSS("opacity", "0")
     await row.hover()
     await expect(meta).toHaveCSS("opacity", "1")
-    await expect(meta.locator(".pn-nums")).toBeVisible()
-    await expect(meta.locator(".pn-persona")).toBeVisible()
-    await expect(meta.locator(".pn-date")).toBeVisible()
+    await expect(meta.locator(".fr-note-nums")).toBeVisible()
+    await expect(meta.locator(".fr-note-persona")).toBeVisible()
+    await expect(meta.locator(".fr-note-date")).toBeVisible()
     const after = await row.evaluate((node) => ({
       h: node.getBoundingClientRect().height,
       name: node.querySelector(".fr-name")?.getBoundingClientRect().left,
@@ -96,10 +96,10 @@ test.describe("at 1440", () => {
     await expect(row).toHaveAttribute("aria-expanded", "true")
     // The head: the letter, the name, the date. No bars, no badges, no numbers, no persona.
     await expect(row.locator(".fr-mini")).toBeHidden()
-    await expect(row.locator(".pn-flags")).toBeHidden()
-    await expect(row.locator(".pn-nums")).toBeHidden()
-    await expect(row.locator(".pn-persona")).toBeHidden()
-    await expect(row.locator(".pn-date")).toBeVisible()
+    await expect(row.locator(".fr-note-flags")).toBeHidden()
+    await expect(row.locator(".fr-note-nums")).toBeHidden()
+    await expect(row.locator(".fr-note-persona")).toBeHidden()
+    await expect(row.locator(".fr-note-date")).toBeVisible()
     const body = noa.locator(".fr-body")
     // One date: the body's head is for the one-by-one reader only.
     await expect(body.locator(".fr-card-head")).toBeHidden()
@@ -126,7 +126,7 @@ test.describe("at 1440", () => {
     await page.getByRole("button", { name: "One by one" }).click()
     const head = page.locator(".fr-card.is-current .fr-card-head")
     await expect(head).toBeVisible()
-    await expect(head.locator(".fr-name-big .pn-var")).toBeVisible()
+    await expect(head.locator(".fr-name-big .fr-note-var")).toBeVisible()
     const box = await head.evaluate((node) => {
       const name = node.querySelector(".fr-name-big")?.getBoundingClientRect()
       const time = node.querySelector("time")?.getBoundingClientRect()
@@ -148,7 +148,7 @@ test.describe("at 1440", () => {
       await page.locator(id).click()
       const rows = page.locator(selector)
       await expect(rows.first()).toBeVisible()
-      await expect(page.locator(`${selector} .ps-date time`).first()).toBeVisible()
+      await expect(page.locator(`${selector} .fr-quiet-date time`).first()).toBeVisible()
       expect(await height(rows.first())).toBe(44)
       const del = rows.first().locator(".fr-danger-quiet")
       await expect(del).toHaveCSS("opacity", "0")
@@ -176,7 +176,7 @@ test.describe("at 390", () => {
       node.querySelector(".fr-snippet")?.getBoundingClientRect().top ?? 0,
     ])
     expect(tops[1]).toBeGreaterThan(tops[0] as number)
-    await expect(row.locator(".pn-meta")).toBeHidden()
+    await expect(row.locator(".fr-note-meta")).toBeHidden()
     const widths = await page.evaluate(() => [
       document.documentElement.scrollWidth,
       window.innerWidth,
@@ -199,6 +199,6 @@ test("without JavaScript every fact of a note can be read", async ({ page, brows
   await expect(ada.locator(".fr-friction")).toBeVisible()
   await expect(ada.locator(".fr-facts")).toContainText("Persona")
   await expect(ada.locator(".fr-score")).toHaveCount(3)
-  await expect(plain.locator("#note-sub-ada-0001 .pn-date")).toBeVisible()
+  await expect(plain.locator("#note-sub-ada-0001 .fr-note-date")).toBeVisible()
   await bare.close()
 })

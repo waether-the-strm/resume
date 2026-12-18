@@ -328,7 +328,7 @@ const filterButton = (page: Page, name: RegExp) =>
 test.describe("the invitations", () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test("create: the POST, the new row on top, the link shown and copied", async ({
+  test("create: the POST, the new row on top, the link copied from the card", async ({
     page,
     context,
   }) => {
@@ -354,9 +354,11 @@ test.describe("the invitations", () => {
     })
     await expect(rows(page)).toHaveCount(3)
     await expect(page.locator("#fr-inv-next strong")).toHaveText("B")
-    await page.getByLabel("Name", { exact: true }).fill("Zed Tester")
-    await page.getByLabel("Note, optional").fill("From the talk")
-    await page.getByRole("button", { name: "Create invitation" }).click()
+    await page.getByRole("button", { name: "Create invitations", exact: true }).click()
+    const dialog = page.locator("dialog#fr-inv-dialog")
+    await dialog.getByLabel("Name", { exact: true }).fill("Zed Tester")
+    await dialog.getByLabel("Note, optional").fill("From the talk")
+    await dialog.getByRole("button", { name: "Create 1 invitation" }).click()
 
     expect(bodies).toEqual([{ name: "Zed Tester", note: "From the talk" }])
     await expect(rows(page)).toHaveCount(4)
@@ -368,54 +370,51 @@ test.describe("the invitations", () => {
       "href",
       "/t/?tester=Zed+Tester&k=ZZZZZZ&copy=b"
     )
-    const link = page.locator("#fr-inv-link")
     const origin = new URL(page.url()).origin
-    await expect(link).toHaveValue(`${origin}/t/?tester=Zed+Tester&k=ZZZZZZ&copy=b`)
-    await expect(link).toBeFocused()
-    expect(
-      await link.evaluate((input: HTMLInputElement) => input.selectionEnd! - input.selectionStart!)
-    ).toBe(origin.length + "/t/?tester=Zed+Tester&k=ZZZZZZ&copy=b".length)
-    // The form is empty again, and B has one more open link: B is no longer next.
-    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("")
+    const link = `${origin}/t/?tester=Zed+Tester&k=ZZZZZZ&copy=b`
+    // B has one more open link: B is no longer next.
     await expect(page.locator("#fr-inv-next strong")).toHaveText("Default")
-    await expect(page.locator("#fr-inv-variant")).toContainText("Auto, next is Default")
+    await expect(dialog.locator('select option[value=""]').first()).toHaveText(
+      "Auto, next is Default"
+    )
     await expect(page.locator('#fr-inv-counts li[data-variant="b"]')).toContainText("+ 1 open")
 
-    await page.getByRole("button", { name: "Copy", exact: true }).click()
-    await expect(page.locator("#fr-inv-status")).toHaveText("Copied.")
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await link.inputValue())
+    await expect(dialog).toBeHidden()
     await first.getByRole("button", { name: /Copy link/ }).click()
     await expect(first.getByRole("button", { name: /Copy|Copied/ }).first()).toHaveText("Copied.")
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await link.inputValue())
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link)
   })
 
-  test("an empty name is a 400 shown by the field, and nothing is added", async ({ page }) => {
+  test("a 400 is shown by the row, and nothing is added; a failed request says so", async ({
+    page,
+  }) => {
     await serveOpen(page, four)
     await page.route("**/api/invites", (route) =>
       route.request().method() === "POST"
         ? route.fulfill({
             status: 400,
             contentType: "application/json",
-            body: JSON.stringify({ error: "name" }),
+            body: JSON.stringify({ error: "variant" }),
           })
         : route.continue()
     )
-    await page.getByRole("button", { name: "Create invitation" }).click()
-    const message = page.locator("#fr-inv-err-name")
-    await expect(message).toBeVisible()
-    await expect(message).toHaveText("A name is needed.")
-    await expect(page.getByLabel("Name", { exact: true })).toHaveAttribute("aria-invalid", "true")
-    await expect(page.getByLabel("Name", { exact: true })).toBeFocused()
+    await page.getByRole("button", { name: "Create invitations", exact: true }).click()
+    const dialog = page.locator("dialog#fr-inv-dialog")
+    const name = dialog.getByLabel("Name", { exact: true })
+    await name.fill("Zed")
+    await dialog.getByRole("button", { name: "Create 1 invitation" }).click()
+    const message = dialog.locator("#fr-inv-dlg-msg")
+    await expect(message).toContainText("That variant is not available.")
+    await expect(name).toHaveAttribute("aria-invalid", "true")
+    await expect(name).toBeFocused()
     await expect(rows(page)).toHaveCount(4)
-    // A request that fails says so, and the field's message goes.
+    // A request that fails says so, and the row's mark goes.
     await page.route("**/api/invites", (route) =>
       route.request().method() === "POST" ? route.abort() : route.continue()
     )
-    await page.getByRole("button", { name: "Create invitation" }).click()
-    await expect(page.locator("#fr-inv-status")).toHaveText(
-      "The request failed. No invitation was made."
-    )
-    await expect(message).toBeHidden()
+    await dialog.getByRole("button", { name: "Create 1 invitation" }).click()
+    await expect(message).toContainText("The request failed. No invitation was made.")
+    await expect(rows(page)).toHaveCount(4)
   })
 
   test("the filter shows a count per state, and the cards that do not match are dimmed", async ({
@@ -499,14 +498,17 @@ test.describe("the invitations", () => {
       "/t/?tester=Nina+Created&k=AAAAAA&copy=b"
     )
     await expect(plain.locator("#fr-inv-bar")).toBeHidden()
-    await expect(plain.locator("#fr-inv-form")).toBeHidden()
+    await expect(plain.locator("#fr-inv-dialog")).toBeHidden()
     await bare.close()
   })
 
   test("the empty view is one quiet line", async ({ page }) => {
     await serveOpen(page, [])
     await expect(page.locator("#fr-inv-empty")).toHaveText("No invitations yet.")
-    await expect(page.locator("#fr-inv-bar")).toBeHidden()
+    await expect(page.locator("#fr-inv-filter")).toBeHidden()
+    await expect(
+      page.getByRole("button", { name: "Create invitations", exact: true })
+    ).toBeVisible()
   })
 
   for (const theme of ["light", "dark"] as const) {
@@ -610,8 +612,10 @@ test.describe("one calm page", () => {
     await serve(page, four)
     await page.goto("/_feedback-review#fr-invites")
     await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
-    await expect(page.locator("#fr-inv-form")).toBeVisible()
-    await page.goto("/_feedback-review#fr-inv-name")
+    await expect(
+      page.getByRole("button", { name: "Create invitations", exact: true })
+    ).toBeVisible()
+    await page.goto("/_feedback-review#fr-inv-create-slot")
     await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
     // The status link to the variants still goes to the section, which is always open.
     await page.goto("/_feedback-review")

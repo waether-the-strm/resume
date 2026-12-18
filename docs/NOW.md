@@ -145,11 +145,16 @@ watcher for new ones. Brief Jan before each batch.
   lab's two-state settings are toggles that show their state (#326); its scrubber shows the stages
   of the motion, a tap on one filters the panel to its settings, and the panel shows only the
   settings that apply (#328, the standard of every lab). Both wait for Jan's ear and phone (#324).
-- **The feedback panel is one calm page** (ADR 0019, #338, built in #349): a status block with one
-  line per question, the persona filter, the variants folded, the notes open, the invitations
-  folded. "New since the last visit" is a marker from `localStorage`. With the fixture the first
-  note is 0.76 screens down on a desktop (was 6.75) and 1.55 on a phone (was 11.37). The two larger
-  structures, views and people, are parked in #346.
+- **The feedback panel has one code for each kind of information** (ADR 0020 on the structure of ADR
+  0019; #338, built in #356 to #365 on 18 Dec): five status tiles, the variants as one row of cards
+  beside a rail of labels (three open, the rest strips), quotes as bubbles with "this person", the
+  key as a popover, notes as one-line rows, invitations as cards with a filter that dims, a dialog
+  that creates several invitations from the keyboard, a theme switch. The spec is
+  `docs/spec-panel/`; the page's code is one file per section in
+  `apps/site/src/worker/feedback-page/`. The colours are local to the panel until #351. With the
+  fixture the page is 2.71 screens on a desktop (was 4.35) and 4.32 on a phone (was 6.16); the first
+  note starts lower, at 1.25 and 1.74 screens (was 0.76 and 1.55), because the variants row is open
+  above it. The two larger structures, views and people, are parked in #346.
 - **The game behind "Boring, gimme some fun!" has an MVP** (#317), pulled forward by Jan on 18 Dec
   as the cover's first warmth: the words become bricks under a flood of the accent, the pill falls
   and is the paddle, the score is the time, a board in the browser. On previews and local builds
@@ -172,11 +177,9 @@ watcher for new ones. Brief Jan before each batch.
 - **#324, the merge and the vertical split**, by ear and on a phone (25 min): his JSON from the lab,
   and three default decisions of the column (the middle or the top, now a toggle in the lab, with
   the balance; the 760 px breakpoint; equal widths).
-- **#355, go for the build of the feedback panel's visual language** (10 min): the language was
-  drawn in a local prototype over eleven rounds (`resume-notes/feedback-panel-338/variants/`) and
-  the build is planned as twelve sub-issues of #338 (#355 to #366), estimated at about 180 minutes
-  from his go to his check (#366, 25 min). Six points to decide, each with a recommendation; "go"
-  accepts them all. Nothing is built until he answers.
+- **#366, the feedback panel on the preview** (25 min): the visual language is built; his check is
+  the look and the feel against the prototype he chose, on a phone and in Safari too, which nobody
+  has checked. The issue lists what to look at and three things the build decided for him.
 - **The pill that splits:** ADR 0016 to accept or correct (opened for him on 17 Dec); the words of
   `/lab/` and of the game's stand-in `/play/` (drafts) and the capitals of the pair's words, on a
   preview; #316, a package of effects or the site's scripts; where the pill lives after the

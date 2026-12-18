@@ -181,6 +181,28 @@ test.describe("the panel's shared codes", () => {
     await context.close()
   })
 
+  test("with the system in dark and nothing stored, the button shows the moon and offers the light theme", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      colorScheme: "dark",
+      viewport: { width: 1280, height: 900 },
+    })
+    const page = await context.newPage()
+    await serve(page)
+    expect(await page.evaluate(() => localStorage.getItem("fr-theme"))).toBeNull()
+    const button = page.locator("#fr-theme")
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+    await expect(button).toHaveAttribute("aria-label", "Switch to the light theme")
+    await expect(button.locator(".fr-moon")).toBeVisible()
+    await expect(button.locator(".fr-sun")).toBeHidden()
+    await button.click()
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
+    await expect(button).toHaveAttribute("aria-label", "Switch to the dark theme")
+    await expect(button.locator(".fr-sun")).toBeVisible()
+    await context.close()
+  })
+
   test("every text pair of the colour block reaches 4.5:1 in both themes", async ({ page }) => {
     await serve(page)
     const pairs: [string, string, string][] = [
