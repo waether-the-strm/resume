@@ -164,12 +164,11 @@ watcher for new ones. Brief Jan before each batch.
 - **#324, the merge and the vertical split**, by ear and on a phone (25 min): his JSON from the lab,
   and three default decisions of the column (the middle or the top, now a toggle in the lab, with
   the balance; the 760 px breakpoint; equal widths).
-- **#338, the feedback panel** (15 min): the page is built as one calm page (#349). Its visual
-  language was then redrawn in a local prototype over ten rounds and closed with a consistency sweep
-  (`resume-notes/feedback-panel-338/variants/ceiling.html`, each round kept; the comments on #338
-  list them). Nothing of it is built. Wanted from him: "build", and a look at the two things left on
-  purpose (the accent for both "selected" and "leads"; the variant letter's tone), and his view of
-  the softer light theme of round 10 (#351).
+- **#355, go for the build of the feedback panel's visual language** (10 min): the language was
+  drawn in a local prototype over eleven rounds (`resume-notes/feedback-panel-338/variants/`) and
+  the build is planned as twelve sub-issues of #338 (#355 to #366), estimated at about 180 minutes
+  from his go to his check (#366, 25 min). Six points to decide, each with a recommendation; "go"
+  accepts them all. Nothing is built until he answers.
 - **The pill that splits:** ADR 0016 to accept or correct (opened for him on 17 Dec); the words of
   `/lab/` and of the game's stand-in `/play/` (drafts) and the capitals of the pair's words, on a
   preview; #316, a package of effects or the site's scripts; where the pill lives after the
