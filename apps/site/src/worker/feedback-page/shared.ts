@@ -291,10 +291,10 @@ export const sharedScriptTheme = `// The theme switch: light or dark, kept in th
   }
   let stored = null
   try { stored = localStorage.getItem(KEY) } catch {}
-  if (stored === "light" || stored === "dark") apply(stored)
+  // With no stored choice the system decides; say so on the button, so its icon and label are true.
+  apply(stored === "light" || stored === "dark" ? stored : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
   if (button) button.addEventListener("click", () => {
-    const dark = root.dataset.theme === "dark" || (root.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
-    const next = dark ? "light" : "dark"
+    const next = root.dataset.theme === "dark" ? "light" : "dark"
     apply(next)
     try { localStorage.setItem(KEY, next) } catch {}
   })
