@@ -2,9 +2,10 @@
 name: interaction-coherence
 description:
   How interactive UI on strm.dev must hang together - panels, bars, modals, forms, tools laid over
-  the page (the testing layer first). A checklist for designing and reviewing them, from Jan's
-  review of 11 Dec 2026. Use before building or reviewing any UI that is not the page's content:
-  overlays, floating controls, forms, tools for testers or for Jan.
+  the page, and any view that shows many things of one kind (summaries, cards, lists, tables). A
+  checklist for designing and reviewing them, from Jan's reviews of 11 and 18 Dec 2026. Use before
+  building or reviewing any UI that is not the page's content: overlays, floating controls, forms,
+  dashboards, tools for testers or for Jan.
 ---
 
 # Interaction coherence
@@ -45,6 +46,52 @@ Readability is part of the product (Jan, 11 Dec 2026). A modal is not a wall of 
   state matches the moment: closed before, open after).
 - **Delight is earned and short:** a playful moment (confetti, an opening lock) runs once, one thing
   at a time, in one colour, slow enough to read, and not at all under reduced motion.
+
+## One code for one kind of information
+
+Jan reads shapes and colours before words (18 Dec 2026, the feedback panel, #338). A view that says
+the same thing in three ways, or everything in sentences, is noise to him even when every fact is
+right.
+
+- **One kind of information, one code.** A code is a shape, a colour and a place. Once a score is a
+  graded bar, a marker a small badge and a state a tone, they are that in the summary, the card, the
+  list, the detail and the key. Before adding an element, list the kinds of information it shows and
+  reuse their codes. A new code is made only for a new kind, and then applied everywhere that kind
+  appears.
+- **One colour, one meaning.** Count the meanings in a view and give each its colour: the one thing
+  that leads, a warning, "this person", success. If two meanings share a colour, or one meaning has
+  two, the reader has to read the words again. New colours are tokens (the `strm-ui` skill).
+- **A shape before a sentence.** A summary is a figure with a small chart or a few badges, not a
+  line of prose. A sentence is for what a shape cannot say, and it is short.
+- **Say it once.** Labels, scale ends and rules that repeat in every card move to one place shared
+  by all of them (a rail of labels beside the row, a heading above the column). What explains the
+  code is a key opened on demand next to what it explains, not a standing block of text.
+- **Things of one kind share one grid.** The same fact sits at the same place in every card or row,
+  so comparing is one glance along a line. Marks that start a line get one width, so the words after
+  them line up.
+- **The form follows the function, the code stays.** The same content may be a bubble in a small
+  summary card and a full block in its own view. Shrink or grow the form to the job of the place; do
+  not change the code.
+- **Folded is one line.** A folded item shows what identifies it and what makes it differ from its
+  neighbours. Secondary facts come in on hover or focus with a transition and **without changing the
+  item's size**, so the list does not jump under the pointer. On touch they are in the open state. A
+  long name gets a short form (a badge of two or three letters) wherever space is tight; the full
+  name is in its tooltip, in the key and where there is room.
+- **Show few, keep all.** When items compete, a few are open and the rest fold to a narrow strip
+  that keeps the name and the one figure that matters. The rule that picks them is stated, and one
+  control opens everything.
+- **Design for many.** Draw the view with a handful of items and with dozens. The important ones
+  come first, a few show, the rest sit behind a count in a box that scrolls inside its container.
+- **A filter shows the set it cut from.** What does not match dims far down and comes back a little
+  on hover; it does not vanish. A switch beside the filter takes the dimmed items out, so the
+  matching ones close ranks.
+- **Entering many of a thing is a table.** One row to start; Enter gives the next row, Cmd or Ctrl
+  with Enter commits all, an empty row is removed from the keyboard. The surface stays open while
+  the person works, reports the result, then closes; what failed stays with its reason. The new
+  items appear in the list, marked.
+- **Sweep the whole view.** When a module gets a new code, look for the same information in the old
+  form everywhere else on the view, and on the site. The work is not done while two languages are on
+  one screen.
 
 ## Positions
 
@@ -110,5 +157,10 @@ its grip; a modal or a sheet may not.
 6. Does anything overlap the blob, the rail or the content being rated?
 7. Does every change of state have a transition that explains it? Is it subtle, smooth (no dropped
    frames), and gone under reduced motion?
+
+8. For each kind of information on the view: is it drawn one way everywhere, and does each colour
+   carry one meaning? Is anything said in a sentence that a figure, a bar or a badge would show?
+9. Are things of one kind on one grid, with the same fact at the same place? Does anything change
+   size on hover? Was the view drawn with many items, not only a few?
 
 Put the screenshots of step 1 in the pull request. Jan reviews the states, not the diff.

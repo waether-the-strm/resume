@@ -164,9 +164,10 @@ watcher for new ones. Brief Jan before each batch.
 - **#324, the merge and the vertical split**, by ear and on a phone (25 min): his JSON from the lab,
   and three default decisions of the column (the middle or the top, now a toggle in the lab, with
   the balance; the 760 px breakpoint; equal widths).
-- **#338, the feedback panel** (10 min): look at `/_feedback-review` on the rebuild preview, on a
-  phone and on a desktop. Two things to say: whether the notes should stay open, and whether the
-  status lines on a phone should be smaller.
+- **#338, the feedback panel** (15 min): the page is built as one calm page (#349), and Jan's first
+  look turned into a redesign of its language, drawn in a local prototype over seven rounds
+  (`resume-notes/feedback-panel-338/variants/ceiling.html`, each round kept; the comments on #338
+  list them). Nothing of it is built. Wanted from him: "build", or the next round of notes.
 - **The pill that splits:** ADR 0016 to accept or correct (opened for him on 17 Dec); the words of
   `/lab/` and of the game's stand-in `/play/` (drafts) and the capitals of the pair's words, on a
   preview; #316, a package of effects or the site's scripts; where the pill lives after the
