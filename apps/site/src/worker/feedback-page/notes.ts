@@ -11,13 +11,15 @@ import {
   type SessionEnvironment,
 } from "../feedback-environment.ts"
 import {
+  FLAG_LABELS,
   chipName,
   followupPrompt,
   personaLine,
   reasonName,
   variantName,
 } from "../feedback-labels.ts"
-import { esc, flagTags, formatDate, formatDuration, furthestText, isoAt } from "./shared.ts"
+import { deviceIcon, flagBadge, letterMark, scoreTone, shortDate } from "./codes.ts"
+import { esc, formatDuration, furthestText, isoAt } from "./shared.ts"
 
 export const MODE_TOGGLE = `<div class="fr-mode" role="group" aria-label="View">
       <button type="button" class="fr-seg" data-mode="list" aria-pressed="true">List</button>
@@ -32,11 +34,12 @@ export const PAGER = (total: number): string => `
 </nav>`
 
 function scoreRow(label: string, value: number, max = 5): string {
-  const marks = Array.from(
-    { length: max },
-    (_, i) => `<span class="fr-mark${i + 1 <= value ? " is-on" : ""}"></span>`
+  const marks = Array.from({ length: max }, (_, i) =>
+    i + 1 <= value
+      ? `<span class="fr-mark fr-tone" style="--tone:${scoreTone(i + 1)}"></span>`
+      : `<span class="fr-mark"></span>`
   ).join("")
-  return `<div class="fr-score"><dt>${esc(label)}</dt><dd><span class="fr-marks" aria-hidden="true">${marks}</span><span class="fr-num">${value}<span class="fr-of">/${max}</span></span></dd></div>`
+  return `<div class="fr-score"><dt>${esc(label)}</dt><dd><span class="fr-marks" aria-hidden="true">${marks}</span><span class="fr-num">${value}</span></dd></div>`
 }
 
 function firstLine(comment: string): string {
@@ -55,6 +58,25 @@ function renderFollowup(note: Note, config: FeedbackConfig): string {
   return `<div class="fr-followup"><p class="fr-label">Follow-up</p><p class="fr-meta">${esc(followupPrompt(config, answer.questionId))}</p>${chips ? `<p class="fr-tags">${chips}</p>` : ""}${answer.text ? `<p class="fr-comment">${esc(answer.text)}</p>` : answer.chips.length === 0 ? `<p class="fr-empty">Answered with no content.</p>` : ""}</div>`
 }
 
+/** The kind of device a session ran on, for the icon: what the Worker read, else the viewport. */
+function deviceKind(
+  env: SessionEnvironment,
+  device: "phone" | "desktop" | null
+): "phone" | "tablet" | "desktop" | null {
+  const read = env.environment?.deviceType
+  if (read === "phone" || read === "tablet" || read === "desktop") return read
+  return device
+}
+
+/** The device icon of a row; its tooltip is the environment line. Empty when nothing is known. */
+export function deviceCell(env: SessionEnvironment, device: "phone" | "desktop" | null): string {
+  const kind = deviceKind(env, device)
+  if (!kind) return ""
+  const groups = environmentGroups(env)
+  const title = groups.length > 0 ? groups.join(" · ") : environmentNote(env) || kind
+  return deviceIcon(kind, title)
+}
+
 export function renderNote(note: Note, id: string, config: FeedbackConfig): string {
   const c = note.context
   const switchedText =
@@ -64,35 +86,35 @@ export function renderNote(note: Note, id: string, config: FeedbackConfig): stri
   const name = note.testerName || note.signature || "Anonymous"
   const signed =
     note.signature && note.signature !== note.testerName ? ` (signed ${esc(note.signature)})` : ""
-  const when = esc(formatDate(note.receivedAt))
   const favourite = esc(variantName(note.favorite))
   const reasons = note.favoriteReasons.map((r) => reasonName(config, r))
   const snippet = firstLine(note.friction)
   const { clarity, level, conviction } = note.scores
   const label = `Clarity ${clarity}, level ${level}, conviction ${conviction}, out of 5`
   const persona = esc(personaLine(config, note.persona, note.personaNote))
+  const letter = letterMark(variantName(note.variantRated))
+  const bar = (title: string, score: number): string =>
+    `<b class="fr-tone" title="${title} ${score}" style="--s:${score};--tone:${scoreTone(score)}">${score}</b>`
   return `<article class="fr-card ui-expand" id="${esc(id)}" data-at="${esc(isoAt(note.receivedAt))}" data-session="${esc(note.sessionId)}" data-persona="${esc(note.persona)}" data-variant="${esc(note.variantRated)}">
   <button type="button" class="fr-row ui-expand__trigger" aria-controls="${esc(id)}-body">
-    <span class="fr-row-top"><span class="fr-name">${esc(name)}</span><span class="fr-meta">${when}</span></span>
-    <span class="fr-row-meta">
-      <span class="fr-mini" role="img" aria-label="${esc(label)}"><b>${clarity}</b><b>${level}</b><b>${conviction}</b></span>
-      <span class="fr-tag">Variant ${esc(variantName(note.variantRated))}</span>
-      <span class="fr-tag">${persona}</span>
-      ${flagTags(note)}
-    </span>
+    <span class="pn-var">${letter}</span>
+    <span class="fr-row-top"><span class="fr-name">${esc(name)}</span></span>
+    <span class="fr-mini" role="img" aria-label="${esc(label)}" title="${esc(label)}">${bar("Clarity", clarity)}${bar("Level", level)}${bar("Conviction", conviction)}</span>
     <span class="fr-snippet${snippet ? "" : " fr-empty"}">${snippet ? esc(snippet) : "No friction written"}</span>
-    ${envLine(c.environment)}
+    <span class="pn-flags">${note.flags.map(flagBadge).join("")}</span>
+    <span class="pn-dev">${deviceCell(c.environment, c.device)}</span>
+    <span class="pn-meta"><span class="pn-nums">${clarity} · ${level} · ${conviction}</span><span class="pn-persona">${persona}</span><span class="pn-date">${shortDate(note.receivedAt)}</span></span>
   </button>
   <div class="ui-expand__panel" id="${esc(id)}-body">
   <div class="ui-expand__content">
   <div class="fr-body">
     <header class="fr-card-head">
-      <h3 class="fr-name-big">${esc(name)}<span class="fr-signed">${signed}</span></h3>
-      <time class="fr-meta" datetime="${esc(note.receivedAt)}">${when}</time>
+      <h3 class="fr-name-big"><span class="pn-var">${letter}</span>${esc(name)}<span class="fr-signed">${signed}</span></h3>
+      ${shortDate(note.receivedAt)}
     </header>
     ${note.friction ? `<p class="fr-comment fr-friction">${esc(note.friction)}</p>` : `<p class="fr-empty">No friction written.</p>`}
-    ${note.flags.length ? `<p class="fr-flags" aria-label="Flags">${flagTags(note)}</p>` : ""}
-    <p class="fr-facts"><span>Rated <strong>${esc(variantName(note.variantRated))}</strong></span><span>Persona <strong>${persona}</strong></span><span>Favourite <strong>${favourite}</strong>${reasons.length ? ` · ${esc(reasons.join(", "))}` : ""}</span></p>
+    ${note.flags.length ? `<p class="fr-flags" aria-label="Flags">${note.flags.map((flag) => `<span class="fr-flag" data-flag="${esc(flag)}">${flagBadge(flag)}<span>${esc(FLAG_LABELS[flag])}</span></span>`).join("")}</p>` : ""}
+    <p class="fr-facts"><span>Persona <strong>${persona}</strong></span><span>Favourite <strong>${favourite}</strong>${reasons.length ? ` · ${esc(reasons.join(", "))}` : ""}</span></p>
     <dl class="fr-scores">
       ${scoreRow("Clarity", clarity)}
       ${scoreRow("Level", level)}
@@ -126,16 +148,6 @@ export function renderNote(note: Note, id: string, config: FeedbackConfig): stri
 </article>`
 }
 
-/** The environment in one line under the note's row: place, device, screen, where. */
-export function envLine(env: SessionEnvironment): string {
-  const groups = environmentGroups(env)
-  if (groups.length > 0) {
-    return `<span class="fr-env" data-env>${groups.map((g) => esc(g)).join('<span class="fr-env-sep" aria-hidden="true">·</span>')}</span>`
-  }
-  const note = environmentNote(env)
-  return note ? `<span class="fr-env fr-env-none">${esc(note)}</span>` : ""
-}
-
 /** The full fields in the context list. The Device row above stays: it is the viewport. */
 function envFields(env: SessionEnvironment): string {
   return environmentFields(env)
@@ -147,30 +159,42 @@ function envFields(env: SessionEnvironment): string {
 export const notesStyleHead = `.fr-notes-head{display:flex;flex-wrap:wrap;gap:var(--space-snug);align-items:center;justify-content:space-between;margin-block-end:var(--space-snug)}
 .fr-notes-head .fr-h2{margin-block-end:0}`
 
-/** Style: a note's row and card, the one-by-one reader, the pager, the scores and the context. */
-export const notesStyleCards = `.fr-card{background:var(--paper-raised);border-radius:var(--radius-panel);margin-block-end:var(--space-snug);overflow:hidden}
+/** Style: a note's row, the open note, the one-by-one reader, the pager, the scores and the context. */
+export const notesStyleCards = `.fr-card{background:var(--paper-raised);border-radius:var(--radius-panel);margin-block-end:var(--space-hair);overflow:hidden}
+.fr-notes[data-mode="one"]>.fr-card{margin-block-end:var(--space-snug)}
 .fr-card.is-open{box-shadow:var(--shadow-raised)}
-.fr-row{font:inherit;font-variation-settings:inherit;text-align:start;inline-size:100%;display:grid;grid-template-columns:auto 1fr;gap:var(--space-tight);padding:var(--space-base) var(--space-loose);border:0;background:transparent;color:var(--ink);cursor:pointer;min-block-size:2.75rem}
-.fr-row::before{grid-row:1 / span 3;align-self:center}
-.fr-row>*{grid-column:2}
+/* A row is one line of 44px: chevron, letter, name, three bars, the friction, flags, device, and the facts that come on hover. */
+.fr-row{font:inherit;font-variation-settings:inherit;text-align:start;inline-size:100%;box-sizing:border-box;display:grid;grid-template-columns:auto 2.25rem 6rem auto minmax(0,1fr) auto 1rem auto;grid-template-areas:"chev var name scores snip flags dev meta";align-items:center;gap:var(--space-hair) var(--space-snug);padding:var(--space-tight) var(--space-base);border:0;background:transparent;color:var(--ink);cursor:pointer;block-size:2.75rem}
+.fr-row::before{grid-area:chev;align-self:center}
 .fr-row:hover{background:color-mix(in oklab,var(--paper) 40%,var(--paper-raised))}
 .fr-row[aria-expanded="true"]{cursor:default;background:transparent}
-.fr-row-top{display:flex;flex-wrap:wrap;gap:var(--space-hair) var(--space-base);justify-content:space-between;align-items:baseline}
-.fr-name{font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow-wrap:anywhere}
-.fr-row-meta{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-snug);align-items:center;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
-.fr-mini{display:inline-flex;gap:var(--space-hair)}
-.fr-mini b{min-inline-size:1.5rem;padding-inline:var(--space-tight);text-align:center;font-variation-settings:"MONO" var(--voice-mono),"wght" 650;color:var(--ink);background:var(--paper);border-radius:var(--radius-mark)}
-.fr-tag{white-space:nowrap}
-.fr-snippet{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
-.fr-env{display:block;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
-.fr-env-sep{margin-inline:var(--space-snug)}
-.fr-env-none{font-style:italic}
-.fr-silent-row .fr-env{grid-column:1}
+.pn-var{grid-area:var;font-variation-settings:"MONO" var(--voice-sans),"wght" 650}
+.fr-row-top{grid-area:name;display:flex;align-items:baseline;min-inline-size:0}
+.fr-name{font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-inline-size:0}
+.fr-mini{grid-area:scores;display:inline-flex;align-items:end;gap:2px;block-size:1.25rem;border-block-end:2px solid var(--line);transition:opacity var(--motion-micro) var(--ease-out),visibility var(--motion-micro) var(--ease-out)}
+.fr-mini b{inline-size:.5rem;block-size:calc(var(--s) * 20%);font-size:0;border-radius:var(--radius-mark) var(--radius-mark) 0 0}
+.fr-snippet{grid-area:snip;min-inline-size:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
 .fr-snippet.fr-empty{color:var(--ink-mute)}
-.fr-row[aria-expanded="true"] .fr-snippet{display:none}
+.pn-flags{grid-area:flags;display:inline-flex;gap:var(--space-hair);justify-content:flex-end;transition:opacity var(--motion-micro) var(--ease-out),visibility var(--motion-micro) var(--ease-out)}
+.pn-dev{grid-area:dev;display:inline-flex;inline-size:1rem}
+.pn-meta{grid-area:meta;display:inline-flex;gap:var(--space-snug);align-items:baseline;white-space:nowrap;overflow:hidden;max-inline-size:0;opacity:0;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);transition:max-inline-size var(--motion-enter) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
+.pn-nums{font-variation-settings:"MONO" var(--voice-mono),"wght" 500}
+@media (hover:hover){.fr-row:hover .pn-meta,.fr-row:focus-visible .pn-meta{max-inline-size:26rem;opacity:1}}
+@media (hover:none){.pn-meta{max-inline-size:26rem;opacity:1}}
+/* An open note: the head keeps the letter, the name and the date. The body says the rest. */
+.fr-row[aria-expanded="true"] .pn-meta{max-inline-size:26rem;opacity:1}
+.fr-row[aria-expanded="true"] :is(.pn-nums,.pn-persona,.fr-snippet){display:none}
+.fr-row[aria-expanded="true"] :is(.fr-mini,.pn-flags){opacity:0;visibility:hidden}
+@media (max-width:47.99rem){
+  .fr-row{block-size:auto;min-block-size:2.75rem;grid-template-columns:auto 2.25rem minmax(0,1fr) auto auto 1rem;grid-template-areas:"chev var name scores flags dev" "chev snip snip snip snip snip"}
+  .pn-meta{display:none}
+  .fr-row[aria-expanded="true"] .pn-meta{display:inline-flex;grid-area:snip}
+}
 .fr-body{display:grid;gap:var(--space-base);padding:0 var(--space-loose) var(--space-loose)}
 .fr-name-big{font-size:var(--type-lead-size);line-height:1.25;font-variation-settings:"MONO" var(--voice-sans),"wght" 650;overflow-wrap:anywhere}
+.fr-name-big .pn-var{color:var(--ink-mute);margin-inline-end:var(--space-snug)}
 .fr-card-head{display:none}
+.fr-card-head time{font-size:var(--type-label-size);color:var(--ink-mute)}
 .fr-notes[data-mode="one"] .fr-row{display:none}
 .fr-notes[data-mode="one"]{--fr-dir:1;display:grid;position:relative;overflow:hidden;overflow-anchor:none;margin-block-end:var(--space-snug);transition:height var(--motion-move) var(--ease-out)}
 .fr-notes[data-mode="one"][data-dir="-1"]{--fr-dir:-1}
@@ -200,7 +224,7 @@ html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-score dd{display:grid;gap:var(--space-tight)}
 .fr-marks{display:flex;gap:var(--space-hair)}
 .fr-mark{flex:1;block-size:var(--space-tight);border-radius:var(--radius-mark);background:var(--line)}
-.fr-mark.is-on{background:var(--accent)}
+.fr-mark.fr-tone{background:color-mix(in oklab,var(--fr-scale) var(--tone,100%),var(--fr-scale-0))}
 .fr-num{font-variation-settings:"MONO" var(--voice-sans),"wght" 650}
 .fr-facts{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-loose);color:var(--ink-mute)}
 .fr-facts strong{color:var(--ink);font-variation-settings:"MONO" var(--voice-mono),"wght" 650}
@@ -210,10 +234,13 @@ html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-notes[data-mode="one"] details.fr-context.is-kept[open]::details-content{transition:none;height:auto;opacity:1;content-visibility:visible}
 .fr-notes[data-mode="one"] details.fr-context.is-kept:not([open])::details-content{transition:none;height:0;opacity:0}
 .fr-ctx{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:var(--space-snug) var(--space-base);padding-block-start:var(--space-tight)}
-.fr-card-foot{display:flex;justify-content:flex-end}`
+.fr-card-foot{display:flex;justify-content:flex-end}
+html:not(.js) .pn-meta{display:inline-flex;max-inline-size:26rem;opacity:1}
+@media (max-width:47.99rem){html:not(.js) .fr-card-head{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:baseline;justify-content:space-between;padding-block-start:var(--space-base)}}`
 
 /** Style: flags in a note, its friction and its follow-up. */
-export const notesStyleDetail = `.fr-flags{display:flex;flex-wrap:wrap;gap:var(--space-tight)}
+export const notesStyleDetail = `.fr-flags{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base)}
+.fr-flags .fr-flag{display:inline-flex;gap:var(--space-tight);align-items:baseline;padding:0;border:0;border-radius:0;color:var(--fr-warn-text)}
 .fr-friction{font-size:var(--type-lead-size);line-height:1.35}
 .fr-followup{display:grid;gap:var(--space-tight);padding:var(--space-snug) var(--space-base);border:1px dashed var(--line);border-radius:var(--radius-mark)}`
 
