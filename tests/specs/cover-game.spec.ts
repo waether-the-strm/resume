@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// The game behind "Boring, gimme some fun!" (#317), the MVP, on the cover of a local build, where
-// `splitsPill` is on. The play itself is unit-tested (scripts/game/sim.test.ts); these check the
+// The game behind "Boring, gimme some fun!" (#317), the MVP, on the cover of a local build; production ships it too
+// (seo.spec.ts checks its markup). The play itself is unit-tested (scripts/game/sim.test.ts); these check the
 // page: what starts it, what it hides and gives back, the end and the board.
 
 const PATH = "/cover/"

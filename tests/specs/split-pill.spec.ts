@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// The pill that splits (ADR 0016, #305), on the cover of a local build, where `splitsPill` is on.
-// Production keeps the plain link (seo.spec.ts). The suite asks for reduced motion by default;
+// The pill that splits (ADR 0016, #305), on the cover of a local build; production ships the same
+// pill (seo.spec.ts checks its markup). The suite asks for reduced motion by default;
 // the motion's own tests opt back in.
 
 const PATH = "/cover/"

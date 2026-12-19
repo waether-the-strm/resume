@@ -187,8 +187,7 @@ shape model and the tear that follows has nothing to match.
   playhead eases back to 0 at `strainReturn` times its speed and the state lands on `whole`. Nothing
   splits and nothing follows the link; the click that still arrives is swallowed.
 - _Not_ a touch press (a long press on a phone opens the system's menu), the keyboard, reduced
-  motion, or production: the controller is the cover's, and nothing new is loaded where `splitsPill`
-  is off.
+  motion: the controller is the cover's, and nothing new is loaded for it.
 - _State._ `data-state="straining"`, with `data-moment` (ms) on the root, which the specs read. The
   idle merge does not run during a strain, and the pair is not open.
 
@@ -330,9 +329,9 @@ merges, also in mid-flight. A modified click still opens the link.
 ## Bringing it into the site (#305)
 
 One pull request each, into `rebuild`: the quiet pill, `ui-split`, the modules with Jan's settings,
-`ready`, the lab on `rebuild`, then the cover behind `splitsPill(stage)` with Playwright specs and
-the cover's script budget, then ADR 0016 brought up to date. After that, in the lab: the new merge
-(answer 6), the vertical split (answer 7).
+`ready`, the lab on `rebuild`, then the cover (first behind a stage flag, `splitsPill`, deleted in
+#317) with Playwright specs and the cover's script budget, then ADR 0016 brought up to date. After
+that, in the lab: the new merge (answer 6), the vertical split (answer 7).
 
 ## Looking at a motion without watching it
 
