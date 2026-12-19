@@ -111,7 +111,7 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
   diagnostics (#217).
 - Decisions: ADR 0001 to 0015 and 0017 to 0021 accepted (0018, the pill is a link for readers,
   amended on 19 Dec: every pointer press splits; 0021, the game's shared board, on 18 Dec); 0016,
-  the pill that splits, accepted by Jan on 19 Dec.
+  the pill that splits, and 0022, the site measures its own use, accepted by Jan on 19 Dec.
 
 ## How the work is split
 
@@ -219,6 +219,21 @@ watcher for new ones. Brief Jan before each batch.
   by Opus: graphite on the light page, cream on the dark one, mixes of the roles `--ink` and
   `--paper`; the pill sheds its words as it falls), and after a lost context the paddle is the pill
   again (#405). The stones' own colours in `gems.ts` and the shadows still stand beside the tokens.
+- **The site measures its own use** (ADR 0022, #49; Jan, 19 Dec: what a stranger does on the cover
+  and in its game, before `v2.0.1`). Anonymous by construction: a visit is one load of a page with a
+  random id kept nowhere; a field is a word from a fixed set, a bounded number or yes/no; Global
+  Privacy Control and Do Not Track are honoured in the page and in the Worker; no outside provider,
+  no banner. **The foundation is on `rebuild`** (#411): the contract `apps/site/src/lib/usage.ts`
+  (every event of the page, the pill and the game), the tracker `scripts/usage.ts` (about 2 KB gzip;
+  reports the visit, the first sign of a person, leaving, scripts that fail), `POST /api/usage` in
+  the Worker, table `usage_events` (migration 0005, **not applied to the remote database yet**:
+  until then the endpoint answers 204 and stores nothing). The pill and the game take a `report`
+  function, wired from the cover; nothing calls it yet. **Batch 12 (#96)** is open for agents Jan
+  starts himself: #412 the pill and the cover report, #413 the game reports, #414 an export behind
+  the panel's password, sample visits and Jan's browser not counted. The reading, a tab in the
+  panel, is #415 (lead, a wireframe first). Checked on the pull request's preview: the endpoint
+  answers as written. Not checked: a row in the real database, the beacon on leaving in Safari and
+  on a phone.
 - Nothing is half-done in the lead session. One pull request is open: #342 (Cursor, #242: a flick
   settles on a title card it has not seen), `ready for review` since 17 Dec and not reviewed. It
   changes the tour's settle in `packages/narrative`, which production does not show before the
@@ -226,10 +241,17 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Waiting for Jan
 
-- **The signal for `v2.0.1`**, which Jan holds until the game's analytics are in (Jan, 19 Dec: a
-  parallel session is building them, and the two go out together; no pull request for it was open
-  when this was written). `rebuild` is otherwise ready and green. Then a session moves `main` to
-  `rebuild`, tags, watches the deploy and plays once on strm.dev to see that the board saves.
+- **The signal for `v2.0.1`**, which Jan holds until the game's analytics are in (Jan, 19 Dec: the
+  two go out together). The foundation is merged (#411); what the release still needs is #412 and
+  #413 merged and migration 0005 applied. `rebuild` is otherwise ready and green. Then a session
+  moves `main` to `rebuild`, tags, watches the deploy and plays once on strm.dev to see that the
+  board saves.
+- **#416, the measuring** (10 min): apply migration 0005
+  (`pnpm --filter @strm/site exec wrangler d1 migrations apply strm-telemetry --remote`); start the
+  three agents of batch 12 (the prompts are in the session's hand-over and the issues carry the
+  detail); once #412 and #413 are merged, visit the preview as a stranger and read the rows with the
+  lead session. One decision: whether `v2.0.1` waits for the note of #152. ADR 0022 lists seven
+  points the lead session decided for him.
 - Before the first invitation (step 12): the welcome line "Both English and Polish versions are
   live", which is wrong for an English-only production, and #249, three of the five copy variants.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
@@ -252,11 +274,15 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Next step
 
-1. `v2.0.1`, on Jan's signal: `git push origin origin/rebuild:main` (a fast-forward, `rebuild` green
+1. The measuring (batch 12): review and merge #412, #413 and #414 as they come in `ready for review`
+   (read the diff against the issue and against `lib/usage.ts`: no free text, no identifier, no
+   change of behaviour); after migration 0005 is applied, read the rows of one visit of Jan's on the
+   preview through the export. Then #415: a wireframe of the tab on the sample visits.
+2. `v2.0.1`, on Jan's signal: `git push origin origin/rebuild:main` (a fast-forward, `rebuild` green
    first), `git tag -a v2.0.1 -m "v2.0.1" origin/main && git push origin v2.0.1`, watch the Deploy
    run, check strm.dev (the cover splits, the game starts, a time is saved on the board), close
    #317.
-2. The welcome line and #249, as a `v2.0.x`. Then the tester invitations, from the panel on
+3. The welcome line and #249, as a `v2.0.x`. Then the tester invitations, from the panel on
    strm.dev.
-3. After that: #242, analytics (#49), the premiere campaign (#234). On 11 Jan 2027 the cover's flag
+4. After that: #242, the note of #152, the premiere campaign (#234). On 11 Jan 2027 the cover's flag
    is deleted and `v2.1.0` is tagged (the last section of the runbook).
