@@ -623,6 +623,8 @@ test.describe("the hint: the pill plays a round by itself", () => {
     await page.clock.runFor(1_500)
     const pssst = await drawn(page)
     expect(pssst.width).toBeLessThan(restWidth - 20)
+    // Settled, the pill has its own height at any width.
+    expect(Math.abs(pssst.height - rest[3]!)).toBeLessThan(0.6)
     expect(pssst.words[0]!.left - pssst.left).toBeGreaterThan(10)
     expect(pssst.right - pssst.words[0]!.right).toBeGreaterThan(10)
     // "hold me!": wider than at rest, and both words inside it with the same room.
@@ -630,6 +632,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
     await page.clock.runFor(1_500)
     const hold = await drawn(page)
     expect(hold.width).toBeGreaterThan(restWidth + 10)
+    expect(Math.abs(hold.height - rest[3]!)).toBeLessThan(0.6)
     expect(hold.width).toBeGreaterThan(pssst.width)
     expect(hold.words[0]!.left - hold.left).toBeGreaterThan(10)
     expect(hold.right - hold.words[1]!.right).toBeGreaterThan(10)

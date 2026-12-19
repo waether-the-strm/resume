@@ -23,7 +23,16 @@
 // showing stays its time and leaves by the rise. `cut` is the time of that input.
 
 import type { SplitParams } from "./params.ts"
-import { STEP_SETTLE_MS, TWITCH_MS, TWITCH_PEAK, heightAt, kick, kickRate, step } from "./rubber.ts"
+import {
+  STEP_SETTLE_MS,
+  TWITCH_MS,
+  TWITCH_PEAK,
+  heightEase,
+  heightFor,
+  kick,
+  kickRate,
+  step,
+} from "./rubber.ts"
 
 export type HintParams = Pick<
   SplitParams,
@@ -43,11 +52,11 @@ export const RISE_PX = 12
 /** The share of a rise the outgoing words take to leave; the incoming ones start at its quarter. */
 const LEAVES_IN = 0.5
 const ENTERS_AT = 0.25
-/** The pill makes room for "hold me!" this long before the word begins to come in, in
- *  milliseconds: the word comes in fast, and a pill still at its narrower width would have it
- *  standing over its edge. */
-export const ROOM_LEAD_MS = 90
-
+/** "hold me!" is not seen until the pill has grown this far (0 to 1) to the width that takes it:
+ *  while "pssst…" is still moving aside, the end of the words is beyond the pill's end. */
+const HOLD_FROM = 0.85
+/** ... and is wholly seen at this. */
+const HOLD_TO = 0.95
 /** The pill's size, in pixels: at rest, and at rest with each set of its words inside it. */
 export interface HintSize {
   /** The pill's own width and height, at rest. */
@@ -82,6 +91,10 @@ export interface Hint {
   pill: number
   pssst: number
   hold: number
+  /** How far "pssst…" has moved aside for "hold me!", 0 not at all to 1 all the way: how far the
+   *  drawn width is between the width of "pssst…" and that of both, so the words stand centred in
+   *  the pill as it is drawn. */
+  slide: number
   /** Absent while the round waits between its steps. */
   moment?: HintMoment
 }
@@ -182,17 +195,16 @@ interface Spring {
 }
 
 /** When the pill's width steps, and to which words': as the words that stand there begin to come
- *  in. "pssst…" and the pill's own words begin at a quarter of the rise; "hold me!" at once, and
- *  the pill grows `ROOM_LEAD_MS` before it, to have the room ready. */
+ *  in. "pssst…" and the pill's own words begin at a quarter of the rise, "hold me!" at once. */
 function springs(steps: Plan): Spring[] {
   const found: Spring[] = []
-  const first = steps.pssst === undefined ? 0 : steps.pssst + ENTERS_AT * steps.rise
-  if (steps.pssst !== undefined) found.push({ at: first, to: "pssst" })
-  if (steps.hold !== undefined) {
-    found.push({ at: Math.max(first, steps.hold - ROOM_LEAD_MS), to: "hold" })
+  if (steps.pssst !== undefined) {
+    found.push({ at: steps.pssst + ENTERS_AT * steps.rise, to: "pssst" })
   }
-  if (steps.leave !== undefined)
+  if (steps.hold !== undefined) found.push({ at: steps.hold, to: "hold" })
+  if (steps.leave !== undefined) {
     found.push({ at: steps.leave + ENTERS_AT * steps.rise, to: "rest" })
+  }
   return found
 }
 
@@ -205,22 +217,29 @@ export function hintAt(time: number, params: HintParams, options: HintOptions): 
     pill: 1,
     pssst: 0,
     hold: 0,
+    slide: 0,
   }
   if (time >= steps.end) return hint
 
-  // The width: its steps, each from the width before it, and the twitch's kick, all on one spring.
+  // The width: its steps, each from the width before it, and the twitch's kick, on springs that
+  // add. `target` is the width the steps are going to; `away` is how far the pill is from it.
   let width = size.width
-  let before = size.width
+  let target = size.width
+  let away = 0
   for (const each of springs(steps)) {
     if (time <= each.at) continue
-    const target = each.to === "rest" ? size.width : size[each.to]
-    width += (target - before) * step(time - each.at)
-    before = target
+    const next = each.to === "rest" ? size.width : size[each.to]
+    const progress = step(time - each.at)
+    width += (next - target) * progress
+    away -= (next - target) * (1 - progress) * heightEase(time - each.at)
+    target = next
   }
   for (const each of steps.twitches) {
     if (time < each.from || time >= each.to) continue
     const held = time - each.from
-    width += size.width * TWITCH_PEAK * kick(held)
+    const swing = size.width * TWITCH_PEAK * kick(held)
+    width += swing
+    away += swing
     hint.twitch = {
       held,
       tension: clamp(Math.abs(kick(held)), 0, 1),
@@ -228,7 +247,7 @@ export function hintAt(time: number, params: HintParams, options: HintOptions): 
     }
     hint.moment = "twitch"
   }
-  hint.shape = { width, height: heightAt(width, size) }
+  hint.shape = { width, height: heightFor(away, target, size.height) }
   if (hint.moment) return hint
 
   const entering = (from: number): number => easeOut((time - from) / steps.rise)
@@ -241,7 +260,11 @@ export function hintAt(time: number, params: HintParams, options: HintOptions): 
     hint.moment = "pssst"
   }
   if (steps.hold !== undefined && time >= steps.hold) {
-    hint.hold = entering(steps.hold)
+    // "pssst…" moves aside as the pill grows to both; "hold me!" shows only as far as the pill
+    // has grown to take it, so it rises in inside the pill and never stands at its edge.
+    const room = size.hold - size.pssst
+    hint.slide = room > 0 ? clamp((width - size.pssst) / room, 0, 1) : 1
+    hint.hold = entering(steps.hold) * clamp((hint.slide - HOLD_FROM) / (HOLD_TO - HOLD_FROM), 0, 1)
     hint.moment = "hold"
   }
   if (steps.leave !== undefined && time >= steps.leave) {
@@ -249,6 +272,8 @@ export function hintAt(time: number, params: HintParams, options: HintOptions): 
     hint.pssst = Math.min(hint.pssst, out)
     hint.hold = Math.min(hint.hold, out)
     hint.pill = coming(steps.leave)
+    // The words that stood stay centred in the pill as it goes back: nothing slides.
+    hint.slide = steps.hold === undefined ? 0 : 1
     hint.moment = "back"
   }
   return hint

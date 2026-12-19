@@ -2,16 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { COLUMN, DEFAULTS, type SplitParams } from "./params.ts"
 import { GROUPS, STAGES_OF, hintLengthOf, hintStagesOf, withDefaults } from "./knobs.ts"
-import {
-  ROOM_LEAD_MS,
-  easeOut,
-  hintAt,
-  hintMarks,
-  plan,
-  pulse,
-  twitchLength,
-  type HintSize,
-} from "./hint.ts"
+import { easeOut, hintAt, hintMarks, plan, pulse, twitchLength, type HintSize } from "./hint.ts"
 import {
   DAMPING,
   EPSILON,
@@ -19,7 +10,8 @@ import {
   TWITCH_MS,
   TWITCH_PEAK,
   WIDEST_PX,
-  heightAt,
+  WIDEST_TWITCH_PX,
+  heightFor,
   kick,
   pillPath,
   step,
@@ -108,11 +100,11 @@ for (const [name, params, size] of layouts) {
       return found
     }
     // Rest to "pssst…": narrower, past it a little, then it stays.
-    const toPssst = range(steps.pssst!, steps.hold! - ROOM_LEAD_MS)
+    const toPssst = range(steps.pssst!, steps.hold!)
     assert.equal(toPssst[0], 168)
     assert.ok(Math.min(...toPssst) < 104 - 2, "it overshoots the narrow width")
     assert.ok(Math.min(...toPssst) > 104 - 0.5 * (168 - 104), "by less than half the change")
-    assert.ok(Math.abs(widthAt(steps.hold! - ROOM_LEAD_MS - 1) - 104) < EPSILON * 2)
+    assert.ok(Math.abs(widthAt(steps.hold! - 1) - 104) < EPSILON * 2)
     // "pssst…" to "hold me!": wider, past it, then it stays.
     const toHold = range(steps.hold!, steps.leave!)
     assert.ok(Math.max(...toHold) > 190 + 2, "it overshoots the wide width")
@@ -141,6 +133,49 @@ for (const [name, params, size] of layouts) {
     }
   })
 
+  test(`${name}: the pill has its own height at every settled width, and the twitch goes both ways`, () => {
+    const steps = plan(params, mouse)
+    for (const time of [steps.hold! - 1, steps.leave! - 1, steps.end - 1]) {
+      const { height } = hintAt(time, params, given).shape
+      assert.ok(Math.abs(height - 40) < 0.05, `height ${height} at ${time}`)
+    }
+    // Wider than where it is going is thinner, narrower is taller; no jump at a step's start.
+    const start = steps.pssst! + 0.25 * steps.rise
+    assert.equal(hintAt(start + 1, params, given).shape.height < 40 + 0.5, true)
+    assert.ok(Math.abs(hintAt(start + 1, params, given).shape.height - 40) < 0.3)
+    const first = steps.twitches[0]!.from
+    let down = 0
+    let up = 0
+    for (let held = 0; held < twitchLength(); held += 2) {
+      const { width } = hintAt(first + held, params, given).shape
+      up = Math.max(up, width - 168)
+      down = Math.min(down, width - 168)
+    }
+    assert.ok(up > 13 && down < -6.5, `+${up} ${down}`)
+  })
+
+  test(`${name}: "pssst…" moves aside with the pill's width, and "hold me!" rises in inside it`, () => {
+    const steps = plan(params, mouse)
+    assert.equal(hintAt(steps.hold! - 1, params, given).slide, 0)
+    assert.equal(hintAt(steps.hold!, params, given).hold, 0)
+    let last = 0
+    for (let time = steps.hold!; time < steps.leave!; time += 3) {
+      const hint = hintAt(time, params, given)
+      const share = Math.min(1, Math.max(0, (hint.shape.width - 104) / 86))
+      assert.ok(Math.abs(hint.slide - share) < 1e-9)
+      // The word is seen only once the pill has grown to take it.
+      if (hint.hold > 0) assert.ok(hint.slide >= 0.85)
+      last = hint.slide
+    }
+    assert.equal(last, 1)
+    // Held at 1 through the way back, so the words stay centred in the pill as it shrinks.
+    assert.equal(hintAt(steps.leave! + 100, params, given).slide, 1)
+    // With no "hold me!", "pssst…" stays where it is.
+    const only = plan(params, { holdMe: false })
+    assert.equal(hintAt(only.leave! + 300, params, none).slide, 0)
+    assert.equal(hintAt(only.pssst! + 1000, params, none).slide, 0)
+  })
+
   test(`${name}: the spring adds up: two steps are the sum of each alone`, () => {
     // At 40 ms after the "hold me!" step the "pssst…" step has been going for 40 ms + the gap.
     const steps = plan(params, mouse)
@@ -149,7 +184,7 @@ for (const [name, params, size] of layouts) {
     assert.ok(at(1) > 0)
     const both = hintAt(time, params, given).shape.width
     const pssst = 168 + (104 - 168) * step(time - (steps.pssst! + 200))
-    const added = (190 - 104) * step(time - (steps.hold! - ROOM_LEAD_MS))
+    const added = (190 - 104) * step(time - steps.hold!)
     assert.ok(Math.abs(both - (pssst + added)) < 1e-9)
   })
 
@@ -233,7 +268,7 @@ for (const [name, params, size] of layouts) {
     assert.equal(pulse(steps.pssst! + steps.rise + 1, params, mouse), 0)
     assert.equal(
       pulse(steps.pssst! + 0.25 * steps.rise + STEP_SETTLE_MS, params, mouse),
-      steps.hold! - ROOM_LEAD_MS - (steps.pssst! + 0.25 * steps.rise + STEP_SETTLE_MS)
+      steps.hold! - (steps.pssst! + 0.25 * steps.rise + STEP_SETTLE_MS)
     )
     assert.equal(pulse(steps.end, params, mouse), Infinity)
     // The clock never sleeps while the pill moves by more than what counts as settled.
@@ -312,14 +347,15 @@ test("the spring: a step arrives, overshoots, and is within a pixel of the wides
     bottom = Math.min(bottom, kick(t))
   }
   assert.ok(Math.abs(top - 1) < 0.01)
-  assert.ok(bottom < -0.15 && bottom > -0.6)
-  assert.ok(Math.abs(kick(TWITCH_MS)) * WIDEST_PX * TWITCH_PEAK <= EPSILON * 1.5)
+  // Each swing is about half the one before: both sides of rest are seen.
+  assert.ok(bottom < -0.45 && bottom > -0.6, `trough ${bottom}`)
+  assert.ok(Math.abs(kick(TWITCH_MS)) * WIDEST_TWITCH_PX * TWITCH_PEAK <= EPSILON * 1.5)
   assert.ok(TWITCH_MS < 1000 && STEP_SETTLE_MS < 1000)
   // The pill's path: round ends of half the height, at any width.
   assert.match(pillPath(168, 40), /A 20 20 0 0 1/)
-  assert.equal(heightAt(168, { width: 168, height: 40 }), 40)
-  assert.ok(heightAt(190, { width: 168, height: 40 }) < 40)
-  assert.ok(heightAt(104, { width: 168, height: 40 }) > 40)
+  assert.equal(heightFor(0, 168, 40), 40)
+  assert.ok(heightFor(20, 168, 40) < 40, "wider than where it is going: thinner")
+  assert.ok(heightFor(-20, 168, 40) > 40, "narrower than where it is going: taller")
 })
 
 test("the rise is the cover's ease-out: cubic-bezier(0.2, 0.8, 0.2, 1)", () => {

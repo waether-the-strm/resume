@@ -649,7 +649,7 @@ function enhance(
     rise(label, hint.pill)
     rise(hintWords.first, hint.pssst)
     rise(hintWords.second, hint.hold)
-    root.style.setProperty("--hint-hold", String(hint.hold))
+    root.style.setProperty("--hint-slide", String(hint.slide))
     options.onChange?.()
   }
 
@@ -661,7 +661,7 @@ function enhance(
     stopCreak()
     for (const element of [label, hintWords.first, hintWords.second]) rise(element, 1)
     hintWords.overlay.style.clipPath = ""
-    root.style.removeProperty("--hint-hold")
+    root.style.removeProperty("--hint-slide")
     options.onChange?.()
   }
 
