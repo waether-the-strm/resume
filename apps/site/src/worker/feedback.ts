@@ -1,7 +1,8 @@
 // The private review of testing notes (#174): GET /_feedback-review, GET /api/feedback-list,
 // DELETE /api/feedback/<sessionId>. The invitations for testers (#291): GET and POST
-// /api/invites, DELETE /api/invites/<key>. Everything goes through `authorize` first, and
-// every answer, errors included, carries the private headers.
+// /api/invites, DELETE /api/invites/<key>. The usage rows (#414): GET /_feedback-review/usage.json.
+// Everything goes through `authorize` first, and every answer, errors included, carries the
+// private headers.
 
 import { cleanName, nextVariant, readText, type FeedbackConfig } from "@strm/feedback"
 import { authorize, type AuthOptions, type FeedbackAuthEnv } from "./feedback-auth.ts"
@@ -19,6 +20,13 @@ import {
 import type { Assets } from "./not-found.ts"
 import { d1Board, type BoardDb, type BoardStore } from "./board.ts"
 import { feedbackConfig } from "../testing/config.ts"
+import {
+  d1Usage,
+  handleUsageExport,
+  USAGE_EXPORT_PATH,
+  type UsageDb,
+  type UsageStore,
+} from "./usage.ts"
 
 export interface FeedbackEnv extends FeedbackAuthEnv {
   TELEMETRY_DB?: FeedbackDb
@@ -43,7 +51,8 @@ export function isFeedbackPath(pathname: string): boolean {
     pathname === LIST_PATH ||
     pathname === INVITES_PATH ||
     pathname.startsWith(DELETE_PREFIX) ||
-    pathname.startsWith(INVITES_PREFIX)
+    pathname.startsWith(INVITES_PREFIX) ||
+    pathname === USAGE_EXPORT_PATH
   )
 }
 
@@ -54,6 +63,8 @@ export interface FeedbackOptions extends AuthOptions {
   invites?: InviteStore
   /** The game's board. Defaults to D1; tests pass `memoryBoard()`. */
   board?: BoardStore
+  /** The usage rows. Defaults to D1; tests and the local preview pass `memoryUsage()`. */
+  usage?: UsageStore
 }
 
 export async function handleFeedback(
@@ -73,6 +84,12 @@ async function route(
   if (denied) return denied
 
   const url = new URL(request.url)
+  if (url.pathname === USAGE_EXPORT_PATH) {
+    const store =
+      options.usage ?? (env.TELEMETRY_DB ? d1Usage(env.TELEMETRY_DB as unknown as UsageDb) : null)
+    return handleUsageExport(request, env, store ? { store } : {})
+  }
+
   const db = env.TELEMETRY_DB
   if (!db) return json(503, { error: "no database" })
 
