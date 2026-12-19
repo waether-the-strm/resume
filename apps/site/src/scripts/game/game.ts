@@ -742,6 +742,8 @@ export function play(options: PlayOptions): { leave(): void } {
 
   // Input.
   const onPointer = (event: PointerEvent): void => {
+    // The mouse steers again: its cursor is shown (the keys hide it, see `onKey`).
+    if (event.pointerType === "mouse") stage.classList.remove("is-keyed")
     if (phase !== "play" || menu.isOpen()) return
     target = event.clientX
   }
@@ -778,10 +780,12 @@ export function play(options: PlayOptions): { leave(): void } {
     if (LEFT.has(event.key)) {
       keys.left = down
       target = undefined
+      stage.classList.add("is-keyed")
       event.preventDefault()
     } else if (RIGHT.has(event.key)) {
       keys.right = down
       target = undefined
+      stage.classList.add("is-keyed")
       event.preventDefault()
     } else if (down && (event.key === " " || event.key === "ArrowUp")) {
       launch = true

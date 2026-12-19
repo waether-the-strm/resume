@@ -71,6 +71,23 @@ test.describe("with motion", () => {
     await expect(page.locator(".game__clock")).toHaveText(/^0\.0/)
   })
 
+  test("the cursor stays while the mouse steers, and goes only while the keys do", async ({
+    page,
+  }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    const stage = page.locator(".game.is-playing")
+    await expect(stage).toBeVisible({ timeout: 5000 })
+    await page.mouse.move(300, 300)
+    await page.mouse.move(340, 300)
+    await expect(stage).toHaveCSS("cursor", "default")
+    await page.keyboard.press("ArrowLeft")
+    await expect(stage).toHaveCSS("cursor", "none")
+    await page.mouse.move(380, 300)
+    await expect(stage).toHaveCSS("cursor", "default")
+  })
+
   test("the cover carries none of the game until the press", async ({ page }) => {
     await page.goto(PATH)
     await expect(page.locator("script[data-game-words]")).toHaveCount(1)
