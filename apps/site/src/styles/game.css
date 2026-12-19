@@ -544,15 +544,16 @@
 /* With the gems, the ball is a marble and the paddle a cut stone. The marble: dark, nearly
    black, with pale veins that turn as it rolls (`--spin`, game.ts), and a polished light that
    stays above left. */
-/* The stones' darks follow the theme: graphite on the light page, cream on the dark one, from
-   the system's own primitives, so nothing is dark on dark. */
+/* The stones' darks follow the theme: graphite on the light page, cream on the dark one. They
+   are the system's own roles, ink and paper, mixed: nothing is dark on dark, and nothing here is
+   a colour of its own. */
 .game.has-gems {
-  --marble-hi: light-dark(var(--p-coal-700), var(--p-chalk-100));
-  --marble-mid: light-dark(var(--p-coal-800), var(--p-paper-300));
-  --marble-lo: light-dark(var(--p-coal-900), var(--p-stone-400));
-  --marble-vein: light-dark(rgb(205 200 192 / 0.35), rgb(52 49 44 / 0.3));
-  --slab: light-dark(var(--p-coal-700), var(--p-chalk-100));
-  --slab-ink: light-dark(var(--p-chalk-100), var(--p-coal-800));
+  --marble-hi: color-mix(in oklab, var(--ink) 75%, var(--paper));
+  --marble-mid: color-mix(in oklab, var(--ink) 88%, var(--paper));
+  --marble-lo: var(--ink);
+  --marble-vein: color-mix(in oklab, var(--paper) 38%, transparent);
+  --slab: color-mix(in oklab, var(--ink) 85%, var(--paper));
+  --slab-ink: var(--paper);
 }
 .game.has-gems .game__ball {
   background: none;
