@@ -1,4 +1,7 @@
 import { expect, test, type Page, type Request } from "@playwright/test"
+import { buildReport } from "../../apps/site/src/worker/feedback-data.ts"
+import { fixtureConfig, fixtureRows } from "../../apps/site/src/worker/feedback-fixture.ts"
+import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
 
 // What the site measures about its own use (ADR 0022): the tracker's own events, on the cover.
 // A browser driven by a program is not measured, so every other spec posts nothing; these tests
@@ -162,5 +165,31 @@ test.describe("the page where the game is not played", () => {
     await page.mouse.move(200, 200)
     await expect.poll(() => types(sent), { timeout: 5_000 }).toEqual(["visit", "first_input"])
     expect(sent[0]?.page).toBe("play")
+  })
+})
+
+test.describe("Jan's browser is not counted", () => {
+  test("after the panel has been opened, the cover on the same origin posts nothing", async ({
+    page,
+  }) => {
+    const html = renderPage(
+      buildReport(fixtureRows(), new Date("2026-12-14T09:00:00Z"), fixtureConfig),
+      {
+        config: fixtureConfig,
+      }
+    )
+    await page.route("**/_feedback-review", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
+    )
+    await page.goto("/_feedback-review")
+    expect(await page.evaluate(() => localStorage.getItem("strm-measure"))).toBe("off")
+
+    await asVisitor(page)
+    const sent = batches(page)
+    await page.goto("/cover/")
+    await page.mouse.move(200, 200)
+    await page.waitForTimeout(2_600)
+    await page.goto("about:blank")
+    expect(sent).toEqual([])
   })
 })
