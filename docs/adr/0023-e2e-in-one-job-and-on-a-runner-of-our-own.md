@@ -94,3 +94,33 @@ request or a release for a whole run.
 
 **The number of workers is a setting on GitHub's machines too**: a manual run takes it as an input,
 and the repository variable `E2E_WORKERS` sets it for every run; unset, Playwright's default stays.
+
+**The suite splits over jobs by a setting; one job stays the default.** The repository variable
+`E2E_SHARDS` (or a manual run's input) says over how many jobs the functional suite runs
+(`tests/e2e-matrix.mjs`). One is the single job decided above, and it stays the setting for a runner
+of our own and for a private repository, where each job's setup is billed. More than one is the
+setting while the repository is public and minutes cost nothing: the live-scroll walks get jobs of
+their own in proportion to their time (a quarter of the suite in 35 tests, which a split by the
+number of tests would leave in one job), every job writes a blob report, a `merge` job joins them
+into one HTML report, and the first job times the cold load after its own run. The required check
+keeps its name.
+
+Measured on GitHub's 4-core machines, 19 Dec 2026, one run a setting unless said (the slowest job; a
+job's setup is about 45 s of it):
+
+| Jobs | Workers | e2e       | Retried or failed                                    |
+| ---- | ------- | --------- | ---------------------------------------------------- |
+| 1    | 2       | 15 to 18  | 1 retried in 5 runs                                  |
+| 1    | 3       | 12.2      | 1 retried                                            |
+| 1    | 4       | 10.1      | none                                                 |
+| 4    | 2       | 6.5       | none                                                 |
+| 6    | 2       | 3.9       | none                                                 |
+| 6    | 3       | 3.9       | none                                                 |
+| 6    | 4       | 3.2       | 1 retried, 1 failed twice (#341, fixed the same day) |
+| 8    | 2       | 4.2 (6.2) | none                                                 |
+| 8    | 4       | 3.2 (6.2) | 1 retried                                            |
+
+In minutes. In brackets: from the first job's start to the last one's end, where it differs, because
+eight jobs wait for machines. **Set: 6 jobs, Playwright's own 2 workers.** Four workers on four
+cores buy 40 seconds and bring retries in the tests that watch motion; eight jobs queue. From 16
+minutes to about 4.
