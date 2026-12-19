@@ -2,7 +2,8 @@
 // pitches, times and loudness. Pure, so the choices are tested here; `sound.ts` plays a plan
 // with WebAudio, the way the ploop is played (split-pill/ploop.ts): no file to load.
 //
-// Short, quiet and soft: sines and triangles, nothing square, every voice under `volume`.
+// Short and quiet: sines and triangles, nothing square, every voice under `volume`. Round 3
+// (the gems): the stones sound hard and a little like glass when struck and broken.
 // Nobody but Jan judges these by ear; the numbers are a first guess.
 
 /** A tone: a pitch that glides from `from` to `to` over `glide` seconds. */
@@ -112,36 +113,93 @@ export function plan(cue: Cue, volume: number): Voice[] {
         },
       ]
     }
-    case "hit":
+    case "hit": {
+      // A stone struck and holding: a hard, dry tick, the knock of its body, and a short glassy
+      // ring of two partials that do not quite agree (glass rings inharmonic).
+      const f = 1567.98
       return [
-        // A crack: a dry tick and a short scratch of high noise.
-        { kind: "noise", at: 0, from: 3200, to: 1800, q: 2.5, peak: v * 0.6, length: 0.06 },
+        { kind: "noise", at: 0, from: 5200, to: 3800, q: 4, peak: v * 0.55, length: 0.03 },
         {
           kind: "tone",
           wave: "triangle",
           at: 0,
-          from: 900,
-          to: 620,
-          glide: 0.04,
-          peak: v * 0.35,
-          length: 0.07,
+          from: 340,
+          to: 230,
+          glide: 0.03,
+          peak: v * 0.45,
+          length: 0.05,
         },
-      ]
-    case "break": {
-      const f = popPitch(cue.combo)
-      return [
-        // A pop: a quick rise into the note, with a click of noise on top.
         {
           kind: "tone",
           wave: "sine",
-          at: 0,
-          from: f * 0.6,
+          at: 0.004,
+          from: f,
           to: f,
-          glide: 0.025,
-          peak: v * 0.85,
-          length: 0.11,
+          glide: 0.01,
+          peak: v * 0.22,
+          length: 0.16,
         },
-        { kind: "noise", at: 0, from: 1800, to: 1200, q: 1.4, peak: v * 0.35, length: 0.03 },
+        {
+          kind: "tone",
+          wave: "sine",
+          at: 0.004,
+          from: f * 2.76,
+          to: f * 2.76,
+          glide: 0.01,
+          peak: v * 0.12,
+          length: 0.09,
+        },
+      ]
+    }
+    case "break": {
+      const f = popPitch(cue.combo)
+      return [
+        // A stone breaks: its note rings out like glass (the fundamental climbs with a combo),
+        // over a hard crunch, a low knock and a few shards that tinkle after it.
+        {
+          kind: "tone",
+          wave: "sine",
+          at: 0.003,
+          from: f * 1.02,
+          to: f,
+          glide: 0.01,
+          peak: v * 0.5,
+          length: 0.32,
+        },
+        {
+          kind: "tone",
+          wave: "sine",
+          at: 0.003,
+          from: f * 2.76,
+          to: f * 2.76,
+          glide: 0.01,
+          peak: v * 0.22,
+          length: 0.2,
+        },
+        {
+          kind: "tone",
+          wave: "sine",
+          at: 0.003,
+          from: f * 5.4,
+          to: f * 5.4,
+          glide: 0.01,
+          peak: v * 0.1,
+          length: 0.1,
+        },
+        { kind: "noise", at: 0, from: 4400, to: 1600, q: 1.1, peak: v * 0.7, length: 0.07 },
+        {
+          kind: "tone",
+          wave: "triangle",
+          at: 0,
+          from: 260,
+          to: 150,
+          glide: 0.05,
+          peak: v * 0.55,
+          length: 0.07,
+        },
+        { kind: "noise", at: 0.035, from: 7000, to: 6000, q: 8, peak: v * 0.25, length: 0.025 },
+        { kind: "noise", at: 0.07, from: 8200, to: 7400, q: 8, peak: v * 0.18, length: 0.02 },
+        { kind: "noise", at: 0.11, from: 6400, to: 6000, q: 8, peak: v * 0.12, length: 0.02 },
       ]
     }
     case "catch":

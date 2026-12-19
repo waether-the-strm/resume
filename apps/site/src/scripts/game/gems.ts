@@ -212,7 +212,7 @@ void main() {
   int ks; float s2; vec2 ns;
   float sd = octagon(v_p - lift, h, c, ks, s2, ns);
   float blur = m * 0.35 + 4.0;
-  float shadow = 0.26 * (1.0 - smoothstep(-blur * 0.4, blur, sd));
+  float shadow = 0.13 * (1.0 - smoothstep(-blur * 0.4, blur, sd));
 
   // The stone is solid: its top face sits above its foot, and a lean of the board shifts the
   // top against the foot, so a side wall shows on the far side.

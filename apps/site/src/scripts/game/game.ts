@@ -282,6 +282,8 @@ export function play(options: PlayOptions): { leave(): void } {
   let lastOff = { x: 0, y: 0 }
   const tilt = { x: 0, y: 0 }
   let lastPaddle = 0
+  let lastBall = { x: 0, y: 0 }
+  let spin = 0
   let paddleLean = 0
 
   let width = window.innerWidth
@@ -610,6 +612,14 @@ export function play(options: PlayOptions): { leave(): void } {
     const s = state
     const r = ballRadius(s)
     place(ball, s.ball.x - r, s.ball.y - r)
+    // The pebble rolls the way it flies: its grain turns, its light stays (game.css).
+    if (gems && !s.ball.stuck) {
+      const dx = s.ball.x - lastBall.x
+      const dy = s.ball.y - lastBall.y
+      spin += ((Math.hypot(dx, dy) / Math.max(1, r)) * (dx >= 0 ? 1 : -1) * 180) / Math.PI
+      ball.style.setProperty("--spin", `${spin.toFixed(1)}deg`)
+    }
+    lastBall = { x: s.ball.x, y: s.ball.y }
     // The trail: ghosts of where the ball was, only while it flies.
     if (s.ball.stuck || ball.hidden) past.length = 0
     else {
