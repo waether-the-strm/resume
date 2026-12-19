@@ -14,8 +14,8 @@ Updated 19 Dec 2026.
 
 **Milestone 2, Quiet launch v2.0.0, is live since 17 Dec**: strm.dev serves the cover, without an
 announcement (the runbook on #47, steps 1 to 9). What is left of it: the device check (#46), the
-testers, the rest of the runbook. `v2.0.x` releases run until the premiere; **`v2.0.1` is ready on
-`rebuild` and waits for Jan's signal** (below).
+testers, the rest of the runbook. `v2.0.x` releases run until the premiere; **`v2.0.1` is live since
+19 Dec** (the pill that splits, its game, the site measuring its own use).
 
 **Milestone 4, Premiere v2.1.0** follows in January (the date is Jan's, #234): the campaign with the
 CV mailing, with #156 the share image, #157 the role, #184 CV variants, #12 Polish copy.
@@ -40,8 +40,8 @@ and the premiere.
 Two things came in ahead of the plan, by Jan's choice as the launch got close (16 and 17 Dec). The
 cover (ADR 0015, #291) is what the quiet launch now ships: strm.dev shows it until the premiere, and
 testers get the full page at `/t/`. The pill that splits (ADR 0016, #305) and its game (#317) belong
-to milestone 5 and were pulled forward: they are built, their flag is gone since 19 Dec, and they go
-to production with `v2.0.1`. Neither moves a date.
+to milestone 5 and were pulled forward: they are built, their flag is gone since 19 Dec, and they
+are in production since `v2.0.1`. Neither moves a date.
 
 The board: [strm.dev v2](https://github.com/users/waether-the-strm/projects/3). Every issue has a
 milestone, a Status, a Horizon, a Who (Delegate / Lead / Jan) and Start and Target dates. Jan's own
@@ -51,7 +51,7 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
 
 - `rebuild` is v2 and the default branch, and it is protected: it changes only through a pull
   request with green checks. **`main` is the released line**: it was moved to `rebuild` at the
-  cutover and carries the tag `v2.0.0` (17 Dec), which is what strm.dev serves. A release is, only
+  cutover and carries the tag `v2.0.1` (19 Dec), which is what strm.dev serves. A release is, only
   on Jan's word (ADR 0023; the runbook on #47): (1) `git push origin origin/rebuild:main`, which
   runs the full suite on `main`; (2) wait for CI on `main` to be green, since a merge into `rebuild`
   no longer runs e2e and this is the first e2e of the merges together; (3) only then
@@ -146,15 +146,20 @@ watcher for new ones. Brief Jan before each batch.
   (#302).
 - **The cutover is done as far as step 9** (#47): `v2.0.0` is live. The runbook's later steps
   (testers, after) are on #47, each started by Jan's message naming the step.
-- **`v2.0.1` is ready on `rebuild`**: the pill that splits, its strain, its hint, the game, its
-  shared board and its menu, on every stage. The flag `splitsPill` and `removedWhenPillIsWhole` are
-  deleted (#392, 19 Dec); `/play/` ships, unindexed, as the place the filled pill's link goes with
-  no JavaScript and under reduced motion. A production build was driven by hand before the hint went
-  in: the cover splits, strains, starts the game and gives the cover back; before any press it
-  loaded 31.8 KB gzip of scripts and styles (19.7 KB before), the game and the board only after the
-  press; the hint adds about 2.4 KB gzip to that. CI builds production only in `seo.spec.ts`, which
-  reads markup. Not checked before the release, by Jan's choice: iOS Safari, Android, Firefox, a
-  pen, the real Worker's board on strm.dev.
+- **`v2.0.1` is live** (19 Dec, on Jan's word; `main` and `rebuild` were the same commit at the
+  tag). Checked on strm.dev by a scripted visit: the pill splits, the game starts, a ball is lost,
+  Escape gives the cover back, 14 rows arrive with the stage `production`, the board answers with no
+  entries. Not checked: a time saved on the production board. The tag was pushed before CI on `main`
+  had finished, against the order above; the suite then passed on the released commit (the log of 19
+  Dec). What went out: the pill that splits, its strain, its hint, the game, its shared board and
+  its menu, on every stage. The flag `splitsPill` and `removedWhenPillIsWhole` are deleted (#392, 19
+  Dec); `/play/` ships, unindexed, as the place the filled pill's link goes with no JavaScript and
+  under reduced motion. A production build was driven by hand before the hint went in: the cover
+  splits, strains, starts the game and gives the cover back; before any press it loaded 31.8 KB gzip
+  of scripts and styles (19.7 KB before), the game and the board only after the press; the hint adds
+  about 2.4 KB gzip to that. CI builds production only in `seo.spec.ts`, which reads markup. Not
+  checked before the release, by Jan's choice: iOS Safari, Android, Firefox, a pen, the real
+  Worker's board on strm.dev.
 - **The pill that splits** (ADR 0016 proposed, 0017, 0018; #305). The cover's "Read the CV"
   stretches, tears with a ploop and lands as two buttons, "Boring, gimme some fun!" and "noo, I
   really want to see your CV!". **Every pointer press splits, however short** (#393, 19 Dec): a tap
@@ -216,7 +221,7 @@ watcher for new ones. Brief Jan before each batch.
   shakes, theme). **All three are on `rebuild`** since 19 Dec, as one squash commit (#378, with #381
   and #383 merged into their bases first), each after two rounds of review. The cursor stays while
   the mouse steers and goes only while the keys do (Jan, 19 Dec); a designed, interactive cursor is
-  parked in #389. #317 stays open until `v2.0.1` is out and a game on strm.dev has saved a time. **A
+  parked in #389. `v2.0.1` is out; #317 stays open until a game on strm.dev has saved a time. **A
   failed read no longer decides** (#388, 19 Dec): only a failed save hands the visit to the
   browser's board; a slow or failed read falls back for that read alone.
 - **The game's stones are in** (#396, by Opus in the cloud, steered by Jan in six rounds; merged on
@@ -261,11 +266,8 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Waiting for Jan
 
-- **The signal for `v2.0.1`.** Everything it waited for is on `rebuild`: the collecting is merged,
-  the migration applied, Jan's own visit read (#416) and its three faults fixed (#430). Jan, 19 Dec:
-  the release does not wait for the note of #152, which follows as a `v2.0.x`. On his word a session
-  moves `main` to `rebuild`, tags, watches the deploy and plays once on strm.dev to see that the
-  board saves and that a row arrives with the stage `production`.
+- **One game on strm.dev that saves a time** (2 min, whenever he plays): it closes #317 and is the
+  first real row of the production board.
 - **#415, the direction of the reading**: the lead proposed a funnel in plain counts split by phone
   and desktop, then the visits as timelines, then a short list of friction; asked whether to draw
   the grey wireframe that way. No answer yet.
@@ -294,10 +296,7 @@ watcher for new ones. Brief Jan before each batch.
 1. #415, once Jan answers on the direction: a grey wireframe of the reading on the sample visits of
    `apps/site/src/worker/usage-fixture.ts` (brought up to the contract first) and on his two real
    visits, saved locally for him.
-2. `v2.0.1`, on Jan's signal: `git push origin origin/rebuild:main` (a fast-forward, `rebuild` green
-   first), `git tag -a v2.0.1 -m "v2.0.1" origin/main && git push origin v2.0.1`, watch the Deploy
-   run, check strm.dev (the cover splits, the game starts, a time is saved on the board), close
-   #317.
+2. When a time is on the production board: close #317.
 3. The welcome line and #249, as a `v2.0.x`. Then the tester invitations, from the panel on
    strm.dev.
 4. After that: #242, the note of #152, the premiere campaign (#234). On 11 Jan 2027 the cover's flag
