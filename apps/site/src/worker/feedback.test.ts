@@ -281,6 +281,10 @@ test("the page gives the page of a signed-in reader and links the raw data", asy
   assert.ok(html.includes("2 sessions without a note"))
   assert.ok(html.includes("Legacy: 2 notes"))
   assert.ok(html.includes("/api/feedback-list"))
+  assert.ok(html.includes("/_feedback-review/usage.json"))
+  assert.ok(html.includes("Opening this page turns measuring off in this browser."))
+  assert.ok(html.includes("fr-measure-off"))
+  assert.ok(html.includes('localStorage.setItem("strm-measure", "off")'))
 })
 
 test("the persona filter narrows the notes, the matrix and the exports, and ignores an unknown id", async () => {

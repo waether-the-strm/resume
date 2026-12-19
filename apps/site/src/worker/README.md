@@ -80,6 +80,18 @@ Nothing of the request is stored but the browser's and the system's family on th
 batch was kept; a failed write (the table is missing until the migration is applied) is logged as
 `store_failed`. Rows older than 180 days are swept by one request in fifty.
 
+The rows are read as an export, not yet as a tab in the panel:
+`GET /_feedback-review/usage.json?stage=production&days=30`, behind the panel's password. `stage` is
+`production` (the default), `preview` or `local`; `days` is 1 to 180, 30 by default. The answer is
+`{ stage, days, rows }` oldest first, at most 20 000. When migration 0005 is not applied the export
+answers 503 in JSON. The panel's footer links to it.
+
+Opening the panel sets `localStorage` `strm-measure` to `off`, so Jan's own browser is not counted.
+The tracker already honours that key.
+
+`usage-fixture.ts` is a deterministic set of sample visits for the design of the reading and for
+tests. Nothing serves it in production.
+
 Locally (`pnpm dev`, the Playwright server) the rows are held in memory by `preview-telemetry.mjs`.
 A browser driven by a program is not measured, so a test that wants to see a batch takes the mark
 off first (`tests/specs/usage.spec.ts`).

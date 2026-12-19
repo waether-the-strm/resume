@@ -5,9 +5,11 @@ import {
   d1Usage,
   handleUsage,
   memoryUsage,
+  READ_CAP,
   RETENTION_DAYS,
   rowsOf,
   SQL,
+  type StoredUsageRow,
   type UsageOptions,
 } from "./usage.ts"
 
@@ -133,6 +135,7 @@ test("a failed write is dropped quietly: the page is told nothing went wrong", a
       throw new Error("no such table: usage_events")
     },
     sweep: async () => undefined,
+    read: async () => [],
   }
   assert.equal((await call(batch(), {}, { store: failing })).status, 204)
   assert.match(logs.join("\n"), /store_failed/)
@@ -174,6 +177,7 @@ test("the D1 store writes one statement per row, in one batch", async () => {
       return this
     },
     run: async () => undefined,
+    all: async () => ({ results: [] }),
   })
   const store = d1Usage({
     prepare: (sql) => statement(sql),
@@ -192,4 +196,102 @@ test("the D1 store writes one statement per row, in one batch", async () => {
     [SQL.add, "production", VISIT, "play", "leave", 9, '{"acted":true}'],
     [SQL.sweep, "-180 days"],
   ])
+})
+
+const stampAgo = (days: number): string =>
+  new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 19).replace("T", " ")
+
+const stored = (
+  partial: Partial<StoredUsageRow> & Pick<StoredUsageRow, "id" | "stage" | "receivedAt">
+): StoredUsageRow => ({
+  visit: VISIT,
+  page: "cover",
+  type: "visit",
+  atMs: 1,
+  payload: {},
+  ...partial,
+})
+
+test("read returns one stage, the window, oldest first, and the cap", async () => {
+  const store = memoryUsage()
+  store.rows.push(
+    stored({ id: 1, stage: "production", receivedAt: stampAgo(40), type: "leave" }),
+    stored({ id: 2, stage: "preview", receivedAt: stampAgo(2), type: "visit" }),
+    stored({ id: 3, stage: "production", receivedAt: stampAgo(10), type: "first_input" }),
+    stored({ id: 4, stage: "production", receivedAt: stampAgo(1), type: "leave" }),
+    stored({ id: 5, stage: "local", receivedAt: stampAgo(1), type: "visit" })
+  )
+  const rows = await store.read({ stage: "production", days: 30 })
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    [3, 4]
+  )
+  const preview = await store.read({ stage: "preview", days: 30 })
+  assert.deepEqual(
+    preview.map((row) => row.id),
+    [2]
+  )
+  const wide = await store.read({ stage: "production", days: 180 })
+  assert.deepEqual(
+    wide.map((row) => row.id),
+    [1, 3, 4]
+  )
+
+  const capped = memoryUsage()
+  for (let i = 1; i <= READ_CAP + 5; i++) {
+    capped.rows.push(stored({ id: i, stage: "production", receivedAt: stampAgo(1) }))
+  }
+  const kept = await capped.read({ stage: "production", days: 30 })
+  assert.equal(kept.length, READ_CAP)
+  assert.equal(kept[0]?.id, 6)
+  assert.equal(kept.at(-1)?.id, READ_CAP + 5)
+})
+
+test("the D1 store reads one stage, newest first under the cap, then oldest first", async () => {
+  const bound: unknown[][] = []
+  const statement = (sql: string) => ({
+    sql,
+    bind(...values: unknown[]) {
+      bound.push([sql, ...values])
+      return this
+    },
+    run: async () => undefined,
+    all: async <T>() => ({
+      results: [
+        {
+          id: 2,
+          receivedAt: "2026-12-19 10:00:00",
+          stage: "production",
+          visit: VISIT,
+          page: "cover",
+          type: "leave",
+          atMs: 9,
+          payload: '{"acted":true}',
+        },
+        {
+          id: 1,
+          receivedAt: "2026-12-18 10:00:00",
+          stage: "production",
+          visit: VISIT,
+          page: "cover",
+          type: "visit",
+          atMs: 1,
+          payload: "{}",
+        },
+      ] as T[],
+    }),
+  })
+  const store = d1Usage({
+    prepare: (sql) => statement(sql),
+    batch: async () => undefined,
+  })
+  const rows = await store.read({ stage: "production", days: 30 })
+  assert.deepEqual(bound, [[SQL.read, "production", "-30 days", READ_CAP]])
+  assert.deepEqual(
+    rows.map((row) => ({ id: row.id, type: row.type, payload: row.payload })),
+    [
+      { id: 1, type: "visit", payload: {} },
+      { id: 2, type: "leave", payload: { acted: true } },
+    ]
+  )
 })
