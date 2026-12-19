@@ -164,3 +164,202 @@ test.describe("the page where the game is not played", () => {
     expect(sent[0]?.page).toBe("play")
   })
 })
+
+// The game says what happened (#413). It is played with motion allowed (`?play` needs it).
+// Batches wait two seconds before they go; the last one, as the page is hidden, goes by a beacon,
+// read here as the test above reads it.
+
+interface Beacons {
+  beaconSent(body: string): void
+}
+
+/** Every batch the page sends, by `fetch` or by a beacon, each once. */
+async function everyBatch(page: Page): Promise<Sent[]> {
+  const sent: Sent[] = []
+  const seen = new Set<string>()
+  const keep = (body: string | null): void => {
+    if (!body || seen.has(body)) return
+    seen.add(body)
+    sent.push(JSON.parse(body) as Sent)
+  }
+  page.on("request", (request: Request) => {
+    if (new URL(request.url()).pathname === API) keep(request.postData())
+  })
+  await page.exposeFunction("beaconSent", (body: string) => keep(body))
+  await page.addInitScript(() => {
+    const send = navigator.sendBeacon.bind(navigator)
+    navigator.sendBeacon = (url, data) => {
+      if (data instanceof Blob) {
+        void data.text().then((body) => (window as never as Beacons).beaconSent(body))
+      }
+      return send(url, data)
+    }
+  })
+  return sent
+}
+
+type Reported = Sent["events"][number]
+const events = (sent: Sent[], type?: string): Reported[] =>
+  sent.flatMap((batch) => batch.events).filter((event) => !type || event.t === type)
+const fieldsOf = (sent: Sent[], type: string) => events(sent, type).map((event) => event.f)
+
+const hide = (page: Page) =>
+  page.evaluate(() => {
+    for (const [name, value] of [
+      ["visibilityState", "hidden"],
+      ["hidden", true],
+    ] as const) {
+      Object.defineProperty(document, name, { get: () => value, configurable: true })
+    }
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+  })
+
+test.describe("what the game reports", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("`?play`: the start, from the query, with its render and the reason for it", async ({
+    page,
+  }) => {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.goto(`${PATH}?play`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await page.mouse.move(200, 200)
+    await expect.poll(() => fieldsOf(sent, "game_start"), { timeout: 5_000 }).toHaveLength(1)
+    const [start] = fieldsOf(sent, "game_start")
+    expect(start).toMatchObject({ game: 1, from: "query" })
+    expect(["gems", "css"]).toContain(start?.render)
+    expect(["chosen", "no-webgl2", "software", "failed", "off", "lost"]).toContain(start?.why)
+    // Without the stones, a reason why not; with them, chosen.
+    expect(start?.why === "chosen").toBe(start?.render === "gems")
+    expect(start?.loadMs).toBeGreaterThan(0)
+    expect(start?.bricks).toBe(await page.locator(".game__brick").count())
+  })
+
+  test("the first move and launch by the mouse, the keys after it, and leaving", async ({
+    page,
+  }) => {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.goto(`${PATH}?play`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await page.mouse.move(500, 400)
+    await page.mouse.move(540, 400)
+    await page.mouse.down()
+    await page.mouse.up()
+    await expect(page.locator(".game__hint")).toBeHidden()
+    await page.keyboard.press("ArrowLeft")
+    await page.keyboard.press("ArrowLeft")
+    await page.keyboard.press("Escape")
+    await expect(page.locator(".game")).toHaveCount(0)
+    await expect.poll(() => fieldsOf(sent, "game_exit"), { timeout: 5_000 }).toHaveLength(1)
+
+    expect(fieldsOf(sent, "game_move")).toEqual([
+      { game: 1, control: "mouse", waitMs: expect.any(Number) },
+    ])
+    expect(fieldsOf(sent, "game_launch")).toEqual([
+      { game: 1, control: "mouse", waitMs: expect.any(Number) },
+    ])
+    // Another control once, however many times it is pressed.
+    expect(fieldsOf(sent, "game_control")).toEqual([{ game: 1, to: "keys", n: 1 }])
+    const [end] = fieldsOf(sent, "game_end")
+    expect(end).toMatchObject({ game: 1, outcome: "left", switches: 1, menus: 0, lost: 0 })
+    expect(["mouse", "keys"]).toContain(end?.control)
+    expect(["under30", "30to50", "over50"]).toContain(end?.fps)
+    expect(fieldsOf(sent, "game_exit")).toEqual([{ game: 1, via: "escape", after: "play" }])
+    // In the order it happened.
+    const order = events(sent)
+      .map((event) => event.t)
+      .filter((t) => t.startsWith("game_"))
+    expect(order).toEqual([
+      "game_start",
+      "game_move",
+      "game_launch",
+      "game_control",
+      "game_end",
+      "game_exit",
+    ])
+  })
+
+  test("the menu, and a setting changed in it", async ({ page }) => {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.goto(`${PATH}?play`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    const burger = page.getByRole("button", { name: "Game menu" })
+    await burger.click()
+    await page.getByRole("button", { name: "settings" }).click()
+    await page.locator(".game__menu .ui-blob__strip > button", { hasText: "shakes" }).click()
+    await page.getByRole("button", { name: "leave" }).click()
+    await expect(page.locator(".game")).toHaveCount(0)
+    await expect.poll(() => fieldsOf(sent, "game_exit"), { timeout: 5_000 }).toHaveLength(1)
+    expect(fieldsOf(sent, "menu")).toEqual([
+      { where: "game", action: "open" },
+      { where: "game", action: "close" },
+    ])
+    expect(fieldsOf(sent, "setting")).toEqual([{ name: "shake", value: "off", where: "game" }])
+    expect(fieldsOf(sent, "game_end")[0]).toMatchObject({ outcome: "left", menus: 1 })
+    expect(fieldsOf(sent, "game_exit")).toEqual([{ game: 1, via: "menu", after: "play" }])
+  })
+
+  test("the page hidden during play: the end goes out with the last batch", async ({ page }) => {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.goto(`${PATH}?play`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await page.keyboard.press("Space")
+    await hide(page)
+    await expect.poll(() => fieldsOf(sent, "leave"), { timeout: 5_000 }).toHaveLength(1)
+    const last = sent.find((batch) => batch.events.some((event) => event.t === "leave"))
+    const types = last?.events.map((event) => event.t) ?? []
+    expect(types).toContain("game_end")
+    expect(types.indexOf("game_end")).toBeLessThan(types.indexOf("leave"))
+    expect(fieldsOf(sent, "game_end")).toEqual([
+      expect.objectContaining({ game: 1, outcome: "hidden", control: "keys" }),
+    ])
+    // Once a game: hidden again, it is not said again.
+    await hide(page)
+    await page.waitForTimeout(300)
+    expect(fieldsOf(sent, "game_end")).toHaveLength(1)
+  })
+
+  test("a bot plays to the end: the end, the time saved, another game", async ({ page }) => {
+    test.setTimeout(180_000)
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.goto(`${PATH}?play=bot`)
+    // A person is here: batches may go before the page is left.
+    await page.mouse.move(200, 200)
+    const card = page.locator(".game__card")
+    await expect(card).toBeVisible({ timeout: 150_000 })
+    await page.locator(".game__input").fill("Grace Hopper")
+    await page.locator(".game__save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Grace Hopper")
+    await page.locator(".game__again").click()
+    await expect(card).toHaveCount(0)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect.poll(() => fieldsOf(sent, "game_start"), { timeout: 5_000 }).toHaveLength(2)
+
+    const [end] = fieldsOf(sent, "game_end")
+    expect(end).toMatchObject({ game: 1, outcome: "won", switches: 0 })
+    expect(end?.bricks).toBe(fieldsOf(sent, "game_start")[0]?.bricks)
+    expect(end?.freed).toBeGreaterThan(0)
+    expect(end?.playMs).toBeGreaterThan(0)
+    expect(end?.scoreMs).toBeGreaterThanOrEqual(0)
+    expect(typeof end?.lost).toBe("number")
+    expect(fieldsOf(sent, "game_ball_lost")).toHaveLength(Math.min(12, Number(end?.lost)))
+    expect(["under30", "30to50", "over50"]).toContain(end?.fps)
+    expect(["gems", "css"]).toContain(end?.render)
+    // The bot is not a player: no control is said for it.
+    expect(end?.control).toBeUndefined()
+    expect(fieldsOf(sent, "game_move")).toEqual([])
+    const [save] = fieldsOf(sent, "game_save")
+    expect(save).toMatchObject({ game: 1, result: "saved" })
+    expect(save?.place).toBeGreaterThanOrEqual(1)
+    expect(fieldsOf(sent, "game_start")[1]).toMatchObject({ game: 2, from: "again" })
+    const order = events(sent).map((event) => event.t)
+    expect(order.indexOf("game_end")).toBeLessThan(order.indexOf("game_save"))
+    // Nothing typed is ever reported.
+    expect(JSON.stringify(sent)).not.toContain("Grace")
+  })
+})

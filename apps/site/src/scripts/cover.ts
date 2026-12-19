@@ -42,20 +42,36 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
       return undefined
     }
   }
-  const start = async (from: HTMLElement, bot: boolean, context?: AudioContext): Promise<void> => {
+  /** How the game was asked for, and when (the press), for the measuring of its load. */
+  type Asked = { via: "pair" | "query"; at: number }
+  const start = async (
+    from: HTMLElement,
+    bot: boolean,
+    asked: Asked,
+    context?: AudioContext
+  ): Promise<void> => {
     if (running) return
     running = true
     try {
-      await launch(from, bot, context)
-    } catch {
+      await launch(from, bot, asked, context)
+    } catch (error) {
       // The game did not load (the connection dropped, or a deploy renamed its files under an open
       // tab), or it failed to start: the pill is a link again, and a press follows it.
+      track("error", {
+        kind: "game-load",
+        message: (error instanceof Error ? error.message : String(error)).slice(0, 120),
+      })
       running = false
       void context?.close().catch(() => undefined)
       if (from instanceof HTMLAnchorElement && from === fun) location.assign(from.href)
     }
   }
-  const launch = async (from: HTMLElement, bot: boolean, context?: AudioContext): Promise<void> => {
+  const launch = async (
+    from: HTMLElement,
+    bot: boolean,
+    asked: Asked,
+    context?: AudioContext
+  ): Promise<void> => {
     const [{ play }, { localBoard, remoteBoard }] = await Promise.all([
       import("./game/game"),
       import("./game/board"),
@@ -88,18 +104,22 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
         running = false
       },
       report: track,
+      via: asked.via,
+      pressedAt: asked.at,
     })
   }
   fun.addEventListener("click", (event) => {
+    const at = performance.now()
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     if (!prefs.motionAllowed()) return
     event.preventDefault()
     if (running) return
-    void start(fun, false, audio())
+    void start(fun, false, { via: "pair", at }, audio())
   })
   const asked = new URLSearchParams(location.search).get("play")
   if (asked !== null && prefs.motionAllowed()) {
-    void document.fonts.ready.then(() => start(whole, asked === "bot"))
+    const at = performance.now()
+    void document.fonts.ready.then(() => start(whole, asked === "bot", { via: "query", at }))
   }
 }
 

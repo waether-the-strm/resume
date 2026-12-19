@@ -28,7 +28,7 @@ const MS = { int: [0, DAY_MS] } as const
 const COUNT = { int: [0, 999] } as const
 
 const POINTER = ["mouse", "touch", "pen", "key"] as const
-const CONTROL = ["mouse", "touch", "keys"] as const
+const CONTROL = ["mouse", "touch", "pen", "keys"] as const
 const RENDER = ["gems", "css"] as const
 /** The hint's moment on screen (`data-hint`), or none. */
 const HINT = ["none", "twitch", "pssst", "hold", "back"] as const
@@ -133,7 +133,8 @@ export const USAGE_EVENTS = {
     from: ["pair", "query", "again"],
     loadMs: MS,
     render: RENDER,
-    why: ["chosen", "no-webgl2", "software", "off", "lost"],
+    /** `failed`: WebGL2 is there, but the stones' shaders did not build. */
+    why: ["chosen", "no-webgl2", "software", "failed", "off", "lost"],
     bricks: COUNT,
   },
   /** The ball was launched for the first time in a game. `waitMs` runs from the start. */
