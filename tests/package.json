@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "e2e": "playwright test",
-    "test": "node --test perf-budget.test.ts rest.test.ts flaky-reporter.test.ts",
+    "test": "node --test perf-budget.test.ts rest.test.ts flaky-reporter.test.ts e2e-matrix.test.mjs",
     "check": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
