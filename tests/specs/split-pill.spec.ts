@@ -12,12 +12,13 @@ const parts = (page: Page) => page.locator(".ui-split__parts")
 const fun = (page: Page) => page.locator(".ui-split__parts .ui-pill:not(.is-quiet)")
 const cv = (page: Page) => page.locator(".ui-split__parts .ui-pill.is-quiet")
 
-/** A real pointer press lasts tens of milliseconds. Playwright's default click can be shorter
- *  than the 10 ms threshold that treats a synthesized reader press as the link. */
+/** A press that lasts, as a finger's or a mouse's does. A press of no length splits too (ADR
+ *  0018, amended): `shortPress` below is that one. */
 const press = (page: Page) => whole(page).click({ delay: 50 })
 
-/** VoiceOver and TalkBack dispatch pointerdown, pointerup and click in one task. */
-async function synthesizedPress(page: Page) {
+/** A press of no length: pointerdown, pointerup and click in one task. A tap on a touchpad can be
+ *  this short, and VoiceOver and TalkBack dispatch their activation this way. */
+async function shortPress(page: Page) {
   await whole(page).evaluate((element) => {
     const target = element as HTMLElement
     const pointer = {
@@ -296,7 +297,7 @@ test.describe("the strain: a held mouse", () => {
     await expect(split(page)).toHaveAttribute("data-state", "whole")
   })
 
-  test("a synthesized press by a mouse-typed pointer still follows the link", async ({ page }) => {
+  test("a press of no length by a mouse splits, and never strains", async ({ page }) => {
     await open(page)
     await whole(page).evaluate((element) => {
       const target = element as HTMLElement
@@ -313,7 +314,9 @@ test.describe("the strain: a held mouse", () => {
       target.dispatchEvent(new PointerEvent("pointerup", { ...pointer, buttons: 0 }))
       target.click()
     })
-    await expect(page).toHaveURL(/\/cv\/$/)
+    await expect(split(page)).not.toHaveAttribute("data-state", "straining")
+    await expect(split(page)).toHaveAttribute("data-state", "split")
+    await expect(page).toHaveURL(new RegExp(`${PATH}$`))
   })
 
   test("a press that is not the main button, or has a modifier, does not strain", async ({
@@ -476,8 +479,9 @@ test.describe("the idle merge", () => {
 
 test.describe("a link for screen readers", () => {
   // ADR 0018, #334: while the pill is whole the accessibility tree has one link, "Read the CV".
-  // Enter follows it. Space and a pointer press that lasts split. A synthesized reader press
-  // and a click with no pointer event follow the link. Wide and 390, as the issue asks.
+  // Enter follows it, and so does a click with no pointer event. Space and every pointer press
+  // split, however short (amended 19 Dec 2026: a touchpad's tap is as short as a reader's
+  // synthesized press, and visitors lost the split to the old 10 ms rule). Wide and 390.
 
   const pairNames = ["Boring, gimme some fun!", "noo, I really want to see your CV!"] as const
 
@@ -537,10 +541,12 @@ test.describe("a link for screen readers", () => {
         await assertOpenTree(page)
       })
 
-      test("a synthesized reader press follows the link", async ({ page }) => {
+      test("a press of no length splits: a touchpad's tap is not lost", async ({ page }) => {
         await open(page)
-        await synthesizedPress(page)
-        await expect(page).toHaveURL(/\/cv\/$/)
+        await shortPress(page)
+        await expect(split(page)).toHaveAttribute("data-state", "split")
+        await expect(page).toHaveURL(new RegExp(`${PATH}$`))
+        await assertOpenTree(page)
       })
 
       test("a click with no preceding pointer event follows the link", async ({ page }) => {
