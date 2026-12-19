@@ -128,12 +128,16 @@ const timeout = (): { signal?: AbortSignal } =>
   typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(BOARD_TIMEOUT_MS) } : {}
 
 /**
- * The shared board on the Worker (ADR 0021). Any failure to reach it hands over to `fallback`
- * for the rest of the visit, so a game always ends on a board.
+ * The shared board on the Worker (ADR 0021). A failed save hands over to `fallback` for the rest
+ * of the visit, so a game always ends on a board. A failed or slow read falls back for that read
+ * only: the next save still goes to the server.
  */
 export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
   let run: Promise<string | null> = Promise.resolve(null)
+  // Saves still go to the server.
   let shared = true
+  // The last list came from the server: what the card's note tells.
+  let shown = true
   const post = (url: string, body?: unknown): Promise<Response> =>
     fetcher(url, {
       method: "POST",
@@ -147,7 +151,7 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
     return Array.isArray(data.entries) ? parse(JSON.stringify(data.entries)) : null
   }
   return {
-    shared: () => shared,
+    shared: () => shown,
     start() {
       if (!shared) return
       run = post(`${API}/runs`)
@@ -158,12 +162,15 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
       if (shared) {
         try {
           const entries = await read(await fetcher(API, timeout()))
-          if (entries) return entries
+          if (entries) {
+            shown = true
+            return entries
+          }
         } catch {
-          // Unreachable: this browser's board instead.
+          // Slow or unreachable: this browser's board, for this read only.
         }
-        shared = false
       }
+      shown = false
       return fallback.top()
     },
     async add(entry) {
@@ -179,12 +186,13 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
           if (response.status === 422 || response.status === 400) {
             const { error } = (await response.json()) as { error?: string }
             if (error === "name") return { entries: await this.top(), rank: -1, refused: "name" }
-            shared = false
+            shared = shown = false
             return { ...(await fallback.add(entry)), refused: "time" }
           }
           if (response.ok) {
             const data = (await response.json()) as { entries?: unknown; rank?: unknown }
             if (Array.isArray(data.entries)) {
+              shown = true
               return {
                 entries: parse(JSON.stringify(data.entries)),
                 rank: typeof data.rank === "number" ? data.rank : -1,
@@ -195,7 +203,7 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
           // Unreachable: kept in this browser.
         }
       }
-      shared = false
+      shared = shown = false
       return fallback.add(entry)
     },
   }

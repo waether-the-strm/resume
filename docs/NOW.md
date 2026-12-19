@@ -200,7 +200,9 @@ watcher for new ones. Brief Jan before each batch.
   shakes, theme). **All three are on `rebuild`** since 19 Dec, as one squash commit (#378, with #381
   and #383 merged into their bases first), each after two rounds of review. The cursor stays while
   the mouse steers and goes only while the keys do (Jan, 19 Dec); a designed, interactive cursor is
-  parked in #389. #317 stays open until `v2.0.1` is out and a game on strm.dev has saved a time.
+  parked in #389. #317 stays open until `v2.0.1` is out and a game on strm.dev has saved a time. **A
+  failed read no longer decides** (#388, 19 Dec): only a failed save hands the visit to the
+  browser's board; a slow or failed read falls back for that read alone.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
