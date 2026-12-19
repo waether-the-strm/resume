@@ -118,10 +118,17 @@
 .ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-pill {
   pointer-events: none;
 }
-/* While the mouse is held the pill keeps the pointer, so it stays hovered and the object does
+/* Once the script has the pill (it writes `data-state`), a finger that stays on it strains it:
+   the system's sheet for a link and the selection of its words stay away. Without the script it
+   is a plain link and keeps both. */
+.ui-split[data-state] .ui-split__whole {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* While the press is held the pill keeps the pointer, so it stays hovered and the object does
    not move from under it. The press is on the pill, and the script watches it from the document. */
 .ui-split[data-state="straining"] .ui-split__whole {
-  user-select: none;
   -webkit-user-drag: none;
 }
 /* The quiet pill's words are the filled pill's until the fill under them has gone. */
