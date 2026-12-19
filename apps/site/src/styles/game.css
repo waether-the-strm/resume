@@ -514,3 +514,128 @@
 .game__menu .game__note {
   font-size: var(--type-body-size);
 }
+
+/* The gem look, a prototype (gems.ts): the stones are drawn on a canvas under the words, so the
+   CSS block and its crack step aside, and a set word is a pale, half-clear light in its stone. */
+.game__gems {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.game.has-gems .game__brick::before,
+.game.has-gems .game__brick::after {
+  display: none;
+}
+.game.has-gems .game__brick.is-set {
+  color: rgb(255 247 238 / 0.8);
+  text-shadow:
+    0 1px 0 rgb(120 40 0 / 0.18),
+    0 0 0.35em rgb(255 240 225 / 0.45);
+}
+/* Once the stones can show the words themselves, bent and cut at their edges, the DOM's word
+   steps aside; the freed letters are their own elements and stay. */
+.game.has-gem-text .game__brick.is-set {
+  color: transparent;
+  text-shadow: none;
+}
+
+/* With the gems, the ball is a marble and the paddle a cut stone. The marble: dark, nearly
+   black, with pale veins that turn as it rolls (`--spin`, game.ts), and a polished light that
+   stays above left. */
+.game.has-gems .game__ball {
+  background: none;
+  filter: drop-shadow(0 2px 2px rgb(40 20 10 / 0.3));
+}
+.game.has-gems .game__ball::before,
+.game.has-gems .game__ball::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.game.has-gems .game__ball::before {
+  background:
+    linear-gradient(118deg, transparent 38%, rgb(200 195 190 / 0.35) 41%, transparent 44%),
+    linear-gradient(64deg, transparent 58%, rgb(200 195 190 / 0.22) 60%, transparent 62%),
+    linear-gradient(160deg, transparent 22%, rgb(170 165 160 / 0.18) 24%, transparent 27%),
+    radial-gradient(circle at 45% 40%, #4a4744, #262422 60%, #121110);
+  rotate: var(--spin, 0deg);
+}
+.game.has-gems .game__ball::after {
+  background:
+    radial-gradient(circle at 32% 27%, rgb(255 255 255 / 0.85) 0 7%, rgb(255 255 255 / 0) 22%),
+    radial-gradient(circle at 70% 82%, rgb(255 170 130 / 0.25), transparent 45%);
+  box-shadow: inset -1px -2px 3px rgb(0 0 0 / 0.45);
+}
+.game.has-gems .game__trail {
+  background: #3a3836;
+}
+
+/* The paddle: a slab of matte stone in the stones' muted orange, its edge evenly bevelled: a lit
+   chamfer along the top, a shaded one along the bottom, and a flat face between. A fine grain
+   keeps it from looking like plastic. It still stretches (jelly.ts). */
+.game.has-gems .game__paddle {
+  --stone: color-mix(in oklab, var(--accent-fill) 55%, #e8a088);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.15 0 0 0 0 0.1 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--stone);
+  box-shadow:
+    inset 0 2px 0 rgb(255 240 230 / 0.45),
+    inset 0 3px 2px rgb(255 240 230 / 0.2),
+    inset 0 -3px 0 rgb(110 40 20 / 0.28),
+    inset 2px 0 0 rgb(255 240 230 / 0.15),
+    inset -2px 0 0 rgb(110 40 20 / 0.12),
+    0 8px 14px -6px rgb(120 50 30 / 0.35);
+}
+.game.has-gems .game__paddle::before {
+  content: "";
+  position: absolute;
+  inset: 4px 6px;
+  border-radius: inherit;
+  /* The flat face, a shade lighter than the chamfers round it. */
+  background: linear-gradient(rgb(255 245 235 / 0.1), rgb(255 245 235 / 0.03));
+  box-shadow:
+    0 -1px 0 rgb(110 40 20 / 0.12),
+    0 1px 0 rgb(255 240 230 / 0.25);
+  pointer-events: none;
+}
+.game.has-gems .game__paddle-label {
+  position: relative;
+  z-index: 1;
+  color: rgb(255 248 242);
+  text-shadow: 0 1px 0 rgb(110 40 20 / 0.3);
+}
+
+/* The bonuses are shards of stone: an orange chip of a gem takes time off, a dark chip of marble
+   makes the paddle wider. They turn slowly as they fall. */
+.game.has-gems .game__crumb {
+  border: 0;
+  border-radius: 0;
+  scale: 1.35;
+  filter: drop-shadow(0 2px 1px rgb(60 25 10 / 0.3));
+  animation: game-shard-turn 2.4s linear infinite;
+}
+.game.has-gems .game__crumb.is-time {
+  clip-path: polygon(50% 0, 92% 30%, 78% 88%, 30% 100%, 4% 52%, 18% 14%);
+  background:
+    linear-gradient(135deg, rgb(255 230 205 / 0.75) 0 22%, transparent 23%),
+    linear-gradient(200deg, transparent 55%, rgb(120 40 10 / 0.35) 56%),
+    linear-gradient(160deg, #ffb07a, #f2743c 55%, #c9532a);
+}
+.game.has-gems .game__crumb.is-wide {
+  clip-path: polygon(14% 8%, 70% 0, 100% 40%, 86% 92%, 36% 100%, 0 60%);
+  background:
+    linear-gradient(130deg, rgb(255 255 255 / 0.45) 0 20%, transparent 21%),
+    linear-gradient(118deg, transparent 45%, rgb(200 195 190 / 0.4) 48%, transparent 51%),
+    linear-gradient(160deg, #55514d, #2a2826 60%, #141312);
+}
+.game.has-gems .game__crumb::after {
+  background: rgb(255 255 255 / 0.9);
+}
+@keyframes game-shard-turn {
+  to {
+    rotate: 360deg;
+  }
+}

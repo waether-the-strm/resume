@@ -298,6 +298,54 @@ test.describe("with motion", () => {
   })
 })
 
+// The gem look (gems.ts), a prototype: forced on with `?gems=1`, since CI's GPU is software and
+// would keep the CSS blocks. The stones are a layer, never the content.
+test.describe("the gems", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("they draw over the board, give it back when the context is lost, and go on leaving", async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on("pageerror", (e) => errors.push(e.message))
+    await page.goto(`${PATH}?play&gems=1`)
+    const stage = game(page)
+    await expect(stage).toHaveClass(/\bhas-gems\b/, { timeout: 10_000 })
+    await expect(stage).toHaveClass(/\bhas-gem-text\b/, { timeout: 10_000 })
+    // The canvas is the view, times the pixel ratio (up to 2).
+    const size = await page.locator(".game__gems").evaluate((c) => {
+      const canvas = c as HTMLCanvasElement
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      return {
+        w: canvas.width,
+        h: canvas.height,
+        ww: Math.round(canvas.clientWidth * dpr),
+        hh: Math.round(canvas.clientHeight * dpr),
+      }
+    })
+    expect(size.w).toBe(size.ww)
+    expect(size.h).toBe(size.hh)
+    // A resize keeps playing without an error.
+    await page.setViewportSize({ width: 700, height: 700 })
+    await page.setViewportSize({ width: 1100, height: 720 })
+    // The context is lost: the board falls back to the CSS blocks and the DOM's words.
+    await page.locator(".game__gems").evaluate((c) => {
+      const gl = (c as HTMLCanvasElement).getContext("webgl2")
+      gl?.getExtension("WEBGL_lose_context")?.loseContext()
+    })
+    await expect(stage).not.toHaveClass(/\bhas-gems\b/)
+    await expect(stage).not.toHaveClass(/\bhas-gem-text\b/)
+    await expect(page.locator(".game__gems")).toHaveCount(0)
+    await expect(page.locator(".game__brick.is-set").first()).not.toHaveCSS(
+      "color",
+      "rgba(0, 0, 0, 0)"
+    )
+    await page.keyboard.press("Escape")
+    await expect(stage).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+})
+
 // Sound: counted on a stand-in for the browser's audio, so a test can tell whether anything
 // would have played. The preference is the reader's (`strm-sound`).
 const fakeAudio = () => {
