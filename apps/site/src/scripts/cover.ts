@@ -4,7 +4,7 @@
 import { createPrefs } from "../lib/prefs"
 import { daysUntil } from "../lib/premiere"
 import { blobMenu } from "./parts/blob"
-import { startUsage } from "./usage.ts"
+import { startUsage, track } from "./usage.ts"
 
 function countdown(): void {
   const days = document.querySelector<HTMLElement>("[data-days]")
@@ -87,6 +87,7 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
       onLeave: () => {
         running = false
       },
+      report: track,
     })
   }
   fun.addEventListener("click", (event) => {
