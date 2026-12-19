@@ -233,17 +233,21 @@ watcher for new ones. Brief Jan before each batch.
   and in its game, before `v2.0.1`). Anonymous by construction: a visit is one load of a page with a
   random id kept nowhere; a field is a word from a fixed set, a bounded number or yes/no; Global
   Privacy Control and Do Not Track are honoured in the page and in the Worker; no outside provider,
-  no banner. **The foundation is on `rebuild`** (#411): the contract `apps/site/src/lib/usage.ts`
-  (every event of the page, the pill and the game), the tracker `scripts/usage.ts` (about 2 KB gzip;
-  reports the visit, the first sign of a person, leaving, scripts that fail), `POST /api/usage` in
-  the Worker, table `usage_events` (migration 0005, **not applied to the remote database yet**:
-  until then the endpoint answers 204 and stores nothing). The pill and the game take a `report`
-  function, wired from the cover; nothing calls it yet. **Batch 12 (#96)** is open for agents Jan
-  starts himself: #412 the pill and the cover report, #413 the game reports, #414 an export behind
-  the panel's password, sample visits and Jan's browser not counted. The reading, a tab in the
-  panel, is #415 (lead, a wireframe first). Checked on the pull request's preview: the endpoint
-  answers as written. Not checked: a row in the real database, the beacon on leaving in Safari and
-  on a phone.
+  no banner. **The collecting is on `rebuild`, all of it** (19 Dec): the contract
+  `apps/site/src/lib/usage.ts`, the tracker `scripts/usage.ts`, `POST /api/usage`, table
+  `usage_events` (#411; migration 0005 applied by Jan on 19 Dec); the pill, the blob and the cover's
+  dead clicks report (#428, by an Opus subagent); the game reports (#419, by an Opus subagent); an
+  export behind the panel's password, sample visits and "Jan's browser is not counted" (#418, by
+  Cursor, reviewed by the other lead session). The pill and the game know only a `report` function
+  they are handed. **Checked end to end on the `rebuild` preview:** a scripted visit (a dead click,
+  the hint, a press, the pair, the game, a ball lost, the keys, Escape) wrote its 15 rows to the
+  real database with the stage `preview`. The cover's scripts before any press grew by about 3 KB
+  gzip in all (the tracker 2.1, the pill's and the cover's reports 1.1). Known: the pair under a
+  started game still merges by itself and says so (`pill_merge` after `pill_choice`), so "merged
+  with no choice" is a merge with no choice since the split; the export's sample visits predate
+  `broken`, `pen` and `failed`. Not checked: a phone, touch, Safari, Firefox, the stones on a real
+  GPU, a row with the stage `production`. The reading, a tab in the panel, is #415 (lead, a
+  wireframe first).
 - Nothing is half-done in the lead session. One pull request is open: #342 (Cursor, #242: a flick
   settles on a title card it has not seen), `ready for review` since 17 Dec and not reviewed. It
   changes the tour's settle in `packages/narrative`, which production does not show before the
@@ -251,17 +255,15 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Waiting for Jan
 
-- **The signal for `v2.0.1`**, which Jan holds until the game's analytics are in (Jan, 19 Dec: the
-  two go out together). The foundation is merged (#411); what the release still needs is #412 and
-  #413 merged and migration 0005 applied. `rebuild` is otherwise ready and green. Then a session
-  moves `main` to `rebuild`, tags, watches the deploy and plays once on strm.dev to see that the
-  board saves.
-- **#416, the measuring** (10 min): apply migration 0005
-  (`pnpm --filter @strm/site exec wrangler d1 migrations apply strm-telemetry --remote`); start the
-  three agents of batch 12 (the prompts are in the session's hand-over and the issues carry the
-  detail); once #412 and #413 are merged, visit the preview as a stranger and read the rows with the
-  lead session. One decision: whether `v2.0.1` waits for the note of #152. ADR 0022 lists seven
-  points the lead session decided for him.
+- **The signal for `v2.0.1`**, which Jan held for the game's analytics (Jan, 19 Dec: the two go out
+  together). The collecting is merged and the migration applied; what is left before the signal is
+  his own look at it (#416). `rebuild` is ready and green. Then a session moves `main` to `rebuild`,
+  tags, watches the deploy and plays once on strm.dev to see that the board saves and that a row
+  arrives with the stage `production`.
+- **#416, the measuring** (10 min): visit the `rebuild` preview as a stranger would (a private
+  window, the laptop and the phone), then read the rows with the lead session. One decision: whether
+  `v2.0.1` waits for the note of #152 (the lead recommends not). ADR 0022 lists seven points the
+  lead session decided for him.
 - Before the first invitation (step 12): the welcome line "Both English and Polish versions are
   live", which is wrong for an English-only production, and #249, three of the five copy variants.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
@@ -284,10 +286,9 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Next step
 
-1. The measuring (batch 12): review and merge #412, #413 and #414 as they come in `ready for review`
-   (read the diff against the issue and against `lib/usage.ts`: no free text, no identifier, no
-   change of behaviour); after migration 0005 is applied, read the rows of one visit of Jan's on the
-   preview through the export. Then #415: a wireframe of the tab on the sample visits.
+1. The measuring: read the rows of Jan's own visit with him (#416; the export is
+   `/_feedback-review/usage.json?stage=preview`). Then #415: a wireframe of the tab on the sample
+   visits of `apps/site/src/worker/usage-fixture.ts`, brought up to the contract first.
 2. `v2.0.1`, on Jan's signal: `git push origin origin/rebuild:main` (a fast-forward, `rebuild` green
    first), `git tag -a v2.0.1 -m "v2.0.1" origin/main && git push origin v2.0.1`, watch the Deploy
    run, check strm.dev (the cover splits, the game starts, a time is saved on the board), close
