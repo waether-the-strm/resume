@@ -1,10 +1,11 @@
 # 0016. The pill that splits: a motion worked out ahead of time, with no animation library
 
-Status: proposed, 16 Dec 2026. Jan asked for the interaction, saw it run in the lab and said it is
-going into the site; the same evening he answered the open questions (below, "Jan's answers"). The
-points marked _default_ were settled by the lead session while building the lab and are open to his
-review; he will accept or correct this record. Code and how to run it:
-`apps/site/src/lab/split-pill/README.md`. Bringing it in: #305.
+Status: proposed, 16 Dec 2026; brought up to date on 19 Dec 2026 for Jan's acceptance. Jan asked for
+the interaction, saw it run in the lab and said it is going into the site; the same evening he
+answered the open questions (below, "Jan's answers"). The points marked _default_ were settled by
+the lead session while building the lab and are open to his review; he will accept or correct this
+record. What changed since is in "The strain (18 Dec 2026)" and "The release (19 Dec 2026)". Code
+and how to run it: `apps/site/src/lab/split-pill/README.md`. Bringing it in: #305.
 
 ## Context
 
@@ -64,7 +65,8 @@ quiet one, "noo, I really want to see your CV!", goes to the CV.
 
 **Behind a flag until the game exists** (Jan). `splitsPill(stage)` (ADR 0013): production's cover
 keeps the one link to the CV and loads none of the pill's code; previews and local builds have the
-split, the left button going to a stand-in, `/play/`.
+split, the left button going to a stand-in, `/play/`. **Ended on 19 Dec 2026**: the game exists, the
+flag is deleted and production gets the split ("The release", below).
 
 **The column** (#315; Jan's answer 7, the rest _default_). Where the pair stands one above the
 other, the pill splits along the vertical axis, by the same model with its axis turned: the bodies
@@ -106,8 +108,9 @@ method is the `motion-lab` skill. Labs live on `rebuild`, behind `showsLab(stage
 
 ## Consequences
 
-- Where the pill splits the cover gains a script of 7.6 KB gzip (17.5 KB raw); production, where it
-  does not, loads none of it. Its cost on a mid-range phone is not measured yet.
+- The cover gains the pill's script: 7.6 KB gzip (17.5 KB raw) when this record was written, about
+  11.7 KB gzip (30.7 KB raw) with the merge, the column and the strain. Until 19 Dec production
+  loaded none of it. Its cost on a mid-range phone is not measured yet.
 - The pair cannot be pressed until it stands (`ready`), about 0.84 s at Jan's settings.
 - The tear is drawn along one row or one column. A row that wraps, above 760 px, has no gum.
 - Tuning is by eye and by ear. Nobody but Jan has heard the sound.
@@ -166,16 +169,38 @@ action, and a quick click is unchanged.
 as ADR 0018 has them), a reader's synthesized press (shorter than 10 ms, it follows the link), and
 reduced motion (no strain, no creak).
 
-**Cost.** The cover's script grows by 2.3 KB gzip (6.7 KB raw); production, where `splitsPill` is
-off, loads none of it.
+**Cost.** The cover's script grows by 2.3 KB gzip (6.7 KB raw).
+
+**Answered by Jan, 19 Dec 2026**, after trying it on the preview:
+
+- **The look and the creak**: accepted as they are, the sounds too. They were set from stills and by
+  synthesis; he may polish them in the lab later.
+- **Production**: the strain goes out with the split ("The release", below).
 
 **Open.**
 
 1. **Touch.** A long press on a phone opens the system's menu on a link, so a touch press does not
    strain. Whether it should, with the menu suppressed, is Jan's.
-2. **Production.** The strain comes with the split: it is on wherever `splitsPill` is.
-3. **The look and the creak** are set from stills and by synthesis; nobody has watched or heard
-   them. The defaults are for Jan to tune in the lab.
+
+## The release (19 Dec 2026)
+
+The game the filled button opens is built (#317: the game, its shared board by ADR 0021, its menu;
+on `rebuild` since 19 Dec). Jan's decisions that day:
+
+- **The flag goes.** `splitsPill` and `removedWhenPillIsWhole` are deleted: production's cover has
+  the pill that splits, its strain and the game. `/play/` ships as the place the filled button's
+  link goes with no JavaScript and under reduced motion; it is not indexed.
+- **It goes out as `v2.0.1`**, on Jan's signal. `v2.1.0` stays the premiere's.
+- **The words stand for now**: "Boring, gimme some fun!", "noo, I really want to see your CV!" and
+  the game's words. If he changes them, later.
+- **Other browsers and devices are checked after the release, not before.** His reason: the site is
+  in development and the campaign has not started, so a quick release is worth more than a perfect
+  check. Not checked when it went out: iOS Safari, Android, Firefox, a pen, a screen reader during
+  the game.
+
+**In the lab** (#387, the same day): the panel shows the split and the strain as two motions with a
+line each, has a show mode without the panel, and the stage has a switch for each animation. None of
+it changes the motion or what the cover loads beyond two optional callbacks of the controller.
 
 ## Open
 
@@ -187,8 +212,7 @@ off, loads none of it.
    setting, `columnHang`, with `columnBalance`, to choose in the lab); whether the column starts at
    760 px; equal widths or each pill its own (#324).
 3. **A package of effects** or the site's scripts (answer 1): a record of its own.
-4. **The game** the left button opens; when it is in, `splitsPill` goes and production gets the
-   split.
+4. **The game** the left button opens: in, and `splitsPill` is gone ("The release", above). Closed.
 5. **After the premiere** (11 January 2027) the cover gives way to the story: where the pill lives
    then is Jan's call.
 6. **The pill as a link for screen readers** (ADR 0018, #334): Enter follows the link; a tap and
