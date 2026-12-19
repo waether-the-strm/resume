@@ -12,12 +12,19 @@ interface Props {
   left: { text: string; href: string }
   /** The quiet button of the pair, on the right. */
   right: { text: string; href: string }
+  /**
+   * What the pill says by itself when nobody is there (#394). Written on the root and read by the
+   * script, which adds the words over the pill's, hidden from readers. Absent: no hint.
+   */
+  hint?: { pssst: string; hold: string }
 }
-const { whole, left, right } = Astro.props
+const { whole, left, right, hint } = Astro.props
 ---
 
-<span class="ui-split" data-split>
-  <a class="ui-pill ui-split__whole" href={whole.href}>{whole.text}</a>
+<span class="ui-split" data-split data-hint-pssst={hint?.pssst} data-hint-hold={hint?.hold}>
+  <a class="ui-pill ui-split__whole" href={whole.href}
+    ><span class="ui-split__label">{whole.text}</span></a
+  >
   <span class="ui-split__parts" hidden>
     <a class="ui-pill" href={left.href}>{left.text}</a>
     <a class="ui-pill is-quiet" href={right.href}>{right.text}</a>

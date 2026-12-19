@@ -16,19 +16,20 @@ not. Bringing it onto the cover is #305.
 - **Stage**, left: the pill. Holding the mouse on it strains it, and letting go on it tears it (the
   strain, below). A press that lasts, or focus and Space, splits. Enter follows the link to the CV
   (ADR 0018). Escape merges the pair back. (The two pills at rest that stood under it are gone: not
-  needed, and in the way on a phone.) In its top corner two switches, **split** and **strain**, each
-  On | Off (both On), say how the pill answers a press; see "The stage's switches" below.
-- **Panel**, right (#387). The top is three labelled rows: **motion** (Split | Strain, and Show),
-  **play** and **view** (Light | Dark, Row | Column, sound, motion); then the line with its stage
-  bar, scrubber and readout. Under it **more** (folded): one frame back and on, Hold at snap, loop,
-  replay on change, and the words. Then the groups, **folded**, each with its name and how many
-  settings it shows now, and at the bottom a **Settings as JSON** drawer, folded, with Copy JSON on
-  its row (one press copies without opening it); Reset and the text are inside. Folded, the panel
-  fits 900 px of height at 1440 wide, in each motion, and is 782 px (Split) and 563 px (Strain) tall
-  on a phone. Which groups are open is not kept across reloads.
-- **Two motions, a line each.** The switch at the top of the panel chooses whose play controls,
+  needed, and in the way on a phone.) In its top corner three switches, **split**, **strain** and
+  **hint**, each On | Off (all On), say how the pill answers a press and what it does when nobody is
+  there; see "The stage's switches" below.
+- **Panel**, right (#387). The top is three labelled rows: **motion** (Split | Strain | Hint, and
+  Show), **play** and **view** (Light | Dark, Row | Column, sound, motion); then the line with its
+  stage bar, scrubber and readout. Under it **more** (folded): one frame back and on, Hold at snap,
+  loop, replay on change, and the words. Then the groups, **folded**, each with its name and how
+  many settings it shows now, and at the bottom a **Settings as JSON** drawer, folded, with Copy
+  JSON on its row (one press copies without opening it); Reset and the text are inside. Folded, the
+  panel fits 900 px of height at 1440 wide, in each motion, and is 782 px (Split) and 563 px
+  (Strain) tall on a phone. Which groups are open is not kept across reloads.
+- **Three motions, a line each.** The switch at the top of the panel chooses whose play controls,
   stage bar, scrubber, readout and settings are shown. It is kept in the address, `?motion=strain`
-  (not in storage); `?strain=<ms>` opens on Strain too.
+  (not in storage); `?strain=<ms>` opens on Strain too, and `?motion=hint` and `?hint=<ms>` on Hint.
   - _Split_: Split / Merge, Replay, speed; its line is the split's clock, with the merge a segment
     off it. Its groups: Wind-up to Pressable in the order they happen, then Merge, then Ploop.
   - _Strain_: Hold (Off | Hold: the strain runs without a mouse), Tear (lets go on the pill: the
@@ -53,20 +54,27 @@ not. Bringing it onto the cover is #305.
 - **Filter by stage.** Tap a segment or tick and the panel shows only the settings of that stage and
   opens their groups; the chosen stage stays pressed and the rest dim. Tap it again, or press
   "Settings of: <stage> · Show all", and the groups fold back. Changing the motion clears it.
+  - _Hint_ (#394): Play (runs one round now, without waiting for idleness), speed. Its line is the
+    time since the visitor's last input: the wait (`hintWait`), each twitch, "pssst…", "hold me!"
+    and the words' way back, in milliseconds. Stages, from `hintStagesOf` in `knobs.ts`: **Wait**,
+    **Twitch**, **pssst…**, **hold me!**, **Back**. Scrubbing holds the round frozen at that moment
+    (`hintSeek`); while a round runs by itself the thumb follows it. Its groups: Wait, Twitch,
+    Words, Back and Creak. Where no mouse can hover the line has no "hold me!".
 - **Show mode.** The Show button, or `?show` in the address (not in storage). The panel is put away
   and the pill has the page; a bar at the foot of the stage keeps the motion switch, the play
   controls, the speed, the line with its readout, and Panel to come back. They are the same
   controls, moved, not a second set. A stage names itself on hover and does not filter. Escape is
   not bound to it: it merges the pair.
-- **The stage's switches.** `split` and `strain`, On | Off, both On at first, kept in the address
-  (`?off=split`, `?off=strain`, `?off=split,strain`), through Show and the motion switch. They are
-  switches of the bench like sound and motion, not settings in the JSON. They govern how the pill
-  answers a press: strain Off, holding does not strain; split Off, a press does not tear (a click
-  does nothing and does not follow the link; letting go on the pill after a strain eases back as
-  letting go elsewhere does; Space does nothing; Enter still follows the link); both Off, a plain
+- **The stage's switches.** `split`, `strain` and `hint`, On | Off, all On at first, kept in the
+  address (`?off=split`, `?off=hint`, `?off=split,strain,hint`), through Show and the motion switch.
+  They are switches of the bench like sound and motion, not settings in the JSON. They govern how
+  the pill answers a press: strain Off, holding does not strain; split Off, a press does not tear (a
+  click does nothing and does not follow the link; letting go on the pill after a strain eases back
+  as letting go elsewhere does; Space does nothing; Enter still follows the link); both Off, a plain
   pill. The panel's own controls (Split, Replay, the scrubbers, Hold, Tear) keep working whatever
-  they say. In the controller they are the options `splits` and `strains`, read at each press and
-  absent for the cover.
+  they say; hint Off stops the pill hinting by itself, and Play still runs a round. In the
+  controller they are the options `splits`, `strains` and `hints`, read at each press (`hints`,
+  while it waits) and absent for the cover.
 - **Only what applies.** A setting whose `shows` in `knobs.ts` says it does nothing now is hidden
   (Row hides the column's settings and the reverse; no squeeze hides the wind-up's time; one strand
   hides the order of letting go; a reach of 0 hides the strain's others). The layout in effect is
@@ -102,13 +110,16 @@ Only the panel and this README are in the lab's folder.
 | `scripts/split-pill/ploop.ts`       | the sound, synthesised                                                     |
 | `scripts/split-pill/strain.ts`      | the strain: a playhead on the split's frames, a function of the time held  |
 | `scripts/split-pill/creak.ts`       | the creak: rubber stick and slip, synthesised, and its pure parameters     |
+| `scripts/split-pill/hint.ts`        | the hint: what a moment of a round is, a function of the time since input  |
+| `scripts/split-pill/hinter.ts`      | the hint's clock and idleness: when a round starts, runs, is cut, ends     |
 | `scripts/split-pill/split-pill.ts`  | the controller: measures, plays, hands over to the real buttons, keyboard  |
 | `scripts/split-pill/sim.test.ts`    | unit tests of `sim`, `shape` and the settings (`pnpm test`)                |
 | `scripts/split-pill/strain.test.ts` | unit tests of the strain, the creak's parameters and the new settings      |
+| `scripts/split-pill/hint.test.ts`   | unit tests of the hint's round, its cut by an input and its settings       |
 | `lab/split-pill/lab.ts`             | the panel                                                                  |
 
-`sim`, `shape` and `strain` are pure (`creak` has a pure part, `creakMoment`): no DOM, no clock, no
-randomness in the motion. Only `split-pill.ts` touches the page.
+`sim`, `shape`, `strain` and `hint` are pure (`creak` has a pure part, `creakMoment`): no DOM, no
+clock, no randomness in the motion. Only `split-pill.ts` touches the page.
 
 In strm-ui: `.ui-pill.is-quiet` (`components/pill.css`, accepted by Jan, shown at `/ui/primitives`)
 and `ui-split` (`components/split.css`), with their tokens in `tokens/component.css`.
@@ -190,6 +201,43 @@ shape model and the tear that follows has nothing to match.
   motion: the controller is the cover's, and nothing new is loaded for it.
 - _State._ `data-state="straining"`, with `data-moment` (ms) on the root, which the specs read. The
   idle merge does not run during a strain, and the pair is not open.
+
+**The hint** (#394). While the pill is whole and nobody is there it plays a round by itself, to
+suggest that something hides under it: it twitches, then its words are replaced by "pssst…", then
+"hold me!" is added, then its own words come back, round and round.
+
+- _The round_ (`hint.ts`) is a pure function of the milliseconds since the visitor's last input and
+  of the settings: `hintAt(time, limits, params, { holdMe, cut })` says how far the strain is pulled
+  (a twitch is the strain held for `hintTwitch` ms by `strainAt`, then let go by the strain's own
+  return: `strainReturn` times as fast) and how far each set of words is in, 0 to 1. Defaults: wait
+  6000 ms, two twitches (`hintTwitches`) 3000 ms apart (`hintGap`), each pulled 300 ms; "pssst…"
+  2000 ms after the last twitch is let go (`hintPssst`); "hold me!" 2000 ms after (`hintHold`); the
+  words stay 4000 ms from the last coming in (`hintStay`); each change of words takes 800 ms
+  (`hintRise`: the cover's own `cover-rise`, `--motion-scene` and `--ease-out`, as numbers, because
+  the lab scrubs them); the next round 6000 ms after the words are back (`hintRest`); the twitch's
+  creak 0.6 of the strain's (`hintVolume`). The outgoing words leave in the first half of a rise and
+  the incoming ones start at its quarter, so two sets of words never stand on each other.
+- _An input cuts it_: `cut` is the time of the input. A step that has not started does not start;
+  what has begun goes on, and the words that show stay their time and leave by the rise. The count
+  to the next round is then 6 s from the input and 6 s from the words being back, whichever is
+  later.
+- _A press on the pill_, however it comes (pointer, Space, Enter, a click), ends it at once and puts
+  the pill's own words back with no animation, before the press is measured; then it is a press at
+  rest. The same for the pair opening, motion switched off, a hidden document, the game.
+- _The clock_ (`hinter.ts`) keeps the time, sleeps through the stretches where nothing moves and
+  draws every frame only while a twitch or a rise runs. It starts on `setState("whole")`.
+- _State._ `data-state` stays `whole`: the specs and a press read it as the pill at rest. The hint
+  has an attribute of its own on the root, `data-hint`, with the moment: `twitch`, `pssst`, `hold`
+  or `back`; absent between steps. The gum is out while it is `twitch` (strm-ui `split.css`).
+- _The words_ are in `i18n/cover.ts`, written by the server on the root (`data-hint-pssst`,
+  `data-hint-hold`); the script adds a box over the pill's words, `aria-hidden`, beside the link and
+  not in it, that takes no room. The pill's own words are in a `.ui-split__label` box (arrow
+  included) so they can rise out and back. The link's name is "Read the CV" all through.
+- _Sound_: the twitch's creak goes through `creak.ts` and `prefs.sound()`, but only through an audio
+  context that is already running: the hint has no gesture to make one in. On a fresh load there is
+  none, and the twitch is silent until a press on the pill has made one.
+- _Where the strain cannot happen_ (`(hover: hover) and (pointer: fine)` does not match, or the
+  reach is 0) the round says "pssst…" only.
 
 **The creak** (`creak.ts`). Rubber creaks by stick and slip, so: a sawtooth pulse train, 26 Hz slack
 to 62 Hz tight with a wandering rate, plus noise (the roughness, `creakRough`), rung through three
@@ -334,6 +382,9 @@ One pull request each, into `rebuild`: the quiet pill, `ui-split`, the modules w
 that, in the lab: the new merge (answer 6), the vertical split (answer 7).
 
 ## Looking at a motion without watching it
+
+For the hint: `--hint 6300,11900,13900,17900` holds the round at those moments (the lab at
+`?hint=<ms>`); the moments of a round are on the lab's line.
 
 `tests/lab-film.mjs` holds the motion at a list of moments and lays the stills out as one sheet:
 

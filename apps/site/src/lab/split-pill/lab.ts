@@ -6,6 +6,8 @@
 import { createPrefs } from "../../lib/prefs"
 import {
   GROUPS,
+  hintLengthOf,
+  hintStagesOf,
   stagesOf,
   strainLength,
   strainStagesOf,
@@ -69,10 +71,10 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return element
 }
 
-/** A two-option toggle: two native radios in one group, the chosen half filled. */
+/** A toggle: native radios in one group, the chosen part filled. Two options, or three. */
 interface Segmented {
   element: HTMLElement
-  /** Shows the chosen half, 0 or 1, without firing a change. */
+  /** Shows the chosen option, by its place, without firing a change. */
   set(index: number): void
 }
 
@@ -80,7 +82,7 @@ let segmentedCount = 0
 
 function segmented(
   name: string,
-  options: [string, string],
+  options: readonly string[],
   index: number,
   change: (index: number) => void
 ): Segmented {
@@ -161,8 +163,10 @@ function lab(): void {
 
   const prefs = createPrefs()
   const text = (element: HTMLElement): string => element.textContent?.trim() ?? ""
-  const stored = load({ whole: text(whole), left: text(left), right: text(right) })
-  whole.textContent = stored.labels.whole
+  // The pill's words are in a box of their own (the hint moves them); the box is what is edited.
+  const wholeWords = whole.querySelector<HTMLElement>(".ui-split__label") ?? whole
+  const stored = load({ whole: text(wholeWords), left: text(left), right: text(right) })
+  wholeWords.textContent = stored.labels.whole
   left.textContent = stored.labels.left
   right.textContent = stored.labels.right
   // `?column` opens the lab with the pair in a column, and `?set=columnHang:1,pull:80` with
@@ -188,16 +192,27 @@ function lab(): void {
   }
 
   // The motion chosen, and show mode, are kept in the address and not in storage: a link opens
-  // them. `?strain=<ms>` is the strain's, so it opens on Strain too.
+  // them. `?strain=<ms>` is the strain's, and `?hint=<ms>` the hint's: they open on their motion.
   const strained = query.get("strain")
   const strainAsked = strained !== null && Number.isFinite(Number(strained))
-  let motion: Motion = query.get("motion") === "strain" || strainAsked ? "strain" : "split"
+  const hinted = query.get("hint")
+  const hintAsked = hinted !== null && Number.isFinite(Number(hinted))
+  const named = query.get("motion")
+  let motion: Motion =
+    named === "hint" || hintAsked ? "hint" : named === "strain" || strainAsked ? "strain" : "split"
   let showing = false
   /** The strain's line while it is frozen at a moment, in milliseconds since the press. */
   let lineAt: number | undefined
-  // `?off=split,strain`: which animations the pill on the stage does not answer a press with.
+  /** The hint's line while it is frozen at a moment, in milliseconds from the last input. */
+  let roundAt: number | undefined
+  // `?off=split,strain,hint`: which animations the pill on the stage does not answer with: a press
+  // that tears it, a held press that strains it, and its hint when nobody is there.
   const offNamed = (query.get("off") ?? "").split(",")
-  const off = { split: offNamed.includes("split"), strain: offNamed.includes("strain") }
+  const off = {
+    split: offNamed.includes("split"),
+    strain: offNamed.includes("strain"),
+    hint: offNamed.includes("hint"),
+  }
 
   let ready = false
   let held = false
@@ -213,6 +228,7 @@ function lab(): void {
     rate: () => stored.speed,
     splits: () => !off.split,
     strains: () => !off.strain,
+    hints: () => !off.hint,
     onChange: () => {
       if (ready) sync()
     },
@@ -232,6 +248,16 @@ function lab(): void {
     window.clearTimeout(loopTimer)
     window.clearTimeout(replayTimer)
     strainToggle.set(the.hold(index === 1) ? 1 : 0)
+  })
+  // The hint's: Play runs one round now, without waiting for the visitor to be idle.
+  const hintPlay = el("button", { type: "button", className: "lab__act is-main" }, "Play")
+  hintPlay.title = "Run one round now, without waiting for idleness"
+  hintPlay.addEventListener("click", () => {
+    roundAt = undefined
+    window.clearTimeout(loopTimer)
+    window.clearTimeout(replayTimer)
+    the.reset()
+    the.hintPlay()
   })
   const tear = el("button", { type: "button", className: "lab__act is-main" }, "Tear")
   tear.title = "Let go on the pill: the split plays on from here"
@@ -304,9 +330,18 @@ function lab(): void {
     lineAt = Math.min(lengthOf(), Math.max(0, at))
     the.strain(Math.max(0, lineAt - playing().strainDelay))
   }
+  /** Holds the hint's round at a moment of its line. */
+  function seekHint(at: number): void {
+    const timeline = the.timeline()
+    if (!timeline) return
+    roundAt = Math.min(hintLengthOf(timeline, playing(), the.hintSaysHold()), Math.max(0, at))
+    if (the.state() !== "whole") the.reset()
+    the.hintSeek(roundAt)
+  }
   const stepBy = (frames: number): void => {
     const timeline = the.timeline()
     if (!timeline) return
+    if (motion === "hint") return seekHint(Number(scrub.value) + frames * timeline.dt * 1000)
     if (motion === "strain") return seekStrain(Number(scrub.value) + frames * timeline.dt * 1000)
     held = true
     the.seek(the.time() + frames * timeline.dt)
@@ -315,6 +350,7 @@ function lab(): void {
   forth.addEventListener("click", () => stepBy(1))
   scrub.addEventListener("input", () => {
     window.clearTimeout(loopTimer)
+    if (motion === "hint") return seekHint(Number(scrub.value))
     if (motion === "strain") return seekStrain(Number(scrub.value))
     held = true
     the.seek(Number(scrub.value) / 1000)
@@ -421,16 +457,21 @@ function lab(): void {
    * clock. In show mode a stage names itself on hover and does not filter: there is no panel.
    */
   function drawStages(timeline: NonNullable<ReturnType<SplitPill["timeline"]>> | undefined): void {
+    const holdMe = the.hintSaysHold()
     const marks: StageMark[] = !timeline
       ? []
       : motion === "split"
         ? stagesOf(timeline, playing())
-        : strainStagesOf(timeline, playing())
+        : motion === "hint"
+          ? hintStagesOf(timeline, playing(), holdMe)
+          : strainStagesOf(timeline, playing())
     const total = !timeline
       ? 0
       : motion === "split"
         ? Math.round(timeline.duration * 1000)
-        : strainLength(timeline, playing())
+        : motion === "hint"
+          ? hintLengthOf(timeline, playing(), holdMe)
+          : strainLength(timeline, playing())
     const key = JSON.stringify([motion, showing, marks, total])
     stageBar.hidden = offSlot.hidden = marks.length === 0
     if (key === drawn) return
@@ -468,23 +509,26 @@ function lab(): void {
       button.dataset.align = from < 0.2 ? "start" : from > 0.75 ? "end" : "middle"
       return button
     })
+    // The hint has nothing off the clock: its way back is a stage of its own.
     const last =
-      motion === "split"
-        ? make(
-            "Merge",
-            "Merge \u00b7 the split played backwards",
-            "Merge, the split played backwards",
-            false
-          )
-        : make(
-            "Letting go",
-            "Letting go \u00b7 the gum eased back to the one pill",
-            "Letting go, the gum easing back to the one pill",
-            false
-          )
-    last.dataset.align = "end"
+      motion === "hint"
+        ? undefined
+        : motion === "split"
+          ? make(
+              "Merge",
+              "Merge \u00b7 the split played backwards",
+              "Merge, the split played backwards",
+              false
+            )
+          : make(
+              "Letting go",
+              "Letting go \u00b7 the gum eased back to the one pill",
+              "Letting go, the gum easing back to the one pill",
+              false
+            )
+    if (last) last.dataset.align = "end"
     stageBar.replaceChildren(...buttons)
-    offSlot.replaceChildren(last)
+    offSlot.replaceChildren(...(last ? [last] : []))
     paintStages()
   }
 
@@ -494,6 +538,11 @@ function lab(): void {
     save(stored)
     the.configure(stored.row, stored.columnParams)
     window.clearTimeout(replayTimer)
+    // A round held at a moment stays at the same point of its line, and is drawn again.
+    if (motion === "hint") {
+      if (roundAt !== undefined) seekHint(roundAt)
+      return
+    }
     // A strain frozen on its line stays at the same point of the line, and is drawn again.
     if (motion === "strain") {
       if (lineAt !== undefined) seekStrain(lineAt)
@@ -687,30 +736,31 @@ function lab(): void {
   const without = (parts: string[], ...keys: string[]): string[] =>
     parts.filter((part) => !keys.includes(part.split("=")[0] ?? ""))
 
+  const MOTIONS: Motion[] = ["split", "strain", "hint"]
   const motionSwitch = segmented(
     "Motion",
-    ["Split", "Strain"],
-    motion === "strain" ? 1 : 0,
-    (index) => chooseMotion(index === 1 ? "strain" : "split")
+    ["Split", "Strain", "Hint"],
+    MOTIONS.indexOf(motion),
+    (index) => chooseMotion(MOTIONS[index] ?? "split")
   )
   const showButton = el("button", { type: "button", className: "lab__act lab__show" }, "Show")
   showButton.title = "Hide the panel: the pill has the page, and a bar keeps the controls"
   showButton.addEventListener("click", () => setShowing(!showing))
 
   // The two animations of the pill on the stage, each on or off: how the pill answers a press.
-  // Switches of the bench, like sound and motion, kept in the address (`?off=split,strain`).
-  const animation = (name: "split" | "strain"): HTMLElement => {
+  // Switches of the bench, like sound and motion, kept in the address (`?off=split,strain,hint`).
+  const animation = (name: "split" | "strain" | "hint"): HTMLElement => {
     const choice = segmented(
-      `The ${name} on a press`,
+      name === "hint" ? "The hint when nobody is there" : `The ${name} on a press`,
       ["On", "Off"],
       off[name] ? 1 : 0,
       (index) => {
         off[name] = index === 1
         the.reset()
-        const named = (["split", "strain"] as const).filter((each) => off[each])
+        const switchedOff = (["split", "strain", "hint"] as const).filter((each) => off[each])
         address((parts) => {
           const rest = without(parts, "off")
-          return named.length > 0 ? [...rest, `off=${named.join(",")}`] : rest
+          return switchedOff.length > 0 ? [...rest, `off=${switchedOff.join(",")}`] : rest
         })
       }
     )
@@ -721,7 +771,7 @@ function lab(): void {
       choice.element
     )
   }
-  animations.append(animation("split"), animation("strain"))
+  animations.append(animation("split"), animation("strain"), animation("hint"))
 
   function chooseMotion(next: Motion): void {
     if (next === motion) return
@@ -729,13 +779,14 @@ function lab(): void {
     window.clearTimeout(replayTimer)
     held = false
     lineAt = undefined
+    roundAt = undefined
     setFilter(undefined)
     motion = next
-    motionSwitch.set(motion === "strain" ? 1 : 0)
+    motionSwitch.set(MOTIONS.indexOf(motion))
     address((parts) =>
-      motion === "strain"
-        ? [...without(parts, "motion"), "motion=strain"]
-        : without(parts, "motion", "strain", "after")
+      motion === "split"
+        ? without(parts, "motion", "strain", "after", "hint")
+        : [...without(parts, "motion", "strain", "after", "hint"), `motion=${motion}`]
     )
     arrange()
     the.reset()
@@ -747,10 +798,20 @@ function lab(): void {
   /** The controls of the motion chosen: the other's are put away. */
   function arrange(): void {
     const strain = motion === "strain"
-    for (const control of [toggle, replay, hold, loopCheck, replayCheck]) control.hidden = strain
+    const hint = motion === "hint"
+    for (const control of [toggle, replay, hold, loopCheck, replayCheck]) {
+      control.hidden = strain || hint
+    }
     for (const control of [strainToggle.element, tear, aside]) control.hidden = !strain
-    scrub.setAttribute("aria-label", strain ? "Time since the press" : "The moment shown")
-    stageBar.setAttribute("aria-label", strain ? "Stages of the strain" : "Stages of the split")
+    hintPlay.hidden = !hint
+    scrub.setAttribute(
+      "aria-label",
+      hint ? "Time since the last input" : strain ? "Time since the press" : "The moment shown"
+    )
+    stageBar.setAttribute(
+      "aria-label",
+      hint ? "Stages of the hint" : strain ? "Stages of the strain" : "Stages of the split"
+    )
   }
 
   /** Show mode: the panel is put away and the pill has the page; a bar keeps the controls. */
@@ -793,7 +854,7 @@ function lab(): void {
   const motionField = motionRow.field
   motionField.classList.add("is-motion")
   const motionCells = motionRow.cells
-  const playField = field("play", toggle, replay, strainToggle.element, tear, speed).field
+  const playField = field("play", toggle, replay, strainToggle.element, tear, hintPlay, speed).field
   playField.classList.add("is-play")
   const viewField = field(
     "view",
@@ -828,7 +889,7 @@ function lab(): void {
     el("summary", {}, el("span", { className: "lab__group-name" }, "more")),
     el("div", { className: "lab__row" }, back, forth, hold),
     el("div", { className: "lab__row" }, loopCheck, replayCheck),
-    word("one", "whole", whole),
+    word("one", "whole", wholeWords),
     word("left", "left", left),
     word("right", "right", right)
   )
@@ -850,12 +911,20 @@ function lab(): void {
 
   host.append(transport, more, clear, el("div", { className: "lab__groups" }, ...groups), drawer)
 
+  /** The stage of the hint's line a moment is in, named as on the line above the readout. */
+  function stageAt(timeline: NonNullable<ReturnType<SplitPill["timeline"]>>, at: number): string {
+    const marks = hintStagesOf(timeline, playing(), the.hintSaysHold())
+    const inside = marks.filter((mark) => at >= mark.from && at < mark.to)
+    return (inside[inside.length - 1] ?? marks[marks.length - 1])?.stage ?? ""
+  }
+
   /** The pill moved or changed state: the transport shows where it is. */
   function sync(): void {
     const timeline = the.timeline()
     const state = the.state()
     // A strain frozen on its line is a strain held at a moment: once it is anything else, it is not.
     if (state !== "straining") lineAt = undefined
+    if (state !== "whole") roundAt = undefined
     strainToggle.set(the.holding() ? 1 : 0)
     tear.disabled = state !== "straining"
     const gum = timeline !== undefined
@@ -881,6 +950,20 @@ function lab(): void {
           : `straining · held ${Math.round(strainedFor)} ms · playhead ${ms(the.time())} ms`) +
         ` · snap ${snap} · pressable ${pressable}` +
         (held ? " · held" : "")
+    } else if (motion === "hint") {
+      // The hint's line: the time since the visitor's last input. The thumb follows a round while
+      // it runs, and holds where the scrubber put it.
+      const length = hintLengthOf(timeline, playing(), the.hintSaysHold())
+      scrub.max = String(length)
+      const at = the.hintTime()
+      scrub.value = String(Math.round(Math.min(length, at ?? 0)))
+      readout.textContent =
+        state !== "whole"
+          ? `the pair is ${state}: a press ended the hint`
+          : at === undefined
+            ? `0 / ${length} ms · waiting for the visitor to be idle`
+            : `${Math.round(at)} / ${length} ms · ${stageAt(timeline, at)}` +
+              (the.hintSaysHold() ? "" : ' · no "hold me!" here')
     } else {
       // The strain's line: the time since the press. The thumb follows the time held, and stays
       // at the end of the line when that is past it, while the readout goes on counting.
@@ -924,6 +1007,13 @@ function lab(): void {
     held = true
     the.strain(Number(strained), Number(query.get("after") ?? 0))
   }
+  // `?hint=3000` holds the hint's round 3000 ms after the last input, for the same tool.
+  if (hintAsked) seekHint(Number(hinted))
+  // The thumb of a round that runs by itself follows it, also through the stretches where nothing
+  // moves and the pill reports nothing.
+  window.setInterval(() => {
+    if (motion === "hint" && roundAt === undefined && the.hintTime() !== undefined) sync()
+  }, 100)
 }
 
 lab()

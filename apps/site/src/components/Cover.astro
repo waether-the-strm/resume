@@ -81,6 +81,7 @@ const cv = localePath(locale, "/cv/")
         <script type="application/json" data-game-words set:html={JSON.stringify(copy.game)} />
         <SplitPill
           whole={{ text: say(copy.cv), href: cv }}
+          hint={{ pssst: say(copy.hint.pssst), hold: say(copy.hint.hold) }}
           left={{ text: say(copy.split.fun), href: localePath(locale, "/play/") }}
           right={{ text: say(copy.split.cv), href: cv }}
         />
