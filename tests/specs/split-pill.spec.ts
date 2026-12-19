@@ -636,15 +636,17 @@ test.describe("the hint: the pill plays a round by itself", () => {
     // Both ends stay round: the body's box is as tall as the pill's, and the layout has not moved.
     expect(hold.height).toBeLessThan(rest[3]! + 2)
     expect((await boxes(page)).pill).toEqual(rest)
-    // Whenever words show, none of them is outside the pill that is drawn.
+    // Whenever the hint shows, the words are clipped to the pill as it is drawn: the clip is that
+    // pill, so a word that slides in from beside it is never seen outside it.
     for (let spent = 0; spent < 3_000; spent += 20) {
       const now = await drawn(page)
-      now.words.forEach((word) => {
-        if (word.opacity > 0.05) {
-          expect(word.left).toBeGreaterThanOrEqual(now.left - 20)
-          expect(word.right).toBeLessThanOrEqual(now.right + 20)
-        }
-      })
+      const clip = await page
+        .locator(".ui-split__hint")
+        .evaluate((el) => (el as HTMLElement).style.clipPath)
+      const numbers = /M ([\d.-]+) [\d.-]+ H ([\d.-]+) A ([\d.-]+)/.exec(clip)
+      if (!numbers) throw new Error(`no clip while the hint shows: "${clip}"`)
+      const clipped = Number(numbers[2]) - Number(numbers[1]) + 2 * Number(numbers[3])
+      expect(Math.abs(clipped - now.width)).toBeLessThan(0.6)
       await page.clock.runFor(20)
     }
   })
