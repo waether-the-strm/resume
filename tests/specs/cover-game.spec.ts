@@ -113,7 +113,8 @@ test.describe("with motion", () => {
     await page.locator(".game__menu .ui-blob__strip > button", { hasText: "shakes" }).click()
     expect(await page.evaluate(() => localStorage.getItem("strm-play-shakes"))).toBe("0")
 
-    // Escape folds the menu and the play goes on; a second Escape leaves.
+    // Escape folds the menu and the play goes on (a smoke check: the clock moves again); a second
+    // Escape leaves.
     await page.keyboard.press("Escape")
     await expect(burger).toHaveAttribute("aria-expanded", "false")
     await expect(game(page)).toBeVisible()
@@ -121,6 +122,49 @@ test.describe("with motion", () => {
     await expect(page.locator(".game__clock")).not.toHaveText(paused ?? "")
     await page.keyboard.press("Escape")
     await expect(game(page)).toHaveCount(0)
+  })
+
+  test("the menu by keyboard: Space and Enter open it without launching, Tab goes into it, folding keeps the focus", async ({
+    page,
+  }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    const burger = page.getByRole("button", { name: "Game menu" })
+    await burger.focus()
+    await page.keyboard.press("Space")
+    await expect(burger).toHaveAttribute("aria-expanded", "true")
+    // Nothing launched: the hint is still there and the clock has not started.
+    await expect(page.locator(".game__hint")).toBeVisible()
+    await expect(page.locator(".game__clock")).toHaveText(/^0\.0/)
+    // The items follow the burger in the order of focus.
+    await page.keyboard.press("Tab")
+    await expect(page.getByRole("button", { name: "fastest" })).toBeFocused()
+    // Escape on an item folds the menu and gives the focus back to the burger.
+    await page.keyboard.press("Escape")
+    await expect(burger).toHaveAttribute("aria-expanded", "false")
+    await expect(burger).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(burger).toHaveAttribute("aria-expanded", "true")
+    // Folded by the burger itself, the focus stays on it.
+    await page.keyboard.press("Enter")
+    await expect(burger).toHaveAttribute("aria-expanded", "false")
+    await expect(burger).toBeFocused()
+    await expect(page.locator(".game__hint")).toBeVisible()
+  })
+
+  test("a press outside the open menu folds it and launches nothing", async ({ page }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    const burger = page.getByRole("button", { name: "Game menu" })
+    await burger.click()
+    await expect(burger).toHaveAttribute("aria-expanded", "true")
+    await page.mouse.click(40, 600)
+    await expect(burger).toHaveAttribute("aria-expanded", "false")
+    await expect(page.locator(".game__hint")).toBeVisible()
   })
 
   test("the menu's leave gives the cover back", async ({ page }) => {

@@ -256,10 +256,11 @@ export function play(options: PlayOptions): { leave(): void } {
     leave: () => leave(),
     onToggle: (open) => {
       stage.classList.toggle("is-paused", open)
+      // Folding leaves the focus where it is (the burger); again and leave move it themselves.
       if (open) {
         keys.left = keys.right = false
         launch = false
-      } else stage.focus({ preventScroll: true })
+      }
     },
   })
   stage.append(flood, world, hud, hint, live, menu.root)
@@ -734,7 +735,12 @@ export function play(options: PlayOptions): { leave(): void } {
   }
   const onDown = (event: PointerEvent): void => {
     sound.wake()
-    if (menu.isOpen() || menu.contains(event.target)) return
+    if (menu.contains(event.target)) return
+    // A press outside the open menu folds it, and launches nothing.
+    if (menu.isOpen()) {
+      menu.close()
+      return
+    }
     if (phase !== "play" || (event.target as HTMLElement).closest(".game__card")) return
     target = event.clientX
     launch = true
@@ -748,6 +754,8 @@ export function play(options: PlayOptions): { leave(): void } {
       else leave()
       return
     }
+    // Keys on the menu's buttons are the menu's: Space and Enter press them, never launch.
+    if (menu.contains(event.target)) return
     if (phase !== "play" || menu.isOpen()) return
     if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
       keys.left = down

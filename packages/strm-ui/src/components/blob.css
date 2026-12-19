@@ -54,7 +54,7 @@
  *
  * Draft (#317, the cover's game): `is-compact` folds the blob to one round button holding a
  * hamburger (`ui-blob__burger`, three `<i>` lines in the title, before the stops); unfolded it is
- * the blob as anywhere else, the lines crossed. `is-down` opens it downwards, the title on top,
+ * the blob as anywhere else, the lines crossed. `is-down` opens it downwards, the title on top and first in the markup,
  * for a blob that sits at the top of the screen.
  */
 .ui-blob {
@@ -452,9 +452,9 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(50% - 0.75px);
-  height: 1.5px;
-  border-radius: 1px;
+  top: calc(50% - var(--blob-burger-line) / 2);
+  height: var(--blob-burger-line);
+  border-radius: var(--blob-burger-line);
   background: currentColor;
   transition:
     translate var(--motion-enter) var(--ease-spring),
@@ -462,10 +462,10 @@
     opacity var(--motion-micro) var(--ease-out);
 }
 .ui-blob__burger > i:nth-child(1) {
-  translate: 0 -5px;
+  translate: 0 calc(-1 * var(--blob-burger-gap));
 }
 .ui-blob__burger > i:nth-child(3) {
-  translate: 0 5px;
+  translate: 0 var(--blob-burger-gap);
 }
 .ui-blob.is-open .ui-blob__burger > i:nth-child(1) {
   translate: 0;
@@ -501,10 +501,8 @@
 .ui-blob.is-compact .ui-blob__grid > .ui-blob__more {
   grid-column: auto;
 }
-/* Opens downwards: the title on top, its rule under it. */
-.ui-blob.is-down .ui-blob__title {
-  order: -1;
-}
+/* Opens downwards: the title on top, its rule under it. The markup puts the title first, so the
+   order on screen is the order of focus. */
 .ui-blob.is-down.is-open .ui-blob__title {
   border-top: 0;
   border-bottom: 1px solid var(--line);

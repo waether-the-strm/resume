@@ -190,7 +190,8 @@ export function gameMenu(options: MenuOptions): GameMenu {
   stop.append(make("span", "ui-blob__label", words.menu))
   stops.append(stop)
   title.append(burger, stops)
-  blob.append(menu, title)
+  // The title first: it opens downwards (`is-down`), so the order on screen is the order of focus.
+  blob.append(title, menu)
   root.append(blob)
 
   let open = false
@@ -293,7 +294,12 @@ export function gameMenu(options: MenuOptions): GameMenu {
   return {
     root,
     isOpen: () => open,
-    close: () => setOpen(false),
+    close: () => {
+      // Folded from inside (Escape on an item), the focus goes back to the burger, not the page.
+      const inside = root.contains(document.activeElement)
+      setOpen(false)
+      if (inside) title.focus({ preventScroll: true })
+    },
     shakes: () => shakesOn,
     contains: (node) => node instanceof Node && root.contains(node),
   }

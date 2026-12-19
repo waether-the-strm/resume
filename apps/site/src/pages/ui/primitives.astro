@@ -154,9 +154,6 @@ import "@strm/ui/components/keys-podium.css"
           <p id="blob-compact" class="state">Compact, folded</p>
           <nav aria-labelledby="blob-compact">
             <div class="ui-blob is-compact is-down">
-              <div class="ui-blob__menu" inert>
-                <div class="ui-blob__menu-clip"></div>
-              </div>
               <button
                 type="button"
                 class="ui-blob__title"
@@ -170,6 +167,9 @@ import "@strm/ui/components/keys-podium.css"
                   ></span
                 >
               </button>
+              <div class="ui-blob__menu" inert>
+                <div class="ui-blob__menu-clip"></div>
+              </div>
             </div>
           </nav>
         </div>
@@ -177,6 +177,19 @@ import "@strm/ui/components/keys-podium.css"
           <p id="blob-compact-open" class="state">Compact, open downwards</p>
           <nav aria-labelledby="blob-compact-open">
             <div class="ui-blob is-compact is-down is-open">
+              <button
+                type="button"
+                class="ui-blob__title"
+                aria-expanded="true"
+                aria-label="Game menu"
+              >
+                <span class="ui-blob__burger" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="ui-blob__stops"
+                  ><span class="ui-blob__stop is-current"
+                    ><span class="ui-blob__label">Game menu</span></span
+                  ></span
+                >
+              </button>
               <div class="ui-blob__menu">
                 <div class="ui-blob__menu-clip">
                   <div class="ui-blob__grid">
@@ -207,19 +220,6 @@ import "@strm/ui/components/keys-podium.css"
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                class="ui-blob__title"
-                aria-expanded="true"
-                aria-label="Game menu"
-              >
-                <span class="ui-blob__burger" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="ui-blob__stops"
-                  ><span class="ui-blob__stop is-current"
-                    ><span class="ui-blob__label">Game menu</span></span
-                  ></span
-                >
-              </button>
             </div>
           </nav>
         </div>
