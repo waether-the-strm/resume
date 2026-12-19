@@ -2,12 +2,13 @@
 // motion to watch, and what a change does. Only the lab reads this; the pill ships with
 // params.ts alone. A test keeps the two in step: every setting has exactly one knob here.
 
+import { hintLength, hintMarks, type HintStage } from "./hint.ts"
 import { DEFAULTS, type SplitParams } from "./params.ts"
 import type { Timeline } from "./sim.ts"
 import { jerks, strainLimits } from "./strain.ts"
 
-/** The two motions of the one object. Each has a clock of its own, and so a line in the panel. */
-export type Motion = "split" | "strain"
+/** The three motions of the one object. Each has a clock of its own, and so a line in the panel. */
+export type Motion = "split" | "strain" | "hint"
 
 /**
  * When in a motion a setting shows: a stage. Some are spans of time (the wind-up, the pull, after
@@ -33,7 +34,11 @@ export type SplitStage =
  */
 export type StrainStage = "Wait" | "Wind-up" | "Pull in" | "Hold" | "Letting go"
 
-export type Stage = SplitStage | StrainStage
+/**
+ * The hint's stages, as steps of one round by itself (#394): the wait for the visitor to be idle,
+ * each twitch, the two sets of words, and the pill's own words coming back.
+ */
+export type Stage = SplitStage | StrainStage | HintStage
 
 /** Every stage of each motion, in the order it happens. */
 export const STAGES_OF: Record<Motion, Stage[]> = {
@@ -48,10 +53,13 @@ export const STAGES_OF: Record<Motion, Stage[]> = {
     "Merge",
   ],
   strain: ["Wait", "Wind-up", "Pull in", "Hold", "Letting go"],
+  hint: ["Wait", "Twitch", "pssst…", "hold me!", "Back"],
 }
 
 /** Every stage there is. */
-export const STAGES: Stage[] = [...new Set([...STAGES_OF.split, ...STAGES_OF.strain])]
+export const STAGES: Stage[] = [
+  ...new Set([...STAGES_OF.split, ...STAGES_OF.strain, ...STAGES_OF.hint]),
+]
 
 /** Where a stage is on the split's clock, in milliseconds. A moment has `from` equal to `to`. */
 export interface StageMark {
@@ -133,6 +141,25 @@ export function strainStagesOf(timeline: Timeline, params: SplitParams): StageMa
   return marks
 }
 
+/**
+ * The stages of one round of the hint, on its own clock, in milliseconds from the end of the
+ * visitor's last input: spans for the wait, each twitch, "pssst…", "hold me!" and the way back.
+ * `holdMe` is whether the strain can happen on this device; without it the round says "pssst…"
+ * only. A twitch that cannot be seen (a strain that is off) is left out.
+ */
+export function hintStagesOf(
+  timeline: Timeline,
+  params: SplitParams,
+  holdMe: boolean
+): StageMark[] {
+  return hintMarks(strainLimits(timeline, params), params, { holdMe })
+}
+
+/** The length of the hint's line, in milliseconds: to the pill's own words back. */
+export function hintLengthOf(timeline: Timeline, params: SplitParams, holdMe: boolean): number {
+  return hintLength(strainLimits(timeline, params), params, { holdMe })
+}
+
 /** What decides whether a setting does anything: the settings, and the pair's layout. */
 export interface Context {
   params: SplitParams
@@ -190,6 +217,16 @@ const bubbles = ({ params }: Context): boolean => params.bubble > 0
 const strains = ({ params }: Context): boolean => params.strainReach > 0
 /** A creak that can be heard: the strain is on, and its volume is above 0. */
 const creaks = ({ params }: Context): boolean => params.strainReach > 0 && params.creakVolume > 0
+
+/** A twitch that can be seen: the strain is on, and the round has one. */
+const twitches = ({ params }: Context): boolean =>
+  params.strainReach > 0 && params.hintTwitches >= 1
+/** More than one twitch: the time between them counts. */
+const severalTwitches = ({ params }: Context): boolean =>
+  params.strainReach > 0 && params.hintTwitches >= 2
+/** A twitch that has a creak to make: the strain's own creak is not set to silent. */
+const twitchCreaks = ({ params, column }: Context): boolean =>
+  twitches({ params, column }) && params.creakVolume > 0
 
 /** The panel: each motion's groups in the order they happen, then what returns it, then its sound. */
 export const GROUPS: KnobGroup[] = [
@@ -989,6 +1026,148 @@ export const GROUPS: KnobGroup[] = [
         stage: "Hold",
         shows: creaks,
         hint: "How coarse the creak is. Lower: a smooth squeal, like a wet finger on glass. Higher: a rough stick and slip, like a rubber glove pulled apart.",
+      },
+    ],
+  },
+  {
+    title: "Wait",
+    motion: "hint",
+    part: "motion",
+    moves: false,
+    knobs: [
+      {
+        key: "hintWait",
+        label: "idle for",
+        min: 1000,
+        max: 20000,
+        step: 100,
+        unit: "ms",
+        stage: "Wait",
+        hint: "How long the visitor must do nothing before the pill first twitches. Any input (a move of the mouse, a key, a scroll, a touch) starts the count again. Short: it hints soon. Long: only for someone who has really stopped.",
+      },
+    ],
+  },
+  {
+    title: "Twitch",
+    motion: "hint",
+    part: "motion",
+    moves: false,
+    knobs: [
+      {
+        key: "hintTwitches",
+        label: "twitches",
+        min: 0,
+        max: 4,
+        step: 1,
+        stage: "Twitch",
+        shows: ({ params }) => params.strainReach > 0,
+        hint: "How many times the pill twitches in a round, before it says anything. A twitch is the very beginning of the strain, let go at once. 0: no twitch, the round is the words only. Needs the strain's reach above 0.",
+      },
+      {
+        key: "hintTwitch",
+        label: "pull",
+        min: 100,
+        max: 900,
+        step: 10,
+        unit: "ms",
+        stage: "Twitch",
+        shows: twitches,
+        hint: "How far into the strain the twitch goes, in milliseconds of a mouse held. It is the strain's own path: a short pull is a flinch, a long one nearly a real strain. The wind-up, the pull in and the return are set under Split and Strain.",
+      },
+      {
+        key: "hintGap",
+        label: "apart",
+        min: 600,
+        max: 8000,
+        step: 100,
+        unit: "ms",
+        stage: "Twitch",
+        shows: severalTwitches,
+        hint: "The time from the start of one twitch to the start of the next. Short: a double flinch. Long: two separate nudges.",
+      },
+    ],
+  },
+  {
+    title: "Words",
+    motion: "hint",
+    part: "motion",
+    moves: false,
+    knobs: [
+      {
+        key: "hintPssst",
+        label: "pssst… after",
+        min: 300,
+        max: 8000,
+        step: 100,
+        unit: "ms",
+        stage: "pssst…",
+        hint: 'How long after the last twitch has been let go the pill\'s words give way to "pssst…". Short: the words follow the twitch at once. Long: the pill goes still first.',
+      },
+      {
+        key: "hintHold",
+        label: "hold me! after",
+        min: 300,
+        max: 8000,
+        step: 100,
+        unit: "ms",
+        stage: "hold me!",
+        hint: 'How long after "pssst…" "hold me!" is added to it. Only where a mouse can hover and the strain is on: elsewhere the round ends with "pssst…", because nothing can be held.',
+      },
+      {
+        key: "hintRise",
+        label: "rise",
+        min: 100,
+        max: 2000,
+        step: 50,
+        unit: "ms",
+        stage: "pssst…",
+        hint: 'How long each change of words takes: the words rise in from below, as the cover\'s own words did, and the old ones leave first. It is the same for "pssst…", "hold me!" and the way back. Short: a snap. Long: a slow swap.',
+      },
+      {
+        key: "hintStay",
+        label: "stay",
+        min: 1000,
+        max: 12000,
+        step: 100,
+        unit: "ms",
+        stage: "hold me!",
+        hint: "How long the words stay, counted from the last of them coming in, before the pill's own words come back. Short: a flash. Long: time to read it and hold the button.",
+      },
+    ],
+  },
+  {
+    title: "Back",
+    motion: "hint",
+    part: "back",
+    moves: false,
+    knobs: [
+      {
+        key: "hintRest",
+        label: "rest",
+        min: 1000,
+        max: 20000,
+        step: 100,
+        unit: "ms",
+        stage: "Back",
+        hint: "How long after the pill's own words are back the next round begins, if the visitor has stayed away. The next round never starts before the idle time above has passed since the last input. Short: it nags. Long: it is a rare treat.",
+      },
+    ],
+  },
+  {
+    title: "Creak",
+    motion: "hint",
+    part: "sound",
+    moves: false,
+    knobs: [
+      {
+        key: "hintVolume",
+        label: "volume",
+        min: 0,
+        max: 1,
+        step: 0.01,
+        stage: "Twitch",
+        shows: twitchCreaks,
+        hint: "How loud a twitch creaks, as a share of the strain's own creak (set under Strain). 0: the twitch is silent. It is heard only where a sound is already allowed to play: a page that has not been pressed yet is silent, because a browser starts no sound without a gesture.",
       },
     ],
   },

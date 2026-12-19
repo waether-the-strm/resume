@@ -4,8 +4,9 @@ Status: proposed, 16 Dec 2026; brought up to date on 19 Dec 2026 for Jan's accep
 the interaction, saw it run in the lab and said it is going into the site; the same evening he
 answered the open questions (below, "Jan's answers"). The points marked _default_ were settled by
 the lead session while building the lab and are open to his review; he will accept or correct this
-record. What changed since is in "The strain (18 Dec 2026)" and "The release (19 Dec 2026)". Code
-and how to run it: `apps/site/src/lab/split-pill/README.md`. Bringing it in: #305.
+record. What changed since is in "The strain (18 Dec 2026)", "The release (19 Dec 2026)" and "The
+hint (19 Dec 2026)". Code and how to run it: `apps/site/src/lab/split-pill/README.md`. Bringing it
+in: #305.
 
 ## Context
 
@@ -201,6 +202,64 @@ on `rebuild` since 19 Dec). Jan's decisions that day:
 **In the lab** (#387, the same day): the panel shows the split and the strain as two motions with a
 line each, has a show mode without the panel, and the stage has a switch for each animation. None of
 it changes the motion or what the cover loads beyond two optional callbacks of the controller.
+
+## The hint (19 Dec 2026)
+
+Jan, before `v2.0.1`: after a moment of inactivity the pill may, once in a while, start the very
+beginning of the strain by itself, to suggest that something hides under it; not the full strain,
+only its first snatches, with the sound. After a while it says "pssst…", after another "hold me!" is
+added to it; the words come onto the pill by the cover's rise, in place of the words about the CV; a
+few seconds later those come back, and so on, round and round. Built in #397 (issue #394).
+
+**Decision.**
+
+- **A round is a pure function of the time since the visitor's last input** (`hint.ts`; `hinter.ts`
+  keeps the clock): the wait, the twitches, "pssst…", "hold me!", back. The twitch is the strain's
+  own function pulled for a short time and let go by the strain's own return, not a new motion.
+- **Beside the state, not in it.** The root says `data-hint` (`twitch`, `pssst`, `hold`, `back`)
+  while a round shows something; `data-state` stays `whole`. A press at any moment of the hint is a
+  press at rest: the hint stops at once, the pill's own words are back with no animation, and only
+  then is anything measured.
+- **Input starts the wait again.** Words that are showing stay their time and leave by the rise;
+  nothing new starts until the visitor is idle again.
+- **The link keeps its name** (ADR 0018). The hint's words stand over the pill's in a box of their
+  own, beside the link and hidden from readers; the link's text stays "Read the CV". The pill's box
+  does not move or resize.
+- **Not at all** with motion off, with no JavaScript, while the pair is open or moving, while the
+  game runs, while the document is hidden.
+- **The words are Jan's**: "pssst…" and "hold me!" (`i18n/cover.ts`).
+
+**Set by the lead, for Jan to tune or correct** (each a setting of the lab's third motion, `Hint`):
+
+- The times: the first twitch after 6 s without input, two twitches 3 s apart, each 300 ms into the
+  strain; "pssst…" 2 s after the last, "hold me!" 2 s later, the words stay 4 s, the next round 6 s
+  after they are back. The agent built 450 ms from the lead's issue; at its peak that widened the
+  pill by half and showed the first strands, which is the strain and not its beginning.
+- **Where the strain cannot happen the pill does not say "hold me!"**: with no fine pointer that
+  hovers (a phone) the round is the twitches and "pssst…".
+- **The creak of the twitch sounds only through an audio context that already runs**: a browser
+  gives one only inside a gesture, so before the visitor's first press the twitch is silent. At 0.6
+  of the strain's volume.
+
+**Options rejected.**
+
+- _A new value of `data-state` for the hint._ Every handler and spec reads `whole` as the pill at
+  rest; the hint would have had to be let through each of them.
+- _The hint's words inside the link, hidden with `aria-hidden`._ The link's text became "Read the
+  CVpssst…hold me!" for anything that reads text content.
+- _Making an audio context for the twitch._ Not allowed without a gesture; and a page that sounds by
+  itself is not this one.
+
+**Cost.** The cover's script grows by 2.2 KB gzip (6.3 KB raw), to about 14 KB gzip.
+
+**Open.**
+
+1. Everything Jan has not seen in motion: how deep the twitch goes, the words riding the gum in it,
+   "pssst…" sliding aside for "hold me!", the times.
+2. "pssst… hold me!" fits the pill's box with about 5 px to spare at its round ends. A longer word,
+   or another language, will not; then the box or the words have to give.
+3. The hint runs under a pointer that rests on the pill: a still mouse is not an input.
+4. What a phone should say after "pssst…", where holding does nothing.
 
 ## Open
 

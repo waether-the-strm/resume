@@ -136,14 +136,15 @@ watcher for new ones. Brief Jan before each batch.
   (#302).
 - **The cutover is done as far as step 9** (#47): `v2.0.0` is live. The runbook's later steps
   (testers, after) are on #47, each started by Jan's message naming the step.
-- **`v2.0.1` is ready on `rebuild`**: the pill that splits, its strain, the game, its shared board
-  and its menu, on every stage. The flag `splitsPill` and `removedWhenPillIsWhole` are deleted
-  (#392, 19 Dec); `/play/` ships, unindexed, as the place the filled pill's link goes with no
-  JavaScript and under reduced motion. A production build was driven by hand: the cover splits,
-  strains, starts the game and gives the cover back; before any press it loads 31.8 KB gzip of
-  scripts and styles (19.7 KB before), the game and the board only after the press. CI builds
-  production only in `seo.spec.ts`, which reads markup. Not checked before the release, by Jan's
-  choice: iOS Safari, Android, Firefox, a pen, the real Worker's board on strm.dev.
+- **`v2.0.1` is ready on `rebuild`**: the pill that splits, its strain, its hint, the game, its
+  shared board and its menu, on every stage. The flag `splitsPill` and `removedWhenPillIsWhole` are
+  deleted (#392, 19 Dec); `/play/` ships, unindexed, as the place the filled pill's link goes with
+  no JavaScript and under reduced motion. A production build was driven by hand before the hint went
+  in: the cover splits, strains, starts the game and gives the cover back; before any press it
+  loaded 31.8 KB gzip of scripts and styles (19.7 KB before), the game and the board only after the
+  press; the hint adds about 2.4 KB gzip to that. CI builds production only in `seo.spec.ts`, which
+  reads markup. Not checked before the release, by Jan's choice: iOS Safari, Android, Firefox, a
+  pen, the real Worker's board on strm.dev.
 - **The pill that splits** (ADR 0016 proposed, 0017, 0018; #305). The cover's "Read the CV"
   stretches, tears with a ploop and lands as two buttons, "Boring, gimme some fun!" and "noo, I
   really want to see your CV!". **Every pointer press splits, however short** (#393, 19 Dec): a tap
@@ -163,9 +164,15 @@ watcher for new ones. Brief Jan before each batch.
   first strand letting go, with a synthesised creak; letting go on the pill tears it from there,
   letting go elsewhere eases it back. Touch does not strain. Jan accepted its look and its creak as
   set (19 Dec, #385 closed). **The lab's panel** (#387, built in #390 on 19 Dec) is tidy enough to
-  show to people: two motions, `Split | Strain`, each with its own line and settings; folded it is
-  782 px and 563 px (from 4189); a show mode without the panel (`?show`); a switch for each
-  animation in the stage (`?off=split,strain`).
+  show to people: three motions, `Split | Strain | Hint`, each with its own line and settings;
+  folded, the first two are 782 px and 563 px (from 4189); a show mode without the panel (`?show`);
+  a switch for each animation in the stage (`?off=split,strain,hint`). **The hint** (#394, built in
+  #397 on 19 Dec; ADR 0016, "The hint"): while the pill is whole and the visitor is idle it plays a
+  round by itself, two twitches (the strain's first 300 ms, let go), then "pssst…", then "pssst…
+  hold me!" in place of its words, then its words back, round and round; the first twitch after 6 s.
+  It lives beside the state (`data-hint`), a press at any moment is a press at rest, the link keeps
+  its name, and with no fine pointer that hovers it stops at "pssst…". The twitch creaks only after
+  the visitor's first press: no audio context is made without a gesture. Nobody has seen it play.
 - **The feedback panel has one code for each kind of information** (ADR 0020 on the structure of ADR
   0019; #338, built in #356 to #365 on 18 Dec): five status tiles, the variants as one row of cards
   beside a rail of labels (three open, the rest strips), quotes as bubbles with "this person", the
@@ -193,7 +200,9 @@ watcher for new ones. Brief Jan before each batch.
   shakes, theme). **All three are on `rebuild`** since 19 Dec, as one squash commit (#378, with #381
   and #383 merged into their bases first), each after two rounds of review. The cursor stays while
   the mouse steers and goes only while the keys do (Jan, 19 Dec); a designed, interactive cursor is
-  parked in #389. #317 stays open until `v2.0.1` is out and a game on strm.dev has saved a time.
+  parked in #389. #317 stays open until `v2.0.1` is out and a game on strm.dev has saved a time. **A
+  failed read no longer decides** (#388, 19 Dec): only a failed save hands the visit to the
+  browser's board; a slow or failed read falls back for that read alone.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
@@ -216,7 +225,8 @@ watcher for new ones. Brief Jan before each batch.
 - **The pill that splits:** whether a touch press should strain (ADR 0016, open); the words of
   `/lab/` and of `/play/` (drafts; the cover's and the game's words stand for now, Jan, 19 Dec);
   #316, a package of effects or the site's scripts; where the pill lives after the premiere; a look
-  at the lab's new panel on the `rebuild` preview, after which its standard goes into the
+  at the lab's new panel and at the hint (its motion `Hint`: how deep the twitch goes, the times,
+  the words sliding) on the `rebuild` preview, after which the panel's standard goes into the
   `motion-lab` skill.
 - **After the release**: the cover, the pill and the game in iOS Safari, on Android, in Firefox, and
   with VoiceOver or TalkBack (every press splits now; ADR 0018, amended).

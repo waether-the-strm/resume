@@ -11,6 +11,10 @@
 //   --strain <list>   instead of scrubbing, hold the strain of a mouse held that many ms: the
 //                     lab is opened at `<url>?strain=<ms>`. `800+40` is the split 40 ms after
 //                     letting go at that moment (`&after=40`). Needs a lab that reads those.
+//   --hint <list>     instead of scrubbing, hold the hint's round at those moments, in ms from the
+//                     end of the last input: the lab is opened at `<url>?hint=<ms>`. Needs a lab
+//                     that reads it. The moments of a round are on the lab's line.
+//   --size <WxH>      the window, in CSS pixels (default 1280x800); 390x844 is a phone
 //   --zoom            a close-up of the middle of the object, at three times the density
 //   --target <css>    the object to frame (default: [data-split])
 //
@@ -53,8 +57,9 @@ for (const file of readdirSync(out)) {
 }
 
 const browser = await chromium.launch()
+const [width, height] = option("size", "1280x800").split("x").map(Number)
 const page = await browser.newPage({
-  viewport: { width: 1280, height: 800 },
+  viewport: { width, height },
   colorScheme: scheme,
   deviceScaleFactor: zoom ? 3 : 2,
   reducedMotion: "no-preference",
@@ -90,6 +95,13 @@ const strains = option("strain", "")
     if (!match) throw new Error(`Not a held time: ${word}`)
     return { held: Number(match[1]), after: Number(match[2] ?? 0) }
   })
+const hints = option("hint", "")
+  .split(",")
+  .filter((word) => word.trim() !== "")
+  .map((word) => {
+    if (!/^\d+$/.test(word.trim())) throw new Error(`Not a moment of the round: ${word}`)
+    return Number(word.trim())
+  })
 const times = option("times", spread.join(","))
   .split(",")
   .map((word) => {
@@ -116,7 +128,18 @@ const clip = zoom
     }
 
 const stills = []
-if (strains.length > 0) {
+if (hints.length > 0) {
+  for (const [index, moment] of hints.entries()) {
+    const address = new URL(url)
+    address.searchParams.set("hint", String(moment))
+    await page.goto(address.href, { waitUntil: "networkidle" })
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(200)
+    const name = `frame-${String(index).padStart(2, "0")}-${moment}.png`
+    await page.screenshot({ path: join(out, name), clip })
+    stills.push({ name, time: String(moment) })
+  }
+} else if (strains.length > 0) {
   for (const [index, { held, after }] of strains.entries()) {
     const address = new URL(url)
     address.searchParams.set("strain", String(held))

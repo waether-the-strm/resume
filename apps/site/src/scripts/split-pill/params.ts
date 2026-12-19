@@ -148,6 +148,28 @@ export interface SplitParams {
   /** How rough the creak is, from a smooth squeal (0) to a coarse stick and slip (1). */
   creakRough: number
 
+  /** The pill hints by itself while the visitor is idle (hint.ts): how long, in milliseconds,
+   *  with no input before the first twitch of a round. */
+  hintWait: number
+  /** After the words are back, the next round starts this long after, in milliseconds. */
+  hintRest: number
+  /** How many times the pill twitches in a round. 0: no twitch, only the words. */
+  hintTwitches: number
+  /** How far into the strain a twitch is pulled, in milliseconds of a mouse held. */
+  hintTwitch: number
+  /** The time from the start of one twitch to the start of the next, in milliseconds. */
+  hintGap: number
+  /** "pssst…" takes the pill's words this long after the last twitch ends, in milliseconds. */
+  hintPssst: number
+  /** "hold me!" is added to it this long after, in milliseconds. */
+  hintHold: number
+  /** The words stay this long, counted from the last of them coming in, in milliseconds. */
+  hintStay: number
+  /** Each change of words takes this long, in milliseconds: the rise of the cover's own words. */
+  hintRise: number
+  /** The twitch's creak, as a share of the strain's. 0: the twitch is silent. */
+  hintVolume: number
+
   /** The ploop's loudness: peak gain. */
   volume: number
   /** The body of the ploop: where the pitch starts, in hertz. */
@@ -243,6 +265,17 @@ export const DEFAULTS: SplitParams = {
   creakPitch: 420,
   creakRough: 0.5,
 
+  hintWait: 6000,
+  hintRest: 6000,
+  hintTwitches: 2,
+  hintTwitch: 300,
+  hintGap: 3000,
+  hintPssst: 2000,
+  hintHold: 2000,
+  hintStay: 4000,
+  hintRise: 800,
+  hintVolume: 0.6,
+
   volume: 0.22,
   toneFrom: 430,
   toneTo: 130,
@@ -333,6 +366,17 @@ export const COLUMN: SplitParams = {
   creakVolume: 0.1,
   creakPitch: 420,
   creakRough: 0.5,
+
+  hintWait: 6000,
+  hintRest: 6000,
+  hintTwitches: 2,
+  hintTwitch: 300,
+  hintGap: 3000,
+  hintPssst: 2000,
+  hintHold: 2000,
+  hintStay: 4000,
+  hintRise: 800,
+  hintVolume: 0.6,
 
   volume: 0.22,
   toneFrom: 430,

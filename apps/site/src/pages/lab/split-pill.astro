@@ -17,8 +17,15 @@ const fun = "#fun"
         <p class="lab__title type-micro">Lab · the pill that splits</p>
         <div class="lab__anim" data-lab-anim role="group" aria-label="Animations of the pill"></div>
       </div>
-      <span class="ui-split" data-split>
-        <a class="ui-pill ui-split__whole" href="/cv/">{copy.cv}</a>
+      <span
+        class="ui-split"
+        data-split
+        data-hint-pssst={copy.hint.pssst}
+        data-hint-hold={copy.hint.hold}
+      >
+        <a class="ui-pill ui-split__whole" href="/cv/"
+          ><span class="ui-split__label">{copy.cv}</span></a
+        >
         <span class="ui-split__parts" hidden>
           <a class="ui-pill" href={fun}>{copy.split.fun}</a>
           <a class="ui-pill is-quiet" href="/cv/">{copy.split.cv}</a>
