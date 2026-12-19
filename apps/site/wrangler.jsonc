@@ -4,7 +4,7 @@
   "compatibility_date": "2026-11-20",
   // Static assets (ADR 0002: no Astro adapter), served by the assets router. The script
   // runs first for the paths in `run_worker_first`: /api/*; /_ and /_/*, the private part behind
-  // its gate (ADR 0022), and /_feedback-review*, its old address; and /t and
+  // its gate (ADR 0023), and /_feedback-review*, its old address; and /t and
   // /t/*, the tester path that checks an invitation key before serving the page (#291, ADR 0015).
   // "/t/*" is a glob that goes deep; "/t" is listed too so the address without the slash is
   // checked rather than redirected by the assets router. Not "/t*": that would also catch /tools.
@@ -58,6 +58,12 @@
       "namespace_id": "1652",
       "simple": { "limit": 20, "period": 60 },
     },
+    // What the cover and the game report about their own use (ADR 0022): batches, per address.
+    {
+      "name": "USAGE_LIMIT",
+      "namespace_id": "1653",
+      "simple": { "limit": 120, "period": 60 },
+    },
   ],
   // Required by `wrangler preview`. Previews do not inherit bindings, so the
   // bindings above are repeated here: testers use preview addresses, and previews sharing
@@ -86,6 +92,11 @@
         "name": "BOARD_LIMIT",
         "namespace_id": "1652",
         "simple": { "limit": 20, "period": 60 },
+      },
+      {
+        "name": "USAGE_LIMIT",
+        "namespace_id": "1653",
+        "simple": { "limit": 120, "period": 60 },
       },
     ],
     "vars": {

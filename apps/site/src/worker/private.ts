@@ -1,13 +1,21 @@
-// The private part of the site, /_/ (ADR 0022): Jan's panels and the pages that are on
-// production but not yet public. Everything under it passes the one gate (`authorize`, Cloudflare
-// Access on strm.dev, the panel's password on previews) before anything else is looked at, so
-// an outsider learns nothing, not even which addresses exist.
+// The private part of the site, /_/ (ADR 0023): Jan's panels and the pages that are on
+// production but not yet public. `handlePrivate` is the one way in: it asks the gate
+// (`authorize`: Cloudflare Access on strm.dev, the panel's password on previews) before it looks
+// at the address, and every answer it gives, refusals and misses included, carries the same
+// private headers. So an outsider gets the same answer from every address under /_/ and learns
+// nothing, not even which ones exist.
 //
 //   /_/                 the index: what is here
 //   /_/feedback/        the feedback panel (was /_feedback-review)
 //   /_/api/...          the panel's API (feedback.ts, board.ts)
+//   anything else       a file of the build, or the 404 page, only after the gate
 
+import { HIDE_PREFIX, handleBoard, type BoardEnv } from "./board.ts"
 import { authorize, type AuthOptions, type FeedbackAuthEnv } from "./feedback-auth.ts"
+import { handleFeedback, isFeedbackPath, type FeedbackEnv } from "./feedback.ts"
+import { handle, type Env as NotFoundEnv } from "./not-found.ts"
+
+export type PrivateEnv = FeedbackAuthEnv & FeedbackEnv & BoardEnv & NotFoundEnv
 
 export const PRIVATE_ROOT = "/_/"
 const LEGACY_PANEL = "/_feedback-review"
@@ -21,41 +29,46 @@ export const ROOMS: ReadonlyArray<{ href: string; title: string; line: string }>
   },
 ]
 
-/** True for the addresses this module answers itself: the index, `/_` and the old panel. */
-export function isPrivateIndexPath(pathname: string): boolean {
-  return (
-    pathname === "/_" ||
-    pathname === PRIVATE_ROOT ||
-    pathname === "/_/feedback" ||
-    pathname === LEGACY_PANEL
-  )
+/** True for every address this module answers: `/_`, all of `/_/` and the old panel's. */
+export function isPrivatePath(pathname: string): boolean {
+  return pathname === "/_" || pathname.startsWith(PRIVATE_ROOT) || pathname.startsWith(LEGACY_PANEL)
 }
 
-export async function handlePrivateIndex(
+export async function handlePrivate(
   request: Request,
-  env: FeedbackAuthEnv,
+  env: PrivateEnv,
   options: AuthOptions = {}
 ): Promise<Response> {
+  return priv(await route(request, env, options))
+}
+
+async function route(request: Request, env: PrivateEnv, options: AuthOptions): Promise<Response> {
   const url = new URL(request.url)
   // The old address keeps working for links in old mails; it reveals nothing, so no gate.
-  if (url.pathname === LEGACY_PANEL) {
+  if (url.pathname === LEGACY_PANEL || url.pathname === `${LEGACY_PANEL}/`) {
     return redirect(new URL(`/_/feedback/${url.search}`, url))
   }
+
   const denied = await authorize(request, env, options)
-  if (denied) return priv(denied)
+  if (denied) return denied
+  const passed = { ...options, passed: true }
+
   if (url.pathname === "/_" || url.pathname === "/_/feedback") {
     return redirect(new URL(`${url.pathname}/${url.search}`, url))
   }
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    return priv(new Response(null, { status: 405, headers: { allow: "GET, HEAD" } }))
+  if (url.pathname === PRIVATE_ROOT) {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } })
+    }
+    return new Response(renderIndex(), { headers: { "content-type": "text/html; charset=utf-8" } })
   }
-  return priv(
-    new Response(renderIndex(), { headers: { "content-type": "text/html; charset=utf-8" } })
-  )
+  if (isFeedbackPath(url.pathname)) return handleFeedback(request, env, passed)
+  if (url.pathname.startsWith(HIDE_PREFIX)) return handleBoard(request, env, { passed: true })
+  return handle(request, env)
 }
 
 function redirect(to: URL): Response {
-  return priv(new Response(null, { status: 301, headers: { location: to.toString() } }))
+  return new Response(null, { status: 301, headers: { location: to.toString() } })
 }
 
 /** Never cached by anyone else, never indexed, never framed. */

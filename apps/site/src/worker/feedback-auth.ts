@@ -1,4 +1,4 @@
-// The one gate in front of the private part of the site, /_/ (#174, ADR 0022). Where Cloudflare
+// The one gate in front of the private part of the site, /_/ (#174, ADR 0023). Where Cloudflare
 // Access is configured (production, strm.dev), only a valid Access token for Jan's GitHub login
 // opens it (access.ts) and the password is not accepted. Elsewhere (previews on workers.dev,
 // which Access does not cover) it is HTTP Basic auth against the Worker secret
@@ -22,6 +22,11 @@ export interface FeedbackAuthEnv extends AccessEnv {
 
 export interface AuthOptions {
   access?: AccessOptions
+  /**
+   * The request already passed this gate once (the wrapper of /_/ in private.ts asks first), so
+   * it is not counted against the limit a second time.
+   */
+  passed?: boolean
   now?: () => number
   hits?: Map<string, number[]>
   /** Credentialed requests allowed per address and window when only the in-memory map exists. */
@@ -37,6 +42,7 @@ export async function authorize(
   env: FeedbackAuthEnv,
   options: AuthOptions = {}
 ): Promise<Response | null> {
+  if (options.passed) return null
   if (env.FEEDBACK_DEV === "1" && isLocalhost(new URL(request.url).hostname)) return null
 
   if (accessConfigured(env)) {

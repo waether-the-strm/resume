@@ -137,6 +137,10 @@ Stop and ask on the issue instead:
 - `apps/site`: Astro, static output. Content is data in `src/content`, validated by
   `src/content.config.ts`; rules in `.claude/skills/content-and-facts/SKILL.md`. Text with roles is
   rendered with `<Words>`, never by hand. Styles select by role, never by word position.
+- What the site measures about its own use (ADR 0022) is one list, `apps/site/src/lib/usage.ts`. A
+  part of the page says what happened through a `report` function it is handed; it never posts by
+  itself and never imports the tracker. A new field is a word from a fixed set, a bounded whole
+  number or yes/no: no free text, no identifier, nothing that joins two visits.
 - Overlays, floating controls, forms and tools laid over the page (the testing layer first) follow
   `.claude/skills/interaction-coherence/SKILL.md`: one object in several states, close folds rather
   than closes, copy that names a place is true, screenshots of every state in the PR; every change

@@ -1,4 +1,4 @@
-// Cloudflare Access in front of the private part of the site, /_/ (ADR 0022). Access signs in
+// Cloudflare Access in front of the private part of the site, /_/ (ADR 0023). Access signs in
 // with GitHub at the edge, before the request reaches the Worker, and adds a signed token to
 // what it lets through (the header `Cf-Access-Jwt-Assertion`). The Worker checks that token
 // again here: a request that reaches it some other way (a misconfigured application, a path
@@ -34,6 +34,8 @@ interface Jwk extends JsonWebKey {
 export interface AccessOptions {
   /** Fetches the team's public keys; tests pass their own. */
   fetchKeys?: (url: string) => Promise<Jwk[]>
+  /** Where the keys are held; tests pass their own so they do not share the Worker's. */
+  cache?: KeyCache
   now?: () => number
 }
 
@@ -50,7 +52,9 @@ export async function verifyAccess(
   env: AccessEnv,
   options: AccessOptions = {}
 ): Promise<AccessIdentity | null> {
+  // Lower-cased: a capital letter typed into the secret must not look like a wrong token.
   const team = env.ACCESS_TEAM_DOMAIN?.trim()
+    .toLowerCase()
     .replace(/^https:\/\//, "")
     .replace(/\/+$/, "")
   const aud = env.ACCESS_AUD?.trim()
@@ -107,23 +111,34 @@ export async function verifyAccess(
   return { email: payload.email }
 }
 
-// The team's keys rotate every few weeks; an unknown `kid` refetches once.
-const cache = new Map<string, { keys: Jwk[]; at: number }>()
-const KEYS_TTL_MS = 60 * 60 * 1000
+// The team's keys rotate every few weeks. They are held for an hour; a token with an unknown `kid`
+// refetches them, at most once a minute, so forged tokens cannot make every request fetch. When a
+// fetch fails, the keys already held stay in use: a short outage of the certs address must not
+// lock Jan out while his token can still be checked.
+export type KeyCache = Map<string, { keys: Jwk[]; at: number; tried: number }>
+const sharedCache: KeyCache = new Map()
+export const KEYS_TTL_MS = 60 * 60 * 1000
+export const REFETCH_GAP_MS = 60 * 1000
 
 async function keysFor(team: string, options: AccessOptions, fresh: boolean): Promise<Jwk[]> {
   const url = `https://${team}/cdn-cgi/access/certs`
   const fetchKeys = options.fetchKeys ?? defaultFetchKeys
+  const cache = options.cache ?? sharedCache
   const now = (options.now ?? Date.now)()
-  // Tests pass their own fetcher and must not share the module's cache.
-  if (options.fetchKeys) return fetchKeys(url)
   const hit = cache.get(url)
-  // A refetch for an unknown `kid` waits a minute after the last one, so forged tokens cannot
-  // make every request fetch the keys.
-  if (hit && now - hit.at < (fresh ? 60_000 : KEYS_TTL_MS)) return hit.keys
-  const keys = await fetchKeys(url)
-  cache.set(url, { keys, at: now })
-  return keys
+  if (hit) {
+    if (!fresh && now - hit.at < KEYS_TTL_MS) return hit.keys
+    if (now - hit.tried < REFETCH_GAP_MS) return hit.keys
+  }
+  try {
+    const keys = await fetchKeys(url)
+    cache.set(url, { keys, at: now, tried: now })
+    return keys
+  } catch (error) {
+    if (!hit) throw error
+    hit.tried = now
+    return hit.keys
+  }
 }
 
 async function defaultFetchKeys(url: string): Promise<Jwk[]> {

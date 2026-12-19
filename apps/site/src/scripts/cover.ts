@@ -4,6 +4,7 @@
 import { createPrefs } from "../lib/prefs"
 import { daysUntil } from "../lib/premiere"
 import { blobMenu } from "./parts/blob"
+import { startUsage, track } from "./usage.ts"
 
 function countdown(): void {
   const days = document.querySelector<HTMLElement>("[data-days]")
@@ -86,6 +87,7 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
       onLeave: () => {
         running = false
       },
+      report: track,
     })
   }
   fun.addEventListener("click", (event) => {
@@ -100,6 +102,10 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
     void document.fonts.ready.then(() => start(whole, asked === "bot"))
   }
 }
+
+// What the cover reports about its own use (ADR 0022): the visit, the first sign of a person,
+// leaving, a script that failed. Off for a visitor who asks not to be tracked.
+startUsage("cover")
 
 const prefs = createPrefs()
 blobMenu(prefs)

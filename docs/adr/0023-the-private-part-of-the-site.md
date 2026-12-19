@@ -1,4 +1,4 @@
-# 0022. The private part of the site, /\_/, behind GitHub
+# 0023. The private part of the site, /\_/, behind GitHub
 
 Status: proposed, 19 Dec 2026. Jan asked for one private place on production for his panels and for
 pages that are on strm.dev but not yet public, signed in with his GitHub account only. The structure

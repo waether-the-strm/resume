@@ -68,11 +68,29 @@ only the remove file (it deletes every session whose id starts with `sample-`, a
 `feedback-samples.test.ts` parses every payload with `readStored`, so the samples cannot drift from
 the schema.
 
-## The private part, `/_/`, and its gate (ADR 0022)
+## What the site measures about its own use (ADR 0022)
 
-Everything private is under `/_/`: the index (`private.ts`), the panel at `/_/feedback/`, its API
-under `/_/api/`. The old `/_feedback-review` redirects. Every request under `/_/` goes through
-`authorize` (`feedback-auth.ts`) first:
+`usage.ts` is `POST /api/usage`: batches of events from the cover and its game, one row per event in
+`usage_events` (migration 0005), each with the stage of its host. The list of events and their
+fields is `../lib/usage.ts`; the handler keeps what the list allows and drops the rest. The
+browser's side is `../scripts/usage.ts`.
+
+Nothing of the request is stored but the browser's and the system's family on the `visit` event.
+`Sec-GPC: 1` and `DNT: 1` are answered 204 and not stored. The answer is 204 whether or not the
+batch was kept; a failed write (the table is missing until the migration is applied) is logged as
+`store_failed`. Rows older than 180 days are swept by one request in fifty.
+
+Locally (`pnpm dev`, the Playwright server) the rows are held in memory by `preview-telemetry.mjs`.
+A browser driven by a program is not measured, so a test that wants to see a batch takes the mark
+off first (`tests/specs/usage.spec.ts`).
+
+## The private part, `/_/`, and its gate (ADR 0023)
+
+Everything private is under `/_/`: the index, the panel at `/_/feedback/`, its API under `/_/api/`.
+The old `/_feedback-review` redirects. `handlePrivate` (`private.ts`) is the one way in: every
+request under `/_` asks `authorize` (`feedback-auth.ts`) before its address is looked at, and every
+answer, refusals and misses included, carries `private, no-store`, `noindex, nofollow`,
+`x-frame-options: DENY` and `no-referrer`. The gate:
 
 - with `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ACCESS_EMAIL` set (production), only a valid
   Cloudflare Access token for that one address opens it (`access.ts`); the password does not;
@@ -92,5 +110,13 @@ Setting up Access, once (Jan):
    Test in step 1 shows it).
 3. From the application's overview, copy the **Application Audience (AUD) tag**. Then, from
    `apps/site`: `wrangler secret put ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`),
-   `wrangler secret put ACCESS_AUD`, `wrangler secret put ACCESS_EMAIL`.
+   `wrangler secret put ACCESS_AUD`, `wrangler secret put ACCESS_EMAIL`. In the application's
+   settings, check that its cookie is `HttpOnly` and `SameSite=Lax` (or `Strict`): the panel refuses
+   a write whose `Origin` is another site, but lets through one with no `Origin`, so the cookie must
+   not travel with a cross-site request.
 4. Open `https://strm.dev/_/`: GitHub asks once, then the index.
+
+The way back. If the three secrets are set and something in Access is wrong, every request under
+`/_/` gets 403, Jan's too. Deleting **all three** (`wrangler secret delete ACCESS_TEAM_DOMAIN`, then
+`ACCESS_AUD`, then `ACCESS_EMAIL`) brings the password back. With one or two of them left, nobody
+gets in. The team's domain is compared in lower case, with or without `https://`.

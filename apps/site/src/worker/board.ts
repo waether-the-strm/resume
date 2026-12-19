@@ -20,7 +20,7 @@ import { allow, type TelemetryLimiter } from "./telemetry.ts"
 export const BOARD_PATH = "/api/board"
 export const RUNS_PATH = "/api/board/runs"
 const BOARD_PREFIX = "/api/board/"
-/** Hiding is the panel's, so it lives under the private prefix (ADR 0022). */
+/** Hiding is the panel's, so it lives under the private prefix (ADR 0023). */
 export const HIDE_PREFIX = "/_/api/board/"
 
 /** The board shows this many. */
@@ -164,12 +164,12 @@ export interface BoardOptions {
   now?: () => number
   hits?: Map<string, number[]>
   newId?: () => string
+  /** The request already passed the gate of /_/ (private.ts). */
+  passed?: boolean
 }
 
 export function isBoardPath(pathname: string): boolean {
-  return (
-    pathname === BOARD_PATH || pathname.startsWith(BOARD_PREFIX) || pathname.startsWith(HIDE_PREFIX)
-  )
+  return pathname === BOARD_PATH || pathname.startsWith(BOARD_PREFIX)
 }
 
 const sharedHits = new Map<string, number[]>()
@@ -184,13 +184,16 @@ export async function handleBoard(
   const url = new URL(request.url)
   const now = options.now ?? Date.now
   const stage = stageOf(url)
+  // Hiding is the panel's: the gate first, before anything is said about the database.
+  const hiding = url.pathname.startsWith(HIDE_PREFIX)
+  if (hiding) {
+    const denied = await authorize(request, env, options.passed ? { passed: true } : {})
+    if (denied) return denied
+  }
   const store = options.store ?? (env.TELEMETRY_DB ? d1Board(env.TELEMETRY_DB as BoardDb) : null)
   if (!store) return json(503, { error: "no database" })
 
-  // Hiding is the panel's: its password, its own limit.
-  if (url.pathname.startsWith(HIDE_PREFIX)) {
-    const denied = await authorize(request, env)
-    if (denied) return denied
+  if (hiding) {
     if (request.method !== "DELETE") return json(405, { error: "method" })
     if (foreign(request, url)) return json(403, { error: "origin" })
     const id = Number(url.pathname.slice(HIDE_PREFIX.length))

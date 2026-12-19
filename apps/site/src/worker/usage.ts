@@ -1,0 +1,195 @@
+// POST /api/usage (ADR 0022): what the cover and the game report about their own use.
+//
+// The browser sends a batch of events of one visit (one load of a page). The Worker keeps what
+// the contract allows (`lib/usage.ts`) and nothing else: no address, no user agent, no cookie.
+// From the request it adds two things to the `visit` event: the browser's and the system's
+// family, without versions. The address is read for the rate limit only and is not stored.
+//
+// A visitor who asks not to be tracked (Sec-GPC, DNT) is not stored even if the page sent
+// something. The answer is 204 whether or not the batch was kept, so the page never retries;
+// a missing table (migration 0005 not applied yet) or a failed write is logged and dropped.
+//
+// Previews share production's database, so every row carries the stage of the host it came from.
+
+import { BODY_MAX, parseBatch, type UsageBatch, type UsageValue } from "../lib/usage.ts"
+import { stageOf, type Stage } from "./board.ts"
+import { readAgent } from "./environment.ts"
+import { allow, type TelemetryLimiter } from "./telemetry.ts"
+
+export { USAGE_PATH } from "../lib/usage.ts"
+
+/** Rows older than this are deleted. */
+export const RETENTION_DAYS = 180
+/** One request in this many also sweeps the old rows. */
+const SWEEP_ONE_IN = 50
+const LOCAL_LIMIT = 60
+
+export interface UsageRow {
+  stage: Stage
+  visit: string
+  page: string
+  type: string
+  atMs: number
+  payload: Record<string, UsageValue>
+}
+/** A row as it is read back: with its id and the time the Worker received it (UTC). */
+export interface StoredUsageRow extends UsageRow {
+  id: number
+  receivedAt: string
+}
+
+export interface UsageStore {
+  add(rows: UsageRow[]): Promise<void>
+  /** Deletes the rows received more than `days` days ago. */
+  sweep(days: number): Promise<void>
+}
+
+export interface UsageStatement {
+  bind(...values: unknown[]): UsageStatement
+  run(): Promise<unknown>
+}
+export interface UsageDb {
+  prepare(sql: string): UsageStatement
+  batch(statements: UsageStatement[]): Promise<unknown>
+}
+
+export interface UsageEnv {
+  TELEMETRY_DB?: unknown
+  USAGE_LIMIT?: TelemetryLimiter
+}
+
+export interface UsageOptions {
+  store?: UsageStore
+  now?: () => number
+  hits?: Map<string, number[]>
+  log?: (line: string) => void
+  /** Zero to one; decides whether this request sweeps. */
+  random?: () => number
+  /** Keeps the sweep alive after the response. The Worker passes `ctx.waitUntil`. */
+  waitUntil?: (promise: Promise<unknown>) => void
+}
+
+const sharedHits = new Map<string, number[]>()
+const empty = (status = 204): Response => new Response(null, { status })
+const refuse = (status: number, error: string): Response =>
+  new Response(JSON.stringify({ error }), {
+    status,
+    headers: { "content-type": "application/json" },
+  })
+
+/** The rows of a batch, with the browser's and the system's family on its `visit`. */
+export function rowsOf(batch: UsageBatch, stage: Stage, userAgent: string): UsageRow[] {
+  return batch.events.map((event) => {
+    const payload = { ...event.f }
+    if (event.t === "visit") {
+      // Whatever the page sent for these two is not believed.
+      delete payload.browser
+      delete payload.os
+      const agent = readAgent(userAgent)
+      if (agent.browser) payload.browser = agent.browser.slice(0, 24)
+      if (agent.os) payload.os = agent.os.slice(0, 16)
+    }
+    return { stage, visit: batch.visit, page: batch.page, type: event.t, atMs: event.at, payload }
+  })
+}
+
+export async function handleUsage(
+  request: Request,
+  env: UsageEnv,
+  options: UsageOptions = {}
+): Promise<Response> {
+  if (request.method !== "POST") return refuse(405, "method")
+  const url = new URL(request.url)
+  // The page posts from the same origin; another site cannot post through a visitor.
+  const origin = request.headers.get("origin")
+  if (origin !== null && origin !== url.origin) return refuse(403, "origin")
+  if (request.headers.get("sec-gpc") === "1" || request.headers.get("dnt") === "1") return empty()
+
+  const now = options.now ?? Date.now
+  const log = options.log ?? ((line: string) => console.log(line))
+  const ip = request.headers.get("cf-connecting-ip") ?? "local"
+  const within = env.USAGE_LIMIT
+    ? (await env.USAGE_LIMIT.limit({ key: `usage:${ip}` })).success
+    : allow(options.hits ?? sharedHits, `usage:${ip}`, LOCAL_LIMIT, now(), 60_000)
+  if (!within) return refuse(429, "rate")
+
+  if (Number(request.headers.get("content-length") ?? 0) > BODY_MAX) return refuse(413, "size")
+  const raw = await request.text()
+  if (raw.length > BODY_MAX) return refuse(413, "size")
+  let body: unknown
+  try {
+    body = JSON.parse(raw)
+  } catch {
+    return refuse(400, "invalid")
+  }
+  const batch = parseBatch(body)
+  if (!batch) return refuse(400, "invalid")
+
+  const rows = rowsOf(batch, stageOf(url), request.headers.get("user-agent") ?? "")
+  const store = options.store ?? (env.TELEMETRY_DB ? d1Usage(env.TELEMETRY_DB as UsageDb) : null)
+  if (!store) {
+    log(JSON.stringify({ usage: rows }))
+    return empty()
+  }
+  try {
+    await store.add(rows)
+  } catch {
+    log(JSON.stringify({ usage: "store_failed", events: rows.length }))
+    return empty()
+  }
+  if ((options.random ?? Math.random)() < 1 / SWEEP_ONE_IN) {
+    const sweep = store.sweep(RETENTION_DAYS).catch(() => undefined)
+    if (options.waitUntil) options.waitUntil(sweep)
+    else void sweep
+  }
+  return empty()
+}
+
+export const SQL = {
+  add: "INSERT INTO usage_events (stage, visit, page, type, at_ms, payload) VALUES (?, ?, ?, ?, ?, ?)",
+  sweep: "DELETE FROM usage_events WHERE received_at < datetime('now', ?)",
+}
+
+export function d1Usage(db: UsageDb): UsageStore {
+  return {
+    async add(rows) {
+      const insert = db.prepare(SQL.add)
+      await db.batch(
+        rows.map((row) =>
+          insert.bind(
+            row.stage,
+            row.visit,
+            row.page,
+            row.type,
+            row.atMs,
+            JSON.stringify(row.payload)
+          )
+        )
+      )
+    },
+    async sweep(days) {
+      await db.prepare(SQL.sweep).bind(`-${days} days`).run()
+    },
+  }
+}
+
+/** A store in memory: the local server's, and the tests'. `rows` is what it holds. */
+export function memoryUsage(): UsageStore & { rows: StoredUsageRow[] } {
+  const rows: StoredUsageRow[] = []
+  return {
+    rows,
+    async add(added) {
+      const receivedAt = new Date().toISOString().slice(0, 19).replace("T", " ")
+      for (const row of added) rows.push({ ...row, id: rows.length + 1, receivedAt })
+    },
+    async sweep(days) {
+      const before = new Date(Date.now() - days * 86_400_000)
+        .toISOString()
+        .slice(0, 19)
+        .replace("T", " ")
+      for (let i = rows.length - 1; i >= 0; i--) {
+        if ((rows[i]?.receivedAt ?? "") < before) rows.splice(i, 1)
+      }
+    },
+  }
+}
