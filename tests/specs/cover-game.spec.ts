@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { handOverClock, playToTheEnd } from "../bot-clock.ts"
 
 // The game behind "Boring, gimme some fun!" (#317), the MVP, on the cover of a local build; production ships it too
 // (seo.spec.ts checks its markup). The play itself is unit-tested (scripts/game/sim.test.ts); these check the
@@ -425,14 +426,15 @@ test.describe("the shared board, slow", () => {
   test("the end card works before the board arrives: a name saved at once stays on the page", async ({
     page,
   }) => {
-    test.setTimeout(180_000)
     // Reading the board hangs for a while; starting a run and saving answer at once.
     await page.route("**/api/board", async (route) => {
       if (route.request().method() === "GET") await new Promise((r) => setTimeout(r, 4_000))
       await route.continue()
     })
+    await handOverClock(page)
     await page.goto(`${PATH}?play=bot`)
-    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await playToTheEnd(page)
+    await expect(page.locator(".game__card")).toBeVisible()
     await expect(page.locator(".game__input")).toBeFocused()
     await page.locator(".game__input").fill("Quick")
     await page.keyboard.press("Enter")
@@ -448,10 +450,11 @@ test.describe("the shared board, unreachable", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
   test("the game still ends on a board: this browser's, and it says so", async ({ page }) => {
-    test.setTimeout(180_000)
     await page.route("**/api/board**", (route) => route.abort())
+    await handOverClock(page)
     await page.goto(`${PATH}?play=bot`)
-    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await playToTheEnd(page)
+    await expect(page.locator(".game__card")).toBeVisible()
     await expect(page.locator(".game__card .game__note")).toHaveText(
       "The shared board could not be reached, so this one lives in this browser."
     )
@@ -465,7 +468,6 @@ test.describe("the shared board, unreachable", () => {
   test("a read that fails is that read alone: the save still goes to the shared board", async ({
     page,
   }) => {
-    test.setTimeout(180_000)
     // The read fails; the save is answered as the server would take it, since a bot's time can
     // fall under the board's floor (MIN_MS) and be refused for that alone.
     await page.route("**/api/board", (route) => {
@@ -481,8 +483,10 @@ test.describe("the shared board, unreachable", () => {
         json: { entries: [{ name, ms, at: "2026-12-19 10:00:00" }], rank: 0 },
       })
     })
+    await handOverClock(page)
     await page.goto(`${PATH}?play=bot`)
-    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await playToTheEnd(page)
+    await expect(page.locator(".game__card")).toBeVisible()
     await expect(page.locator(".game__card .game__note")).toHaveText(
       "The shared board could not be reached, so this one lives in this browser."
     )

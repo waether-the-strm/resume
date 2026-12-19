@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test"
+import { handOverClock, playToTheEnd } from "../bot-clock.ts"
 import { buildReport } from "../../apps/site/src/worker/feedback-data.ts"
 import { fixtureConfig, fixtureRows } from "../../apps/site/src/worker/feedback-fixture.ts"
 import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
@@ -365,14 +366,26 @@ test.describe("what the game reports", () => {
   })
 
   test("a bot plays to the end: the end, the time saved, another game", async ({ page }) => {
-    test.setTimeout(180_000)
     await asVisitor(page)
     const sent = await everyBatch(page)
+    // The page's clock runs ahead of the server's, which refuses a time longer than the wall clock
+    // saw (`judge`): the save is answered as the server would take it. The real server's side of a
+    // save is the real game's test in cover-game.spec.ts.
+    await page.route("**/api/board", (route) => {
+      if (route.request().method() !== "POST") return route.continue()
+      const { name, ms } = route.request().postDataJSON() as { name: string; ms: number }
+      return route.fulfill({
+        status: 201,
+        json: { entries: [{ name, ms, at: "2026-12-19 10:00:00" }], rank: 0 },
+      })
+    })
+    await handOverClock(page)
     await page.goto(`${PATH}?play=bot`)
     // A person is here: batches may go before the page is left.
     await page.mouse.move(200, 200)
     const card = page.locator(".game__card")
-    await expect(card).toBeVisible({ timeout: 150_000 })
+    await playToTheEnd(page)
+    await expect(card).toBeVisible()
     await page.locator(".game__input").fill("Grace Hopper")
     await page.locator(".game__save").click()
     await expect(page.locator(".game__entry.is-mine")).toContainText("Grace Hopper")
