@@ -15,7 +15,8 @@ Updated 19 Dec 2026.
 **Milestone 2, Quiet launch v2.0.0, is live since 17 Dec**: strm.dev serves the cover, without an
 announcement (the runbook on #47, steps 1 to 9). What is left of it: the device check (#46), the
 testers, the rest of the runbook. `v2.0.x` releases run until the premiere; **`v2.0.1` is live since
-19 Dec** (the pill that splits, its game, the site measuring its own use).
+19 Dec** (the pill that splits, its game, the site measuring its own use), **and `v2.0.2` since the
+same evening** (a finger strains the pill, the new share image).
 
 **Milestone 4, Premiere v2.1.0** follows in January (the date is Jan's, #234): the campaign with the
 CV mailing, with #156 the share image, #157 the role, #184 CV variants, #12 Polish copy.
@@ -51,7 +52,7 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
 
 - `rebuild` is v2 and the default branch, and it is protected: it changes only through a pull
   request with green checks. **`main` is the released line**: it was moved to `rebuild` at the
-  cutover and carries the tag `v2.0.1` (19 Dec), which is what strm.dev serves. A release is, only
+  cutover and carries the tag `v2.0.2` (19 Dec), which is what strm.dev serves. A release is, only
   on Jan's word (ADR 0023; the runbook on #47): (1) `git push origin origin/rebuild:main`, which
   runs the full suite on `main`; (2) wait for CI on `main` to be green, since a merge into `rebuild`
   no longer runs e2e and this is the first e2e of the merges together; (3) only then
@@ -139,7 +140,8 @@ watcher for new ones. Brief Jan before each batch.
 
 - **The share image** (#156): "The break" (strm.dev in gems, the dot shattered into the ball,
   "something is cracking") replaces the screenshot as `en.png`, and without the caption as `pl.png`,
-  until Jan writes a Polish line. For `v2.0.2`, with another fix of Jan's. Sources in
+  until Jan writes a Polish line. Live with `v2.0.2`; the platforms keep the old card until they are
+  asked to scrape again (Facebook's Sharing Debugger, LinkedIn's Post Inspector). Sources in
   `tests/share-art/`; "The seed" and "The crack at night" wait for the rotation (#434).
 - **CI for a private repository** (ADR 0023). Trimmed and the runner prepared (this pull request).
   Next, by Jan: a server (an 8-core x86_64, Ubuntu 24.04), then `infra/runner/README.md` step by
@@ -150,6 +152,13 @@ watcher for new ones. Brief Jan before each batch.
   (#302).
 - **The cutover is done as far as step 9** (#47): `v2.0.0` is live. The runbook's later steps
   (testers, after) are on #47, each started by Jan's message naming the step.
+- **`v2.0.2` is live** (19 Dec, on Jan's word, in the order of ADR 0023: `main` moved to `4dcecaf`,
+  CI on `main` green, then the tag). It carries #433 (a finger strains the pill, "hold me!" on a
+  phone) and #435 (the share image). The first run on `main` failed on the flaky test of #341 (1 of
+  870, the testing layer's sheet), the second passed; the tag waited for it. Checked on strm.dev
+  with a trusted touch in Chromium's phone emulation: held, the pill strains; let go on it, it
+  splits; a tap splits; the hint reaches "hold me!"; `/share/en.png` is the committed file. Not
+  checked: a real phone.
 - **`v2.0.1` is live** (19 Dec, on Jan's word; `main` and `rebuild` were the same commit at the
   tag). Checked on strm.dev by a scripted visit: the pill splits, the game starts, a ball is lost,
   Escape gives the cover back, 14 rows arrive with the stage `production`, the board answers with no
@@ -183,23 +192,23 @@ watcher for new ones. Brief Jan before each batch.
   first strand letting go, with a synthesised creak; letting go on the pill tears it from there,
   letting go elsewhere eases it back. **A finger strains it too** (#433, Jan's decision of 19 Dec
   after `v2.0.1`: the system's menu on the link is blocked for a touch, and the hint says "hold me!"
-  on a phone as well; on `rebuild`, **not released**, and not yet tried on a real phone). Jan
-  accepted its look and its creak as set (19 Dec, #385 closed). **The lab's panel** (#387, built in
-  #390 on 19 Dec) is tidy enough to show to people: three motions, `Split | Strain | Hint`, each
-  with its own line and settings; folded, the first two are 782 px and 563 px (from 4189); a show
-  mode without the panel (`?show`); a switch for each animation in the stage
-  (`?off=split,strain,hint`). **The hint** (ADR 0016, "The hint"; built twice on 19 Dec, #397 then
-  #401 after Jan sent the first back, then changed twice more by his word: #404, #406): while the
-  pill is whole it plays a round by itself, **whatever the visitor is doing** (#406: no waiting for
-  idleness; only a press on the pill ends a round): two twitches, then "pssst…", then "pssst… hold
-  me!" in place of its words, then its words back, round and round; the first twitch 3.6 s after the
-  page is rendered, "pssst…" at about 7.6 s (#404: the waits 40% shorter). **The pill is rubber**
-  (`rubber.ts`): a twitch is a wobble both ways (about +12.5, -6.8, +3.2 px), and the pill shrinks
-  and grows to the length of its words with a spring, drawn by the gum while the layout stays as it
-  is. The spring's numbers are constants, not settings, by Jan's word. It lives beside the state
-  (`data-hint`), a press at any moment is a press at rest, the link keeps its name, and with no fine
-  pointer that hovers it stops at "pssst…". The twitch creaks only after the visitor's first press.
-  Jan has seen it on the previews and steered it from there.
+  on a phone as well; live since `v2.0.2`, not yet tried on a real phone). Jan accepted its look and
+  its creak as set (19 Dec, #385 closed). **The lab's panel** (#387, built in #390 on 19 Dec) is
+  tidy enough to show to people: three motions, `Split | Strain | Hint`, each with its own line and
+  settings; folded, the first two are 782 px and 563 px (from 4189); a show mode without the panel
+  (`?show`); a switch for each animation in the stage (`?off=split,strain,hint`). **The hint** (ADR
+  0016, "The hint"; built twice on 19 Dec, #397 then #401 after Jan sent the first back, then
+  changed twice more by his word: #404, #406): while the pill is whole it plays a round by itself,
+  **whatever the visitor is doing** (#406: no waiting for idleness; only a press on the pill ends a
+  round): two twitches, then "pssst…", then "pssst… hold me!" in place of its words, then its words
+  back, round and round; the first twitch 3.6 s after the page is rendered, "pssst…" at about 7.6 s
+  (#404: the waits 40% shorter). **The pill is rubber** (`rubber.ts`): a twitch is a wobble both
+  ways (about +12.5, -6.8, +3.2 px), and the pill shrinks and grows to the length of its words with
+  a spring, drawn by the gum while the layout stays as it is. The spring's numbers are constants,
+  not settings, by Jan's word. It lives beside the state (`data-hint`), a press at any moment is a
+  press at rest, the link keeps its name, and with no fine pointer that hovers it stops at "pssst…".
+  The twitch creaks only after the visitor's first press. Jan has seen it on the previews and
+  steered it from there.
 - **The feedback panel has one code for each kind of information** (ADR 0020 on the structure of ADR
   0019; #338, built in #356 to #365 on 18 Dec): five status tiles, the variants as one row of cards
   beside a rail of labels (three open, the rest strips), quotes as bubbles with "this person", the
@@ -288,13 +297,9 @@ watcher for new ones. Brief Jan before each batch.
 - **#366, the feedback panel on the preview** (25 min): the visual language is built; his check is
   the look and the feel against the prototype he chose, on a phone and in Safari too, which nobody
   has checked. The issue lists what to look at and three things the build decided for him.
-- **The signal for `v2.0.2`**, the hotfix that carries #433 (a finger strains the pill). Jan, 19
-  Dec: wait with it, the share images for social media (#435, #156) go out in the same release. The
-  steps are in "State", in full: `main` moved, CI on `main` green, only then the tag.
-- **#433 on his phone** (2 min, the `rebuild` preview, `/cover/`): a finger held on the pill strains
-  it and opens no system menu or link preview; letting go on it tears it; sliding off eases it back;
-  a tap splits as before; the hint adds "hold me!". iOS Safari's block is a CSS property no test
-  here runs.
+- **The pill on his phone** (2 min, strm.dev): a finger held on the pill strains it and opens no
+  system menu or link preview; letting go on it tears it; sliding off eases it back; a tap splits as
+  before; the hint adds "hold me!". iOS Safari's block is a CSS property no test here runs.
 - **The pill that splits:** the words of `/lab/` and of `/play/` (drafts; the cover's and the game's
   words stand for now, Jan, 19 Dec); #316, a package of effects or the site's scripts; where the
   pill lives after the premiere; a look at the lab's new panel and at the hint in motion (the
