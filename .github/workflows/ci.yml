@@ -50,17 +50,26 @@ jobs:
         run: pnpm build
 
   # Decides whether e2e runs, and over how many jobs. A pull request runs it unless every
-  # changed file is docs-only; a push to main and a manual run always run it; the nightly run
-  # only when rebuild moved in the last day; a push to rebuild never does. When in doubt the
-  # filter says "run".
+  # changed file is docs-only; a manual run always runs it; a push to main runs it unless these
+  # very files have passed it already; the nightly run only when rebuild moved in the last day,
+  # and with the same exception; a push to rebuild never does. When in doubt it says "run".
+  #
+  # "These very files": the tree of the commit, the hash of every file in it. A run that passed
+  # the suite leaves an artifact named after the tree it tested (the job `playwright`), and for a
+  # pull request that is the tree of the merge. So when main is moved to a rebuild whose last
+  # pull request was up to date, the release does not wait for the same suite on the same files
+  # a second time (ADR 0023, amended). Any other tree has no artifact, and the suite runs.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
+      # To look for the artifact of a run that tested this tree.
+      actions: read
     outputs:
-      e2e: ${{ (github.event_name == 'push' && github.ref != 'refs/heads/rebuild') || steps.nightly.outputs.e2e == 'true' || github.event_name == 'workflow_dispatch' || steps.filter.outputs.e2e == 'true' }}
+      e2e: ${{ (github.event_name == 'push' && github.ref != 'refs/heads/rebuild' && steps.tree.outputs.tested != 'true') || (steps.nightly.outputs.e2e == 'true' && steps.tree.outputs.tested != 'true') || github.event_name == 'workflow_dispatch' || steps.filter.outputs.e2e == 'true' }}
+      tree: ${{ steps.tree.outputs.tree }}
       matrix: ${{ steps.shards.outputs.matrix }}
       sharded: ${{ steps.shards.outputs.sharded }}
     steps:
@@ -91,6 +100,25 @@ jobs:
               # (apps/site/src/content/projects/**/*.md).
               - '!*.md'
               - '!.github/*.md'
+      - name: Has this tree passed e2e already
+        id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          # Only a release and the nightly run may skip. A run from a fork does not count, and a
+          # lookup that fails counts as "not tested".
+          if [ "$EVENT" = "push" ] || [ "$EVENT" = "schedule" ]; then
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=e2e-passed-$tree&per_page=30" \
+              --jq "[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $REPOSITORY_ID)][0].workflow_run.id // empty" || true)
+            if [ -n "$run" ]; then
+              echo "tested=true" >> "$GITHUB_OUTPUT"
+              echo "e2e is not run again: these files (tree \`${tree:0:12}\`) passed it in [run $run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run)." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
       - name: How the functional suite is split
         id: shards
         # The run's own input, else the repository variable E2E_SHARDS, else one job.
@@ -272,6 +300,19 @@ jobs:
           else
             [ "$E2E" = "skipped" ]
           fi
+      # The mark that `changes` looks for: the whole suite passed on these files.
+      - name: Note the tree that passed
+        if: needs.changes.outputs.e2e == 'true' && needs.e2e.result == 'success' && needs.changes.outputs.tree != ''
+        env:
+          TREE: ${{ needs.changes.outputs.tree }}
+        run: echo "e2e passed on tree $TREE in run $GITHUB_RUN_ID" > e2e-passed.txt
+      - name: Upload the mark
+        if: needs.changes.outputs.e2e == 'true' && needs.e2e.result == 'success' && needs.changes.outputs.tree != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-passed-${{ needs.changes.outputs.tree }}
+          path: e2e-passed.txt
+          retention-days: 14
 
   # A red nightly run on rebuild, or a red verify after a merge, opens an issue.
   ci-broken:
