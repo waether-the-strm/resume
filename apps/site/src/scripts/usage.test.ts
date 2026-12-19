@@ -107,11 +107,12 @@ test("the measuring is off for whoever asks, for a driven browser and for the bo
   const view = (
     nav: Record<string, unknown> = {},
     search = "",
-    stored: string | null = null
+    stored: string | null = null,
+    hostname = "strm.dev"
   ): Window =>
     ({
       navigator: nav,
-      location: { search },
+      location: { search, hostname },
       localStorage: { getItem: () => stored },
     }) as unknown as Window
   assert.equal(measuringOff(view()), false)
@@ -119,11 +120,13 @@ test("the measuring is off for whoever asks, for a driven browser and for the bo
   assert.equal(measuringOff(view({ doNotTrack: "1" })), true)
   assert.equal(measuringOff(view({ webdriver: true })), true)
   assert.equal(measuringOff(view({}, "?play=bot")), true)
+  // On a local server the bot is measured: the tests play through it.
+  assert.equal(measuringOff(view({}, "?play=bot", null, "127.0.0.1")), false)
   assert.equal(measuringOff(view({}, "?play")), false)
   assert.equal(measuringOff(view({}, "", "off")), true)
   const blocked = {
     navigator: {},
-    location: { search: "" },
+    location: { search: "", hostname: "strm.dev" },
     get localStorage(): Storage {
       throw new Error("blocked")
     },

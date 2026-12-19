@@ -126,9 +126,10 @@ export const USAGE_EVENTS = {
   /** A press on something that does nothing. */
   dead_click: { target: ["title", "line", "when", "days", "sky", "other"], pointer: POINTER },
 
-  // The game.
+  // The game. `game` counts the games of a visit from 1: it joins a game's events.
   /** The game is on screen. `loadMs` runs from the press to the first frame. */
   game_start: {
+    game: COUNT,
     from: ["pair", "query", "again"],
     loadMs: MS,
     render: RENDER,
@@ -136,15 +137,17 @@ export const USAGE_EVENTS = {
     bricks: COUNT,
   },
   /** The ball was launched for the first time in a game. `waitMs` runs from the start. */
-  game_launch: { control: CONTROL, waitMs: MS },
+  game_launch: { game: COUNT, control: CONTROL, waitMs: MS },
   /** The paddle was moved for the first time in a game. */
-  game_move: { control: CONTROL, waitMs: MS },
+  game_move: { game: COUNT, control: CONTROL, waitMs: MS },
   /** The player took up another control. */
-  game_control: { to: CONTROL, n: COUNT },
+  game_control: { game: COUNT, to: CONTROL, n: COUNT },
   /** A ball was lost. */
-  game_ball_lost: { n: COUNT, atMs: MS, freed: COUNT },
-  /** A game ended: won, left by the player, or the page went away under it. */
+  game_ball_lost: { game: COUNT, n: COUNT, atMs: MS, freed: COUNT },
+  /** A game ended: won, left by the player, or the page was hidden under it (`hidden`; if the
+   *  player comes back and ends it, the later event of that game is the true one). */
   game_end: {
+    game: COUNT,
     outcome: ["won", "left", "hidden"],
     playMs: MS,
     scoreMs: MS,
@@ -160,11 +163,16 @@ export const USAGE_EVENTS = {
   },
   /** What became of the time: on the shared board, on this browser's, refused, or not kept. */
   game_save: {
+    game: COUNT,
     result: ["saved", "local", "refused", "failed", "skipped"],
     place: { int: [0, 10] },
   },
   /** The player left the game. */
-  game_exit: { via: ["back", "cv", "escape", "menu", "other"], after: ["play", "end"] },
+  game_exit: {
+    game: COUNT,
+    via: ["back", "cv", "escape", "menu", "other"],
+    after: ["play", "end"],
+  },
 } as const
 
 export type UsageType = keyof typeof USAGE_EVENTS

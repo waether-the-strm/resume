@@ -101,7 +101,8 @@ test.describe("what the cover reports about its own use", () => {
         get: () => "hidden",
         configurable: true,
       })
-      document.dispatchEvent(new Event("visibilitychange"))
+      // As the browser fires it: at the document, and it bubbles.
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
     })
     expect((await answered).status()).toBe(204)
     await expect.poll(() => types(beacons)).toEqual(["visit", "leave"])
@@ -151,15 +152,6 @@ test.describe("what the cover reports about its own use", () => {
       expect(sent).toEqual([])
     })
   }
-
-  test("the game's bot is not measured", async ({ page }) => {
-    await asVisitor(page)
-    const sent = batches(page)
-    await page.goto(`${PATH}?play=bot`)
-    await page.mouse.move(200, 200)
-    await page.waitForTimeout(2_600)
-    expect(sent).toEqual([])
-  })
 })
 
 test.describe("the page where the game is not played", () => {

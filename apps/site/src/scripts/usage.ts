@@ -111,7 +111,10 @@ export function measuringOff(view: Window = window): boolean {
   const nav = view.navigator as Navigator & { globalPrivacyControl?: boolean }
   if (nav.globalPrivacyControl === true || nav.doNotTrack === "1") return true
   if (nav.webdriver) return true
-  if (new URLSearchParams(view.location.search).get("play") === "bot") return true
+  // The game's bot is not a visitor; on a local server it is measured, for the tests (the same
+  // rule as its time on the shared board, ADR 0021).
+  const local = ["localhost", "127.0.0.1"].includes(view.location.hostname)
+  if (new URLSearchParams(view.location.search).get("play") === "bot" && !local) return true
   try {
     return view.localStorage.getItem(MEASURE_KEY) === "off"
   } catch {
@@ -235,7 +238,9 @@ export function startUsage(page: UsagePage): UsageReport {
     usage.track("leave", { activeMs: active, acted })
     usage.flush(true)
   }
-  document.addEventListener("visibilitychange", () => {
+  // On `window`, where the event arrives last: a part of the page that has something to say as
+  // the page is hidden (a game cut short) listens on `document` and is heard before this sends.
+  addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") hidden()
     else since ??= performance.now()
   })
