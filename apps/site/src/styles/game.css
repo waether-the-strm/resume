@@ -372,13 +372,38 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-.game__save,
-.game__again,
-.game__back {
-  justify-self: stretch;
-  justify-content: center;
-  min-height: 44px;
+/* The card's actions, by the design system: one filled pill (save), the quiet one beside the way
+   on (again), and leaving as a plain word. Each as wide as its words; the arrow only on the pill
+   that matters. */
+.game__save {
+  justify-self: start;
   font-size: var(--type-body-size);
+}
+.game__again {
+  font-size: var(--type-body-size);
+}
+.game__again::before {
+  content: none;
+}
+.game__back {
+  min-height: 44px;
+  padding: 0 var(--space-hair);
+  border: 0;
+  background: none;
+  color: var(--ink-mute);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  transition: color var(--motion-micro) var(--ease-out);
+}
+.game__back:hover {
+  color: var(--ink);
+}
+.game__back:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
 }
 .game__board-title {
   font-size: var(--type-body-size);
@@ -425,8 +450,10 @@
   color: var(--ink-mute);
 }
 .game__actions {
-  display: grid;
-  gap: var(--space-tight);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-base);
 }
 
 /* The menu (menu.ts): the site's blob, compact, in the top corner, clear of the paddle. Folded,

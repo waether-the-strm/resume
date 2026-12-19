@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from "@playwright/test"
 import { buildReport } from "../../apps/site/src/worker/feedback-data.ts"
 import { fixtureConfig, fixtureRows } from "../../apps/site/src/worker/feedback-fixture.ts"
 import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
+import { feedbackConfig } from "../../apps/site/src/testing/config.ts"
 
 // The variants as one row of cards beside a rail of labels (#360): which cards fold, "Show all",
 // the remembered state, the flags counted from the notes, the render without JavaScript and the
@@ -226,5 +227,48 @@ test.describe("the variants without JavaScript", () => {
     await expect(page.locator(".fr-vfold").first()).toBeHidden()
     await expect(page.locator("#fr-vall")).toBeHidden()
     await expect(page.locator(".fr-vquotes summary").first()).toBeVisible()
+  })
+})
+
+test.describe("the rail with the real words of the scales", () => {
+  // The fixture's scale ends are short ("Still unclear"); the real ones are a line each
+  // ("Someone who shapes the product"). They wrap inside the rail and never run over a card.
+  test("no scale end leaves the rail", async ({ page }) => {
+    await page.goto("/")
+    const href = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => {
+      for (const link of links) {
+        const value = link.getAttribute("href")
+        if (value?.startsWith("/_astro/") && value.endsWith(".css")) return value
+      }
+      return null
+    })
+    const config = { ...fixtureConfig, scales: feedbackConfig.scales }
+    await page.route("**/_feedback-review**", async (route: Route) => {
+      if (route.request().resourceType() !== "document") return route.continue()
+      return route.fulfill({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        body: renderPage(report, { stylesheet: href as string, config, invites: [] }),
+      })
+    })
+    await page.goto("/_feedback-review")
+    const m = await page.evaluate(() => {
+      const rail = document.querySelector(".fr-vrail") as HTMLElement
+      const card = document.querySelector(".fr-vcard") as HTMLElement
+      const ends = [...rail.querySelectorAll("small span")].map(
+        (n) => n.getBoundingClientRect().right
+      )
+      return {
+        ends: Math.max(...ends),
+        rail: rail.getBoundingClientRect().right,
+        card: card.getBoundingClientRect().left,
+        count: ends.length,
+        page: document.documentElement.scrollWidth - innerWidth,
+      }
+    })
+    expect(m.count).toBe(6)
+    expect(m.ends, "every scale end ends inside the rail").toBeLessThanOrEqual(m.rail)
+    expect(m.rail, "the rail ends before the first card").toBeLessThanOrEqual(m.card)
+    expect(m.page).toBeLessThanOrEqual(0)
   })
 })

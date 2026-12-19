@@ -122,6 +122,32 @@ export interface SplitParams {
   /** The merge's sound, the ploop turned round: its loudness as a share of `volume`. 0: silent. */
   mergeVolume: number
 
+  /** How long the mouse must be held on the pill before it starts to strain, in milliseconds.
+   *  A press that ends sooner is a click and splits it as it always did. */
+  strainDelay: number
+  /** How far the strain gets towards the first strand letting go, as a share of the way from the
+   *  end of the wind-up. 0: holding does not strain at all. 1: right up to the last frame
+   *  before a strand lets go. It never gets further than that. */
+  strainReach: number
+  /** How long the gum takes to be pulled to that point, in milliseconds. */
+  strainRise: number
+  /** In the jerks, how far it slips back each time, as a share of the way it has been pulled. */
+  strainSlip: number
+  /** How many jerks a second, on average. Each one is a little shorter or longer than the last. */
+  strainPace: number
+  /** A fine tremble of the gum while it is held, as a share of the way it has been pulled. */
+  strainTremble: number
+  /** Letting go off the pill: the gum eases back to the one pill this many times faster than it
+   *  was pulled. */
+  strainReturn: number
+  /** The creak's loudness: peak gain. 0: the strain is silent. */
+  creakVolume: number
+  /** The creak's pitch where the gum is slack, in hertz: its resonances rise from here as the
+   *  gum tightens. */
+  creakPitch: number
+  /** How rough the creak is, from a smooth squeal (0) to a coarse stick and slip (1). */
+  creakRough: number
+
   /** The ploop's loudness: peak gain. */
   volume: number
   /** The body of the ploop: where the pitch starts, in hertz. */
@@ -206,6 +232,17 @@ export const DEFAULTS: SplitParams = {
 
   mergeVolume: 0.6,
 
+  strainDelay: 150,
+  strainReach: 0.85,
+  strainRise: 700,
+  strainSlip: 0.22,
+  strainPace: 3,
+  strainTremble: 0.02,
+  strainReturn: 4,
+  creakVolume: 0.1,
+  creakPitch: 420,
+  creakRough: 0.5,
+
   volume: 0.22,
   toneFrom: 430,
   toneTo: 130,
@@ -285,6 +322,17 @@ export const COLUMN: SplitParams = {
   readyPx: 1.5,
 
   mergeVolume: 0.14,
+
+  strainDelay: 150,
+  strainReach: 0.85,
+  strainRise: 700,
+  strainSlip: 0.22,
+  strainPace: 3,
+  strainTremble: 0.02,
+  strainReturn: 4,
+  creakVolume: 0.1,
+  creakPitch: 420,
+  creakRough: 0.5,
 
   volume: 0.22,
   toneFrom: 430,

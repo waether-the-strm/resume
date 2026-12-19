@@ -149,7 +149,7 @@ const fun = "#fun"
     --lane: 12px;
     --stage-h: calc(2 * var(--lane));
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     column-gap: var(--merge-gap);
     row-gap: 2px;
     width: 100%;
@@ -160,8 +160,12 @@ const fun = "#fun"
     grid-column: 1;
     height: var(--stage-h);
   }
-  .lab__stages.is-merge {
+  .lab__stages.is-strain {
     grid-column: 2;
+    width: var(--merge-w);
+  }
+  .lab__stages.is-merge {
+    grid-column: 3;
     width: var(--merge-w);
   }
   .lab__scrub {
@@ -244,7 +248,7 @@ const fun = "#fun"
     width: calc((100% - var(--thumb)) * (var(--to) - var(--from)));
     min-width: 6px;
   }
-  .lab__stages.is-merge .lab__stagebtn {
+  .lab__stages:is(.is-strain, .is-merge) .lab__stagebtn {
     position: absolute;
     left: 0;
     width: 100%;
