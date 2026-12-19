@@ -212,9 +212,18 @@ function lab(): void {
   const stageBar = el("div", { className: "lab__stages" })
   stageBar.setAttribute("role", "group")
   stageBar.setAttribute("aria-label", "Stages of the motion")
+  // The strain and the merge are not on the split's clock: a segment each, beside it.
+  const strainSlot = el("div", { className: "lab__stages is-strain" })
   const mergeSlot = el("div", { className: "lab__stages is-merge" })
-  const scrubber = el("div", { className: "lab__scrubber" }, stageBar, mergeSlot, scrub)
+  const scrubber = el("div", { className: "lab__scrubber" }, stageBar, strainSlot, mergeSlot, scrub)
   const readout = el("output", { className: "lab__readout" })
+  // Keeps the strain going without a mouse, so a slider can be moved while it strains.
+  const strainToggle = segmented("Hold the strain", ["Off", "Hold"], 0, (index) => {
+    held = false
+    window.clearTimeout(loopTimer)
+    window.clearTimeout(replayTimer)
+    strainToggle.set(the.hold(index === 1) ? 1 : 0)
+  })
 
   const speed = el("select", { className: "lab__select" })
   speed.setAttribute("aria-label", "Speed")
@@ -344,7 +353,7 @@ function lab(): void {
 
   function paintStages(): void {
     stageBar.dataset.filtered = filter === undefined ? "false" : "true"
-    mergeSlot.dataset.filtered = stageBar.dataset.filtered
+    mergeSlot.dataset.filtered = strainSlot.dataset.filtered = stageBar.dataset.filtered
     for (const { stage, button } of stageButtons) {
       button.setAttribute("aria-pressed", String(stage === filter))
     }
@@ -359,7 +368,7 @@ function lab(): void {
     const marks: StageMark[] = timeline ? stagesOf(timeline, playing()) : []
     const total = timeline ? Math.round(timeline.duration * 1000) : 0
     const key = JSON.stringify([marks, total])
-    stageBar.hidden = mergeSlot.hidden = marks.length === 0
+    stageBar.hidden = strainSlot.hidden = mergeSlot.hidden = marks.length === 0
     if (key === drawn) return
     drawn = key
     stageButtons.length = 0
@@ -400,7 +409,15 @@ function lab(): void {
       false
     )
     merge.dataset.align = "end"
+    const strain = make(
+      "Strain",
+      "Strain \u00b7 the mouse held on the pill, before the split",
+      "Strain, the mouse held on the pill: show its settings",
+      false
+    )
+    strain.dataset.align = "end"
     stageBar.replaceChildren(...buttons)
+    strainSlot.replaceChildren(strain)
     mergeSlot.replaceChildren(merge)
     paintStages()
   }
@@ -411,7 +428,7 @@ function lab(): void {
     save(stored)
     the.configure(stored.row, stored.columnParams)
     window.clearTimeout(replayTimer)
-    if (!moves || held || !stored.replay) return
+    if (!moves || held || the.holding() || !stored.replay) return
     replayTimer = window.setTimeout(play, REPLAY_AFTER_MS)
   }
 
@@ -587,6 +604,12 @@ function lab(): void {
       "div",
       { className: "lab__transport" },
       el("div", { className: "lab__row" }, toggle, replay, speed, theme.element, axis.element),
+      el(
+        "div",
+        { className: "lab__row" },
+        el("span", { className: "lab__name" }, "strain"),
+        strainToggle.element
+      ),
       scrubber,
       el("div", { className: "lab__row" }, back, forth, hold, readout),
       el(
@@ -626,7 +649,13 @@ function lab(): void {
   function sync(): void {
     const timeline = the.timeline()
     const state = the.state()
-    toggle.textContent = held || state === "whole" || state === "merging" ? "Split" : "Merge"
+    toggle.textContent =
+      state === "straining"
+        ? "Let go"
+        : held || state === "whole" || state === "merging"
+          ? "Split"
+          : "Merge"
+    strainToggle.set(the.holding() ? 1 : 0)
     const gum = timeline !== undefined
     for (const control of [scrub, hold, back, forth]) control.disabled = !gum
     drawStages(timeline)
@@ -635,8 +664,12 @@ function lab(): void {
       scrub.value = ms(the.time())
       const snap = ms(timeline.snap * timeline.dt)
       const pressable = ms(timeline.ready * timeline.dt)
+      const strained = the.held()
       readout.textContent =
-        `${ms(the.time())} / ${ms(timeline.duration)} ms · snap ${snap} · pressable ${pressable}` +
+        (strained === undefined
+          ? `${ms(the.time())} / ${ms(timeline.duration)} ms`
+          : `straining · held ${Math.round(strained)} ms · playhead ${ms(the.time())} ms`) +
+        ` · snap ${snap} · pressable ${pressable}` +
         (held ? " · held" : "")
     } else {
       readout.textContent = "no gum: the pair is not on one row"
@@ -656,6 +689,14 @@ function lab(): void {
   paint()
   ready = true
   sync()
+
+  // `?strain=800` holds the strain as it is 800 ms into a press, and `&after=60` the split 60 ms
+  // after letting go on the pill at that moment: for the film tool, which needs an address.
+  const strained = query.get("strain")
+  if (strained !== null && Number.isFinite(Number(strained))) {
+    held = true
+    the.strain(Number(strained), Number(query.get("after") ?? 0))
+  }
 }
 
 lab()

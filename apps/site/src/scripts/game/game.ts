@@ -633,9 +633,9 @@ export function play(options: PlayOptions): { leave(): void } {
       note.textContent = board.shared?.() === false ? words.boardLocal : words.boardNote
     }
     const actions = el("div", "game__actions")
-    const again = el("button", "ui-pill game__again", words.again)
+    const again = el("button", "ui-pill is-quiet game__again", words.again)
     again.type = "button"
-    const back = el("button", "ui-pill is-quiet game__back", words.back)
+    const back = el("button", "game__back", words.back)
     back.type = "button"
     actions.append(again, back)
     card.append(title, result, form, boardTitle, list, note, actions)
