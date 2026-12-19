@@ -168,10 +168,10 @@ During the motion they keep their words and lose their paint, and the gum is dra
 labels ride their bodies (they move and squash with them). The quiet pill is three layers: its line,
 its ground, and the fill that drains away over both.
 
-**The strain** (#382). While the mouse or a pen is held on the pill, the pill strains as if it were
-about to tear and does not, and creaks. Letting go on the pill tears it from where the gum had got
-to. It is not a motion of its own: it is a playhead on the split's own frames, so there is no second
-shape model and the tear that follows has nothing to match.
+**The strain** (#382). While the mouse, a pen or a finger is held on the pill, the pill strains as
+if it were about to tear and does not, and creaks. Letting go on the pill tears it from where the
+gum had got to. It is not a motion of its own: it is a playhead on the split's own frames, so there
+is no second shape model and the tear that follows has nothing to match.
 
 - _The playhead_ (`strain.ts`) is a pure function of the milliseconds held, with no clock and no
   randomness. Through the wind-up it runs with the clock, so the ends press in as in a split. It
@@ -188,17 +188,20 @@ shape model and the tear that follows has nothing to match.
   through the wind-up and fades it at the same pace after (`labelAt`, of the time since the press,
   so it does not come back in a slip, and the tear carries on from it). A split that did not begin
   as a strain is unchanged.
-- _Starting._ `pointerdown` with a mouse or a pen, the main button, no modifier key, the pill whole,
-  motion allowed and a reach above 0. The strain begins `strainDelay` ms later if the press is still
-  on; a press that ends sooner is a click as before. The audio context is created in the press. The
-  link is not dragged while a press is on (`dragstart`).
+- _Starting._ `pointerdown` with a mouse, a pen or a finger, the main button, no modifier key, the
+  pill whole, motion allowed and a reach above 0. The strain begins `strainDelay` ms later if the
+  press is still on; a press that ends sooner is a click as before. The audio context is created in
+  the press (a finger's press does not let a browser start it, so it is woken again as the finger
+  lets go). The link is not dragged while a press is on (`dragstart`), and a finger that stays opens
+  no system menu on it (`contextmenu` for a touch, `-webkit-touch-callout` and `user-select` in
+  `split.css`).
 - _Letting go on the pill_ (`pointerup` within the pill's box): the split plays on from the
   playhead. No `show(0)`: the frame after the release is the frame before it, moved on.
 - _Letting go elsewhere_ (the pointer leaves the box while held, `pointercancel`, Escape): the
   playhead eases back to 0 at `strainReturn` times its speed and the state lands on `whole`. Nothing
   splits and nothing follows the link; the click that still arrives is swallowed.
-- _Not_ a touch press (a long press on a phone opens the system's menu), the keyboard, reduced
-  motion: the controller is the cover's, and nothing new is loaded for it.
+- _Not_ the keyboard, reduced motion: the controller is the cover's, and nothing new is loaded for
+  it.
 - _State._ `data-state="straining"`, with `data-moment` (ms) on the root, which the specs read. The
   idle merge does not run during a strain, and the pair is not open.
 
@@ -356,7 +359,9 @@ the idle merge. Escape merges, also in mid-flight. A modified click still opens 
 - **Nobody has heard the creak, and nobody has watched the strain.** The synthesis runs without
   errors in a headless browser, which cannot hear it; the defaults were set from stills. The
   playhead is proven by numbers, the look by film sheets.
-- **Touch** does not strain; a long press on a phone is the system's (open for Jan).
+- **Touch** strains since 19 Dec 2026 (Jan; ADR 0016, "A finger strains it too"). Checked with a
+  trusted touch in Chromium's phone emulation; the block of the system's sheet on iOS Safari is not
+  run by any test here.
 - **A cover with the mouse held for a long time** was run for a few seconds in specs, not for
   minutes.
 - **Holes in the gum.** At the default reach the sheet of strands shows its holes open (they are
