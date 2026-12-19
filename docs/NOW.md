@@ -137,6 +137,10 @@ watcher for new ones. Brief Jan before each batch.
 
 ## In progress
 
+- **The share image** (#156): "The break" (strm.dev in gems, the dot shattered into the ball,
+  "something is cracking") replaces the screenshot as `en.png`, and without the caption as `pl.png`,
+  until Jan writes a Polish line. For `v2.0.2`, with another fix of Jan's. Sources in
+  `tests/share-art/`; "The seed" and "The crack at night" wait for the rotation (#434).
 - **CI for a private repository** (ADR 0023). Trimmed and the runner prepared (this pull request).
   Next, by Jan: a server (an 8-core x86_64, Ubuntu 24.04), then `infra/runner/README.md` step by
   step, one run by hand with `E2E_RUNNER` set, the performance summary compared with GitHub's. Only
