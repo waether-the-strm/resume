@@ -13,9 +13,10 @@ not. Bringing it onto the cover is #305.
 `pnpm dev`, then `/lab/split-pill/` (listed on `/lab/`). The bench is
 `apps/site/src/pages/lab/split-pill.astro`.
 
-- **Stage**, left: the pill. A press that lasts, or focus and Space, splits. Enter follows the link
-  to the CV (ADR 0018). Escape merges the pair back. (The two pills at rest that stood under it are
-  gone: not needed, and in the way on a phone.)
+- **Stage**, left: the pill. Holding the mouse on it strains it, and letting go on it tears it (the
+  strain, below). A press that lasts, or focus and Space, splits. Enter follows the link to the CV
+  (ADR 0018). Escape merges the pair back. (The two pills at rest that stood under it are gone: not
+  needed, and in the way on a phone.)
 - **Panel**, right: Split / Merge, Replay, speed down to 0.1×, a scrubber over the whole motion, one
   frame back and on, Hold at snap, loop, replay on change, sound, motion, light / dark. Then every
   setting as a slider, each with a tooltip that says **When** in the motion to watch ("When · Pull")
@@ -28,10 +29,10 @@ not. Bringing it onto the cover is #305.
 - **The stage bar**, over the scrubber, drawn from `stagesOf(timeline, params)` in `knobs.ts` on the
   scrubber's own scale (the thumb has a fixed width, so a moment sits at the thumb's centre for that
   time). Spans (wind-up, pull, after the snap) are accent segments with gaps between them; moments
-  (each strand letting go, the snap, pressable, rest) are ticks. One more segment, after a gap to
-  the right of the clock, is the merge: the split played backwards. Hover or focus thickens a stage
-  and names it with its time. It is redrawn when the timeline changes and absent when the pair has
-  no gum.
+  (each strand letting go, the snap, pressable, rest) are ticks. Two more segments, after a gap to
+  the right of the clock, are the strain (the mouse held, before the split) and the merge (the split
+  played backwards). Hover or focus thickens a stage and names it with its time. It is redrawn when
+  the timeline changes and absent when the pair has no gum.
 - **Filter by stage.** Click or tap a segment or tick and the panel shows only the settings of that
   stage (groups open while it is on and go back after); the chosen stage stays pressed and the rest
   dim. Click it again, or press "Settings of: <stage> · Show all" at the top of the panel. Nothing
@@ -44,26 +45,34 @@ not. Bringing it onto the cover is #305.
 A setting that is only on or off (`options` in `knobs.ts`) is a two-half toggle. The transport row's
 Light | Dark and Row | Column are too, so the state is always readable.
 
-Tuning: hold a moment with the scrubber, then move a slider; the held frame is redrawn live.
+Tuning: hold a moment with the scrubber, then move a slider; the held frame is redrawn live. To tune
+the strain, switch the **strain** toggle in the transport row to Hold: the strain runs without a
+mouse, and a slider moved while it holds is in force on the next frame. Off lets go off the pill
+(the gum eases back); the real mouse tears it. `?strain=800` in the address holds the strain as it
+is 800 ms into a press, and `&after=60` the split 60 ms after letting go on the pill at that moment:
+for the film tool.
 
 ## The files
 
 What ships is in `apps/site/src/scripts/split-pill/`, so the bench and the cover run the same code.
 Only the panel and this README are in the lab's folder.
 
-| File                               | What                                                                       |
-| ---------------------------------- | -------------------------------------------------------------------------- |
-| `scripts/split-pill/params.ts`     | every setting: the row's record (`DEFAULTS`) and the column's (`COLUMN`)   |
-| `scripts/split-pill/knobs.ts`      | each setting's slider, stage and explanation (the panel reads it)          |
-| `scripts/split-pill/sim.ts`        | the motion, worked out ahead of time: geometry and settings in, frames out |
-| `scripts/split-pill/shape.ts`      | a frame as SVG path data                                                   |
-| `scripts/split-pill/ploop.ts`      | the sound, synthesised                                                     |
-| `scripts/split-pill/split-pill.ts` | the controller: measures, plays, hands over to the real buttons, keyboard  |
-| `scripts/split-pill/sim.test.ts`   | unit tests of `sim`, `shape` and the settings (`pnpm test`)                |
-| `lab/split-pill/lab.ts`            | the panel                                                                  |
+| File                                | What                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| `scripts/split-pill/params.ts`      | every setting: the row's record (`DEFAULTS`) and the column's (`COLUMN`)   |
+| `scripts/split-pill/knobs.ts`       | each setting's slider, stage and explanation (the panel reads it)          |
+| `scripts/split-pill/sim.ts`         | the motion, worked out ahead of time: geometry and settings in, frames out |
+| `scripts/split-pill/shape.ts`       | a frame as SVG path data                                                   |
+| `scripts/split-pill/ploop.ts`       | the sound, synthesised                                                     |
+| `scripts/split-pill/strain.ts`      | the strain: a playhead on the split's frames, a function of the time held  |
+| `scripts/split-pill/creak.ts`       | the creak: rubber stick and slip, synthesised, and its pure parameters     |
+| `scripts/split-pill/split-pill.ts`  | the controller: measures, plays, hands over to the real buttons, keyboard  |
+| `scripts/split-pill/sim.test.ts`    | unit tests of `sim`, `shape` and the settings (`pnpm test`)                |
+| `scripts/split-pill/strain.test.ts` | unit tests of the strain, the creak's parameters and the new settings      |
+| `lab/split-pill/lab.ts`             | the panel                                                                  |
 
-`sim`, `shape` and `ploop` are pure: no DOM, no clock, no randomness in the motion. Only
-`split-pill.ts` touches the page.
+`sim`, `shape` and `strain` are pure (`creak` has a pure part, `creakMoment`): no DOM, no clock, no
+randomness in the motion. Only `split-pill.ts` touches the page.
 
 In strm-ui: `.ui-pill.is-quiet` (`components/pill.css`, accepted by Jan, shown at `/ui/primitives`)
 and `ui-split` (`components/split.css`), with their tokens in `tokens/component.css`.
@@ -111,6 +120,49 @@ wound the same way, filled as their union.
 During the motion they keep their words and lose their paint, and the gum is drawn behind them. The
 labels ride their bodies (they move and squash with them). The quiet pill is three layers: its line,
 its ground, and the fill that drains away over both.
+
+**The strain** (#382). While the mouse or a pen is held on the pill, the pill strains as if it were
+about to tear and does not, and creaks. Letting go on the pill tears it from where the gum had got
+to. It is not a motion of its own: it is a playhead on the split's own frames, so there is no second
+shape model and the tear that follows has nothing to match.
+
+- _The playhead_ (`strain.ts`) is a pure function of the milliseconds held, with no clock and no
+  randomness. Through the wind-up it runs with the clock, so the ends press in as in a split. It
+  then rises towards a target on an ease-out (`strainRise`). The target is the end of the wind-up
+  plus `strainReach` of the way to the ceiling, and the ceiling is `MARGIN_FRAMES` (3) before the
+  first strand lets go, or before the snap when there is no strand to let go first: so no torn
+  strand is ever on screen while it is held, at any setting. From there it jerks, in stick and slip:
+  it creeps on, slips back by a share of the way pulled (`strainSlip`), and creeps again, at an
+  uneven pace (`strainPace`; each jerk's length, slip and depth are a fixed sequence by its index),
+  with a fine tremble on top (`strainTremble`). It never stands dead still. A reach of 0 turns the
+  strain off.
+- _The label._ The split fades the pill's words out in `labelOut` ms from the click, which for a
+  pill held for a second would leave an empty blob. A split that began as a strain keeps the label
+  through the wind-up and fades it at the same pace after (`labelAt`, of the time since the press,
+  so it does not come back in a slip, and the tear carries on from it). A split that did not begin
+  as a strain is unchanged.
+- _Starting._ `pointerdown` with a mouse or a pen, the main button, no modifier key, the pill whole,
+  motion allowed and a reach above 0. The strain begins `strainDelay` ms later if the press is still
+  on; a press that ends sooner is a click as before. The audio context is created in the press. The
+  link is not dragged while a press is on (`dragstart`).
+- _Letting go on the pill_ (`pointerup` within the pill's box): the split plays on from the
+  playhead. No `show(0)`: the frame after the release is the frame before it, moved on.
+- _Letting go elsewhere_ (the pointer leaves the box while held, `pointercancel`, Escape): the
+  playhead eases back to 0 at `strainReturn` times its speed and the state lands on `whole`. Nothing
+  splits and nothing follows the link; the click that still arrives is swallowed.
+- _Not_ a touch press (a long press on a phone opens the system's menu), the keyboard, reduced
+  motion, or production: the controller is the cover's, and nothing new is loaded where `splitsPill`
+  is off.
+- _State._ `data-state="straining"`, with `data-moment` (ms) on the root, which the specs read. The
+  idle merge does not run during a strain, and the pair is not open.
+
+**The creak** (`creak.ts`). Rubber creaks by stick and slip, so: a sawtooth pulse train, 26 Hz slack
+to 62 Hz tight with a wandering rate, plus noise (the roughness, `creakRough`), rung through three
+resonant band-passes at 1, 1.9 and 3.1 times `creakPitch` (to 4.2 kHz at most) that rise by up to
+2.2 times as the gum tightens. Its loudness follows the playhead's speed (`creakMoment`, pure and
+tested), so it creaks while the gum creeps and slips and is quiet where it holds. At each jerk a
+short triangle squeak. It stops with a fade of 25 ms when the press ends; a tear plays the ploop at
+the snap as before. It follows `prefs.sound()`, and `creakVolume` 0 is silence.
 
 **Sound.** `ploop.ts`: a burst of filtered noise (the tear), a sine whose pitch falls (the body), a
 second sine whose pitch rises (the bubble). A strand that lets go before the snap pops higher and
@@ -180,6 +232,16 @@ merges, also in mid-flight. A modified click still opens the link.
 
 ## Checked
 
+- The strain (#382): unit tests sample the playhead every millisecond for ten seconds, in the row
+  and the column, with one strand, two and the default number, at the defaults and at both ends of
+  every strain slider, and it never reaches the first strand letting go or the snap; reach 0 keeps
+  it at 0; the same input gives the same output; the tension is within 0 and 1; an old stored set
+  loads. Playwright: a held mouse strains and the pair is not open, letting go on the pill tears it
+  with no step back to 0, a quick click splits as before, leaving the pill (also coming back),
+  Escape and the click after it, reduced motion, a touch press, a modified press, a reader's
+  synthesized press, and the lab's Strain stage, Hold toggle and `?strain=`. Film sheets of the
+  strain at held times and of the frames after letting go, row and column, light and dark, are in
+  the pull request.
 - `pnpm test`, `pnpm check`, `pnpm format:check` pass. Twelve tests here cover: the first and last
   frames, one snap, rest before the limit, a neck that only thins, strands letting go in order, the
   wave and the swell, every slider at both ends without a broken path, blending, pasted JSON, and
@@ -190,6 +252,15 @@ merges, also in mid-flight. A modified click still opens the link.
   anti-aliasing of the edges.
 
 ## Not checked, and known limits
+
+- **Nobody has heard the creak, and nobody has watched the strain.** The synthesis runs without
+  errors in a headless browser, which cannot hear it; the defaults were set from stills. The
+  playhead is proven by numbers, the look by film sheets.
+- **Touch** does not strain; a long press on a phone is the system's (open for Jan).
+- **A cover with the mouse held for a long time** was run for a few seconds in specs, not for
+  minutes.
+- **Holes in the gum.** At the default reach the sheet of strands shows its holes open (they are
+  there before any strand lets go): it reads as about to rip. A lower `strainReach` shows fewer.
 
 - **Nobody but Jan has heard the sound.** The synthesis runs without errors; the defaults were set
   blind.

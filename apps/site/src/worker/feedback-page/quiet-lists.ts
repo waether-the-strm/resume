@@ -77,7 +77,7 @@ export function renderSilent(silent: SilentSession[]): string {
 /** Style: sessions without a note, and the rows both lists share. */
 export const quietListsStyleSilent = `.fr-silent{color:var(--ink-mute)}
 .fr-silent-list{display:grid;gap:var(--space-hair);padding-block-start:var(--space-tight)}
-.fr-quiet-row{display:grid;grid-template-columns:.45em 2.25rem 6rem calc(1.5rem + 4px) minmax(0,1fr) auto 1rem auto auto;grid-template-areas:". var name scores snip fav dev date act";align-items:center;gap:var(--space-hair) var(--space-snug);padding:var(--space-hair) var(--space-base);box-sizing:border-box;block-size:2.75rem;background:var(--paper-raised);border-radius:var(--radius-panel);color:var(--ink)}
+.fr-quiet-row{display:grid;grid-template-columns:.45em 2.25rem 10rem calc(1.5rem + 4px) minmax(0,1fr) auto 1rem auto auto;grid-template-areas:". var name scores snip fav dev date act";align-items:center;gap:var(--space-hair) var(--space-snug);padding:var(--space-hair) var(--space-base);box-sizing:border-box;block-size:2.75rem;background:var(--paper-raised);border-radius:var(--radius-panel);color:var(--ink)}
 .fr-quiet-row>.fr-name,.fr-quiet-row .fr-silent-name,.fr-quiet-row>.fr-note-var{color:var(--ink)}
 .fr-quiet-row .fr-silent-name.is-quiet,.fr-quiet-row>.fr-snippet.is-quiet{color:var(--ink-mute)}
 .fr-silent-main{grid-area:name;display:flex;align-items:baseline;min-inline-size:0}
