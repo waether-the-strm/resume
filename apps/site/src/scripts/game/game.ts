@@ -95,6 +95,9 @@ const SET_POP: Keyframe[] = [
   { scale: "0.98", offset: 0.75 },
   { scale: "1", offset: 1 },
 ]
+/** The keys that move the paddle. */
+const LEFT = new Set(["ArrowLeft", "a", "A"])
+const RIGHT = new Set(["ArrowRight", "d", "D"])
 const SPRING_EASE = "cubic-bezier(0.2, 0.7, 0.3, 1)"
 
 interface Letter {
@@ -271,6 +274,8 @@ export function play(options: PlayOptions): { leave(): void } {
   let launch = false
 
   function build(): void {
+    // A key held at the end of the last game is not held in this one.
+    release()
     field.replaceChildren()
     crumbs = []
     for (const p of particles.splice(0)) p.el.remove()
@@ -687,6 +692,13 @@ export function play(options: PlayOptions): { leave(): void } {
     if (options.bot) {
       nameInput.value = "Bot"
     }
+    // A key still held from the play repeats into the field it lands in: its repeats are dropped
+    // until a key is pressed afresh.
+    let fresh = false
+    nameInput.addEventListener("keydown", (event) => {
+      if (!event.repeat) fresh = true
+      else if (!fresh) event.preventDefault()
+    })
     nameInput.focus({ preventScroll: true })
     void board.top().then((entries) => {
       if (saved) return
@@ -722,12 +734,18 @@ export function play(options: PlayOptions): { leave(): void } {
       leave()
       return
     }
+    // A key let go always lets go, whatever the phase: else a key held across the end stays held.
+    if (!down) {
+      if (LEFT.has(event.key)) keys.left = false
+      else if (RIGHT.has(event.key)) keys.right = false
+      return
+    }
     if (phase !== "play") return
-    if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
+    if (LEFT.has(event.key)) {
       keys.left = down
       target = undefined
       event.preventDefault()
-    } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
+    } else if (RIGHT.has(event.key)) {
       keys.right = down
       target = undefined
       event.preventDefault()
@@ -735,6 +753,14 @@ export function play(options: PlayOptions): { leave(): void } {
       launch = true
       event.preventDefault()
     }
+  }
+  /** Nothing held: a new game, or the page lost the keyboard (another window, a hidden tab). */
+  function release(): void {
+    keys.left = keys.right = false
+    launch = false
+  }
+  const onHidden = (): void => {
+    if (document.hidden) release()
   }
   const keydown = (event: KeyboardEvent): void => onKey(event, true)
   const keyup = (event: KeyboardEvent): void => onKey(event, false)
@@ -763,6 +789,8 @@ export function play(options: PlayOptions): { leave(): void } {
     document.removeEventListener("keydown", keydown)
     document.removeEventListener("keyup", keyup)
     window.removeEventListener("resize", onResize)
+    window.removeEventListener("blur", release)
+    document.removeEventListener("visibilitychange", onHidden)
     stage.remove()
     root.classList.remove("is-gaming")
     for (const node of hide) node.style.visibility = ""
@@ -775,6 +803,8 @@ export function play(options: PlayOptions): { leave(): void } {
   document.addEventListener("keydown", keydown)
   document.addEventListener("keyup", keyup)
   window.addEventListener("resize", onResize)
+  window.addEventListener("blur", release)
+  document.addEventListener("visibilitychange", onHidden)
 
   if (!document.querySelector("style[data-game]")) {
     const style = document.createElement("style")

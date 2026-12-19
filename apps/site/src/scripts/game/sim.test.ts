@@ -81,6 +81,16 @@ test("a perfect player frees every letter and the win names the time", () => {
   assert.equal(events.filter((e) => e.type === "miss").length, 0)
 })
 
+test("the time on the card is the score that stays: nothing is caught after the win", () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = game(row(10), seed)
+    const events = autoplay(s, 300)
+    const win = events.find((e) => e.type === "win")
+    assert.ok(win && win.type === "win")
+    assert.equal(win.time, timeOf(s), `seed ${seed}`)
+  }
+})
+
 test("each bounce off the paddle says where it was struck, for the rubber and the boing", () => {
   const s = game(row(10))
   const events = autoplay(s, 300)
@@ -186,6 +196,32 @@ test("the board keeps the ten fastest, and a tie goes to the first", () => {
 test("a name is trimmed and cut", () => {
   assert.equal(cleanName("  Ada   Lovelace  "), "Ada Lovelace")
   assert.equal(cleanName("x".repeat(40)).length, 16)
+})
+
+test("a name loses control and format characters, and is cut between code points", () => {
+  const zeroWidth = String.fromCodePoint(0x200b)
+  const override = String.fromCodePoint(0x202e)
+  const face = String.fromCodePoint(0x1f600)
+  assert.equal(cleanName(zeroWidth + zeroWidth), "")
+  assert.equal(cleanName(`${override}Ada`), "Ada")
+  assert.equal(cleanName(`${"x".repeat(15)}${face}${face}`), `${"x".repeat(15)}${face}`)
+})
+
+test("the local board keeps a time this visit when the storage will not write", async () => {
+  const store = {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error("full")
+    },
+  }
+  const board = localBoard(store)
+  await board.add(entry("Ada", 30_000))
+  assert.equal((await board.top()).length, 1)
+  const { entries } = await board.add(entry("Jan", 20_000))
+  assert.deepEqual(
+    entries.map((e) => e.name),
+    ["Jan", "Ada"]
+  )
 })
 
 test("the local board survives bad storage", async () => {
