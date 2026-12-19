@@ -121,10 +121,19 @@ const ACTIVE = "a,button,[tabindex],.ui-blob,.ui-split"
  */
 function deadClicks(): void {
   const root = document.documentElement
+  // A press that began with the blob open folds it (the blob's own press outside): it did
+  // something. Read before the blob hears the press.
+  let folds = false
+  document.addEventListener(
+    "pointerdown",
+    () => (folds = !!document.querySelector(".ui-blob.is-open")),
+    { capture: true, passive: true }
+  )
   document.addEventListener("click", (event) => {
     const target = event.target
     // While the game is on, the cover is its field: a press there is play.
     if (
+      folds ||
       !(target instanceof Element) ||
       target.closest(ACTIVE) ||
       root.classList.contains("is-gaming")

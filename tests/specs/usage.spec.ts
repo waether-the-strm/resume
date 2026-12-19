@@ -350,6 +350,28 @@ test.describe("the pill and the cover say what happened", () => {
       .toEqual([{ target: "title", pointer: "mouse" }])
   })
 
+  test("a click that folds the open blob is not a dead click", async ({ page }) => {
+    const sent = await visit(page)
+    const blob = page.locator(".ui-blob")
+    await page.locator(".ui-blob__title").click()
+    await expect(blob).toHaveClass(/is-open/)
+    await page.locator(".cover__title").click()
+    await expect(blob).not.toHaveClass(/is-open/)
+    // The menu's close is reported; the press that folded it is not a dead click.
+    await expect
+      .poll(() => fieldsOf(sent, "menu"), { timeout: 5_000 })
+      .toEqual([
+        { where: "blob", action: "open" },
+        { where: "blob", action: "close" },
+      ])
+    expect(fieldsOf(sent, "dead_click")).toEqual([])
+    // With the blob folded, the next click on the title is one.
+    await page.locator(".cover__title").click()
+    await expect
+      .poll(() => fieldsOf(sent, "dead_click"), { timeout: 5_000 })
+      .toEqual([{ target: "title", pointer: "mouse" }])
+  })
+
   test("the blob opened and its theme changed are reported", async ({ page }) => {
     const sent = await visit(page)
     await page.locator(".ui-blob__title").click()
