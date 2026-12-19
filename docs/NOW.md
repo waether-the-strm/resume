@@ -1,6 +1,6 @@
 # NOW
 
-Updated 18 Dec 2026.
+Updated 19 Dec 2026.
 
 ## Goal
 
@@ -12,9 +12,10 @@ Updated 18 Dec 2026.
 - the testing layer (#201 to #204, #218);
 - analytics (#49, #152).
 
-Then **milestone 2, Quiet launch v2.0.0**, target 28 Dec: strm.dev serves v2 without an
-announcement, tag `v2.0.0`, the device check (#46), the domain switch runbook on #6, the release
-issue (#47). Testers and `v2.0.x` fixes run until 31 Dec.
+**Milestone 2, Quiet launch v2.0.0, is live since 17 Dec**: strm.dev serves the cover, without an
+announcement (the runbook on #47, steps 1 to 9). What is left of it: the device check (#46), the
+testers, the rest of the runbook. `v2.0.x` releases run until the premiere; **`v2.0.1` is ready on
+`rebuild` and waits for Jan's signal** (below).
 
 **Milestone 4, Premiere v2.1.0** follows in January (the date is Jan's, #234): the campaign with the
 CV mailing, with #156 the share image, #157 the role, #184 CV variants, #12 Polish copy.
@@ -26,7 +27,7 @@ Milestone 1, the prototype recreated, was closed on 22 Nov.
 | #   | Milestone                    | What                                                                 | Due                  |
 | --- | ---------------------------- | -------------------------------------------------------------------- | -------------------- |
 | 1   | Prototype recreated          | done: the narrative works; a template for project pages              | 22 Nov, done         |
-| 2   | Quiet launch v2.0.0          | strm.dev serves the cover (soft start); tag, device check, runbook   | 28 Dec (target)      |
+| 2   | Quiet launch v2.0.0          | strm.dev serves the cover (soft start); tag, device check, runbook   | live since 17 Dec    |
 | 3   | First impression and testing | the guide, the new start of the page, the testing layer, analytics   | 31 Dec; the goal now |
 | 4   | Premiere v2.1.0              | the campaign with the CV mailing; share image, role, CV variants, PL | January, Jan's date  |
 | 5   | Warmth                       | interactions: the pill that splits and its game; case studies (#42)  | Feb                  |
@@ -38,9 +39,9 @@ and the premiere.
 
 Two things came in ahead of the plan, by Jan's choice as the launch got close (16 and 17 Dec). The
 cover (ADR 0015, #291) is what the quiet launch now ships: strm.dev shows it until the premiere, and
-testers get the full page at `/t/`. The pill that splits (ADR 0016, #305) belongs to milestone 5 and
-was pulled forward: it is built on `rebuild` behind a flag, and production keeps the one link until
-the game behind it exists (#317). Neither moves a date.
+testers get the full page at `/t/`. The pill that splits (ADR 0016, #305) and its game (#317) belong
+to milestone 5 and were pulled forward: they are built, their flag is gone since 19 Dec, and they go
+to production with `v2.0.1`. Neither moves a date.
 
 The board: [strm.dev v2](https://github.com/users/waether-the-strm/projects/3). Every issue has a
 milestone, a Status, a Horizon, a Who (Delegate / Lead / Jan) and Start and Target dates. Jan's own
@@ -49,7 +50,10 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
 ## State
 
 - `rebuild` is v2 and the default branch, and it is protected: it changes only through a pull
-  request with green checks. `main` and the live site are untouched (v1, `v1.2.0`).
+  request with green checks. **`main` is the released line**: it was moved to `rebuild` at the
+  cutover and carries the tag `v2.0.0` (17 Dec), which is what strm.dev serves. A release is: `main`
+  fast-forwarded to a green `rebuild`, a `v*.*.*` tag on it, the Deploy run watched (the runbook on
+  #47). Only on Jan's word.
 - **The tour runs**, with motion allowed: the first frame holds a seed of the line that glints once;
   scrolling draws the equation in phases, then takes the one message through words, structure and
   the look, with a band and a haze under the guide. The rail and the blob show where the reader is;
@@ -87,7 +91,7 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
 - **Stages and the testing layer** (ADR 0013): production builds English only; `STRM_STAGE`
   (`production`, `preview`, `local`) decides what a build serves. On previews the testing layer
   opens through `?tester=`, `?test` or `?fl=`; a production build also asks for an invitation key.
-- **The soft start is built** (ADR 0015, #291), all on `rebuild`, none of it deployed:
+- **The soft start is live** (ADR 0015, #291), in production since `v2.0.0`:
   - **The cover.** `showsCover(stage)`: production's `/` is the cover (indexed), previews show it at
     `/cover/`. One viewport: the intro's sky rendered at build time (`lib/sky.ts`), the title, one
     line, the days to the premiere beside the date (`lib/premiere.ts`), the CV button, a blob with
@@ -105,8 +109,9 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
   auth (#189); the CV page from Jan's PDF (#186); the stage flag (#185); motion patterns and the
   feedback panel's motion (#193, #194); the screenshots-in-PR rule (#211); CI timeouts and
   diagnostics (#217).
-- Decisions: ADR 0001 to 0015, 0017 and 0019 accepted (0015, the cover and the tester path, and
-  0017, labs on `rebuild`, on 16 Dec); 0016, the pill that splits, proposed.
+- Decisions: ADR 0001 to 0015 and 0017 to 0021 accepted (0018, the pill is a link for readers,
+  amended on 19 Dec: every pointer press splits; 0021, the game's shared board, on 18 Dec); 0016,
+  the pill that splits, proposed and brought up to date on 19 Dec for Jan's acceptance.
 
 ## How the work is split
 
@@ -129,27 +134,38 @@ watcher for new ones. Brief Jan before each batch.
 - **#291, the soft start, is built and checked.** Jan saw the cover (#299, closed) and ran an
   invitation end to end on the preview (#300, closed). His one change to the cover, the blob, is in
   (#302).
-- **The cutover (#47) is next, and it is Jan's to start.** The runbook is the newest comment on #47:
-  fourteen steps, A before, B the cutover, C testers, D after. Each session step starts with Jan's
-  message naming the step ("Cutover #47, step 5 …").
-- **The pill that splits is on `rebuild`, behind flags** (ADR 0016 proposed, 0017; #305). The
-  cover's "Read the CV" stretches, tears with a ploop and lands as two buttons, "Boring, gimme some
-  fun!" and "noo, I really want to see your CV!", on previews and local builds (`splitsPill`);
-  production keeps the one link and loads none of it until the game exists (#317). `/lab/` holds
-  Jan's experiments (`showsLab`, not in production, never indexed). The pair takes presses from 842
-  ms. **The merge** (#314, built in #322): the split backwards at 3.6×, the ploop turned round as
-  its sound, and the merge by itself after 3.5 s without input (not while the pair has keyboard
-  focus). **The vertical split** (#315, built in #323): below 760 px the pair is a column and the
-  pill tears up and down, a sheet of strands between the long edges; from the middle by default, or
-  hanging from the top (`columnHang`), with the upper half's pull shifted by `columnBalance`. The
-  lab's two-state settings are toggles that show their state (#326); its scrubber shows the stages
-  of the motion, a tap on one filters the panel to its settings, and the panel shows only the
-  settings that apply (#328, the standard of every lab). Both wait for Jan's ear and phone (#324).
-  **The strain** (#382, built in #384 on 18 Dec): a mouse or a pen held on the pill for more than
-  150 ms strains it, a playhead on the split's own frames that stops short of the first strand
-  letting go, with a synthesised creak; letting go on the pill tears it from there, letting go
-  elsewhere eases it back. The lab has a stage Strain, its ten settings and a Hold toggle. Touch
-  does not strain. It waits for Jan's eye and ear (#385).
+- **The cutover is done as far as step 9** (#47): `v2.0.0` is live. The runbook's later steps
+  (testers, after) are on #47, each started by Jan's message naming the step.
+- **`v2.0.1` is ready on `rebuild`**: the pill that splits, its strain, the game, its shared board
+  and its menu, on every stage. The flag `splitsPill` and `removedWhenPillIsWhole` are deleted
+  (#392, 19 Dec); `/play/` ships, unindexed, as the place the filled pill's link goes with no
+  JavaScript and under reduced motion. A production build was driven by hand: the cover splits,
+  strains, starts the game and gives the cover back; before any press it loads 31.8 KB gzip of
+  scripts and styles (19.7 KB before), the game and the board only after the press. CI builds
+  production only in `seo.spec.ts`, which reads markup. Not checked before the release, by Jan's
+  choice: iOS Safari, Android, Firefox, a pen, the real Worker's board on strm.dev.
+- **The pill that splits** (ADR 0016 proposed, 0017, 0018; #305). The cover's "Read the CV"
+  stretches, tears with a ploop and lands as two buttons, "Boring, gimme some fun!" and "noo, I
+  really want to see your CV!". **Every pointer press splits, however short** (#393, 19 Dec): a tap
+  on a touchpad was as short as a reader's synthesized press and followed the link, so the 10 ms
+  rule is gone (ADR 0018, amended; Enter and a click with no pointer event still follow the link).
+  `/lab/` holds Jan's experiments (`showsLab`, not in production, never indexed). The pair takes
+  presses from 842 ms. **The merge** (#314, built in #322): the split backwards at 3.6×, the ploop
+  turned round as its sound, and the merge by itself after 3.5 s without input (not while the pair
+  has keyboard focus). **The vertical split** (#315, built in #323): below 760 px the pair is a
+  column and the pill tears up and down, a sheet of strands between the long edges; from the middle
+  by default, or hanging from the top (`columnHang`), with the upper half's pull shifted by
+  `columnBalance`. The lab's two-state settings are toggles that show their state (#326); its
+  scrubber shows the stages of the motion, a tap on one filters the panel to its settings, and the
+  panel shows only the settings that apply (#328, the standard of every lab). Both wait for Jan's
+  ear and phone (#324). **The strain** (#382, built in #384 on 18 Dec): a mouse or a pen held on the
+  pill for more than 150 ms strains it, a playhead on the split's own frames that stops short of the
+  first strand letting go, with a synthesised creak; letting go on the pill tears it from there,
+  letting go elsewhere eases it back. Touch does not strain. Jan accepted its look and its creak as
+  set (19 Dec, #385 closed). **The lab's panel** (#387, built in #390 on 19 Dec) is tidy enough to
+  show to people: two motions, `Split | Strain`, each with its own line and settings; folded it is
+  782 px and 563 px (from 4189); a show mode without the panel (`?show`); a switch for each
+  animation in the stage (`?off=split,strain`).
 - **The feedback panel has one code for each kind of information** (ADR 0020 on the structure of ADR
   0019; #338, built in #356 to #365 on 18 Dec): five status tiles, the variants as one row of cards
   beside a rail of labels (three open, the rest strips), quotes as bubbles with "this person", the
@@ -163,9 +179,9 @@ watcher for new ones. Brief Jan before each batch.
 - **The game behind "Boring, gimme some fun!" has an MVP** (#317), pulled forward by Jan on 18 Dec
   as the cover's first warmth: the words become bricks under a flood of the accent, the pill falls
   and is the paddle, the score is the time, a board in the browser. On previews and local builds
-  only (`splitsPill`); `?play` and `?play=bot` start it at once. **Round 2, the warmth**, is on the
-  same PR (#378): the flood is a splat of paint, the paddle is rubber, the bricks stand apart, lift,
-  pop and crack, light shakes and a hit-stop, synthesised sounds that follow the sound preference, a
+  only until #392; `?play` and `?play=bot` start it at once. **Round 2, the warmth**, is on the same
+  PR (#378): the flood is a splat of paint, the paddle is rubber, the bricks stand apart, lift, pop
+  and crack, light shakes and a hit-stop, synthesised sounds that follow the sound preference, a
   ball trail and a combo. The looks with a choice are settings in `params.ts` (`JUICE`). Jan played
   it on his phone and laptop and liked it. **The shared board** (ADR 0021) is its own PR on top of
   #378: the ten fastest per stage in D1, cheap checks against fakes, Hide in the panel. Migration
@@ -177,13 +193,15 @@ watcher for new ones. Brief Jan before each batch.
   shakes, theme). **All three are on `rebuild`** since 19 Dec, as one squash commit (#378, with #381
   and #383 merged into their bases first), each after two rounds of review. The cursor stays while
   the mouse steers and goes only while the keys do (Jan, 19 Dec); a designed, interactive cursor is
-  parked in #389. #317 stays open: `splitsPill` goes when Jan has tested the game.
+  parked in #389. #317 stays open until `v2.0.1` is out and a game on strm.dev has saved a time.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
 
-- **The cutover**, steps 1 to 3 of the runbook first (the deploy token, the redirect for www, and
-  when the two tester items go in).
+- **The signal for `v2.0.1`.** Then a session moves `main` to `rebuild`, tags, watches the deploy
+  and plays once on strm.dev to see that the board saves.
+- **ADR 0016** to accept or correct: brought up to date on 19 Dec (the strain accepted, the release,
+  what was not checked).
 - Before the first invitation (step 12): the welcome line "Both English and Polish versions are
   live", which is wrong for an English-only production, and #249, three of the five copy variants.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
@@ -195,19 +213,21 @@ watcher for new ones. Brief Jan before each batch.
 - **#366, the feedback panel on the preview** (25 min): the visual language is built; his check is
   the look and the feel against the prototype he chose, on a phone and in Safari too, which nobody
   has checked. The issue lists what to look at and three things the build decided for him.
-- **#385, the pill's strain and its creak** (20 min), on the laptop with a mouse and sound: the
-  creak nobody has heard, how far it goes, the jerks, the words that leave, and three things the
-  build decided for him (touch, production, the drag).
-- **The pill that splits:** ADR 0016 to accept or correct (opened for him on 17 Dec); the words of
-  `/lab/` and of the game's stand-in `/play/` (drafts) and the capitals of the pair's words, on a
-  preview; #316, a package of effects or the site's scripts; where the pill lives after the
-  premiere.
+- **The pill that splits:** whether a touch press should strain (ADR 0016, open); the words of
+  `/lab/` and of `/play/` (drafts; the cover's and the game's words stand for now, Jan, 19 Dec);
+  #316, a package of effects or the site's scripts; where the pill lives after the premiere; a look
+  at the lab's new panel on the `rebuild` preview, after which its standard goes into the
+  `motion-lab` skill.
+- **After the release**: the cover, the pill and the game in iOS Safari, on Android, in Firefox, and
+  with VoiceOver or TalkBack (every press splits now; ADR 0018, amended).
 
 ## Next step
 
-1. The cutover, by the runbook on #47: `v2.0.0` ships the cover. A session does steps 4, 5, 7, 8, 10
-   and 13 when Jan names them; the rest are his hands.
-2. The welcome line and #249, before `v2.0.0` or as `v2.0.1`. Then the tester invitations, from the
-   panel on strm.dev.
+1. `v2.0.1`, on Jan's signal: `git push origin origin/rebuild:main` (a fast-forward, `rebuild` green
+   first), `git tag -a v2.0.1 -m "v2.0.1" origin/main && git push origin v2.0.1`, watch the Deploy
+   run, check strm.dev (the cover splits, the game starts, a time is saved on the board), close
+   #317.
+2. The welcome line and #249, as a `v2.0.x`. Then the tester invitations, from the panel on
+   strm.dev.
 3. After that: #242, analytics (#49), the premiere campaign (#234). On 11 Jan 2027 the cover's flag
    is deleted and `v2.1.0` is tagged (the last section of the runbook).
