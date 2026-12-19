@@ -11,7 +11,8 @@
 //
 // Everything is drawn as elements over the cover, moved by `translate`: the words keep the
 // page's own font (a canvas cannot set the variable axes the title uses). The cover underneath
-// is hidden while the game runs and comes back as it was on leaving. Escape leaves at any time.
+// is hidden while the game runs and comes back as it was on leaving. Escape leaves at any time;
+// with the menu open (menu.ts), it folds the menu first.
 //
 // The warmth (round 2) is drawn here too, from pure helpers, and never touches the play: the
 // splat of paint (splat.ts), the rubber paddle and the shakes (jelly.ts), the sounds
@@ -22,6 +23,7 @@ import { JUICE, scaleOf } from "./params.ts"
 import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
 import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
 import { gameSound } from "./sound.ts"
+import { gameMenu, type MenuPrefs, type MenuWords } from "./menu.ts"
 import {
   aim,
   ballRadius,
@@ -41,7 +43,7 @@ import {
 import gameCss from "../../styles/game.css?inline"
 
 /** The game's words, from the page (`[data-game-words]` on the cover). */
-export interface GameWords {
+export interface GameWords extends MenuWords {
   launch: string
   controls: string
   seconds: string
@@ -53,6 +55,9 @@ export interface GameWords {
   saved: string
   board: string
   boardNote: string
+  boardLocal: string
+  nameRefused: string
+  timeRefused: string
   empty: string
   again: string
   back: string
@@ -74,6 +79,10 @@ export interface PlayOptions {
   audio?: AudioContext | undefined
   /** Whether sound is on: the reader's preference, asked before every sound. */
   sound?: () => boolean
+  /** The reader's preferences, for the menu's settings (sound, theme). */
+  prefs?: MenuPrefs | undefined
+  /** Where the menu keeps the shakes setting. */
+  storage?: Pick<Storage, "getItem" | "setItem"> | undefined
   /** Called once the game has left and the cover is back. */
   onLeave?: () => void
 }
@@ -239,7 +248,25 @@ export function play(options: PlayOptions): { leave(): void } {
   hint.append(el("span", "game__hint-launch", words.launch), el("span", "", words.controls))
   const live = el("p", "game__live")
   live.setAttribute("aria-live", "polite")
-  stage.append(flood, world, hud, hint, live)
+  // The menu (menu.ts): the board and the settings, in the corner. Open, it pauses the play.
+  const menu = gameMenu({
+    words,
+    board,
+    prefs: options.prefs,
+    storage: options.storage,
+    format: formatTime,
+    again: () => restart(),
+    leave: () => leave(),
+    onToggle: (open) => {
+      stage.classList.toggle("is-paused", open)
+      // Folding leaves the focus where it is (the burger); again and leave move it themselves.
+      if (open) {
+        keys.left = keys.right = false
+        launch = false
+      }
+    },
+  })
+  stage.append(flood, world, hud, hint, live, menu.root)
 
   let width = window.innerWidth
   let height = window.innerHeight
@@ -261,6 +288,8 @@ export function play(options: PlayOptions): { leave(): void } {
   let stopUntil = 0
   /** Breaks since the ball last touched the paddle. */
   let combo = 0
+  /** The board has been told this game started (on its first launch). */
+  let told = false
   /** The ball's last positions, newest first, for its trail. */
   const past: { x: number; y: number }[] = []
   // Input.
@@ -320,6 +349,7 @@ export function play(options: PlayOptions): { leave(): void } {
     rumble = createShake()
     stopUntil = 0
     combo = 0
+    told = false
     past.length = 0
     world.style.transform = ""
     phase = "intro"
@@ -403,6 +433,10 @@ export function play(options: PlayOptions): { leave(): void } {
     switch (e.type) {
       case "launch":
         hint.hidden = true
+        if (!told) {
+          told = true
+          board.start?.()
+        }
         break
       case "paddle":
         combo = 0
@@ -417,14 +451,14 @@ export function play(options: PlayOptions): { leave(): void } {
         const brick = bricks[e.brick]
         brick?.classList.add("is-cracked")
         brick?.animate(WOBBLE, { duration: juice.wobbleMs, easing: "ease-out" })
-        shake(rumble, juice.shakeBreak * unit * 0.5, juice.shakeMax * unit)
+        if (menu.shakes()) shake(rumble, juice.shakeBreak * unit * 0.5, juice.shakeMax * unit)
         sound.play({ type: "hit" })
         break
       }
       case "break":
         combo += 1
         shatter(e.brick)
-        shake(rumble, juice.shakeBreak * unit, juice.shakeMax * unit)
+        if (menu.shakes()) shake(rumble, juice.shakeBreak * unit, juice.shakeMax * unit)
         stopUntil = performance.now() + juice.hitStopMs
         sound.play({ type: "break", combo })
         break
@@ -449,7 +483,7 @@ export function play(options: PlayOptions): { leave(): void } {
         break
       case "miss":
         combo = 0
-        shake(rumble, juice.shakeMiss * unit, juice.shakeMax * unit)
+        if (menu.shakes()) shake(rumble, juice.shakeMiss * unit, juice.shakeMax * unit)
         sound.play({ type: "miss" })
         float(`+${state.params.missPenalty} ${words.seconds}`, state.paddle.x, height - 40)
         hint.hidden = false
@@ -583,7 +617,7 @@ export function play(options: PlayOptions): { leave(): void } {
     const dt = Math.min(100, now - (last || now))
     last = now
     if (phase === "intro") intro(now, dt)
-    else if (phase === "play" && now >= stopUntil) {
+    else if (phase === "play" && now >= stopUntil && !menu.isOpen()) {
       for (const e of step(state, dt / 1000, input())) onEvent(e)
     }
     moveParticles(dt)
@@ -596,6 +630,8 @@ export function play(options: PlayOptions): { leave(): void } {
     ball.hidden = true
     hint.hidden = true
     const ms = Math.round(time * 1000)
+    // The clock alone, without the penalties and bonuses: what the shared board checks.
+    const play = Math.round(state.clock * 1000)
     live.textContent = `${words.won}. ${words.yourTime}: ${formatTime(time)} ${words.seconds}`
     await new Promise((done) => window.setTimeout(done, 700))
     stage.classList.add("is-ended")
@@ -622,6 +658,9 @@ export function play(options: PlayOptions): { leave(): void } {
     const list = el("ol", "game__board")
     const boardTitle = el("h3", "game__board-title", words.board)
     const note = el("p", "game__note", words.boardNote)
+    const tell = (): void => {
+      note.textContent = board.shared?.() === false ? words.boardLocal : words.boardNote
+    }
     const actions = el("div", "game__actions")
     const again = el("button", "ui-pill is-quiet game__again", words.again)
     again.type = "button"
@@ -645,14 +684,30 @@ export function play(options: PlayOptions): { leave(): void } {
           : [el("li", "game__entry is-empty", words.empty)])
       )
     }
-    show(await board.top())
+    // The card works at once; the board fills in when it arrives, unless a save answered first.
+    let saved = false
     form.addEventListener("submit", async (event) => {
       event.preventDefault()
       const name = cleanName(nameInput.value)
       if (!name) return
       nameInput.disabled = save.disabled = true
-      const { entries, rank } = await board.add({ name, ms, at: new Date().toISOString() })
+      const { entries, rank, refused } = await board.add({
+        name,
+        ms,
+        play,
+        at: new Date().toISOString(),
+      })
+      saved = true
       show(entries, rank)
+      tell()
+      if (refused === "name") {
+        // Another name may pass: the time is still the player's to save.
+        note.textContent = words.nameRefused
+        nameInput.disabled = save.disabled = false
+        nameInput.select()
+        return
+      }
+      if (refused === "time") note.textContent = words.timeRefused
       save.textContent = words.saved
       again.focus()
     })
@@ -669,6 +724,11 @@ export function play(options: PlayOptions): { leave(): void } {
       else if (!fresh) event.preventDefault()
     })
     nameInput.focus({ preventScroll: true })
+    void board.top().then((entries) => {
+      if (saved) return
+      show(entries)
+      tell()
+    })
   }
 
   function restart(): void {
@@ -682,11 +742,17 @@ export function play(options: PlayOptions): { leave(): void } {
 
   // Input.
   const onPointer = (event: PointerEvent): void => {
-    if (phase !== "play") return
+    if (phase !== "play" || menu.isOpen()) return
     target = event.clientX
   }
   const onDown = (event: PointerEvent): void => {
     sound.wake()
+    if (menu.contains(event.target)) return
+    // A press outside the open menu folds it, and launches nothing.
+    if (menu.isOpen()) {
+      menu.close()
+      return
+    }
     if (phase !== "play" || (event.target as HTMLElement).closest(".game__card")) return
     target = event.clientX
     launch = true
@@ -695,7 +761,9 @@ export function play(options: PlayOptions): { leave(): void } {
     if (down) sound.wake()
     if (event.key === "Escape" && down) {
       event.preventDefault()
-      leave()
+      // Escape folds the menu first, then leaves.
+      if (menu.isOpen()) menu.close()
+      else leave()
       return
     }
     // A key let go always lets go, whatever the phase: else a key held across the end stays held.
@@ -704,7 +772,9 @@ export function play(options: PlayOptions): { leave(): void } {
       else if (RIGHT.has(event.key)) keys.right = false
       return
     }
-    if (phase !== "play") return
+    // Keys on the menu's buttons are the menu's: Space and Enter press them, never launch.
+    if (menu.contains(event.target)) return
+    if (phase !== "play" || menu.isOpen()) return
     if (LEFT.has(event.key)) {
       keys.left = down
       target = undefined

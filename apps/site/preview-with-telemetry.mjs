@@ -4,7 +4,7 @@
 
 import { createRequire } from "node:module"
 import { fileURLToPath, pathToFileURL } from "node:url"
-import { respondTelemetry, respondTesterPath } from "./preview-telemetry.mjs"
+import { respondBoard, respondTelemetry, respondTesterPath } from "./preview-telemetry.mjs"
 
 const args = process.argv.slice(2)
 
@@ -36,6 +36,7 @@ const listeners = httpServer.listeners("request")
 httpServer.removeAllListeners("request")
 httpServer.on("request", (req, res) => {
   respondTelemetry(req, res)
+    .then((handled) => handled || respondBoard(req, res))
     .then((handled) => handled || respondTesterPath(req, res))
     .then((handled) => {
       if (handled) return

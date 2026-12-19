@@ -150,10 +150,6 @@ watcher for new ones. Brief Jan before each batch.
   letting go, with a synthesised creak; letting go on the pill tears it from there, letting go
   elsewhere eases it back. The lab has a stage Strain, its ten settings and a Hold toggle. Touch
   does not strain. It waits for Jan's eye and ear (#385).
-- **The cover's game** (#317) is in two pull requests from a cloud session, both `ready for review`:
-  #378 the game, #381 its shared board on the Worker and D1. #381 was reviewed on 18 Dec: four
-  things to fix before the merge, in a comment on it. Its migration `0004_board.sql` is on that
-  branch only.
 - **The feedback panel has one code for each kind of information** (ADR 0020 on the structure of ADR
   0019; #338, built in #356 to #365 on 18 Dec): five status tiles, the variants as one row of cards
   beside a rail of labels (three open, the rest strips), quotes as bubbles with "this person", the
@@ -170,8 +166,16 @@ watcher for new ones. Brief Jan before each batch.
   only (`splitsPill`); `?play` and `?play=bot` start it at once. **Round 2, the warmth**, is on the
   same PR (#378): the flood is a splat of paint, the paddle is rubber, the bricks stand apart, lift,
   pop and crack, light shakes and a hit-stop, synthesised sounds that follow the sound preference, a
-  ball trail and a combo. The looks with a choice are settings in `params.ts` (`JUICE`). Waiting for
-  Jan's test by ear and on his devices; then tuning, the shared board on D1.
+  ball trail and a combo. The looks with a choice are settings in `params.ts` (`JUICE`). Jan played
+  it on his phone and laptop and liked it. **The shared board** (ADR 0021) is its own PR on top of
+  #378: the ten fastest per stage in D1, cheap checks against fakes, Hide in the panel. Migration
+  0004 is applied (18 Dec). Fable's review of #381 (4 fixes, 2 nits) is fixed and answered on the PR
+  (18 Dec). On 19 Dec the end card's buttons were brought to strm-ui on #378 (one filled pill, again
+  as the quiet one, back as a word). **The game's menu** is a third PR on top of #381: the site's
+  blob in a compact draft (`is-compact`, `is-down` in strm-ui, at `/ui`), a round button with a
+  hamburger in the top corner; open, it pauses the play and shows the board and the settings (sound,
+  shakes, theme). Merge order: #378, #381, the menu (#383). #378 and #383 wait for a review, and
+  #381 for a check of its fixes.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
