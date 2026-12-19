@@ -160,12 +160,16 @@ export const sharedStyleFolds = `/* One section is a hairline, a heading, its on
 export const sharedStyleTail = `.fr-foot a{color:var(--ink-mute)}
 /* Without JavaScript the view toggle does nothing: it is not drawn. */
 html:not(.js) .fr-notes-head .fr-mode{display:none}
+/* Without JavaScript the panel cannot turn measuring off. */
+html:not(.js) .fr-measure-off{display:none}
 /* A fade on every hover and dimming, from the tokens, so reduced motion keeps working. */
 .fr-button,.fr-seg,.fr-chip,.fr-row,.fr-theme,.fr-foot a,.fr-quote-by a,.fr-inv-notelink,summary.ui-expand__trigger{transition:color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
 @media (max-width:30rem){.fr-head-tools{flex-wrap:nowrap}.fr-head-tools .fr-button{flex:0 1 auto;min-inline-size:0;padding-inline:var(--space-snug);font-size:var(--type-label-size);white-space:nowrap}.fr-inv-filter{display:flex;flex-wrap:wrap;border-radius:var(--radius-panel)}.fr-inv-filter .fr-seg{flex:1 1 auto}.fr-scores{gap:var(--space-snug)}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}`
 
 /** Script: the sentences the server also writes, the confirm dialog and the delete button. */
-export const sharedScriptHead = `// The sentences the server also writes, from the same source and the same words.
+export const sharedScriptHead = `// Jan's browser is not counted: the tracker honours this key (ADR 0022).
+try { localStorage.setItem("strm-measure", "off") } catch {}
+// The sentences the server also writes, from the same source and the same words.
 const inviteLine = (${inviteLine.toString()})
 const freshLine = (${freshLine.toString()})
 const STATUS_WORDS = ${JSON.stringify(STATUS_WORDS)}

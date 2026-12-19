@@ -38,20 +38,41 @@ export interface StoredUsageRow extends UsageRow {
   receivedAt: string
 }
 
+/** The rows of one read: one stage, a window of days, oldest first, capped. */
+export interface UsageRead {
+  stage: Stage
+  days: number
+}
+
 export interface UsageStore {
   add(rows: UsageRow[]): Promise<void>
   /** Deletes the rows received more than `days` days ago. */
   sweep(days: number): Promise<void>
+  /**
+   * The rows of one stage received in the last `days` days, oldest first, at most `READ_CAP`.
+   * When more match, the newest `READ_CAP` are kept and then listed oldest first.
+   */
+  read(query: UsageRead): Promise<StoredUsageRow[]>
 }
 
 export interface UsageStatement {
   bind(...values: unknown[]): UsageStatement
   run(): Promise<unknown>
+  all<T = unknown>(): Promise<{ results: T[] }>
 }
 export interface UsageDb {
   prepare(sql: string): UsageStatement
   batch(statements: UsageStatement[]): Promise<unknown>
 }
+
+/** One export holds at most this many rows. */
+export const READ_CAP = 20_000
+/** The export's window, in days. */
+export const DAYS_MIN = 1
+export const DAYS_MAX = 180
+export const DAYS_DEFAULT = 30
+export const USAGE_EXPORT_PATH = "/_feedback-review/usage.json"
+const STAGES: readonly Stage[] = ["production", "preview", "local"]
 
 export interface UsageEnv {
   TELEMETRY_DB?: unknown
@@ -148,6 +169,12 @@ export async function handleUsage(
 export const SQL = {
   add: "INSERT INTO usage_events (stage, visit, page, type, at_ms, payload) VALUES (?, ?, ?, ?, ?, ?)",
   sweep: "DELETE FROM usage_events WHERE received_at < datetime('now', ?)",
+  // Newest first so a cap keeps the latest rows; the store then reverses to oldest first.
+  read: `SELECT id, received_at AS receivedAt, stage, visit, page, type, at_ms AS atMs, payload
+    FROM usage_events
+    WHERE stage = ? AND received_at >= datetime('now', ?)
+    ORDER BY received_at DESC, id DESC
+    LIMIT ?`,
 }
 
 export function d1Usage(db: UsageDb): UsageStore {
@@ -170,8 +197,50 @@ export function d1Usage(db: UsageDb): UsageStore {
     async sweep(days) {
       await db.prepare(SQL.sweep).bind(`-${days} days`).run()
     },
+    async read({ stage, days }) {
+      const { results } = await db
+        .prepare(SQL.read)
+        .bind(stage, `-${days} days`, READ_CAP)
+        .all<D1UsageRow>()
+      return results.map(fromD1).reverse()
+    },
   }
 }
+
+interface D1UsageRow {
+  id: number
+  receivedAt: string
+  stage: Stage
+  visit: string
+  page: string
+  type: string
+  atMs: number
+  payload: string
+}
+
+function fromD1(row: D1UsageRow): StoredUsageRow {
+  let payload: Record<string, UsageValue> = {}
+  try {
+    const parsed: unknown = JSON.parse(row.payload)
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      payload = parsed as Record<string, UsageValue>
+    }
+  } catch {
+    payload = {}
+  }
+  return {
+    id: row.id,
+    receivedAt: row.receivedAt,
+    stage: row.stage,
+    visit: row.visit,
+    page: row.page,
+    type: row.type,
+    atMs: row.atMs,
+    payload,
+  }
+}
+
+const stamp = (ms: number): string => new Date(ms).toISOString().slice(0, 19).replace("T", " ")
 
 /** A store in memory: the local server's, and the tests'. `rows` is what it holds. */
 export function memoryUsage(): UsageStore & { rows: StoredUsageRow[] } {
@@ -179,17 +248,84 @@ export function memoryUsage(): UsageStore & { rows: StoredUsageRow[] } {
   return {
     rows,
     async add(added) {
-      const receivedAt = new Date().toISOString().slice(0, 19).replace("T", " ")
+      const receivedAt = stamp(Date.now())
       for (const row of added) rows.push({ ...row, id: rows.length + 1, receivedAt })
     },
     async sweep(days) {
-      const before = new Date(Date.now() - days * 86_400_000)
-        .toISOString()
-        .slice(0, 19)
-        .replace("T", " ")
+      const before = stamp(Date.now() - days * 86_400_000)
       for (let i = rows.length - 1; i >= 0; i--) {
         if ((rows[i]?.receivedAt ?? "") < before) rows.splice(i, 1)
       }
     },
+    async read({ stage, days }) {
+      const before = stamp(Date.now() - days * 86_400_000)
+      const matched = rows.filter((row) => row.stage === stage && row.receivedAt >= before)
+      matched.sort((a, b) =>
+        a.receivedAt === b.receivedAt ? a.id - b.id : a.receivedAt < b.receivedAt ? -1 : 1
+      )
+      return matched.length > READ_CAP ? matched.slice(-READ_CAP) : matched
+    },
   }
+}
+
+export type UsageQuery = { stage: Stage; days: number } | { error: "stage" | "days" }
+
+/** `stage` and `days` of the export. Missing values are the defaults; anything else is refused. */
+export function readUsageQuery(url: URL): UsageQuery {
+  const rawStage = url.searchParams.get("stage")
+  const rawDays = url.searchParams.get("days")
+  const stage = (rawStage ?? "production") as Stage
+  if (!STAGES.includes(stage)) return { error: "stage" }
+  if (rawDays === null) return { stage, days: DAYS_DEFAULT }
+  if (!/^[0-9]+$/.test(rawDays)) return { error: "days" }
+  const days = Number(rawDays)
+  if (days < DAYS_MIN || days > DAYS_MAX) return { error: "days" }
+  return { stage, days }
+}
+
+const missingTable = (error: unknown): boolean =>
+  error instanceof Error && /no such table:\s*usage_events/i.test(error.message)
+
+export interface UsageExportOptions {
+  store?: UsageStore
+}
+
+/**
+ * GET `/_feedback-review/usage.json`: the stored rows of one stage, behind the panel's password
+ * (the caller authorizes first). A missing table is a 503 in JSON, not a stack.
+ */
+export async function handleUsageExport(
+  request: Request,
+  env: UsageEnv,
+  options: UsageExportOptions = {}
+): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return refuse(405, "method")
+  const query = readUsageQuery(new URL(request.url))
+  if ("error" in query) return refuse(400, query.error)
+  const store = options.store ?? (env.TELEMETRY_DB ? d1Usage(env.TELEMETRY_DB as UsageDb) : null)
+  if (!store) return refuse(503, "no database")
+  let rows: StoredUsageRow[]
+  try {
+    rows = await store.read(query)
+  } catch (error) {
+    if (missingTable(error)) return refuse(503, "usage table missing")
+    return refuse(503, "read failed")
+  }
+  const body = {
+    stage: query.stage,
+    days: query.days,
+    rows: rows.map((row) => ({
+      id: row.id,
+      receivedAt: row.receivedAt,
+      visit: row.visit,
+      page: row.page,
+      type: row.type,
+      atMs: row.atMs,
+      fields: row.payload,
+    })),
+  }
+  return new Response(request.method === "HEAD" ? null : JSON.stringify(body), {
+    status: 200,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  })
 }
