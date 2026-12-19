@@ -460,6 +460,230 @@ test.describe("a tap in a browser whose click has no pointer type (WebKit)", () 
   })
 })
 
+test.describe("a tap on iOS, whose click says mouse (#442)", () => {
+  test.use({
+    contextOptions: { reducedMotion: "no-preference" },
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  })
+
+  const split = (page: Page) => page.locator(".cover__cv [data-split]")
+  const fieldsOf = (sent: Sent[], type: string) =>
+    sent.flatMap((batch) => batch.events.filter((event) => event.t === type).map((e) => e.f))
+
+  test("a tap on nothing and a tap on the pair are a touch, not the click's mouse", async ({
+    page,
+  }) => {
+    await asVisitor(page)
+    await page.addInitScript(() => {
+      // As iOS: the `pointerdown` of a tap says touch, the click it makes says mouse.
+      const own = Object.getOwnPropertyDescriptor(PointerEvent.prototype, "pointerType")
+      Object.defineProperty(PointerEvent.prototype, "pointerType", {
+        configurable: true,
+        get() {
+          return this.type === "click" ? "mouse" : own?.get?.call(this)
+        },
+      })
+    })
+    const sent = batches(page)
+    await page.goto(PATH)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    const title = await page.locator(".cover__title").boundingBox()
+    if (!title) throw new Error("the title has no box")
+    await page.touchscreen.tap(title.x + title.width / 2, title.y + title.height / 2)
+    await expect
+      .poll(() => fieldsOf(sent, "dead_click"), { timeout: 5_000 })
+      .toEqual([{ target: "title", pointer: "touch" }])
+
+    const box = await page.locator(".cover__cv .ui-split__whole").boundingBox()
+    if (!box) throw new Error("the pill has no box")
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 6_000 })
+    const choice = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === API && /pill_choice/.test(request.postData() ?? "")
+    )
+    await page.locator(".cover__cv .ui-split__parts .ui-pill").first().tap()
+    await choice
+    expect(fieldsOf(sent, "pill_press")[0]).toMatchObject({ pointer: "touch" })
+    expect(fieldsOf(sent, "pill_choice")).toEqual([
+      expect.objectContaining({ choice: "fun", pointer: "touch" }),
+    ])
+  })
+})
+
+test.describe("one opening, one choice; a game not yet drawn has not ended (#442)", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  const split = (page: Page) => page.locator(".cover__cv [data-split]")
+  const whole = (page: Page) => page.locator(".cover__cv .ui-split__whole")
+  const fun = (page: Page) => page.locator(".cover__cv .ui-split__parts .ui-pill:not(.is-quiet)")
+
+  async function openPair(page: Page) {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.goto(PATH)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await whole(page).click({ delay: 50 })
+    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 6_000 })
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    return sent
+  }
+
+  test("a second press on the game while it loads is not a second choice", async ({ page }) => {
+    // A slow phone: the game's code takes a while to come.
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route(/\/_astro\/game\.[^/]*\.js$/, async (route) => {
+      await held
+      await route.continue()
+    })
+    const sent = await openPair(page)
+    await fun(page).click()
+    await page.waitForTimeout(300)
+    // Nothing on screen says the press was taken, and the pill is still there to be pressed.
+    await expect(page.locator(".game")).toHaveCount(0)
+    await expect(fun(page)).toBeVisible()
+    await fun(page).click()
+    release()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect.poll(() => fieldsOf(sent, "game_start"), { timeout: 5_000 }).toHaveLength(1)
+    expect(fieldsOf(sent, "pill_choice")).toEqual([
+      expect.objectContaining({ choice: "fun", pointer: "mouse", n: 1 }),
+    ])
+  })
+
+  test("a page hidden before the game's first frame reports no end, and a start once shown", async ({
+    page,
+  }) => {
+    const sent = await openPair(page)
+    // A hidden page draws no frames: from here, frames wait until the page is shown.
+    await page.evaluate(() => {
+      const waiting: FrameRequestCallback[] = []
+      const own = window.requestAnimationFrame.bind(window)
+      Object.assign(window, { framesWaiting: waiting, ownFrame: own })
+      window.requestAnimationFrame = (callback) => {
+        waiting.push(callback)
+        return waiting.length
+      }
+    })
+    await fun(page).click()
+    await expect(page.locator(".game")).toHaveCount(1, { timeout: 10_000 })
+    await hide(page)
+    await expect.poll(() => fieldsOf(sent, "leave"), { timeout: 5_000 }).toHaveLength(1)
+    expect(fieldsOf(sent, "game_start")).toEqual([])
+    expect(fieldsOf(sent, "game_end")).toEqual([])
+
+    // Shown again: the first frame comes, and with it the start.
+    await page.evaluate(() => {
+      for (const [name, value] of [
+        ["visibilityState", "visible"],
+        ["hidden", false],
+      ] as const) {
+        Object.defineProperty(document, name, { get: () => value, configurable: true })
+      }
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+      const view = window as never as {
+        framesWaiting: FrameRequestCallback[]
+        ownFrame: typeof requestAnimationFrame
+      }
+      window.requestAnimationFrame = view.ownFrame
+      for (const callback of view.framesWaiting.splice(0)) view.ownFrame(callback)
+    })
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect.poll(() => fieldsOf(sent, "game_start"), { timeout: 5_000 }).toHaveLength(1)
+    // Hidden now, under a game on screen: that end is said.
+    await hide(page)
+    await expect
+      .poll(() => fieldsOf(sent, "game_end"), { timeout: 5_000 })
+      .toEqual([expect.objectContaining({ game: 1, outcome: "hidden" })])
+  })
+
+  test("a choice made while the pair still tears says how long after the press", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.goto(PATH)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await whole(page).click({ delay: 50 })
+    // The pair takes presses before it has landed. A tap in that moment, as on a phone: the press
+    // and its click are sent at the first frame the pair is pressable and still tearing.
+    const tore = await page.evaluate(
+      () =>
+        new Promise<boolean>((resolve) => {
+          const root = document.querySelector<HTMLElement>(".cover__cv [data-split]")
+          const parts = root?.querySelector<HTMLElement>(".ui-split__parts")
+          const pill = parts?.querySelector<HTMLElement>(".ui-pill:not(.is-quiet)")
+          const frame = (): void => {
+            if (!root || !parts || !pill) return resolve(false)
+            if (root.dataset.state === "split") return resolve(false)
+            if (root.dataset.state === "splitting" && !parts.inert) {
+              pill.dispatchEvent(
+                new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" })
+              )
+              pill.dispatchEvent(
+                new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })
+              )
+              return resolve(true)
+            }
+            requestAnimationFrame(frame)
+          }
+          requestAnimationFrame(frame)
+        })
+    )
+    expect(tore).toBe(true)
+    await expect.poll(() => fieldsOf(sent, "pill_choice"), { timeout: 5_000 }).toHaveLength(1)
+    const [choice] = fieldsOf(sent, "pill_choice")
+    expect(choice).toMatchObject({ choice: "fun", pointer: "touch", openMs: 0, n: 1 })
+    // From the press that opened the pair: more than nothing, less than the tear takes.
+    expect(choice?.pressMs).toBeGreaterThan(0)
+    expect(choice?.pressMs).toBeLessThan(3_000)
+    // The choice came before the pair landed.
+    const order = events(sent)
+      .map((event) => event.t)
+      .filter((t) => t === "pill_choice" || t === "pill_split")
+    expect(order[0]).toBe("pill_choice")
+  })
+})
+
+test.describe("leaving more than once (#442)", () => {
+  test("the time in view adds up across leaves, so the last leave is the visit's end", async ({
+    page,
+  }) => {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.goto(PATH)
+    await page.mouse.move(200, 200)
+    await page.waitForTimeout(400)
+    await hide(page)
+    await expect.poll(() => fieldsOf(sent, "leave"), { timeout: 5_000 }).toHaveLength(1)
+    // Away for a while: that time is not in view.
+    await page.waitForTimeout(1_200)
+    await page.evaluate(() => {
+      for (const [name, value] of [
+        ["visibilityState", "visible"],
+        ["hidden", false],
+      ] as const) {
+        Object.defineProperty(document, name, { get: () => value, configurable: true })
+      }
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+    })
+    await page.waitForTimeout(400)
+    await hide(page)
+    await expect.poll(() => fieldsOf(sent, "leave"), { timeout: 5_000 }).toHaveLength(2)
+    const [first, last] = events(sent, "leave")
+    const firstMs = Number(first?.f.activeMs)
+    const lastMs = Number(last?.f.activeMs)
+    // Cumulative: the second counts the first's time and its own, not the time away.
+    expect(lastMs).toBeGreaterThan(firstMs + 300)
+    expect(Number(last?.at)).toBeGreaterThan(Number(first?.at) + 1_200)
+    expect(lastMs).toBeLessThan(Number(last?.at) - 1_000)
+    expect(last?.f.acted).toBe(true)
+  })
+})
+
 test.describe("Jan's browser is not counted", () => {
   test("after the panel has been opened, the cover on the same origin posts nothing", async ({
     page,
