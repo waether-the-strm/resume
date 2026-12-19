@@ -1,0 +1,78 @@
+# 0023. e2e in one job, once per change, and ready for a runner of our own
+
+Status: accepted, 19 Dec 2026, by Jan. He agreed to the order: trim CI now, prepare a self-hosted
+runner in the repository, buy a server, move e2e to it, and only then make the repository private.
+The repository stays public until the runner works. The points under "Decided by the lead session"
+are the lead's and are his to overrule.
+
+## Context
+
+With 15 to 20 pull requests a day, CI uses about 950 GitHub Actions minutes a day, nearly all of it
+Playwright. A public repository pays nothing for them. A private one on GitHub Pro gets 3,000
+minutes a month: three or four days at this pace. A spending limit of zero then stops CI, and
+`rebuild` takes changes only through green checks.
+
+Each pull request ran six e2e jobs (three shards, a performance job, a merge job, the gate), each
+billed its own setup and rounded up to a minute. Each merge into `rebuild` ran the same suite again
+on the same code.
+
+## Decision
+
+1. **One e2e job.** The two functional projects in one Playwright run, then the performance project
+   in a second run in the same job, after their browsers are closed: the timed cold load still has
+   the machine to itself, as it had in its own job, and is measured even when a functional test
+   failed. HTML reports are written directly; no blob reports, no merge job. The required check
+   keeps its name, `playwright`.
+2. **No e2e after a merge into `rebuild`.** `verify` still runs. The pull request ran e2e on its own
+   merge with `rebuild` as it was then. The ruleset does not ask a branch to be up to date, so two
+   pull requests merged one after the other were first tested together by the push run this removes;
+   turning that on would re-run e2e on every update and give the minutes back. Instead, the full
+   suite runs at 03:17 UTC when `rebuild` moved in the last day, and on a push to `main` (a release)
+   and by hand. A red nightly run, or a red `verify` after a merge, opens the `ci-broken` issue, as
+   a red push did before. What it costs:
+   - **a release waits for CI on `main`**, because the tag deploys at once. The steps: (1)
+     `git push origin origin/rebuild:main`, which runs the full suite on `main`; (2) wait for CI on
+     `main` to be green; (3) only then `git tag -a vX.Y.Z` on `origin/main` and push it. A release
+     is still made whenever Jan wants; the night's run is the net, not the moment;
+   - two pull requests that break only together are found by the night's run or by the wait before
+     the tag;
+   - a red night names a day's merges, not one pull request;
+   - one flaky test re-runs the whole suite, not one shard.
+3. **Where e2e runs is a switch.** The repository variable `E2E_RUNNER`, a JSON array of labels,
+   sends the job to a self-hosted runner. Unset, it runs on `ubuntu-latest`. `ci.yml` keeps a pull
+   request from a fork off the runner, but a fork's run uses the fork's copy of the workflow, so the
+   real lock is the setting "Require approval for all external contributors". The runner is left on
+   only once the repository is private.
+4. **The runner** (`infra/runner`): an ephemeral container per job, from the Playwright image, on
+   its own cores, without the Docker socket, without sudo, registered just in time by the host, on a
+   bridge that reaches the internet and not the host, the tailnet or a private address. The host
+   keeps a token with the repository's administration rights; there is nothing narrower. Preview and
+   Deploy stay on GitHub's machines with the Cloudflare secrets.
+
+## The performance budget
+
+The finished-paint budget is a time: the first measurement (21 Nov, on `ubuntu-latest`) times 1.3,
+with Chromium slowing the CPU four times relative to the host. A faster host paints sooner, so a
+dedicated EPYC core should pass more easily; a host shared with another job paints later. That is
+why each runner has its own cores. Before `E2E_RUNNER` stays on, compare the paint of a few runs on
+the runner with the last runs on GitHub; rebaseline `firstMeasurement` only if they differ by more
+than the margin, and say so in the log. The byte and layout shift budgets do not depend on the host.
+
+## Options rejected
+
+- **Keep the shards, cut only the push run.** Halves the runs but keeps about six billed minutes of
+  setup and rounding per run.
+- **A pre-push hook running e2e locally.** Skipped with `--no-verify`, not run by agents in the
+  cloud, and the timed budget would measure whichever laptop pushed.
+- **A runner on Jan's computer.** Free, but CI stops whenever the laptop sleeps.
+- **Coolify to manage the server.** A control panel that itself holds the Docker socket, for one
+  runner and a few services; Docker Compose and systemd are enough.
+- **A persistent runner with a shared cache.** Faster, but one job can leave files for the next.
+
+## Decided by the lead session
+
+- The nightly time, 03:17 UTC, off the hour.
+- The gate's name and the `ci-broken` issue kept as they were, so branch protection needs no change.
+- Two runners on the 8-core machine, three cores each, two left for the system and services.
+- `E2E_WORKERS` sets Playwright's workers on the runner; unset on GitHub, it keeps Playwright's
+  default.

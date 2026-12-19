@@ -14,7 +14,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  reporter: process.env.CI ? [["github"], ["list"], ["blob"]] : [["list"]],
+  // Unset, Playwright takes half the cores. The self-hosted runner sets it to fit its CPU share.
+  ...(process.env.E2E_WORKERS ? { workers: Number(process.env.E2E_WORKERS) } : {}),
+  // CI runs the suite in one job (ADR 0023), so it writes the HTML report directly.
+  reporter: process.env.CI ? [["github"], ["list"], ["html", { open: "never" }]] : [["list"]],
   use: {
     baseURL: `http://${host}:${port}`,
     trace: "retain-on-failure",

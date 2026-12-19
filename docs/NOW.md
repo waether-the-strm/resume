@@ -51,9 +51,12 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
 
 - `rebuild` is v2 and the default branch, and it is protected: it changes only through a pull
   request with green checks. **`main` is the released line**: it was moved to `rebuild` at the
-  cutover and carries the tag `v2.0.0` (17 Dec), which is what strm.dev serves. A release is: `main`
-  fast-forwarded to a green `rebuild`, a `v*.*.*` tag on it, the Deploy run watched (the runbook on
-  #47). Only on Jan's word.
+  cutover and carries the tag `v2.0.0` (17 Dec), which is what strm.dev serves. A release is, only
+  on Jan's word (ADR 0023; the runbook on #47): (1) `git push origin origin/rebuild:main`, which
+  runs the full suite on `main`; (2) wait for CI on `main` to be green, since a merge into `rebuild`
+  no longer runs e2e and this is the first e2e of the merges together; (3) only then
+  `git tag -a vX.Y.Z` on `origin/main` and push it, because the tag deploys at once; then watch the
+  Deploy run.
 - **The tour runs**, with motion allowed: the first frame holds a seed of the line that glints once;
   scrolling draws the equation in phases, then takes the one message through words, structure and
   the look, with a band and a haze under the guide. The rail and the blob show where the reader is;
@@ -87,7 +90,10 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
   The desktop scroll hint hides once the page is more than 8 px down, the prototype's rule (#153).
 - CI: format, types, unit tests, build, about 350 Playwright tests (scenarios A to E and G by id, G
   in its own project; the tour, rail, blob, accessibility) and a performance budget for the finished
-  page and the tour. Run Playwright locally with a port of your own (`E2E_PORT`).
+  page and the tour. Run Playwright locally with a port of your own (`E2E_PORT`). Since 19 Dec
+  (ADR 0023) the suite runs in one job, on pull requests, nightly on `rebuild` when it moved, and on
+  a push to `main`; a merge into `rebuild` runs only `verify`. The repository variable `E2E_RUNNER`
+  sends e2e to the self-hosted runner in `infra/runner`; it is not set yet.
 - **Stages and the testing layer** (ADR 0013): production builds English only; `STRM_STAGE`
   (`production`, `preview`, `local`) decides what a build serves. On previews the testing layer
   opens through `?tester=`, `?test` or `?fl=`; a production build also asks for an invitation key.
@@ -131,6 +137,10 @@ watcher for new ones. Brief Jan before each batch.
 
 ## In progress
 
+- **CI for a private repository** (ADR 0023). Trimmed and the runner prepared (this pull request).
+  Next, by Jan: a server (an 8-core x86_64, Ubuntu 24.04), then `infra/runner/README.md` step by
+  step, one run by hand with `E2E_RUNNER` set, the performance summary compared with GitHub's. Only
+  after that the repository goes private.
 - **#291, the soft start, is built and checked.** Jan saw the cover (#299, closed) and ran an
   invitation end to end on the preview (#300, closed). His one change to the cover, the blob, is in
   (#302).

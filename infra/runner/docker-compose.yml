@@ -1,0 +1,40 @@
+# One service, started once per job by start.sh (`docker compose run --rm`), never with
+# `docker compose up`: a container that ran a job is removed, so the next job starts clean.
+#
+# Limits per runner come from the instance file (runner-N.env, see runner.env.example). On an
+# 8-core, 16 GB machine: two runners, each on its own cores, so one's timed cold load is not
+# slowed by the other's suite.
+
+services:
+  runner:
+    build: .
+    image: strm-runner:latest
+    init: false # tini is the entrypoint
+    environment:
+      JIT_CONFIG: ${JIT_CONFIG:?start through start.sh}
+      E2E_WORKERS: ${E2E_WORKERS:-3}
+    cpuset: ${RUNNER_CPUSET:?set in runner-N.env}
+    cpus: ${RUNNER_CPUS:?set in runner-N.env}
+    mem_limit: ${RUNNER_MEMORY:-5g}
+    memswap_limit: ${RUNNER_MEMORY:-5g}
+    # Chromium keeps its shared memory here; Docker's 64 MB default crashes tabs.
+    shm_size: 2g
+    pids_limit: 4096
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # Never mount /var/run/docker.sock: it is root on the host.
+    networks: [runner]
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+
+networks:
+  # Its own bridge, apart from the services on the same machine, with a name firewall.sh knows:
+  # strm-run1, strm-run2. That script keeps the bridge off the host and the private ranges.
+  runner:
+    driver: bridge
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: strm-run${RUNNER_INSTANCE:?start through start.sh}
