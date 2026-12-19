@@ -284,10 +284,13 @@ watcher for new ones. Brief Jan before each batch.
 - **#441, production's data apart from the other stages'** (Jan, 19 Dec: before any new feature of
   the panel). His choice between a database of their own for the previews (recommended), a `stage`
   column on the three tables that lack one, or both; the answer becomes an ADR.
-- **The pair on a phone closes before a choice** (from the first production rows): in the column
-  layout it merges by itself after 1.5 s (`mergeAfter` in `COLUMN`, his number of 17 Dec), and 7 of
-  18 phone visits saw it close with no choice made, one of them five times. His call whether that
-  number changes; a local report of the first visits is with him.
+- **`v2.0.4`, on his word**: the pair stays 3.5 s on a phone before it merges by itself (his
+  decision of 19 Dec, from the first production rows; was 1.5 s). In a pull request by a subagent;
+  the lead reviews and merges, then asks.
+- **What a visitor is told, and where** (#152; ADR 0022, amended 19 Dec): his direction is to say
+  what is recorded at the place it is recorded, starting with the name on the game's board. Owed to
+  him: the lead's proposal for that first place (the line by the field, what a visitor who declines
+  sees, his idea of a first letter and stars), as words on a render.
 - **#415, the reading**: blocked by #441. The direction the lead proposed (a funnel in plain counts
   split by phone and desktop, then the visits as timelines, then a short list of friction) is now
   drawn on real rows in that local report; his reaction to it is the answer.
@@ -317,8 +320,12 @@ watcher for new ones. Brief Jan before each batch.
 
 1. #441: put the three options to Jan on one screen; his answer is the ADR; then one delegable issue
    builds it. Next to it #442 (delegable): five faults of the measuring found in the first
-   production rows, the first being that a tap on an iPhone is still recorded as a mouse.
-2. #415 after #441, starting from Jan's reaction to the local report.
+   production rows, the first being that a tap on an iPhone is still recorded as a mouse, and the
+   country code of ADR 0022's amendment.
+2. #415 after #441, starting from Jan's reaction to the local report. **Weekly usage analysis**
+   (Jan, 19 Dec: collect to the end of the year, one larger analysis a week): due Sat 26 Dec and Thu
+   31 Dec. The thread is a private draft on the project board ("Usage analyses: the weekly thread");
+   reports and rows stay local, outside this repository.
 3. The welcome line and #249, as a `v2.0.x`. Then the tester invitations, from the panel on
    strm.dev.
 4. After that: #242, the note of #152, the premiere campaign (#234). On 11 Jan 2027 the cover's flag
