@@ -167,16 +167,18 @@ watcher for new ones. Brief Jan before each batch.
   show to people: three motions, `Split | Strain | Hint`, each with its own line and settings;
   folded, the first two are 782 px and 563 px (from 4189); a show mode without the panel (`?show`);
   a switch for each animation in the stage (`?off=split,strain,hint`). **The hint** (ADR 0016, "The
-  hint"; built twice on 19 Dec, #397 then #401 after Jan sent the first back): while the pill is
-  whole and the visitor is idle it plays a round by itself: two twitches, then "pssst…", then
-  "pssst… hold me!" in place of its words, then its words back, round and round; the first twitch
-  after 6 s. **The pill is rubber** (`rubber.ts`): a twitch is a wobble both ways (about +12.5,
-  -6.8, +3.2 px), and the pill shrinks and grows to the length of its words with a spring, drawn by
-  the gum while the layout stays as it is. The spring's numbers are constants, not settings, by
-  Jan's word. It lives beside the state (`data-hint`), a press at any moment is a press at rest, the
-  link keeps its name, and with no fine pointer that hovers it stops at "pssst…". The twitch creaks
-  only after the visitor's first press. Reviewed on stills and numbers; nobody has seen the second
-  build play.
+  hint"; built twice on 19 Dec, #397 then #401 after Jan sent the first back, then changed twice
+  more by his word: #404, #406): while the pill is whole it plays a round by itself, **whatever the
+  visitor is doing** (#406: no waiting for idleness; only a press on the pill ends a round): two
+  twitches, then "pssst…", then "pssst… hold me!" in place of its words, then its words back, round
+  and round; the first twitch 3.6 s after the page is rendered, "pssst…" at about 7.6 s (#404: the
+  waits 40% shorter). **The pill is rubber** (`rubber.ts`): a twitch is a wobble both ways (about
+  +12.5, -6.8, +3.2 px), and the pill shrinks and grows to the length of its words with a spring,
+  drawn by the gum while the layout stays as it is. The spring's numbers are constants, not
+  settings, by Jan's word. It lives beside the state (`data-hint`), a press at any moment is a press
+  at rest, the link keeps its name, and with no fine pointer that hovers it stops at "pssst…". The
+  twitch creaks only after the visitor's first press. Jan has seen it on the previews and steered it
+  from there.
 - **The feedback panel has one code for each kind of information** (ADR 0020 on the structure of ADR
   0019; #338, built in #356 to #365 on 18 Dec): five status tiles, the variants as one row of cards
   beside a rail of labels (three open, the rest strips), quotes as bubbles with "this person", the
@@ -212,10 +214,15 @@ watcher for new ones. Brief Jan before each batch.
   in WebGL2, the words inside them, a board that leans, a marble ball, a stone paddle, new sounds.
   On wherever WebGL2 runs on a real GPU; a software GPU, no WebGL2, `?gems=0` and a lost context
   play on the CSS blocks. Known and open: words are cut at a stone's edge with no other copy on
-  screen; no fallback by frame time; colours beside the tokens (#402, by Opus, starts on that and is
-  still moving: it needs a rebase onto `rebuild` and reads tier 1 primitives; the lead's note is on
-  it); nobody has run the stones on a phone, in Safari or in Firefox.
-- Nothing is half-done in the lead session. #402 waits for Opus's hand-over.
+  screen; no fallback by frame time; nobody has run the stones on a phone, in Safari or in Firefox.
+  **With the stones the paddle is a slim slab and the ball a marble that follow the theme** (#402,
+  by Opus: graphite on the light page, cream on the dark one, mixes of the roles `--ink` and
+  `--paper`; the pill sheds its words as it falls), and after a lost context the paddle is the pill
+  again (#405). The stones' own colours in `gems.ts` and the shadows still stand beside the tokens.
+- Nothing is half-done in the lead session. One pull request is open: #342 (Cursor, #242: a flick
+  settles on a title card it has not seen), `ready for review` since 17 Dec and not reviewed. It
+  changes the tour's settle in `packages/narrative`, which production does not show before the
+  premiere, so it is not part of `v2.0.1`; it needs the lead's review and Jan's thumb on a phone.
 
 ## Waiting for Jan
 
