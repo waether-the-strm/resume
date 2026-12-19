@@ -19,9 +19,21 @@ export interface Board {
 export const BOARD_SIZE = 10
 export const NAME_MAX = 16
 
-/** A name as it is kept: trimmed, one space between words, at most `NAME_MAX` characters. */
+/**
+ * A name as it is kept: no control or format characters (zero-width spaces, direction overrides),
+ * one space between words, trimmed, at most `NAME_MAX` characters, cut between code points so an
+ * emoji is never halved.
+ */
 export const cleanName = (name: string): string =>
-  name.replace(/\s+/g, " ").trim().slice(0, NAME_MAX)
+  [
+    ...name
+      .replace(/[\p{Cc}\p{Cf}]/gu, "")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ]
+    .slice(0, NAME_MAX)
+    .join("")
+    .trim()
 
 /** Puts an entry in its place. A tie goes to the time set first. */
 export function insert(
@@ -61,9 +73,12 @@ type Store = Pick<Storage, "getItem" | "setItem">
 /** The board in the browser's storage. Without storage (a private window) it lasts the visit. */
 export function localBoard(storage: Store | undefined, key = "strm-play-board"): Board {
   let memory: Entry[] = []
+  /** The storage refused a write: from then on this visit's board is the one in memory. */
+  let refused = !storage
   const read = (): Entry[] => {
+    if (refused) return memory
     try {
-      return storage ? parse(storage.getItem(key)) : memory
+      return parse(storage?.getItem(key) ?? null)
     } catch {
       return memory
     }
@@ -73,7 +88,8 @@ export function localBoard(storage: Store | undefined, key = "strm-play-board"):
     try {
       storage?.setItem(key, JSON.stringify(entries))
     } catch {
-      // Kept in memory for this visit.
+      // Full, or a private window that reads but does not write: kept in memory for this visit.
+      refused = true
     }
   }
   return {

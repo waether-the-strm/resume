@@ -44,6 +44,17 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
   const start = async (from: HTMLElement, bot: boolean, context?: AudioContext): Promise<void> => {
     if (running) return
     running = true
+    try {
+      await launch(from, bot, context)
+    } catch {
+      // The game did not load (the connection dropped, or a deploy renamed its files under an open
+      // tab), or it failed to start: the pill is a link again, and a press follows it.
+      running = false
+      void context?.close().catch(() => undefined)
+      if (from instanceof HTMLAnchorElement && from === fun) location.assign(from.href)
+    }
+  }
+  const launch = async (from: HTMLElement, bot: boolean, context?: AudioContext): Promise<void> => {
     const [{ play }, { localBoard }] = await Promise.all([
       import("./game/game"),
       import("./game/board"),
