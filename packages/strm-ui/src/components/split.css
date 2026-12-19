@@ -106,11 +106,11 @@
 }
 .ui-split:is([data-state="straining"], [data-state="splitting"], [data-state="merging"])
   .ui-split__gum,
-.ui-split[data-hint="twitch"] .ui-split__gum {
+.ui-split[data-hint] .ui-split__gum {
   display: block;
 }
 .ui-split:is([data-state="straining"], [data-state="splitting"], [data-state="merging"]) .ui-pill,
-.ui-split[data-hint="twitch"] .ui-pill {
+.ui-split[data-hint] .ui-pill {
   background: none;
   box-shadow: none;
   transition: none;

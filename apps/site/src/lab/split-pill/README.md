@@ -202,21 +202,32 @@ shape model and the tear that follows has nothing to match.
 - _State._ `data-state="straining"`, with `data-moment` (ms) on the root, which the specs read. The
   idle merge does not run during a strain, and the pair is not open.
 
-**The hint** (#394). While the pill is whole and nobody is there it plays a round by itself, to
-suggest that something hides under it: it twitches, then its words are replaced by "pssst…", then
-"hold me!" is added, then its own words come back, round and round.
+**The hint** (#394, #399). While the pill is whole and nobody is there it plays a round by itself,
+to suggest that something hides under it: it wobbles like rubber, then its words are replaced by
+"pssst…", then "hold me!" is added, then its own words come back, round and round. The pill
+stretches or shrinks to fit each set of words, on a spring.
 
-- _The round_ (`hint.ts`) is a pure function of the milliseconds since the visitor's last input and
-  of the settings: `hintAt(time, limits, params, { holdMe, cut })` says how far the strain is pulled
-  (a twitch is the strain held for `hintTwitch` ms by `strainAt`, then let go by the strain's own
-  return: `strainReturn` times as fast) and how far each set of words is in, 0 to 1. Defaults: wait
-  6000 ms, two twitches (`hintTwitches`) 3000 ms apart (`hintGap`), each pulled 300 ms; "pssst…"
-  2000 ms after the last twitch is let go (`hintPssst`); "hold me!" 2000 ms after (`hintHold`); the
-  words stay 4000 ms from the last coming in (`hintStay`); each change of words takes 800 ms
-  (`hintRise`: the cover's own `cover-rise`, `--motion-scene` and `--ease-out`, as numbers, because
-  the lab scrubs them); the next round 6000 ms after the words are back (`hintRest`); the twitch's
-  creak 0.6 of the strain's (`hintVolume`). The outgoing words leave in the first half of a rise and
-  the incoming ones start at its quarter, so two sets of words never stand on each other.
+- _The round_ (`hint.ts`) is a pure function of the milliseconds since the visitor's last input, of
+  the settings and of the pill's measured size: `hintAt(time, params, { holdMe, cut, size })` says
+  how far each set of words is in, 0 to 1, and the width and height the pill is drawn at. Defaults:
+  wait 6000 ms, two twitches (`hintTwitches`) 3000 ms apart (`hintGap`); "pssst…" 2000 ms after the
+  last wobble has settled (`hintPssst`); "hold me!" 2000 ms after (`hintHold`); the words stay 4000
+  ms from the last coming in (`hintStay`); each change of words takes 800 ms (`hintRise`: the
+  cover's own `cover-rise`, `--motion-scene` and `--ease-out`, as numbers, because the lab scrubs
+  them); the next round 6000 ms after the words are back (`hintRest`); the wobble's creak 0.6 of the
+  strain's (`hintVolume`). The outgoing words leave in the first half of a rise and the incoming
+  ones start at its quarter, so two sets of words never stand on each other.
+- _The rubber_ (`rubber.ts`) is one damped linear spring, so each answer has a closed form in the
+  time since it began and the answers add up: no integration, no state. Its constants are at the top
+  of the module and are not in the panel (#399): damping 0.42, one swing 280 ms, a twitch's first
+  peak 9% of the pill's width, the height following the width by 0.3. A twitch is a kick (wider,
+  then narrower, then settled in about 530 ms). "pssst…", "hold me!" and the pill's own words each
+  step the width to that of the words that stand there: the width of the words as laid out
+  (`measureHint`) plus the pill's own room at its ends. The pill overshoots each step by about a
+  fifth, and is at rest, exactly, when the round is over. It is drawn, not laid out: the gum's body
+  (`pillPath`, half-circle ends of half the height, so a pill at every width) about the middle of
+  the pill's box, so the box and the root's box never change. The words are clipped to the pill as
+  it is drawn.
 - _An input cuts it_: `cut` is the time of the input. A step that has not started does not start;
   what has begun goes on, and the words that show stay their time and leave by the rise. The count
   to the next round is then 6 s from the input and 6 s from the words being back, whichever is
@@ -225,17 +236,19 @@ suggest that something hides under it: it twitches, then its words are replaced 
   the pill's own words back with no animation, before the press is measured; then it is a press at
   rest. The same for the pair opening, motion switched off, a hidden document, the game.
 - _The clock_ (`hinter.ts`) keeps the time, sleeps through the stretches where nothing moves and
-  draws every frame only while a twitch or a rise runs. It starts on `setState("whole")`.
+  draws every frame only while a twitch, a rise or a spring runs. It starts on `setState("whole")`.
 - _State._ `data-state` stays `whole`: the specs and a press read it as the pill at rest. The hint
   has an attribute of its own on the root, `data-hint`, with the moment: `twitch`, `pssst`, `hold`
-  or `back`; absent between steps. The gum is out while it is `twitch` (strm-ui `split.css`).
+  or `back`; absent between steps. The gum is out, drawing the pill, while it is set (strm-ui
+  `split.css`).
 - _The words_ are in `i18n/cover.ts`, written by the server on the root (`data-hint-pssst`,
   `data-hint-hold`); the script adds a box over the pill's words, `aria-hidden`, beside the link and
   not in it, that takes no room. The pill's own words are in a `.ui-split__label` box (arrow
   included) so they can rise out and back. The link's name is "Read the CV" all through.
-- _Sound_: the twitch's creak goes through `creak.ts` and `prefs.sound()`, but only through an audio
-  context that is already running: the hint has no gesture to make one in. On a fresh load there is
-  none, and the twitch is silent until a press on the pill has made one.
+- _Sound_: the wobble's creak (as loud as the pill moves) goes through `creak.ts` and
+  `prefs.sound()`, but only through an audio context that is already running: the hint has no
+  gesture to make one in. On a fresh load there is none, and the twitch is silent until a press on
+  the pill has made one.
 - _Where the strain cannot happen_ (`(hover: hover) and (pointer: fine)` does not match, or the
   reach is 0) the round says "pssst…" only.
 

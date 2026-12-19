@@ -28,8 +28,9 @@
 // it back to the one pill and nothing happens. Touch, the keyboard and reduced motion do not
 // strain.
 //
-// While nobody is there the pill hints by itself (hint.ts, hinter.ts, #394): a twitch, then "pssst…"
-// and "hold me!" in place of its words, round and round. It lives beside the state, not in it: the
+// While nobody is there the pill hints by itself (hint.ts, hinter.ts, #394, #399): a rubber wobble,
+// then "pssst…" and "hold me!" in place of its words, the pill stretching or shrinking to fit
+// them, round and round. It lives beside the state, not in it: the
 // root says `data-hint` ("twitch", "pssst", "hold", "back") while a round shows something, and
 // `data-state` stays "whole", so a press at any moment of the hint is a press at rest: the hint
 // stops at once, the pill's own words are back, and only then is anything measured.
@@ -42,10 +43,11 @@
 // place.
 
 import { startCreak, type Creak } from "./creak.ts"
-import { RISE_PX, type Hint, type Twitch } from "./hint.ts"
+import { RISE_PX, type Hint, type HintSize, type Twitch } from "./hint.ts"
 import { createHinter } from "./hinter.ts"
 import { COLUMN, type SplitParams } from "./params.ts"
 import { ploop, unploop, unploopLead } from "./ploop.ts"
+import { pillPath } from "./rubber.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
 import { frameAt, simulate, type Frame, type Geometry, type Timeline } from "./sim.ts"
 import { jerks, labelAt, strainAt, strainLimits } from "./strain.ts"
@@ -211,10 +213,11 @@ function enhance(
   let strained = false
   /** Something of the hint is drawn: a twitch, or the words. */
   let hinting = false
-  /** A twitch is drawn: the gum is out. */
-  let twitching = false
-  /** How long the twitch drawn last had been pulled, for the squeaks at its jerks. */
-  let twitchHeld = 0
+  /** The pill's box at rest, in pixels, as read where it is laid out, and its middle in the
+   *  root's own coordinates (where the gum is centred). */
+  let pillBox = { width: 0, height: 0, x: 0, y: 0 }
+  /** The pill's size with each set of the hint's words in it: measured with the words. */
+  let hintSize: Pick<HintSize, "pssst" | "hold"> | undefined
 
   // The gum: one group at the centre of the one pill, and a path for each thing it can be.
   const svg = document.createElementNS(SVG, "svg")
@@ -366,6 +369,7 @@ function enhance(
     }
     const cx = middle(one)
     const cy = (one.top + one.bottom) / 2
+    pillBox = { width: one.width, height: one.height, x: cx - box.left, y: cy - box.top }
     group.setAttribute("transform", `translate(${cx - box.left} ${cy - box.top})`)
     geometry = row
       ? {
@@ -409,12 +413,7 @@ function enhance(
 
     // The labels ride their bodies: each moves with the middle of its body and is squashed
     // with it, so the words are part of the gum and not a layer over it.
-    // A twitch keeps the pill's words whole: they ride the gum.
-    const kept = twitching
-      ? 1
-      : strained && timeline
-        ? labelAt(heldMs, strainLimits(timeline, laid), laid)
-        : 0
+    const kept = strained && timeline ? labelAt(heldMs, strainLimits(timeline, laid), laid) : 0
     whole.style.opacity = String(Math.max(frame.one, kept))
     left.style.opacity = right.style.opacity = String(frame.two)
     root.style.setProperty("--split-quiet", String(frame.quiet))
@@ -591,15 +590,21 @@ function enhance(
     words.append(first, second)
     overlay.append(words)
     root.append(overlay)
-    return { words, first, second }
+    return { overlay, words, first, second }
   })()
 
-  /** "hold me!" comes in beside "pssst…", which slides by half of what is added: how much, in
-   *  pixels, is measured here, where the words are laid out. */
+  /** "hold me!" comes in beside "pssst…", which slides by half of what is added, and the pill
+   *  stretches or shrinks to fit each set of words (#399): both are measured here, where the words
+   *  are laid out. A width is the words' and the pill's own room at its two ends, which is what the
+   *  pill has beyond its own words. */
   function measureHint(): void {
-    if (!hintWords) return
+    if (!hintWords || !label) return
     const gap = Number.parseFloat(getComputedStyle(hintWords.words).columnGap) || 0
     root.style.setProperty("--hint-shift", `${(hintWords.second.offsetWidth + gap) / 2}px`)
+    const room = whole.getBoundingClientRect().width - label.getBoundingClientRect().width
+    const first = hintWords.first.getBoundingClientRect().width
+    const second = hintWords.second.getBoundingClientRect().width
+    hintSize = { pssst: first + room, hold: first + gap + second + room }
   }
 
   /** How far a set of words is in: its opacity, and the rise of the cover's own words. */
@@ -608,20 +613,29 @@ function enhance(
     element.style.translate = share >= 1 ? "" : `0 ${(1 - share) * RISE_PX}px`
   }
 
-  function endTwitch(): void {
-    twitching = false
-    twitchHeld = 0
-    stopCreak()
-    clearLabels()
-    clock = 0
-    root.dataset.moment = "0"
+  /** The wobble's creak: as loud as the pill is moving, through a context that already runs. */
+  function twitchSound({ tension, speed }: Twitch): void {
+    const heard = { ...laid, creakVolume: laid.creakVolume * laid.hintVolume }
+    if (!options.sound() || heard.creakVolume <= 0) return stopCreak()
+    // Only a context that is already running: the hint has no gesture to start one in.
+    if (!creak && audio && audio.state === "running") creak = startCreak(audio)
+    // The creak is at full loudness at half a second of the split a second: a wobble at its
+    // quickest is that.
+    creak?.update(tension, speed * 0.5, heard)
   }
 
-  function twitchSound({ held, phase, tension, speed }: Twitch): void {
-    // On the way back the creak is over, as when a strain is let go.
-    if (phase === "back") return stopCreak()
-    sound(held, held < twitchHeld ? 0 : twitchHeld, tension, speed, laid.hintVolume)
-    twitchHeld = held
+  /** The pill as the hint draws it: the gum's own body, a pill of the width and height given,
+   *  about the middle of the pill's box. */
+  function drawRubber({ width, height }: { width: number; height: number }): void {
+    for (const shape of [leftShape, lineShape, groundShape, drainShape])
+      shape.style.display = "none"
+    joinedShape.style.display = ""
+    joinedShape.setAttribute("d", pillPath(width, height))
+    // The words never stand outside the pill as it is drawn: where the pill has not yet grown to
+    // them, or has shrunk past them for a moment, the pill's edge is theirs.
+    if (hintWords) {
+      hintWords.overlay.style.clipPath = `path("${pillPath(width, height, pillBox.x, pillBox.y)}")`
+    }
   }
 
   function showHint(hint: Hint): void {
@@ -629,11 +643,9 @@ function enhance(
     hinting = true
     if (hint.moment) root.dataset.hint = hint.moment
     else delete root.dataset.hint
-    if (hint.twitch) {
-      twitching = true
-      show(hint.twitch.playhead)
-      twitchSound(hint.twitch)
-    } else if (twitching) endTwitch()
+    drawRubber(hint.shape)
+    if (hint.twitch) twitchSound(hint.twitch)
+    else stopCreak()
     rise(label, hint.pill)
     rise(hintWords.first, hint.pssst)
     rise(hintWords.second, hint.hold)
@@ -646,8 +658,9 @@ function enhance(
     if (!hinting || !hintWords || !label) return
     hinting = false
     delete root.dataset.hint
-    if (twitching) endTwitch()
+    stopCreak()
     for (const element of [label, hintWords.first, hintWords.second]) rise(element, 1)
+    hintWords.overlay.style.clipPath = ""
     root.style.removeProperty("--hint-hold")
     options.onChange?.()
   }
@@ -655,7 +668,10 @@ function enhance(
   const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)")
   const hinter = createHinter({
     params: () => laid,
-    limits: () => (timeline ? strainLimits(timeline, laid) : undefined),
+    size: () =>
+      timeline && hintSize && pillBox.width > 0
+        ? { ...hintSize, width: pillBox.width, height: pillBox.height }
+        : undefined,
     ready: () =>
       state === "whole" &&
       !pressing &&

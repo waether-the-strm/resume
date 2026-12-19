@@ -10,16 +10,24 @@
 // input of that kind: `stop` puts the pill's own words back at once, with no animation.
 //
 // It sleeps through the stretches where nothing moves (the wait, the gaps, the words standing)
-// and draws every frame only while a twitch or a rise runs.
+// and draws every frame only while a twitch, a rise or a spring runs.
 
-import { hintAt, plan, pulse, type Hint, type HintOptions, type HintParams } from "./hint.ts"
-import type { StrainLimits } from "./strain.ts"
+import {
+  hintAt,
+  plan,
+  pulse,
+  type Hint,
+  type HintParams,
+  type HintSize,
+  type PlanOptions,
+} from "./hint.ts"
 
 export interface HinterHost {
   /** The settings of the layout in front of us. */
   params(): HintParams
-  /** The split's limits for the strain. Absent where there is no gum to twitch. */
-  limits(): StrainLimits | undefined
+  /** The pill's size at rest and with each set of words in it. Absent where there is no gum to
+   *  draw it with. */
+  size(): HintSize | undefined
   /** A round may run now: the pill is whole and at rest, motion is allowed, it can be seen. */
   ready(): boolean
   /** The reader's (or the lab's) switch lets the pill hint by itself. */
@@ -72,7 +80,7 @@ export function createHinter(host: HinterHost): Hinter {
   /** The next round does not start before this, by the clock. */
   let notBefore = 0
 
-  const options = (cut?: number): HintOptions =>
+  const planOf = (cut?: number): PlanOptions =>
     cut === undefined ? { holdMe: host.holdMe() } : { holdMe: host.holdMe(), cut }
 
   function cancel(): void {
@@ -102,7 +110,7 @@ export function createHinter(host: HinterHost): Hinter {
     const now = performance.now()
     // An input since the count was set moved the moment: the wait goes on.
     if (now < dueAt() - 1) return arm()
-    if (!host.limits() || !host.ready() || !host.enabled()) {
+    if (!host.size() || !host.ready() || !host.enabled()) {
       // Not now (motion is off, the tab is hidden): look again after another wait.
       lastInput = now
       return arm()
@@ -128,15 +136,15 @@ export function createHinter(host: HinterHost): Hinter {
   function tick(now: number): void {
     cancel()
     if (!round) return
-    const limits = host.limits()
-    if (!limits || !host.ready() || (!round.forced && !host.enabled())) return stop()
+    const size = host.size()
+    if (!size || !host.ready() || (!round.forced && !host.enabled())) return stop()
     round.time += (now - round.last) * host.rate()
     round.last = now
     const params = host.params()
-    const given = options(round.cut)
-    if (round.time >= plan(limits, params, given).end) return finish()
-    host.show(hintAt(round.time, limits, params, given))
-    const wait = pulse(round.time, limits, params, given)
+    const given = planOf(round.cut)
+    if (round.time >= plan(params, given).end) return finish()
+    host.show(hintAt(round.time, params, { ...given, size }))
+    const wait = pulse(round.time, params, given)
     if (wait === Infinity) return finish()
     if (wait <= 0) request = requestAnimationFrame(tick)
     else {
@@ -161,14 +169,14 @@ export function createHinter(host: HinterHost): Hinter {
     stop,
     play() {
       stop()
-      if (host.limits() && host.ready()) begin(true)
+      if (host.size() && host.ready()) begin(true)
     },
     seek(time) {
       stop()
-      const limits = host.limits()
-      if (!limits) return
+      const size = host.size()
+      if (!size) return
       held = Math.max(0, time)
-      host.show(hintAt(held, limits, host.params(), options()))
+      host.show(hintAt(held, host.params(), { ...planOf(), size }))
     },
     time: () => round?.time ?? held,
     running: () => round !== undefined,

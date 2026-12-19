@@ -145,19 +145,15 @@ export function strainStagesOf(timeline: Timeline, params: SplitParams): StageMa
  * The stages of one round of the hint, on its own clock, in milliseconds from the end of the
  * visitor's last input: spans for the wait, each twitch, "pssst…", "hold me!" and the way back.
  * `holdMe` is whether the strain can happen on this device; without it the round says "pssst…"
- * only. A twitch that cannot be seen (a strain that is off) is left out.
+ * only. A round with no twitches (`hintTwitches` 0) has none on its line.
  */
-export function hintStagesOf(
-  timeline: Timeline,
-  params: SplitParams,
-  holdMe: boolean
-): StageMark[] {
-  return hintMarks(strainLimits(timeline, params), params, { holdMe })
+export function hintStagesOf(params: SplitParams, holdMe: boolean): StageMark[] {
+  return hintMarks(params, { holdMe })
 }
 
 /** The length of the hint's line, in milliseconds: to the pill's own words back. */
-export function hintLengthOf(timeline: Timeline, params: SplitParams, holdMe: boolean): number {
-  return hintLength(strainLimits(timeline, params), params, { holdMe })
+export function hintLengthOf(params: SplitParams, holdMe: boolean): number {
+  return hintLength(params, { holdMe })
 }
 
 /** What decides whether a setting does anything: the settings, and the pair's layout. */
@@ -218,12 +214,10 @@ const strains = ({ params }: Context): boolean => params.strainReach > 0
 /** A creak that can be heard: the strain is on, and its volume is above 0. */
 const creaks = ({ params }: Context): boolean => params.strainReach > 0 && params.creakVolume > 0
 
-/** A twitch that can be seen: the strain is on, and the round has one. */
-const twitches = ({ params }: Context): boolean =>
-  params.strainReach > 0 && params.hintTwitches >= 1
+/** A twitch that can be seen: the round has one. */
+const twitches = ({ params }: Context): boolean => params.hintTwitches >= 1
 /** More than one twitch: the time between them counts. */
-const severalTwitches = ({ params }: Context): boolean =>
-  params.strainReach > 0 && params.hintTwitches >= 2
+const severalTwitches = ({ params }: Context): boolean => params.hintTwitches >= 2
 /** A twitch that has a creak to make: the strain's own creak is not set to silent. */
 const twitchCreaks = ({ params, column }: Context): boolean =>
   twitches({ params, column }) && params.creakVolume > 0
@@ -1060,19 +1054,7 @@ export const GROUPS: KnobGroup[] = [
         max: 4,
         step: 1,
         stage: "Twitch",
-        shows: ({ params }) => params.strainReach > 0,
-        hint: "How many times the pill twitches in a round, before it says anything. A twitch is the very beginning of the strain, let go at once. 0: no twitch, the round is the words only. Needs the strain's reach above 0.",
-      },
-      {
-        key: "hintTwitch",
-        label: "pull",
-        min: 100,
-        max: 900,
-        step: 10,
-        unit: "ms",
-        stage: "Twitch",
-        shows: twitches,
-        hint: "How far into the strain the twitch goes, in milliseconds of a mouse held. It is the strain's own path: a short pull is a flinch, a long one nearly a real strain. The wind-up, the pull in and the return are set under Split and Strain.",
+        hint: "How many times the pill twitches in a round, before it says anything. A twitch is a small rubber wobble: the pill gets wider, then narrower, and settles. 0: no twitch, the round is the words only.",
       },
       {
         key: "hintGap",
@@ -1101,7 +1083,7 @@ export const GROUPS: KnobGroup[] = [
         step: 100,
         unit: "ms",
         stage: "pssst…",
-        hint: 'How long after the last twitch has been let go the pill\'s words give way to "pssst…". Short: the words follow the twitch at once. Long: the pill goes still first.',
+        hint: 'How long after the last twitch has settled the pill\'s words give way to "pssst…". Short: the words follow the twitch at once. Long: the pill goes still first.',
       },
       {
         key: "hintHold",
