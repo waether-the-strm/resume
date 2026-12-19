@@ -43,6 +43,22 @@ testers get the full page at `/t/`. The pill that splits (ADR 0016, #305) and it
 to milestone 5 and were pulled forward: they are built, their flag is gone since 19 Dec, and they go
 to production with `v2.0.1`. Neither moves a date.
 
+**Infra, alongside the milestones** (milestone "Infra · Own runner and a private repository", agreed
+with Jan on 19 Dec; not a release, no date of its own):
+
+1. **CI trimmed, e2e on a server of our own** (#421, #420): one e2e job per change, a nightly run on
+   `rebuild`; the runner in `infra/runner` takes the job once the variable `E2E_RUNNER` is set. Jan
+   buys GitHub Pro (#422) and the server, Netcup RS 2000 G12.5 for 12 months, after support answers
+   (#423).
+2. **The repository goes private**, with branch protection on Pro, once the runner works (#420, step
+   6).
+3. **The private panel `/_/`** behind Cloudflare Access with GitHub (#409, #410, merged after the
+   `v2.0.1` tag; Jan sets Access up, #424). Later, private documents in R2 behind the same gate
+   (#409, step 4).
+4. **Later:** the shareable packages extracted into public repositories during a clean-up of Jan's
+   GitHub (#425); the server hosts more with Compose and Caddy, no Coolify: analytics, n8n, staging,
+   backups to R2, optional Cloudflare cost alerts (#426).
+
 The board: [strm.dev v2](https://github.com/users/waether-the-strm/projects/3). Every issue has a
 milestone, a Status, a Horizon, a Who (Delegate / Lead / Jan) and Start and Target dates. Jan's own
 queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Verify) and a timebox.
@@ -241,6 +257,10 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Waiting for Jan
 
+- **Infra** (#422 to #424): buy GitHub Pro now (5 min); buy the Netcup server once support answers
+  on MVA, renewal and CPU fair use (#423), then #420 from step 2; set up Cloudflare Access (#424).
+  Review #421 and #410 (#410 after the `v2.0.1` tag). Both claim ADR 0023: the second to merge
+  renumbers to 0024.
 - **The signal for `v2.0.1`**, which Jan holds until the game's analytics are in (Jan, 19 Dec: the
   two go out together). The foundation is merged (#411); what the release still needs is #412 and
   #413 merged and migration 0005 applied. `rebuild` is otherwise ready and green. Then a session
