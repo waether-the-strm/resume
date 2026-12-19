@@ -54,6 +54,8 @@ export interface Hinter {
   /** The time on the round's axis, in milliseconds, while a round runs or is held. */
   time(): number | undefined
   running(): boolean
+  /** How many rounds have begun, from 1: the round a moment on screen is in. */
+  rounds(): number
 }
 
 interface Round {
@@ -71,6 +73,7 @@ export function createHinter(host: HinterHost): Hinter {
   let round: Round | undefined
   /** The lab holds a moment: no round starts by itself. */
   let held: number | undefined
+  let rounds = 0
 
   const planOf = (): PlanOptions => ({ holdMe: host.holdMe() })
 
@@ -110,6 +113,7 @@ export function createHinter(host: HinterHost): Hinter {
   function begin(forced: boolean): void {
     cancel()
     held = undefined
+    rounds += 1
     round = { time: host.params().hintWait, last: performance.now(), forced }
     tick(round.last)
   }
@@ -159,5 +163,6 @@ export function createHinter(host: HinterHost): Hinter {
     },
     time: () => round?.time ?? held,
     running: () => round !== undefined,
+    rounds: () => rounds,
   }
 }
