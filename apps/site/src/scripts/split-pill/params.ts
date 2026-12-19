@@ -291,9 +291,10 @@ export const DEFAULTS: SplitParams = {
  * The column's settings: a complete record, so every key has the value the column plays.
  * Keys that match the row are the same numbers; keys Jan set for the column on 17 Dec 2026
  * differ. `pull` stays the row's distance (his JSON said 86); a column uses `columnPull`.
- * `mergeAfter` is his 2000 ms with the return shortened by another 500 ms, the time the pair
- * stands still before it merges by itself. It is not a `--motion-*` token: the tear is a
- * scripted model, and this number is what times the return.
+ * `mergeAfter` is the time the pair stands still before it merges by itself. His number of
+ * 17 Dec was 2000 ms, shortened to 1500; on 19 Dec he set 3500, the row's, after the first
+ * production rows showed the pair closing before a choice on phones. It is not a `--motion-*`
+ * token: the tear is a scripted model, and this number is what times the return.
  */
 export const COLUMN: SplitParams = {
   squeeze: 13.5,
@@ -347,7 +348,7 @@ export const COLUMN: SplitParams = {
   labelIn: 220,
 
   mergeRate: 3.6,
-  mergeAfter: 1500,
+  mergeAfter: 3500,
 
   readyPx: 1.5,
 

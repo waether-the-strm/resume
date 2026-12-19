@@ -18,20 +18,24 @@ export function furthest(seen: HintSeen, moment: string | undefined): HintSeen {
   return at > REACHED.indexOf(seen) ? (REACHED[at] ?? seen) : seen
 }
 
+const isPointer = (type: string | undefined): type is "mouse" | "touch" | "pen" =>
+  type === "mouse" || type === "touch" || type === "pen"
+
 /**
- * What pressed: a pointer's own type, or the keyboard. A click that a key made (or a reader
- * synthesized) has a `detail` of 0 everywhere. In WebKit, which every iOS browser is, a click is
- * a plain MouseEvent with no pointer type: the type then is the one of the press before it
- * (`press`, from its `pointerdown`), and with no press before it the click is a key's.
+ * What pressed: the press before the click (`press`, from its `pointerdown`), the click's own
+ * pointer type, or the keyboard. The press wins: on iOS a tap's click says "mouse" (and in older
+ * WebKit it says nothing), while its `pointerdown` says "touch". A click that a key made (or a
+ * reader synthesized) has a `detail` of 0 everywhere, so it is a key's whatever press came before;
+ * with no press before it, a click with no pointer type of its own is a key's too.
  */
 export function pointerOf(
   event: { pointerType?: string; detail?: number },
   press?: string
 ): Pointer {
   const own = event.pointerType
-  if (own === "mouse" || own === "touch" || own === "pen") return own
-  if (event.detail === 0) return "key"
-  return press === "mouse" || press === "touch" || press === "pen" ? press : "key"
+  if (event.detail !== 0 && isPointer(press)) return press
+  if (isPointer(own)) return own
+  return "key"
 }
 
 /**

@@ -1,6 +1,7 @@
 # 0022. The site measures its own use, anonymously, in its own database
 
-Status: accepted, 19 Dec 2026, by Jan. He asked for statistics on the cover and its game before
+Status: accepted, 19 Dec 2026, by Jan; amended by Jan the same day, after the first production rows,
+and on 20 Dec (the last two sections). He asked for statistics on the cover and its game before
 `v2.0.1`: where a visitor meets friction, whether they manage to start the game and understand it,
 which control they pick, on a phone or a desktop, whether they waited for the pill's hint or pressed
 before it. Not for him and his friends, who know the page; for a stranger from the internet. He took
@@ -117,3 +118,54 @@ dashboard) follows, on real rows. Until then the rows are exported.
   `v2.0.1` is Jan's.
 - Numbers from this table are for improving the page. None of them is a claim about Jan, and none
   goes into copy ("Facts only").
+
+## Amended, 19 Dec 2026: a country code, and telling visitors where a thing is recorded
+
+After the first production rows (20 visits, the link shared among friends) Jan decided two things.
+
+**A visit carries a country code.** The Worker writes `visit.country`: the two letters Cloudflare
+gives with the request (`request.cf.country`), nothing finer. The page never sends it, and a value
+sent by the page is dropped, as with `browser` and `os`. No region, no city, no address: the IP is
+still used only for the rate limit and still never stored. An unknown country, or one of
+Cloudflare's special values, is stored as no country.
+
+Why: his own visits came from one country and his friends' from another, and nothing in the rows
+could tell them apart; later it says where strangers come from. It is recorded without asking: a
+country does not identify a person, and a visit stays what it was, one load of a page with an id
+kept nowhere. This is the "anything that could name a place is a decision for Jan" of the
+consequences above, decided.
+
+**Visitors are told what is recorded at the place where it is recorded**, one thing at a time, when
+the site starts needing it, and not in one page of everything up front. The first place is the
+game's board, where a visitor types a name: there the site says what saving does, and a visitor who
+does not want their name shown is not shown by name. The rows gave a reason of their own: a time on
+the board equals that game's `scoreMs` to the millisecond, so a name on the board can be joined to
+one visit. The first decision of this record ("nobody can be followed") holds for a visitor who
+saves nothing; for one who signs a time, the site says so or stops carrying what makes the join
+exact. The wording, what a visitor who declines sees, and the note that gathers these places (#152)
+are Jan's and are decided as each is built.
+
+Not changed: no cookie, no storage, Global Privacy Control and Do Not Track honoured, 180 days.
+
+## Amended, 20 Dec 2026: a name is not joined to a visit
+
+Jan, on a render of the game's end card with three variants of the name field, and after asking
+whether a name a visitor typed may be joined to what the site measured of their visit.
+
+**The name on the board.** The end card says in one line what saving does: the name and the time are
+shown to everyone. Under it a box, off by default: show only my first letter. Ticked, the time is
+saved under the first letter and three marks, and that form is made in the page, so the name never
+leaves the browser. Typing a name and saving it, with that line beside the field, is the visitor's
+own act; nothing more is asked. Rejected: the line alone (no way between a full name and no entry),
+and a box that must be ticked to show the name (most of the board would be initials).
+
+**A name is never joined to a visit.** Putting a name on a board agrees to a name on a board, not to
+having a visit read under that name, and among people Jan knows a first name is enough to know who
+it is. So the measuring stops carrying what made the join exact: a game's times in the usage rows
+are rounded to the second. The analyses use no names: counts and times only. The first decision of
+this record stands for every visitor: nobody is followed.
+
+**Testers are the one exception, and it is theirs to grant.** A tester is invited by name. In the
+welcome Jan asks whether what the site measures of their session may be joined to their name, and
+says why: the whole picture of a session, and a way to ask them about a difficulty they met. Without
+that consent nothing is joined. This is recorded here and built later (#452).

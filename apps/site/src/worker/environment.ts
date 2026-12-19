@@ -64,7 +64,14 @@ export function readAgent(ua: string): Agent {
     deviceType = "desktop"
   }
 
+  // An app that opens a link in its own web view names itself in the agent, before any browser's
+  // token it may also carry (Instagram's on Android carries Chrome's): the app is the family.
   const browsers: [string, RegExp][] = [
+    ["Messenger", /(?:FBAN\/Messenger|FB_IAB\/Orca).*?(?:FBAV\/([\d.]+)|$)/],
+    ["Facebook", /(?:FBAN|FB_IAB)\/.*?(?:FBAV\/([\d.]+)|$)/],
+    ["Instagram", /Instagram ([\d.]+)/],
+    ["LinkedIn", /LinkedInApp(?:\]\/)?([\d.]+)?/],
+    ["Google", /GSA\/([\d.]+)/],
     ["Edge", /Edg(?:A|iOS)?\/([\d.]+)/],
     ["Opera", /OPR\/([\d.]+)/],
     ["Samsung Internet", /SamsungBrowser\/([\d.]+)/],
@@ -80,6 +87,11 @@ export function readAgent(ua: string): Agent {
     browser = name
     browserVersion = found[1] ?? ""
     break
+  }
+  // Every browser on iOS carries Safari's token; a web view inside an app does not. An app that
+  // does not name itself is "in-app", never its raw agent.
+  if (!browser && ios && /AppleWebKit\//.test(ua) && /Mobile\//.test(ua) && !/Safari\//.test(ua)) {
+    browser = "in-app"
   }
   return { deviceType, os, osVersion, browser, browserVersion }
 }

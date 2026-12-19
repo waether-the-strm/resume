@@ -20,6 +20,7 @@
 
 import type { UsageReport } from "../../lib/usage.ts"
 import { cleanName, NAME_MAX, type Board, type Entry } from "./board.ts"
+import { screenOf } from "../../lib/board-screen.ts"
 import { JUICE, PARAMS, scaleOf } from "./params.ts"
 import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
 import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
@@ -58,6 +59,9 @@ export interface GameWords extends MenuWords {
   save: string
   saved: string
   board: string
+  /** The board's title on each screen size: narrow and wide play on boards of their own. */
+  boardNarrow: string
+  boardWide: string
   boardNote: string
   boardLocal: string
   nameRefused: string
@@ -300,6 +304,7 @@ export function play(options: PlayOptions): { leave(): void } {
   const menu = gameMenu({
     words,
     board,
+    screen: () => screenOf(played.w),
     prefs: options.prefs,
     storage: options.storage,
     format: formatTime,
@@ -363,6 +368,9 @@ export function play(options: PlayOptions): { leave(): void } {
 
   let width = window.innerWidth
   let height = window.innerHeight
+  /** The board's size this game, for the board of times: its narrowest, since a narrow board is
+   * the easier one and a time is not moved to the wide board by widening the window. */
+  let played = { w: width, h: height }
   let state: State
   let bricks: HTMLElement[] = []
   let crumbs: (HTMLElement | undefined)[] = []
@@ -403,6 +411,7 @@ export function play(options: PlayOptions): { leave(): void } {
     field.replaceChildren()
     crumbs = []
     for (const p of particles.splice(0)) p.el.remove()
+    played = { w: Math.round(width), h: Math.round(height) }
     // With the stones the pill sheds its words and slims into a slab on the way down (Jan).
     const slimH = gems ? Math.round(Math.max(12, start.height * 0.4)) : start.height
     state = create({
@@ -892,6 +901,8 @@ export function play(options: PlayOptions): { leave(): void } {
     const ms = Math.round(time * 1000)
     // The clock alone, without the penalties and bonuses: what the shared board checks.
     const play = Math.round(state.clock * 1000)
+    const size = { ...played }
+    const screen = screenOf(size.w)
     live.textContent = `${words.won}. ${words.yourTime}: ${formatTime(time)} ${words.seconds}`
     await new Promise((done) => window.setTimeout(done, 700))
     stage.classList.add("is-ended")
@@ -916,7 +927,11 @@ export function play(options: PlayOptions): { leave(): void } {
     save.type = "submit"
     form.append(label, nameInput, save)
     const list = el("ol", "game__board")
-    const boardTitle = el("h3", "game__board-title", words.board)
+    const boardTitle = el(
+      "h3",
+      "game__board-title",
+      screen === "narrow" ? words.boardNarrow : words.boardWide
+    )
     const note = el("p", "game__note", words.boardNote)
     const tell = (): void => {
       note.textContent = board.shared?.() === false ? words.boardLocal : words.boardNote
@@ -965,6 +980,8 @@ export function play(options: PlayOptions): { leave(): void } {
           name,
           ms,
           play,
+          w: size.w,
+          h: size.h,
           at: new Date().toISOString(),
         })
         .catch((error: unknown) => {
@@ -1001,16 +1018,18 @@ export function play(options: PlayOptions): { leave(): void } {
       else if (!fresh) event.preventDefault()
     })
     nameInput.focus({ preventScroll: true })
-    void board.top().then((entries) => {
+    void board.top(screen).then((entries) => {
       if (saved) return
       show(entries)
       tell()
     })
   }
 
-  /** The game ended: won, left by the player, or the page was hidden under it (once a game). */
+  /** The game ended: won, left by the player, or the page was hidden under it (once a game).
+   *  A game not yet on screen (`game_start` waits for its first frame, and a hidden page draws
+   *  none) has not ended: it says nothing, and if the page is shown again it starts then. */
   function finish(outcome: "won" | "left" | "hidden"): void {
-    if (said.ended || (outcome === "hidden" && said.hidden)) return
+    if (!said.shown || said.ended || (outcome === "hidden" && said.hidden)) return
     if (outcome === "hidden") said.hidden = true
     else said.ended = true
     const control = said.controls.most(now())
@@ -1151,6 +1170,9 @@ export function play(options: PlayOptions): { leave(): void } {
     rescale(state, w, h)
     width = w
     height = h
+    // Before the play the board is simply the window; once it starts, the narrowest counts.
+    if (phase === "intro") played = { w: Math.round(w), h: Math.round(h) }
+    else if (phase === "play" && w < played.w) played = { w: Math.round(w), h: Math.round(h) }
     state.bricks.forEach((b, i) => {
       const node = bricks[i]
       if (!node) return
@@ -1164,7 +1186,8 @@ export function play(options: PlayOptions): { leave(): void } {
   function leave(via: Via = "other"): void {
     const after = phase === "end" ? "end" : "play"
     done()
-    report?.("game_exit", { game: said.game, via, after })
+    // Left before its first frame: no start was said, so no exit is.
+    if (said.shown) report?.("game_exit", { game: said.game, via, after })
     cancelAnimationFrame(frame)
     sound.close()
     released = true
