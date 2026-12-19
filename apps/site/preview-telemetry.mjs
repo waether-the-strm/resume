@@ -7,6 +7,7 @@ import { handleBoard, isBoardPath, memoryBoard } from "./src/worker/board.ts"
 import { memoryInvites } from "./src/worker/invites.ts"
 import { checkTesterPath, isTesterPath } from "./src/worker/tester-path.ts"
 import { handleTelemetry } from "./src/worker/telemetry.ts"
+import { handleUsage, memoryUsage, USAGE_PATH } from "./src/worker/usage.ts"
 
 // The tester path's gate (#291) with two fixture invitations, so the Playwright suite meets the
 // same refusals the Worker gives. Documented in tests/README.md.
@@ -33,6 +34,7 @@ export function telemetryPreview() {
       server.middlewares.use(async (req, res, next) => {
         if (await respondTelemetry(req, res)) return
         if (await respondBoard(req, res)) return
+        if (await respondUsage(req, res)) return
         if (await respondTesterPath(req, res)) return
         next()
       })
@@ -49,6 +51,26 @@ export async function respondBoard(req, res) {
   if (!isBoardPath(path)) return false
   try {
     const response = await handleBoard(await toRequest(req), {}, { store: board })
+    res.statusCode = response.status
+    const type = response.headers.get("content-type")
+    if (type) res.setHeader("content-type", type)
+    res.end(Buffer.from(await response.arrayBuffer()))
+  } catch {
+    res.statusCode = 500
+    res.end()
+  }
+  return true
+}
+
+// What the cover and the game report about their own use (ADR 0022), in memory, one per
+// server: the Worker's handler. A restart empties it.
+const usage = memoryUsage()
+
+export async function respondUsage(req, res) {
+  const path = (req.url ?? "").split("?")[0]
+  if (path !== USAGE_PATH) return false
+  try {
+    const response = await handleUsage(await toRequest(req), {}, { store: usage })
     res.statusCode = response.status
     const type = response.headers.get("content-type")
     if (type) res.setHeader("content-type", type)

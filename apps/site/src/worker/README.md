@@ -67,3 +67,19 @@ Run the remove file first: applying the samples twice duplicates the rows. To ta
 only the remove file (it deletes every session whose id starts with `sample-`, and their mail rows).
 `feedback-samples.test.ts` parses every payload with `readStored`, so the samples cannot drift from
 the schema.
+
+## What the site measures about its own use (ADR 0022)
+
+`usage.ts` is `POST /api/usage`: batches of events from the cover and its game, one row per event in
+`usage_events` (migration 0005), each with the stage of its host. The list of events and their
+fields is `../lib/usage.ts`; the handler keeps what the list allows and drops the rest. The
+browser's side is `../scripts/usage.ts`.
+
+Nothing of the request is stored but the browser's and the system's family on the `visit` event.
+`Sec-GPC: 1` and `DNT: 1` are answered 204 and not stored. The answer is 204 whether or not the
+batch was kept; a failed write (the table is missing until the migration is applied) is logged as
+`store_failed`. Rows older than 180 days are swept by one request in fifty.
+
+Locally (`pnpm dev`, the Playwright server) the rows are held in memory by `preview-telemetry.mjs`.
+A browser driven by a program is not measured, so a test that wants to see a batch takes the mark
+off first (`tests/specs/usage.spec.ts`).

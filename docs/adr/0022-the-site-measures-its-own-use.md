@@ -1,0 +1,119 @@
+# 0022. The site measures its own use, anonymously, in its own database
+
+Status: accepted, 19 Dec 2026, by Jan. He asked for statistics on the cover and its game before
+`v2.0.1`: where a visitor meets friction, whether they manage to start the game and understand it,
+which control they pick, on a phone or a desktop, whether they waited for the pill's hint or pressed
+before it. Not for him and his friends, who know the page; for a stranger from the internet. He took
+the proposed list of signals and the recommended option of each of three questions (privacy,
+storage, scope). The points under "Decided by the lead session" are the lead's and are his to
+overrule.
+
+This closes the decision half of #49 ("a provider and a consent model") and builds the events seam
+of #43.
+
+## Context
+
+Since `v2.0.0` strm.dev serves the cover; `v2.0.1` adds the pill that splits, its hint and a game.
+All of it was tuned on Jan's hardware and a few friends'. Nothing says what a stranger does: leaves
+without a touch, presses before the hint, tears the pill and picks nothing, starts the game and
+never moves the paddle.
+
+The Worker already has a database (D1 `strm-telemetry`), rate-limit bindings and a private panel.
+The testing layer writes to that database, but its events carry a tester's name and an invitation:
+it is a different thing, with consent given in person.
+
+## Decision
+
+**What is measured is the funnel of one visit**, as answers to questions, not a stream of raw
+movement:
+
+| Question                      | Signal                                                                                           |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| Who came                      | width class, pointer and hover, theme, reduced motion, sound, the kind of place they came from   |
+| Did they wait for the hint    | the hint's moment at each press, and how far the hint had got                                    |
+| Which animations they played  | the split, the strain (how long, torn or eased back), the merge by itself, how many times        |
+| What they chose from the pair | the game, the CV or nothing, and after how long                                                  |
+| Did the game start            | the start, its loading time, stones on the GPU or the CSS blocks, and why                        |
+| Did they understand it        | time to the first launch and the first move, balls lost, finished or left, and how far they were |
+| Which control                 | mouse, touch or keys: the first, the one used most, the changes                                  |
+| What then                     | the time saved or not, another game, the menu, settings changed, the way out                     |
+| What the page is for          | the CV opened                                                                                    |
+| Where it broke                | scripts that failed, a lost WebGL context, a frame-rate class, presses on things that do nothing |
+| Was it a person               | the first input of any kind; a visit that ends without one says so                               |
+
+The list of events and their fields is code: `apps/site/src/lib/usage.ts`. It is the contract; the
+table above is its summary.
+
+**Anonymous by construction.**
+
+- A visit is one load of a page. Its id is random, made in the page and kept nowhere: no cookie, no
+  storage. Two visits by one person cannot be joined, so nobody can be followed, and the site cannot
+  tell whether someone came back.
+- A field is one of a fixed set of words, a whole number within bounds, or yes/no. The two
+  exceptions are the fields of a script error (its first 120 characters and the file's name), which
+  name our own code. A unit test fails when another free-text field appears.
+- Not collected: the address (it is read for the rate limit and not stored), the user agent, the
+  referring address (only its kind: direct, search, social, internal, other), the exact size of the
+  window, pointer paths, recordings, anything typed. The name on the game's board stays where it is
+  (ADR 0021) and is not joined to a visit.
+- A visitor who asks not to be tracked is not measured: Global Privacy Control and Do Not Track are
+  honoured in the page (nothing is sent) and again in the Worker (nothing is stored). A browser can
+  also turn it off for itself: `localStorage` key `strm-measure` set to `off`, which is what the
+  note's switch will write (#152) and what Jan's own browsers use.
+- No consent banner: nothing is stored on the visitor's device and nothing identifies them. This is
+  the lead's reading, not legal advice. What the site owes instead is the plain note of #152: what
+  is measured, why, and how to turn it off.
+
+**In the site's own database, behind its own endpoint.** `POST /api/usage` on the same Worker writes
+one row per event to a table of its own, `usage_events` (migration 0005). No outside provider: the
+events are specific to this page, and the place they are read is Jan's panel.
+
+**This release ships the collecting.** The reading (a tab in the panel, which becomes Jan's
+dashboard) follows, on real rows. Until then the rows are exported.
+
+## Decided by the lead session
+
+- **A table and a route of their own**, not the testing layer's `events` and `/api/telemetry`: the
+  panel reads every row of `events` as a tester's session, and a tester's rows are deleted by
+  session. Anonymous visits would show up there as silent sessions.
+- **The browser's and the system's family, without versions** ("Safari", "iOS"), written by the
+  Worker onto the `visit` event from the user agent, which is then dropped. Without it an error
+  cannot be placed. The page cannot set these two fields.
+- **Rows are kept 180 days**, then deleted by the Worker (one request in fifty sweeps).
+- **Every row carries the stage of its host** (`production`, `preview`, `local`), as on the board:
+  previews share production's database.
+- **Not measured at all:** a browser driven by a program (`navigator.webdriver`), the game's bot
+  (`?play=bot`), the tester path and the labs. Nothing is sent before the first sign of a person,
+  except one batch on leaving: a machine that loads the page writes one batch at most.
+- **The pill and the game do not know the tracker.** They are handed a `report` function and call
+  it; the cover wires it. A page that does not start the measuring measures nothing.
+- **The page is never in the way of itself:** the endpoint answers 204 whether or not it stored
+  anything, the page never retries, and a failed send is silent.
+
+## Options rejected
+
+- **An outside provider** (Plausible, Fathom, Cloudflare Web Analytics): good at page views, which
+  is not the question; the events here would be custom ones in someone else's table, and the
+  dashboard is to be Jan's panel.
+- **A visitor id in storage or a cookie**, to see returns: it is what makes a consent banner
+  necessary and a person followable. Returning visits are not worth that.
+- **Recordings, heat maps, pointer paths:** far more data than the questions need, and not something
+  this site would do to a visitor.
+- **One summary row per visit, sent on leaving:** the last message of a page is the one most often
+  lost, on phones above all. Events go in small batches as they happen.
+- **The testing layer's table:** see above.
+
+## Consequences
+
+- Jan applies migration 0005 to the remote database before rows are stored:
+  `pnpm --filter @strm/site exec wrangler d1 migrations apply strm-telemetry --remote`. Until then
+  the endpoint answers 204 and logs a failed write.
+- The cover loads the tracker with its first script: about 2 KB gzip. The list of events stays in
+  the Worker.
+- A new event or field is added in `lib/usage.ts` first. A field that is a word, a bounded number or
+  yes/no is an edit; free text, or anything that could name a person, a device or a place, is a
+  decision for Jan.
+- The note of #152 is owed before or soon after the first rows from strangers; whether it holds
+  `v2.0.1` is Jan's.
+- Numbers from this table are for improving the page. None of them is a claim about Jan, and none
+  goes into copy ("Facts only").

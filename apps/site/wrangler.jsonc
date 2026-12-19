@@ -57,6 +57,12 @@
       "namespace_id": "1652",
       "simple": { "limit": 20, "period": 60 },
     },
+    // What the cover and the game report about their own use (ADR 0022): batches, per address.
+    {
+      "name": "USAGE_LIMIT",
+      "namespace_id": "1653",
+      "simple": { "limit": 120, "period": 60 },
+    },
   ],
   // Required by `wrangler preview`. Previews do not inherit bindings, so the
   // bindings above are repeated here: testers use preview addresses, and previews sharing
@@ -85,6 +91,11 @@
         "name": "BOARD_LIMIT",
         "namespace_id": "1652",
         "simple": { "limit": 20, "period": 60 },
+      },
+      {
+        "name": "USAGE_LIMIT",
+        "namespace_id": "1653",
+        "simple": { "limit": 120, "period": 60 },
       },
     ],
     "vars": {
