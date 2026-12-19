@@ -260,7 +260,13 @@ test.describe("what a crawler and a link preview get", () => {
       // filled pill goes with no JavaScript and under reduced motion) but never indexed. The lab
       // is not shipped (ADR 0017).
       expect(home).toContain("data-split")
-      expect(home).toMatch(/<a class="ui-pill ui-split__whole" href="\/cv\/">Read the CV<\/a>/)
+      // The pill's words are in a box of their own, so they can rise out and back (#394); the
+      // link's text is still "Read the CV", and the hint's words are on the root for the script.
+      expect(home).toMatch(
+        /<a class="ui-pill ui-split__whole" href="\/cv\/"><span class="ui-split__label">Read the CV<\/span><\/a>/
+      )
+      expect(home).toContain('data-hint-pssst="pssst…"')
+      expect(home).toContain('data-hint-hold="hold me!"')
       expect(home).toContain('<span class="ui-split__parts" hidden>')
       expect(home).toContain('href="/play/"')
       expect(home).toContain("data-game-words")
