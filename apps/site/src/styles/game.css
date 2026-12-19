@@ -544,6 +544,17 @@
 /* With the gems, the ball is a marble and the paddle a cut stone. The marble: dark, nearly
    black, with pale veins that turn as it rolls (`--spin`, game.ts), and a polished light that
    stays above left. */
+/* The stones' darks follow the theme: graphite on the light page, cream on the dark one. They
+   are the system's own roles, ink and paper, mixed: nothing is dark on dark, and nothing here is
+   a colour of its own. */
+.game.has-gems {
+  --marble-hi: color-mix(in oklab, var(--ink) 75%, var(--paper));
+  --marble-mid: color-mix(in oklab, var(--ink) 88%, var(--paper));
+  --marble-lo: var(--ink);
+  --marble-vein: color-mix(in oklab, var(--paper) 38%, transparent);
+  --slab: color-mix(in oklab, var(--ink) 85%, var(--paper));
+  --slab-ink: var(--paper);
+}
 .game.has-gems .game__ball {
   background: none;
   filter: drop-shadow(0 2px 2px rgb(40 20 10 / 0.3));
@@ -557,10 +568,10 @@
 }
 .game.has-gems .game__ball::before {
   background:
-    linear-gradient(118deg, transparent 38%, rgb(200 195 190 / 0.35) 41%, transparent 44%),
-    linear-gradient(64deg, transparent 58%, rgb(200 195 190 / 0.22) 60%, transparent 62%),
-    linear-gradient(160deg, transparent 22%, rgb(170 165 160 / 0.18) 24%, transparent 27%),
-    radial-gradient(circle at 45% 40%, #4a4744, #262422 60%, #121110);
+    linear-gradient(118deg, transparent 38%, var(--marble-vein) 41%, transparent 44%),
+    linear-gradient(64deg, transparent 58%, var(--marble-vein) 60%, transparent 62%),
+    linear-gradient(160deg, transparent 22%, var(--marble-vein) 24%, transparent 27%),
+    radial-gradient(circle at 45% 40%, var(--marble-hi), var(--marble-mid) 60%, var(--marble-lo));
   rotate: var(--spin, 0deg);
 }
 .game.has-gems .game__ball::after {
@@ -570,42 +581,41 @@
   box-shadow: inset -1px -2px 3px rgb(0 0 0 / 0.45);
 }
 .game.has-gems .game__trail {
-  background: #3a3836;
+  background: var(--marble-mid);
 }
 
-/* The paddle: a slab of matte stone in the stones' muted orange, its edge evenly bevelled: a lit
+/* The paddle: a slab of matte stone, graphite on the light page and cream on the dark one (Jan), its edge evenly bevelled: a lit
    chamfer along the top, a shaded one along the bottom, and a flat face between. A fine grain
    keeps it from looking like plastic. It still stretches (jelly.ts). */
 .game.has-gems .game__paddle {
-  --stone: color-mix(in oklab, var(--accent-fill) 55%, #e8a088);
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.3 0 0 0 0 0.15 0 0 0 0 0.1 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
-    var(--stone);
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--slab);
   box-shadow:
-    inset 0 2px 0 rgb(255 240 230 / 0.45),
-    inset 0 3px 2px rgb(255 240 230 / 0.2),
-    inset 0 -3px 0 rgb(110 40 20 / 0.28),
-    inset 2px 0 0 rgb(255 240 230 / 0.15),
-    inset -2px 0 0 rgb(110 40 20 / 0.12),
-    0 8px 14px -6px rgb(120 50 30 / 0.35);
+    inset 0 2px 0 rgb(255 255 255 / 0.3),
+    inset 0 3px 2px rgb(255 255 255 / 0.12),
+    inset 0 -3px 0 rgb(0 0 0 / 0.3),
+    inset 2px 0 0 rgb(255 255 255 / 0.1),
+    inset -2px 0 0 rgb(0 0 0 / 0.14),
+    0 8px 14px -6px rgb(0 0 0 / 0.35);
 }
 .game.has-gems .game__paddle::before {
   content: "";
   position: absolute;
-  inset: 4px 6px;
+  inset: 3px 5px;
   border-radius: inherit;
   /* The flat face, a shade lighter than the chamfers round it. */
   background: linear-gradient(rgb(255 245 235 / 0.1), rgb(255 245 235 / 0.03));
   box-shadow:
-    0 -1px 0 rgb(110 40 20 / 0.12),
-    0 1px 0 rgb(255 240 230 / 0.25);
+    0 -1px 0 rgb(0 0 0 / 0.14),
+    0 1px 0 rgb(255 255 255 / 0.18);
   pointer-events: none;
 }
 .game.has-gems .game__paddle-label {
   position: relative;
   z-index: 1;
-  color: rgb(255 248 242);
-  text-shadow: 0 1px 0 rgb(110 40 20 / 0.3);
+  color: var(--slab-ink);
+  text-shadow: none;
 }
 
 /* The bonuses are shards of stone: an orange chip of a gem takes time off, a dark chip of marble
@@ -628,8 +638,8 @@
   clip-path: polygon(14% 8%, 70% 0, 100% 40%, 86% 92%, 36% 100%, 0 60%);
   background:
     linear-gradient(130deg, rgb(255 255 255 / 0.45) 0 20%, transparent 21%),
-    linear-gradient(118deg, transparent 45%, rgb(200 195 190 / 0.4) 48%, transparent 51%),
-    linear-gradient(160deg, #55514d, #2a2826 60%, #141312);
+    linear-gradient(118deg, transparent 45%, var(--marble-vein) 48%, transparent 51%),
+    linear-gradient(160deg, var(--marble-hi), var(--marble-mid) 60%, var(--marble-lo));
 }
 .game.has-gems .game__crumb::after {
   background: rgb(255 255 255 / 0.9);
