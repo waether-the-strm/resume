@@ -644,7 +644,7 @@ export function play(options: PlayOptions): { leave(): void } {
       tilt.y += (goal.y - tilt.y) * ease
       world.style.transform =
         off.x || off.y
-          ? `perspective(1100px) translate(${off.x.toFixed(2)}px, ${off.y.toFixed(2)}px) rotateY(${(tilt.x * 9).toFixed(3)}deg) rotateX(${(-tilt.y * 9).toFixed(3)}deg)`
+          ? `translate(${off.x.toFixed(2)}px, ${off.y.toFixed(2)}px) perspective(1100px) rotateY(${(tilt.x * 9).toFixed(3)}deg) rotateX(${(-tilt.y * 9).toFixed(3)}deg)`
           : ""
       drawGems(dt)
     } else {
