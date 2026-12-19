@@ -335,6 +335,7 @@ export function play(options: PlayOptions): { leave(): void } {
   const notice = el("section", "game__resized")
   notice.hidden = true
   notice.setAttribute("role", "alertdialog")
+  notice.setAttribute("aria-modal", "true")
   notice.setAttribute("aria-labelledby", "game-resized-title")
   notice.setAttribute("aria-describedby", "game-resized-text")
   const noticeTitle = el("h2", "game__resized-title", words.resized.title)
@@ -397,6 +398,9 @@ export function play(options: PlayOptions): { leave(): void } {
   let fit = { on: false, s: 1, x: 0, y: 0 }
   /** The resize notice is open: the play waits for the player's answer. */
   let asking = false
+  /** The window the player last accepted (the board's own, or one they chose to play on in): a
+   * resize asks again only when it is a large change, or crosses 760 px, from that. */
+  let accepted = { w: 0, h: 0 }
   let state: State
   let bricks: HTMLElement[] = []
   let crumbs: (HTMLElement | undefined)[] = []
@@ -438,6 +442,7 @@ export function play(options: PlayOptions): { leave(): void } {
     crumbs = []
     for (const p of particles.splice(0)) p.el.remove()
     played = { w: Math.round(width), h: Math.round(height) }
+    accepted = { w: width, h: height }
     // With the stones the pill sheds its words and slims into a slab on the way down (Jan).
     const slimH = gems ? Math.round(Math.max(12, start.height * 0.4)) : start.height
     state = create({
@@ -1151,6 +1156,13 @@ export function play(options: PlayOptions): { leave(): void } {
       else leave("escape")
       return
     }
+    // The notice keeps Tab between its two buttons.
+    if (asking && down && event.key === "Tab") {
+      event.preventDefault()
+      const next = document.activeElement === restartButton ? resumeButton : restartButton
+      next.focus({ preventScroll: true })
+      return
+    }
     // A key let go always lets go, whatever the phase: else a key held across the end stays held.
     if (!down) {
       if (LEFT.has(event.key)) keys.left = false
@@ -1202,6 +1214,7 @@ export function play(options: PlayOptions): { leave(): void } {
       width = w
       height = h
       played = { w: Math.round(w), h: Math.round(h) }
+      accepted = { w, h }
       state.bricks.forEach((b, i) => {
         const node = bricks[i]
         if (!node) return
@@ -1217,11 +1230,12 @@ export function play(options: PlayOptions): { leave(): void } {
     // only fitted; a larger one, or one across the narrow and wide line, pauses and asks.
     if (w === width && h === height) {
       unfit()
-      closeNotice()
+      if (asking) resume()
+      accepted = { w, h }
       return
     }
     fitTo(w, h)
-    if (phase === "play" && asksOnResize({ w: width, h: height }, { w, h })) ask()
+    if (phase === "play" && asksOnResize(accepted, { w, h })) ask()
   }
 
   /** Draws the board whole and centred in a window of `w` by `h`. */
@@ -1236,6 +1250,7 @@ export function play(options: PlayOptions): { leave(): void } {
   }
 
   function unfit(): void {
+    accepted = { w: width, h: height }
     if (!fit.on) return
     fit = { on: false, s: 1, x: 0, y: 0 }
     stage.classList.remove("is-fitted")
@@ -1263,6 +1278,8 @@ export function play(options: PlayOptions): { leave(): void } {
     release()
     menu.close()
     stage.classList.add("is-paused")
+    // Modal: the game behind it is out of reach until the player answers.
+    stage.inert = true
     notice.hidden = false
     resumeButton.focus({ preventScroll: true })
   }
@@ -1271,11 +1288,13 @@ export function play(options: PlayOptions): { leave(): void } {
     if (!asking) return
     asking = false
     notice.hidden = true
+    stage.inert = false
     stage.classList.toggle("is-paused", menu.isOpen())
   }
 
-  /** Play on, between the bars. */
+  /** Play on, between the bars, in the window as it is now. */
   function resume(): void {
+    accepted = { w: window.innerWidth, h: window.innerHeight }
     closeNotice()
     stage.focus({ preventScroll: true })
   }

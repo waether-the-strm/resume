@@ -691,7 +691,7 @@
 }
 .game__resized-title {
   margin: 0;
-  font-size: calc(var(--type-body-size) * 1.5);
+  font-size: var(--type-title-size);
   line-height: 1.1;
 }
 .game__resized-text {

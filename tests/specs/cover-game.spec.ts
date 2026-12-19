@@ -587,10 +587,26 @@ test.describe("a resized window", () => {
     await expect(notice).toBeHidden()
     await expect(game(page)).toHaveClass(/is-fitted/)
     await expect.poll(() => clock(page), { timeout: 5_000 }).not.toBe(held)
-    // Back to the board's own size: the bars go.
+    // Played on: a small nudge from the window the player accepted does not ask again.
+    await page.setViewportSize({ width: 910, height: 900 })
+    await page.waitForTimeout(300)
+    await expect(notice).toBeHidden()
+    // Asked again, then back to the board's own size: the bars and the notice go, and the
+    // keyboard is on the game.
+    await page.setViewportSize({ width: 600, height: 900 })
+    await expect(notice).toBeVisible()
+    // Modal: Tab stays on its two buttons, and the game behind is inert.
+    await page.keyboard.press("Tab")
+    await expect(page.locator(".game__resized-restart")).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(page.locator(".game__resized-resume")).toBeFocused()
+    await expect(notice).toHaveAttribute("aria-modal", "true")
+    expect(await game(page).evaluate((g) => (g as HTMLElement).inert)).toBe(true)
     await page.setViewportSize({ width: 1280, height: 720 })
+    await expect(notice).toBeHidden()
     await expect(game(page)).not.toHaveClass(/is-fitted/)
     await expect(page.locator(".game__bars")).toBeHidden()
+    await expect(game(page)).toBeFocused()
     await page.keyboard.press("Escape")
     await expect(game(page)).toHaveCount(0)
     await expect(page.locator(".game__bars, .game__resized")).toHaveCount(0)
