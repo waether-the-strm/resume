@@ -482,8 +482,8 @@ test.describe("the hint: the pill plays a round by itself", () => {
   // narrower), then says "pssst…", then "pssst… hold me!", then its own words come back, round and
   // round; the pill stretches or shrinks to fit each set of words. The
   // page's clock is the test's (`page.clock`): a round is seconds long, and the specs read it
-  // without waiting for it. At the defaults: the first twitch at 6 s, the second at 9 s, "pssst…"
-  // at about 11.6 s, "hold me!" two seconds on, the words back at about 18 s.
+  // without waiting for it. At the defaults: the first twitch at 3.6 s, the second at 5.4 s,
+  // "pssst…" at about 7.6 s, "hold me!" 1.2 s on, the words back at about 13.6 s.
   test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
   const hint = (page: Page) => split(page).getAttribute("data-hint")
@@ -541,7 +541,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
   }) => {
     await still(page)
     // The cover's own entrance is over by now; the pill's box at rest is what the round must keep.
-    await page.clock.runFor(4_000)
+    await page.clock.runFor(2_000)
     const rest = await boxes(page)
     expect(await hint(page)).toBeNull()
     await page.clock.runFor(900)
@@ -572,7 +572,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
     expect(await state(page)).toBe("whole")
     expect(await boxes(page)).toEqual(rest)
     // Round and round: not before the rest, then again.
-    await page.clock.runFor(5_000)
+    await page.clock.runFor(3_000)
     expect(await hint(page)).toBeNull()
     await until(page, "twitch")
   })
@@ -602,7 +602,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
     page,
   }) => {
     await still(page)
-    await page.clock.runFor(4_000)
+    await page.clock.runFor(2_000)
     const rest = (await boxes(page)).pill
     const restWidth = rest[2]!
     // The wobble: the drawn pill goes wider than rest, and under it, and is always a pill.
@@ -620,7 +620,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
     expect(narrower).toBeLessThan(restWidth - 1)
     // "pssst…": the pill has shrunk to its words; the words stand inside it with room at both ends.
     await until(page, "pssst")
-    await page.clock.runFor(1_500)
+    await page.clock.runFor(1_000)
     const pssst = await drawn(page)
     expect(pssst.width).toBeLessThan(restWidth - 20)
     // Settled, the pill has its own height at any width.
@@ -658,7 +658,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
     page,
   }) => {
     await still(page)
-    await page.clock.runFor(4_000)
+    await page.clock.runFor(2_000)
     const box = await whole(page).boundingBox()
     if (!box) throw new Error("the pill has no box")
     // Just the pill and a few pixels around it: the page's own specks drift across the rest.
@@ -781,7 +781,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
     await until(page, "pssst")
     await page.clock.runFor(1_000)
     await page.mouse.move(5, 5)
-    // "hold me!" never comes (it would have, in 600 ms): "pssst…" stays, then goes by the rise.
+    // "hold me!" never comes (it would have, in 200 ms): "pssst…" stays, then goes by the rise.
     for (let spent = 0; spent < 4_000; spent += 250) {
       await page.clock.runFor(250)
       const now = await shown(page)
@@ -791,8 +791,8 @@ test.describe("the hint: the pill plays a round by itself", () => {
     await until(page, "back")
     await until(page, null)
     expect(await shown(page)).toEqual({ own: 1, words: [1, 1], overlay: "hidden" })
-    // The count starts again: 6 s from the input and 6 s from the words being back.
-    await page.clock.runFor(5_000)
+    // The count starts again: 3.6 s from the input and 3.6 s from the words being back.
+    await page.clock.runFor(3_000)
     expect(await hint(page)).toBeNull()
     await until(page, "twitch")
   })
@@ -804,7 +804,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
     await until(page, "twitch")
     await until(page, null)
     await page.mouse.move(5, 5)
-    for (let spent = 0; spent < 5_500; spent += 250) {
+    for (let spent = 0; spent < 3_250; spent += 250) {
       await page.clock.runFor(250)
       expect(await hint(page)).toBeNull()
     }
@@ -1532,10 +1532,10 @@ test.describe("the lab: stages, filter, only what applies", () => {
       })
 
       test("?hint=<ms> holds that moment, and the scrubber holds any other", async ({ page }) => {
-        await fresh(page, "?hint=16000")
+        await fresh(page, "?hint=10500")
         await expect(split(page)).toHaveAttribute("data-hint", "hold")
         await expect(split(page)).toHaveAttribute("data-state", "whole")
-        await expect(page.locator(".lab__readout")).toHaveText(/^16000 \/ \d+ ms · hold me!$/)
+        await expect(page.locator(".lab__readout")).toHaveText(/^10500 \/ \d+ ms · hold me!$/)
         const scrub = page.locator(".lab__scrub")
         const to = async (ms: number) => {
           await scrub.evaluate((el, value) => {
@@ -1543,13 +1543,13 @@ test.describe("the lab: stages, filter, only what applies", () => {
             el.dispatchEvent(new Event("input", { bubbles: true }))
           }, ms)
         }
-        await to(6300)
+        await to(3900)
         await expect(split(page)).toHaveAttribute("data-hint", "twitch")
         await expect(page.locator(".ui-split__gum")).toBeVisible()
         await to(100)
         expect(await split(page).getAttribute("data-hint")).toBeNull()
         // A slider keeps the moment.
-        await to(16000)
+        await to(10500)
         await expect(split(page)).toHaveAttribute("data-hint", "hold")
         await page.evaluate(() => {
           const group = document.querySelector<HTMLDetailsElement>(".lab__group:not([hidden])")
@@ -1600,7 +1600,7 @@ test.describe("the lab: stages, filter, only what applies", () => {
         }
         expect(set.row.squeeze).toBe(10)
         for (const layout of [set.row, set.column]) {
-          expect(layout.hintWait).toBe(6000)
+          expect(layout.hintWait).toBe(3600)
           expect(layout.hintTwitches).toBe(2)
           expect(layout.hintStay).toBe(4000)
         }

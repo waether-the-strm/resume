@@ -31,16 +31,16 @@ for (const [name, params, size] of layouts) {
 
   test(`${name}: a round is the wait, two wobbles, the two words, the way back`, () => {
     const steps = plan(params, mouse)
-    assert.equal(steps.wait, 6000)
+    assert.equal(steps.wait, 3600)
     assert.equal(steps.twitches.length, 2)
-    assert.equal(steps.twitches[1]!.from - steps.twitches[0]!.from, 3000)
+    assert.equal(steps.twitches[1]!.from - steps.twitches[0]!.from, 1800)
     const lastEnd = steps.twitches[1]!.to
     assert.equal(steps.twitches[0]!.to - steps.twitches[0]!.from, twitchLength())
-    assert.equal(steps.pssst, lastEnd + 2000)
-    assert.equal(steps.hold, lastEnd + 4000)
-    assert.equal(steps.leave, lastEnd + 8000)
+    assert.equal(steps.pssst, lastEnd + 1200)
+    assert.equal(steps.hold, lastEnd + 2400)
+    assert.equal(steps.leave, lastEnd + 6400)
     // The round is over when the pill's last spring has settled, not before the words are back.
-    assert.equal(steps.end, lastEnd + 8000 + 0.25 * 800 + STEP_SETTLE_MS)
+    assert.equal(steps.end, lastEnd + 6400 + 0.25 * 800 + STEP_SETTLE_MS)
     assert.ok(steps.end > steps.leave! + steps.rise)
     assert.deepEqual(
       hintMarks(params, mouse).map((mark) => mark.stage),
@@ -50,7 +50,7 @@ for (const [name, params, size] of layouts) {
 
   test(`${name}: at rest before the round and, exactly, after it`, () => {
     const steps = plan(params, mouse)
-    for (const time of [0, 5999, steps.end, steps.end + 5000]) {
+    for (const time of [0, 3599, steps.end, steps.end + 5000]) {
       const hint = hintAt(time, params, given)
       assert.deepEqual([hint.pill, hint.pssst, hint.hold], [1, 0, 0], `at ${time}`)
       assert.deepEqual(hint.shape, { width: 168, height: 40 }, `at ${time}`)
@@ -59,7 +59,7 @@ for (const [name, params, size] of layouts) {
     }
     // Between the two wobbles, and between the wobbles and the words, it is at rest too.
     const first = steps.twitches[0]!
-    for (const time of [first.to, first.to + 1000, steps.pssst! - 1]) {
+    for (const time of [first.to, first.to + 500, steps.pssst! - 1]) {
       assert.deepEqual(hintAt(time, params, given).shape, { width: 168, height: 40 }, `at ${time}`)
     }
   })
@@ -286,7 +286,7 @@ for (const [name, params, size] of layouts) {
     assert.equal(plan(off, mouse).twitches.length, 2)
     const noTwitches = plan({ ...params, hintTwitches: 0 }, mouse)
     assert.equal(noTwitches.twitches.length, 0)
-    assert.equal(noTwitches.pssst, noTwitches.wait + 2000)
+    assert.equal(noTwitches.pssst, noTwitches.wait + 1200)
   })
 
   test(`${name}: every setting within its slider gives a round that ends`, () => {
