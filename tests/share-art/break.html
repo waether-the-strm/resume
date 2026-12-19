@@ -1,8 +1,9 @@
 <!doctype html>
 <!--
   The break: a share card for strm.dev, 1200x630 (issue #156). Drawn in Jan's design canvas on
-  19 Dec 2026 and kept here as the source. tests/share-image.ts renders it to apps/site/public/share/.
-  The colours are strm-ui primitives (paper, coal, stone, red); the font is the site's own Recursive.
+  19 Dec 2026, in the look of the cracking-crystal favicon, and kept here as the source.
+  tests/share-image.ts renders it to apps/site/public/share/. Colours: strm-ui paper, coal and
+  stone, and the favicon's amber stone with its glowing crack; the font is the site's Recursive.
 -->
 <html lang="en">
   <head>
@@ -27,7 +28,7 @@
         height: 630px;
         overflow: hidden;
         background: #f6f4ef;
-        font-family: &quot;Recursive Variable&quot;, ui-monospace, monospace;
+        font-family: &quot;Recursive Variable&quot;, &quot;Recursive&quot;, ui-monospace, monospace;
         font-variation-settings: &quot;MONO&quot; 1;
       "
     >
@@ -39,46 +40,31 @@
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id="tbl" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#f6805f" />
-            <stop offset="1" stop-color="#dd4424" />
-          </linearGradient>
-          <linearGradient id="tbl0" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#f6805f" />
-            <stop offset="1" stop-color="#dd4424" />
-          </linearGradient>
-          <linearGradient id="tbl1" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#fb9566" />
-            <stop offset="1" stop-color="#e2562a" />
-          </linearGradient>
-          <linearGradient id="tbl2" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#ee6c5a" />
-            <stop offset="1" stop-color="#cf3324" />
-          </linearGradient>
-          <linearGradient id="tbl3" x1=".2" y1="0" x2=".9" y2="1">
-            <stop offset="0" stop-color="#f7826c" />
-            <stop offset="1" stop-color="#dc4636" />
-          </linearGradient>
           <radialGradient id="marble" cx=".35" cy=".3" r=".8">
             <stop offset="0" stop-color="#f4f1ea" />
             <stop offset=".45" stop-color="#a39e94" />
             <stop offset="1" stop-color="#34312c" />
           </radialGradient>
-          <radialGradient id="glow">
-            <stop offset="0" stop-color="#f0603f" stop-opacity=".55" />
-            <stop offset=".5" stop-color="#e4482c" stop-opacity=".16" />
-            <stop offset="1" stop-color="#e4482c" stop-opacity="0" />
+          <radialGradient id="burst">
+            <stop offset="0" stop-color="#ff6a1c" stop-opacity=".55" />
+            <stop offset=".6" stop-color="#ff6a1c" stop-opacity=".12" />
+            <stop offset="1" stop-color="#ff6a1c" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="nglow">
+            <stop offset="0" stop-color="#ff5a1c" stop-opacity=".42" />
+            <stop offset=".5" stop-color="#e2400f" stop-opacity=".12" />
+            <stop offset="1" stop-color="#e2400f" stop-opacity="0" />
           </radialGradient>
           <linearGradient id="glint" x1="0" x2="1">
             <stop offset="0" stop-color="#34312c" stop-opacity="0" />
-            <stop offset=".5" stop-color="#ffffff" />
+            <stop offset=".5" stop-color="#ff8a40" />
             <stop offset="1" stop-color="#34312c" stop-opacity="0" />
           </linearGradient>
           <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="7" />
           </filter>
-          <filter id="blur2" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="2.5" />
+          <filter id="glowf" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3.5" />
           </filter>
         </defs>
         <circle cx="543" cy="353" r="1.6" fill="#6b675f" opacity="0.63" />
@@ -165,564 +151,1370 @@
         <circle cx="230" cy="389" r="1.3" fill="#a39e94" opacity="0.74" />
         <circle cx="1173" cy="22" r="1.0" fill="#a39e94" opacity="0.36" />
         <circle cx="341" cy="456" r="1.0" fill="#f0603f" opacity="0.62" />
-        <g transform="translate(143.3,170.0) rotate(1.0 57.7 57.1)">
+        <clipPath id="c1">
           <polygon
-            points="22.2,14.9 87.5,14.9 118.8,46.2 118.8,93.9 83.6,129.1 34.4,129.1 3.4,98.2 3.4,33.6"
-            fill="#5a1c0c"
-            opacity="0.16"
-            filter="url(#soft)"
+            points="245.3,237.9 209.5,277.3 164.2,274.1 137.4,236.2 149.2,180.5 190.3,167.2 229.0,183.3"
           />
-          <clipPath id="cl1">
-            <polygon
-              points="18.8,0.0 84.1,0.0 115.4,31.3 115.4,79.0 80.1,114.3 30.9,114.3 0.0,83.3 0.0,18.8"
-            />
-          </clipPath>
-          <polygon points="18.8,0.0 84.1,0.0 73.7,20.6 35.4,22.8" fill="#f98c78" />
-          <polygon points="84.1,0.0 115.4,31.3 93.1,40.4 73.7,20.6" fill="#ffa996" />
-          <polygon points="115.4,31.3 115.4,79.0 90.3,75.1 93.1,40.4" fill="#dc3c2c" />
-          <polygon points="115.4,79.0 80.1,114.3 74.3,90.6 90.3,75.1" fill="#b52a1d" />
-          <polygon points="80.1,114.3 30.9,114.3 37.4,92.4 74.3,90.6" fill="#9c2416" />
-          <polygon points="30.9,114.3 0.0,83.3 25.3,72.6 37.4,92.4" fill="#c43422" />
-          <polygon points="0.0,83.3 0.0,18.8 24.5,30.8 25.3,72.6" fill="#e8503d" />
-          <polygon points="0.0,18.8 18.8,0.0 35.4,22.8 24.5,30.8" fill="#ffbcab" />
+        </clipPath>
+        <linearGradient id="t2" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6a3d28" />
+          <stop offset="1" stop-color="#26150d" />
+        </linearGradient>
+        <radialGradient id="g3" cx="191" cy="224" r="60" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ff6a1c" stop-opacity="0.66" />
+          <stop offset=".5" stop-color="#e2400f" stop-opacity="0.26" />
+          <stop offset="1" stop-color="#e2501d" stop-opacity="0" />
+        </radialGradient>
+        <polygon
+          points="248.3,251.7 212.5,291.1 167.2,287.8 140.4,250.0 152.2,194.3 193.3,181.0 232.0,197.1"
+          fill="#2a1408"
+          opacity=".2"
+          filter="url(#soft)"
+        />
+        <polygon points="245.3,237.9 209.5,277.3 204.1,254.8" fill="#45231a" />
+        <polygon points="245.3,237.9 204.1,254.8 224.8,234.8" fill="#45231a" opacity=".88" />
+        <polygon points="245.3,237.9 204.1,254.8 224.8,234.8" fill="#000" opacity=".07" />
+        <polygon points="209.5,277.3 164.2,274.1 177.4,251.6" fill="#3b1e12" />
+        <polygon points="209.5,277.3 177.4,251.6 204.1,254.8" fill="#3b1e12" opacity=".88" />
+        <polygon points="209.5,277.3 177.4,251.6 204.1,254.8" fill="#000" opacity=".07" />
+        <polygon points="164.2,274.1 137.4,236.2 158.6,230.8" fill="#83492b" />
+        <polygon points="164.2,274.1 158.6,230.8 177.4,251.6" fill="#83492b" opacity=".88" />
+        <polygon points="164.2,274.1 158.6,230.8 177.4,251.6" fill="#000" opacity=".07" />
+        <polygon points="137.4,236.2 149.2,180.5 160.8,193.4" fill="#a35c34" />
+        <polygon points="137.4,236.2 160.8,193.4 158.6,230.8" fill="#a35c34" opacity=".88" />
+        <polygon points="137.4,236.2 160.8,193.4 158.6,230.8" fill="#000" opacity=".07" />
+        <polygon points="149.2,180.5 190.3,167.2 191.4,191.1" fill="#a35c34" />
+        <polygon points="149.2,180.5 191.4,191.1 160.8,193.4" fill="#a35c34" opacity=".88" />
+        <polygon points="149.2,180.5 191.4,191.1 160.8,193.4" fill="#000" opacity=".07" />
+        <polygon points="190.3,167.2 229.0,183.3 214.1,198.9" fill="#b0663c" />
+        <polygon points="190.3,167.2 214.1,198.9 191.4,191.1" fill="#b0663c" opacity=".88" />
+        <polygon points="190.3,167.2 214.1,198.9 191.4,191.1" fill="#000" opacity=".07" />
+        <polygon points="229.0,183.3 245.3,237.9 224.8,234.8" fill="#331a10" />
+        <polygon points="229.0,183.3 224.8,234.8 214.1,198.9" fill="#331a10" opacity=".88" />
+        <polygon points="229.0,183.3 224.8,234.8 214.1,198.9" fill="#000" opacity=".07" />
+        <polygon
+          points="224.8,234.8 204.1,254.8 177.4,251.6 158.6,230.8 160.8,193.4 191.4,191.1 214.1,198.9"
+          fill="url(#t2)"
+        />
+        <line
+          x1="191.4"
+          y1="191.1"
+          x2="204.1"
+          y2="254.8"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="214.1"
+          y1="198.9"
+          x2="224.8"
+          y2="234.8"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="158.6"
+          y1="230.8"
+          x2="224.8"
+          y2="234.8"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <polygon
+          points="224.8,234.8 204.1,254.8 177.4,251.6 158.6,230.8 160.8,193.4 191.4,191.1 214.1,198.9"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1.2"
+          opacity=".45"
+        />
+        <line
+          x1="245.3"
+          y1="237.9"
+          x2="224.8"
+          y2="234.8"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="209.5"
+          y1="277.3"
+          x2="204.1"
+          y2="254.8"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="164.2"
+          y1="274.1"
+          x2="177.4"
+          y2="251.6"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="137.4"
+          y1="236.2"
+          x2="158.6"
+          y2="230.8"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="149.2"
+          y1="180.5"
+          x2="160.8"
+          y2="193.4"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="190.3"
+          y1="167.2"
+          x2="191.4"
+          y2="191.1"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="229.0"
+          y1="183.3"
+          x2="214.1"
+          y2="198.9"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <polygon
+          points="245.3,237.9 209.5,277.3 164.2,274.1 137.4,236.2 149.2,180.5 190.3,167.2 229.0,183.3"
+          fill="url(#g3)"
+          clip-path="url(#c1)"
+        />
+        <polygon
+          points="152.1,183.7 171.8,173.2 176.2,177.8 153.8,185.7"
+          fill="#fff4e6"
+          opacity=".55"
+        />
+        <polygon
+          points="245.3,237.9 209.5,277.3 164.2,274.1 137.4,236.2 149.2,180.5 190.3,167.2 229.0,183.3"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1"
+          opacity=".27"
+        />
+        <g clip-path="url(#c1)">
+          <text
+            x="191.2"
+            y="248.2"
+            text-anchor="middle"
+            font-family='"Recursive Variable", monospace'
+            font-weight="780"
+            style="font-variation-settings: &quot;MONO&quot; 1"
+            font-size="67"
+            fill="#fff0dc"
+          >
+            s
+          </text>
+        </g>
+        <clipPath id="c4">
           <polygon
-            points="35.4,22.8 73.7,20.6 93.1,40.4 90.3,75.1 74.3,90.6 37.4,92.4 25.3,72.6 24.5,30.8"
-            fill="url(#tbl2)"
+            points="327.9,274.3 281.2,265.7 257.8,229.2 259.1,204.8 283.4,167.9 346.2,173.4 370.6,195.2 368.1,249.4"
           />
-          <line
-            x1="73.7"
-            y1="20.6"
-            x2="93.1"
-            y2="40.4"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <line
-            x1="90.3"
-            y1="75.1"
-            x2="93.1"
-            y2="40.4"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <polygon points="37.7,28.5 60.5,26.2 40.0,57.1" fill="#fff" opacity=".55" />
-          <g clip-path="url(#cl1)">
-            <text
-              x="57.7"
-              y="84.3"
-              text-anchor="middle"
-              font-family="Recursive Variable"
-              font-weight="760"
-              style="font-variation-settings: &quot;MONO&quot; 1"
-              font-size="75"
-              fill="#fffaf7"
-              fill-opacity="1"
-            >
-              s
-            </text>
-          </g>
+        </clipPath>
+        <linearGradient id="t5" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6a3d28" />
+          <stop offset="1" stop-color="#26150d" />
+        </linearGradient>
+        <radialGradient id="g6" cx="315" cy="218" r="61" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ff6a1c" stop-opacity="0.41" />
+          <stop offset=".5" stop-color="#e2400f" stop-opacity="0.17" />
+          <stop offset="1" stop-color="#e2501d" stop-opacity="0" />
+        </radialGradient>
+        <polygon
+          points="330.9,288.7 284.2,280.2 260.8,243.6 262.1,219.2 286.4,182.3 349.2,187.9 373.6,209.7 371.1,263.9"
+          fill="#2a1408"
+          opacity=".2"
+          filter="url(#soft)"
+        />
+        <polygon points="327.9,274.3 281.2,265.7 291.5,246.9" fill="#45231a" />
+        <polygon points="327.9,274.3 291.5,246.9 322.7,253.8" fill="#45231a" opacity=".88" />
+        <polygon points="327.9,274.3 291.5,246.9 322.7,253.8" fill="#000" opacity=".07" />
+        <polygon points="281.2,265.7 257.8,229.2 274.3,227.9" fill="#83492b" />
+        <polygon points="281.2,265.7 274.3,227.9 291.5,246.9" fill="#83492b" opacity=".88" />
+        <polygon points="281.2,265.7 274.3,227.9 291.5,246.9" fill="#000" opacity=".07" />
+        <polygon points="257.8,229.2 259.1,204.8 276.7,210.9" fill="#a35c34" />
+        <polygon points="257.8,229.2 276.7,210.9 274.3,227.9" fill="#a35c34" opacity=".88" />
+        <polygon points="257.8,229.2 276.7,210.9 274.3,227.9" fill="#000" opacity=".07" />
+        <polygon points="259.1,204.8 283.4,167.9 293.0,184.6" fill="#b0663c" />
+        <polygon points="259.1,204.8 293.0,184.6 276.7,210.9" fill="#b0663c" opacity=".88" />
+        <polygon points="259.1,204.8 293.0,184.6 276.7,210.9" fill="#000" opacity=".07" />
+        <polygon points="283.4,167.9 346.2,173.4 338.6,190.5" fill="#b0663c" />
+        <polygon points="283.4,167.9 338.6,190.5 293.0,184.6" fill="#b0663c" opacity=".88" />
+        <polygon points="283.4,167.9 338.6,190.5 293.0,184.6" fill="#000" opacity=".07" />
+        <polygon points="346.2,173.4 370.6,195.2 352.1,205.4" fill="#7a4329" />
+        <polygon points="346.2,173.4 352.1,205.4 338.6,190.5" fill="#7a4329" opacity=".88" />
+        <polygon points="346.2,173.4 352.1,205.4 338.6,190.5" fill="#000" opacity=".07" />
+        <polygon points="370.6,195.2 368.1,249.4 354.4,239.7" fill="#45231a" />
+        <polygon points="370.6,195.2 354.4,239.7 352.1,205.4" fill="#45231a" opacity=".88" />
+        <polygon points="370.6,195.2 354.4,239.7 352.1,205.4" fill="#000" opacity=".07" />
+        <polygon points="368.1,249.4 327.9,274.3 322.7,253.8" fill="#3b1e12" />
+        <polygon points="368.1,249.4 322.7,253.8 354.4,239.7" fill="#3b1e12" opacity=".88" />
+        <polygon points="368.1,249.4 322.7,253.8 354.4,239.7" fill="#000" opacity=".07" />
+        <polygon
+          points="322.7,253.8 291.5,246.9 274.3,227.9 276.7,210.9 293.0,184.6 338.6,190.5 352.1,205.4 354.4,239.7"
+          fill="url(#t5)"
+        />
+        <line
+          x1="274.3"
+          y1="227.9"
+          x2="322.7"
+          y2="253.8"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="338.6"
+          y1="190.5"
+          x2="274.3"
+          y2="227.9"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="354.4"
+          y1="239.7"
+          x2="322.7"
+          y2="253.8"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <polygon
+          points="322.7,253.8 291.5,246.9 274.3,227.9 276.7,210.9 293.0,184.6 338.6,190.5 352.1,205.4 354.4,239.7"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1.2"
+          opacity=".45"
+        />
+        <line
+          x1="327.9"
+          y1="274.3"
+          x2="322.7"
+          y2="253.8"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="281.2"
+          y1="265.7"
+          x2="291.5"
+          y2="246.9"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="257.8"
+          y1="229.2"
+          x2="274.3"
+          y2="227.9"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="259.1"
+          y1="204.8"
+          x2="276.7"
+          y2="210.9"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="283.4"
+          y1="167.9"
+          x2="293.0"
+          y2="184.6"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="346.2"
+          y1="173.4"
+          x2="338.6"
+          y2="190.5"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="370.6"
+          y1="195.2"
+          x2="352.1"
+          y2="205.4"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="368.1"
+          y1="249.4"
+          x2="354.4"
+          y2="239.7"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <polygon
+          points="327.9,274.3 281.2,265.7 257.8,229.2 259.1,204.8 283.4,167.9 346.2,173.4 370.6,195.2 368.1,249.4"
+          fill="url(#g6)"
+          clip-path="url(#c4)"
+        />
+        <polygon
+          points="285.8,172.0 317.9,170.9 322.3,175.7 287.2,174.5"
+          fill="#fff4e6"
+          opacity=".55"
+        />
+        <polygon
+          points="327.9,274.3 281.2,265.7 257.8,229.2 259.1,204.8 283.4,167.9 346.2,173.4 370.6,195.2 368.1,249.4"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1"
+          opacity=".27"
+        />
+        <g clip-path="url(#c4)">
+          <text
+            x="315.2"
+            y="242.5"
+            text-anchor="middle"
+            font-family='"Recursive Variable", monospace'
+            font-weight="780"
+            style="font-variation-settings: &quot;MONO&quot; 1"
+            font-size="67"
+            fill="#fff0dc"
+          >
+            t
+          </text>
+        </g>
+        <clipPath id="c7">
           <polygon
-            points="18.8,0.0 84.1,0.0 115.4,31.3 115.4,79.0 80.1,114.3 30.9,114.3 0.0,83.3 0.0,18.8"
+            points="433.5,268.6 391.0,242.0 386.6,201.3 418.7,171.6 472.9,179.6 491.9,219.5 477.7,255.6"
+          />
+        </clipPath>
+        <linearGradient id="t8" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6a3d28" />
+          <stop offset="1" stop-color="#26150d" />
+        </linearGradient>
+        <radialGradient id="g9" cx="439" cy="218" r="57" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ff6a1c" stop-opacity="0.69" />
+          <stop offset=".5" stop-color="#e2400f" stop-opacity="0.27" />
+          <stop offset="1" stop-color="#e2501d" stop-opacity="0" />
+        </radialGradient>
+        <polygon
+          points="436.5,281.9 394.0,255.3 389.6,214.5 421.7,184.9 475.9,192.9 494.9,232.8 480.7,268.9"
+          fill="#2a1408"
+          opacity=".2"
+          filter="url(#soft)"
+        />
+        <polygon points="433.5,268.6 391.0,242.0 409.7,230.7" fill="#6e3c24" />
+        <polygon points="433.5,268.6 409.7,230.7 437.0,252.4" fill="#6e3c24" opacity=".88" />
+        <polygon points="433.5,268.6 409.7,230.7 437.0,252.4" fill="#000" opacity=".07" />
+        <polygon points="391.0,242.0 386.6,201.3 406.0,206.9" fill="#a35c34" />
+        <polygon points="391.0,242.0 406.0,206.9 409.7,230.7" fill="#a35c34" opacity=".88" />
+        <polygon points="391.0,242.0 406.0,206.9 409.7,230.7" fill="#000" opacity=".07" />
+        <polygon points="386.6,201.3 418.7,171.6 427.7,184.9" fill="#a35c34" />
+        <polygon points="386.6,201.3 427.7,184.9 406.0,206.9" fill="#a35c34" opacity=".88" />
+        <polygon points="386.6,201.3 427.7,184.9 406.0,206.9" fill="#000" opacity=".07" />
+        <polygon points="418.7,171.6 472.9,179.6 462.0,193.3" fill="#a35c34" />
+        <polygon points="418.7,171.6 462.0,193.3 427.7,184.9" fill="#a35c34" opacity=".88" />
+        <polygon points="418.7,171.6 462.0,193.3 427.7,184.9" fill="#000" opacity=".07" />
+        <polygon points="472.9,179.6 491.9,219.5 478.1,218.4" fill="#3b1e12" />
+        <polygon points="472.9,179.6 478.1,218.4 462.0,193.3" fill="#3b1e12" opacity=".88" />
+        <polygon points="472.9,179.6 478.1,218.4 462.0,193.3" fill="#000" opacity=".07" />
+        <polygon points="491.9,219.5 477.7,255.6 466.7,248.3" fill="#45231a" />
+        <polygon points="491.9,219.5 466.7,248.3 478.1,218.4" fill="#45231a" opacity=".88" />
+        <polygon points="491.9,219.5 466.7,248.3 478.1,218.4" fill="#000" opacity=".07" />
+        <polygon points="477.7,255.6 433.5,268.6 437.0,252.4" fill="#45231a" />
+        <polygon points="477.7,255.6 437.0,252.4 466.7,248.3" fill="#45231a" opacity=".88" />
+        <polygon points="477.7,255.6 437.0,252.4 466.7,248.3" fill="#000" opacity=".07" />
+        <polygon
+          points="437.0,252.4 409.7,230.7 406.0,206.9 427.7,184.9 462.0,193.3 478.1,218.4 466.7,248.3"
+          fill="url(#t8)"
+        />
+        <line
+          x1="427.7"
+          y1="184.9"
+          x2="406.0"
+          y2="206.9"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="462.0"
+          y1="193.3"
+          x2="427.7"
+          y2="184.9"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="462.0"
+          y1="193.3"
+          x2="406.0"
+          y2="206.9"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <polygon
+          points="437.0,252.4 409.7,230.7 406.0,206.9 427.7,184.9 462.0,193.3 478.1,218.4 466.7,248.3"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1.2"
+          opacity=".45"
+        />
+        <line
+          x1="433.5"
+          y1="268.6"
+          x2="437.0"
+          y2="252.4"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="391.0"
+          y1="242.0"
+          x2="409.7"
+          y2="230.7"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="386.6"
+          y1="201.3"
+          x2="406.0"
+          y2="206.9"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="418.7"
+          y1="171.6"
+          x2="427.7"
+          y2="184.9"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="472.9"
+          y1="179.6"
+          x2="462.0"
+          y2="193.3"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="491.9"
+          y1="219.5"
+          x2="478.1"
+          y2="218.4"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="477.7"
+          y1="255.6"
+          x2="466.7"
+          y2="248.3"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <polygon
+          points="433.5,268.6 391.0,242.0 386.6,201.3 418.7,171.6 472.9,179.6 491.9,219.5 477.7,255.6"
+          fill="url(#g9)"
+          clip-path="url(#c7)"
+        />
+        <polygon
+          points="391.4,202.7 404.2,184.9 409.7,185.3 394.4,203.5"
+          fill="#fff4e6"
+          opacity=".55"
+        />
+        <polygon
+          points="433.5,268.6 391.0,242.0 386.6,201.3 418.7,171.6 472.9,179.6 491.9,219.5 477.7,255.6"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1"
+          opacity=".27"
+        />
+        <g clip-path="url(#c7)">
+          <text
+            x="439.2"
+            y="242.3"
+            text-anchor="middle"
+            font-family='"Recursive Variable", monospace'
+            font-weight="780"
+            style="font-variation-settings: &quot;MONO&quot; 1"
+            font-size="67"
+            fill="#fff0dc"
+          >
+            r
+          </text>
+        </g>
+        <clipPath id="c10">
+          <polygon
+            points="613.6,240.0 585.8,271.1 536.4,270.2 512.5,236.9 521.7,184.8 550.7,173.2 602.9,184.0"
+          />
+        </clipPath>
+        <linearGradient id="t11" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6a3d28" />
+          <stop offset="1" stop-color="#26150d" />
+        </linearGradient>
+        <radialGradient id="g12" cx="563" cy="222" r="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ff6a1c" stop-opacity="0.61" />
+          <stop offset=".5" stop-color="#e2400f" stop-opacity="0.24" />
+          <stop offset="1" stop-color="#e2501d" stop-opacity="0" />
+        </radialGradient>
+        <polygon
+          points="616.6,253.1 588.8,284.2 539.4,283.2 515.5,249.9 524.7,197.9 553.7,186.2 605.9,197.1"
+          fill="#2a1408"
+          opacity=".2"
+          filter="url(#soft)"
+        />
+        <polygon points="613.6,240.0 585.8,271.1 578.5,253.9" fill="#331a10" />
+        <polygon points="613.6,240.0 578.5,253.9 596.0,230.6" fill="#331a10" opacity=".88" />
+        <polygon points="613.6,240.0 578.5,253.9 596.0,230.6" fill="#000" opacity=".07" />
+        <polygon points="585.8,271.1 536.4,270.2 549.8,249.7" fill="#45231a" />
+        <polygon points="585.8,271.1 549.8,249.7 578.5,253.9" fill="#45231a" opacity=".88" />
+        <polygon points="585.8,271.1 549.8,249.7 578.5,253.9" fill="#000" opacity=".07" />
+        <polygon points="536.4,270.2 512.5,236.9 525.4,231.9" fill="#6e3c24" />
+        <polygon points="536.4,270.2 525.4,231.9 549.8,249.7" fill="#6e3c24" opacity=".88" />
+        <polygon points="536.4,270.2 525.4,231.9 549.8,249.7" fill="#000" opacity=".07" />
+        <polygon points="512.5,236.9 521.7,184.8 540.5,199.0" fill="#a35c34" />
+        <polygon points="512.5,236.9 540.5,199.0 525.4,231.9" fill="#a35c34" opacity=".88" />
+        <polygon points="512.5,236.9 540.5,199.0 525.4,231.9" fill="#000" opacity=".07" />
+        <polygon points="521.7,184.8 550.7,173.2 554.8,190.5" fill="#a35c34" />
+        <polygon points="521.7,184.8 554.8,190.5 540.5,199.0" fill="#a35c34" opacity=".88" />
+        <polygon points="521.7,184.8 554.8,190.5 540.5,199.0" fill="#000" opacity=".07" />
+        <polygon points="550.7,173.2 602.9,184.0 589.5,198.4" fill="#c27a45" />
+        <polygon points="550.7,173.2 589.5,198.4 554.8,190.5" fill="#c27a45" opacity=".88" />
+        <polygon points="550.7,173.2 589.5,198.4 554.8,190.5" fill="#000" opacity=".07" />
+        <polygon points="602.9,184.0 613.6,240.0 596.0,230.6" fill="#45231a" />
+        <polygon points="602.9,184.0 596.0,230.6 589.5,198.4" fill="#45231a" opacity=".88" />
+        <polygon points="602.9,184.0 596.0,230.6 589.5,198.4" fill="#000" opacity=".07" />
+        <polygon
+          points="596.0,230.6 578.5,253.9 549.8,249.7 525.4,231.9 540.5,199.0 554.8,190.5 589.5,198.4"
+          fill="url(#t11)"
+        />
+        <line
+          x1="554.8"
+          y1="190.5"
+          x2="578.5"
+          y2="253.9"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="578.5"
+          y1="253.9"
+          x2="525.4"
+          y2="231.9"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="596.0"
+          y1="230.6"
+          x2="540.5"
+          y2="199.0"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <polygon
+          points="596.0,230.6 578.5,253.9 549.8,249.7 525.4,231.9 540.5,199.0 554.8,190.5 589.5,198.4"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1.2"
+          opacity=".45"
+        />
+        <line
+          x1="613.6"
+          y1="240.0"
+          x2="596.0"
+          y2="230.6"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="585.8"
+          y1="271.1"
+          x2="578.5"
+          y2="253.9"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="536.4"
+          y1="270.2"
+          x2="549.8"
+          y2="249.7"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="512.5"
+          y1="236.9"
+          x2="525.4"
+          y2="231.9"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="521.7"
+          y1="184.8"
+          x2="540.5"
+          y2="199.0"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="550.7"
+          y1="173.2"
+          x2="554.8"
+          y2="190.5"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="602.9"
+          y1="184.0"
+          x2="589.5"
+          y2="198.4"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <polygon
+          points="613.6,240.0 585.8,271.1 536.4,270.2 512.5,236.9 521.7,184.8 550.7,173.2 602.9,184.0"
+          fill="url(#g12)"
+          clip-path="url(#c10)"
+        />
+        <polygon
+          points="526.4,188.4 537.6,178.4 541.6,181.6 529.2,190.5"
+          fill="#fff4e6"
+          opacity=".55"
+        />
+        <polygon
+          points="613.6,240.0 585.8,271.1 536.4,270.2 512.5,236.9 521.7,184.8 550.7,173.2 602.9,184.0"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1"
+          opacity=".27"
+        />
+        <g clip-path="url(#c10)">
+          <path
+            d="M579.4,157.1 L574.6,171.3 L574.8,186.5 L572.7,201.3 L576.7,217.4 L561.6,229.3 L556.9,243.4 L560.8,259.5 L556.8,273.9 L550.4,287.7"
             fill="none"
-            stroke="#7a220c"
-            stroke-opacity=".35"
-            stroke-width="1"
+            stroke="#ff4d12"
+            stroke-width="6.9"
+            stroke-linejoin="round"
+            filter="url(#glowf)"
+            opacity="0.90"
+          />
+          <path
+            d="M579.4,157.1 L574.6,171.3 L574.8,186.5 L572.7,201.3 L576.7,217.4 L561.6,229.3 L556.9,243.4 L560.8,259.5 L556.8,273.9 L550.4,287.7"
+            fill="none"
+            stroke="#ff6a26"
+            stroke-width="2.6"
+            stroke-linejoin="miter"
+            opacity="1.00"
+          />
+          <path
+            d="M579.4,157.1 L574.6,171.3 L574.8,186.5 L572.7,201.3 L576.7,217.4 L561.6,229.3 L556.9,243.4 L560.8,259.5 L556.8,273.9 L550.4,287.7"
+            fill="none"
+            stroke="#fff0dc"
+            stroke-width="1.0"
+            stroke-linejoin="miter"
+            opacity="1.00"
           />
         </g>
-        <g transform="translate(265.3,172.7) rotate(-2.9 56.6 52.5)">
-          <polygon
-            points="33.3,13.7 95.8,13.7 116.4,34.3 116.4,90.0 87.7,118.7 35.1,118.7 3.2,86.8 3.2,43.8"
-            fill="#5a1c0c"
-            opacity="0.16"
-            filter="url(#soft)"
-          />
-          <clipPath id="cl2">
-            <polygon
-              points="30.1,0.0 92.6,0.0 113.2,20.6 113.2,76.4 84.6,105.1 31.9,105.1 0.0,73.1 0.0,30.1"
-            />
-          </clipPath>
-          <polygon points="30.1,0.0 92.6,0.0 86.4,16.6 34.5,16.6" fill="#ff9b7b" />
-          <polygon points="92.6,0.0 113.2,20.6 97.0,29.7 86.4,16.6" fill="#ffb497" />
-          <polygon points="113.2,20.6 113.2,76.4 94.7,74.9 97.0,29.7" fill="#e4482c" />
-          <polygon points="113.2,76.4 84.6,105.1 82.0,89.4 94.7,74.9" fill="#c2371d" />
-          <polygon points="84.6,105.1 31.9,105.1 35.0,84.5 82.0,89.4" fill="#ad2f17" />
-          <polygon points="31.9,105.1 0.0,73.1 19.2,70.7 35.0,84.5" fill="#cf3e1f" />
-          <polygon points="0.0,73.1 0.0,30.1 20.1,34.0 19.2,70.7" fill="#f0603f" />
-          <polygon points="0.0,30.1 30.1,0.0 34.5,16.6 20.1,34.0" fill="#ffc6b0" />
-          <polygon
-            points="34.5,16.6 86.4,16.6 97.0,29.7 94.7,74.9 82.0,89.4 35.0,84.5 19.2,70.7 20.1,34.0"
-            fill="url(#tbl0)"
-          />
-          <line
-            x1="94.7"
-            y1="74.9"
-            x2="97.0"
-            y2="29.7"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <line
-            x1="86.4"
-            y1="16.6"
-            x2="94.7"
-            y2="74.9"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <polygon points="36.6,21.9 57.6,19.8 38.7,48.1" fill="#fff" opacity=".55" />
-          <g clip-path="url(#cl2)">
-            <text
-              x="56.6"
-              y="77.5"
-              text-anchor="middle"
-              font-family="Recursive Variable"
-              font-weight="760"
-              style="font-variation-settings: &quot;MONO&quot; 1"
-              font-size="69"
-              fill="#fffaf7"
-              fill-opacity="1"
-            >
-              t
-            </text>
-          </g>
-          <polygon
-            points="30.1,0.0 92.6,0.0 113.2,20.6 113.2,76.4 84.6,105.1 31.9,105.1 0.0,73.1 0.0,30.1"
-            fill="none"
-            stroke="#7a220c"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
+        <g clip-path="url(#c10)">
+          <text
+            x="563.2"
+            y="246.6"
+            text-anchor="middle"
+            font-family='"Recursive Variable", monospace'
+            font-weight="780"
+            style="font-variation-settings: &quot;MONO&quot; 1"
+            font-size="67"
+            fill="#fff0dc"
+          >
+            m
+          </text>
         </g>
-        <g transform="translate(387.3,166.1) rotate(-4.1 54.9 54.5)">
+        <clipPath id="c13">
           <polygon
-            points="39.4,14.2 86.6,14.2 113.1,40.7 113.1,90.7 80.7,123.2 27.1,123.2 3.3,99.3 3.3,50.3"
-            fill="#5a1c0c"
-            opacity="0.16"
-            filter="url(#soft)"
+            points="815.7,231.3 791.4,273.4 733.4,275.3 705.9,232.3 714.1,205.8 750.6,171.9 811.9,202.7"
           />
-          <clipPath id="cl3">
-            <polygon
-              points="36.1,0.0 83.3,0.0 109.8,26.5 109.8,76.6 77.4,109.0 23.9,109.0 0.0,85.2 0.0,36.1"
-            />
-          </clipPath>
-          <polygon points="36.1,0.0 83.3,0.0 74.9,17.8 41.0,20.5" fill="#f98c78" />
-          <polygon points="83.3,0.0 109.8,26.5 90.2,37.8 74.9,17.8" fill="#ffa996" />
-          <polygon points="109.8,26.5 109.8,76.6 86.8,69.9 90.2,37.8" fill="#dc3c2c" />
-          <polygon points="109.8,76.6 77.4,109.0 72.6,87.4 86.8,69.9" fill="#b52a1d" />
-          <polygon points="77.4,109.0 23.9,109.0 32.1,85.8 72.6,87.4" fill="#9c2416" />
-          <polygon points="23.9,109.0 0.0,85.2 21.1,71.7 32.1,85.8" fill="#c43422" />
-          <polygon points="0.0,85.2 0.0,36.1 23.6,42.8 21.1,71.7" fill="#e8503d" />
-          <polygon points="0.0,36.1 36.1,0.0 41.0,20.5 23.6,42.8" fill="#ffbcab" />
-          <polygon
-            points="41.0,20.5 74.9,17.8 90.2,37.8 86.8,69.9 72.6,87.4 32.1,85.8 21.1,71.7 23.6,42.8"
-            fill="url(#tbl2)"
-          />
-          <line
-            x1="21.1"
-            y1="71.7"
-            x2="86.8"
-            y2="69.9"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <line
-            x1="32.1"
-            y1="85.8"
-            x2="72.6"
-            y2="87.4"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <polygon points="43.2,26.0 65.0,23.8 45.3,53.3" fill="#fff" opacity=".55" />
-          <g clip-path="url(#cl3)">
-            <text
-              x="54.9"
-              y="80.4"
-              text-anchor="middle"
-              font-family="Recursive Variable"
-              font-weight="760"
-              style="font-variation-settings: &quot;MONO&quot; 1"
-              font-size="72"
-              fill="#fffaf7"
-              fill-opacity="1"
-            >
-              r
-            </text>
-          </g>
-          <polygon
-            points="36.1,0.0 83.3,0.0 109.8,26.5 109.8,76.6 77.4,109.0 23.9,109.0 0.0,85.2 0.0,36.1"
-            fill="none"
-            stroke="#7a220c"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
+        </clipPath>
+        <linearGradient id="t14" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6a3d28" />
+          <stop offset="1" stop-color="#26150d" />
+        </linearGradient>
+        <radialGradient id="g15" cx="761" cy="229" r="57" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ff6a1c" stop-opacity="0.36" />
+          <stop offset=".5" stop-color="#e2400f" stop-opacity="0.14" />
+          <stop offset="1" stop-color="#e2501d" stop-opacity="0" />
+        </radialGradient>
+        <polygon
+          points="818.7,244.9 794.4,287.0 736.4,288.9 708.9,245.9 717.1,219.5 753.6,185.5 814.9,216.4"
+          fill="#2a1408"
+          opacity=".2"
+          filter="url(#soft)"
+        />
+        <polygon points="815.7,231.3 791.4,273.4 782.0,261.7" fill="#331a10" />
+        <polygon points="815.7,231.3 782.0,261.7 798.5,232.5" fill="#331a10" opacity=".88" />
+        <polygon points="815.7,231.3 782.0,261.7 798.5,232.5" fill="#000" opacity=".07" />
+        <polygon points="791.4,273.4 733.4,275.3 741.1,256.7" fill="#45231a" />
+        <polygon points="791.4,273.4 741.1,256.7 782.0,261.7" fill="#45231a" opacity=".88" />
+        <polygon points="791.4,273.4 741.1,256.7 782.0,261.7" fill="#000" opacity=".07" />
+        <polygon points="733.4,275.3 705.9,232.3 722.2,230.1" fill="#83492b" />
+        <polygon points="733.4,275.3 722.2,230.1 741.1,256.7" fill="#83492b" opacity=".88" />
+        <polygon points="733.4,275.3 722.2,230.1 741.1,256.7" fill="#000" opacity=".07" />
+        <polygon points="705.9,232.3 714.1,205.8 730.0,210.9" fill="#b0663c" />
+        <polygon points="705.9,232.3 730.0,210.9 722.2,230.1" fill="#b0663c" opacity=".88" />
+        <polygon points="705.9,232.3 730.0,210.9 722.2,230.1" fill="#000" opacity=".07" />
+        <polygon points="714.1,205.8 750.6,171.9 754.3,189.7" fill="#b0663c" />
+        <polygon points="714.1,205.8 754.3,189.7 730.0,210.9" fill="#b0663c" opacity=".88" />
+        <polygon points="714.1,205.8 754.3,189.7 730.0,210.9" fill="#000" opacity=".07" />
+        <polygon points="750.6,171.9 811.9,202.7 793.3,212.0" fill="#7a4329" />
+        <polygon points="750.6,171.9 793.3,212.0 754.3,189.7" fill="#7a4329" opacity=".88" />
+        <polygon points="750.6,171.9 793.3,212.0 754.3,189.7" fill="#000" opacity=".07" />
+        <polygon points="811.9,202.7 815.7,231.3 798.5,232.5" fill="#3b1e12" />
+        <polygon points="811.9,202.7 798.5,232.5 793.3,212.0" fill="#3b1e12" opacity=".88" />
+        <polygon points="811.9,202.7 798.5,232.5 793.3,212.0" fill="#000" opacity=".07" />
+        <polygon
+          points="798.5,232.5 782.0,261.7 741.1,256.7 722.2,230.1 730.0,210.9 754.3,189.7 793.3,212.0"
+          fill="url(#t14)"
+        />
+        <line
+          x1="741.1"
+          y1="256.7"
+          x2="782.0"
+          y2="261.7"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="754.3"
+          y1="189.7"
+          x2="730.0"
+          y2="210.9"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="798.5"
+          y1="232.5"
+          x2="754.3"
+          y2="189.7"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <polygon
+          points="798.5,232.5 782.0,261.7 741.1,256.7 722.2,230.1 730.0,210.9 754.3,189.7 793.3,212.0"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1.2"
+          opacity=".45"
+        />
+        <line
+          x1="815.7"
+          y1="231.3"
+          x2="798.5"
+          y2="232.5"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="791.4"
+          y1="273.4"
+          x2="782.0"
+          y2="261.7"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="733.4"
+          y1="275.3"
+          x2="741.1"
+          y2="256.7"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="705.9"
+          y1="232.3"
+          x2="722.2"
+          y2="230.1"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="714.1"
+          y1="205.8"
+          x2="730.0"
+          y2="210.9"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="750.6"
+          y1="171.9"
+          x2="754.3"
+          y2="189.7"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="811.9"
+          y1="202.7"
+          x2="793.3"
+          y2="212.0"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <polygon
+          points="815.7,231.3 791.4,273.4 733.4,275.3 705.9,232.3 714.1,205.8 750.6,171.9 811.9,202.7"
+          fill="url(#g15)"
+          clip-path="url(#c13)"
+        />
+        <polygon
+          points="718.1,207.1 734.2,187.2 738.8,188.2 720.5,207.8"
+          fill="#fff4e6"
+          opacity=".55"
+        />
+        <polygon
+          points="815.7,231.3 791.4,273.4 733.4,275.3 705.9,232.3 714.1,205.8 750.6,171.9 811.9,202.7"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1"
+          opacity=".27"
+        />
+        <g clip-path="url(#c13)">
+          <text
+            x="760.8"
+            y="253.2"
+            text-anchor="middle"
+            font-family='"Recursive Variable", monospace'
+            font-weight="780"
+            style="font-variation-settings: &quot;MONO&quot; 1"
+            font-size="67"
+            fill="#fff0dc"
+          >
+            d
+          </text>
         </g>
-        <g transform="translate(509.3,167.4) rotate(-4.6 56.3 58.2)">
+        <clipPath id="c16">
           <polygon
-            points="39.3,14.6 83.9,14.6 116.1,46.8 116.1,97.4 82.5,131.0 36.9,131.0 3.4,97.5 3.4,50.5"
-            fill="#5a1c0c"
-            opacity="0.16"
-            filter="url(#soft)"
+            points="850.4,266.8 825.7,241.9 837.3,190.4 885.9,168.8 939.7,193.1 942.7,237.5 917.3,267.3"
           />
-          <clipPath id="cl4">
-            <polygon
-              points="35.9,0.0 80.6,0.0 112.7,32.1 112.7,82.8 79.1,116.4 33.5,116.4 0.0,82.8 0.0,35.9"
-            />
-          </clipPath>
-          <polygon points="35.9,0.0 80.6,0.0 72.7,21.0 42.5,18.3" fill="#ffab7f" />
-          <polygon points="80.6,0.0 112.7,32.1 88.1,37.9 72.7,21.0" fill="#ffc29c" />
-          <polygon points="112.7,32.1 112.7,82.8 92.4,77.5 88.1,37.9" fill="#ea5a2a" />
-          <polygon points="112.7,82.8 79.1,116.4 71.2,98.2 92.4,77.5" fill="#c8461c" />
-          <polygon points="79.1,116.4 33.5,116.4 40.8,94.1 71.2,98.2" fill="#a93a16" />
-          <polygon points="33.5,116.4 0.0,82.8 22.3,77.2 40.8,94.1" fill="#d24c22" />
-          <polygon points="0.0,82.8 0.0,35.9 21.5,40.2 22.3,77.2" fill="#f57440" />
-          <polygon points="0.0,35.9 35.9,0.0 42.5,18.3 21.5,40.2" fill="#ffd0b2" />
-          <polygon
-            points="42.5,18.3 72.7,21.0 88.1,37.9 92.4,77.5 71.2,98.2 40.8,94.1 22.3,77.2 21.5,40.2"
-            fill="url(#tbl1)"
-          />
-          <line
-            x1="21.5"
-            y1="40.2"
-            x2="92.4"
-            y2="77.5"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <line
-            x1="72.7"
-            y1="21.0"
-            x2="22.3"
-            y2="77.2"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <polygon points="44.7,24.0 67.3,21.7 47.0,52.1" fill="#fff" opacity=".55" />
-          <g clip-path="url(#cl4)">
-            <text
-              x="56.3"
-              y="85.8"
-              text-anchor="middle"
-              font-family="Recursive Variable"
-              font-weight="760"
-              style="font-variation-settings: &quot;MONO&quot; 1"
-              font-size="77"
-              fill="#fffaf7"
-              fill-opacity="1"
-            >
-              m
-            </text>
-          </g>
-          <polygon
-            points="35.9,0.0 80.6,0.0 112.7,32.1 112.7,82.8 79.1,116.4 33.5,116.4 0.0,82.8 0.0,35.9"
-            fill="none"
-            stroke="#7a220c"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
+        </clipPath>
+        <linearGradient id="t17" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6a3d28" />
+          <stop offset="1" stop-color="#26150d" />
+        </linearGradient>
+        <radialGradient id="g18" cx="885" cy="222" r="60" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ff6a1c" stop-opacity="0.58" />
+          <stop offset=".5" stop-color="#e2400f" stop-opacity="0.23" />
+          <stop offset="1" stop-color="#e2501d" stop-opacity="0" />
+        </radialGradient>
+        <polygon
+          points="853.4,280.4 828.7,255.5 840.3,204.0 888.9,182.4 942.7,206.7 945.7,251.1 920.3,280.9"
+          fill="#2a1408"
+          opacity=".2"
+          filter="url(#soft)"
+        />
+        <polygon points="850.4,266.8 825.7,241.9 844.7,237.3" fill="#6e3c24" />
+        <polygon points="850.4,266.8 844.7,237.3 866.4,245.6" fill="#6e3c24" opacity=".88" />
+        <polygon points="850.4,266.8 844.7,237.3 866.4,245.6" fill="#000" opacity=".07" />
+        <polygon points="825.7,241.9 837.3,190.4 850.8,199.2" fill="#c27a45" />
+        <polygon points="825.7,241.9 850.8,199.2 844.7,237.3" fill="#c27a45" opacity=".88" />
+        <polygon points="825.7,241.9 850.8,199.2 844.7,237.3" fill="#000" opacity=".07" />
+        <polygon points="837.3,190.4 885.9,168.8 886.0,187.7" fill="#a35c34" />
+        <polygon points="837.3,190.4 886.0,187.7 850.8,199.2" fill="#a35c34" opacity=".88" />
+        <polygon points="837.3,190.4 886.0,187.7 850.8,199.2" fill="#000" opacity=".07" />
+        <polygon points="885.9,168.8 939.7,193.1 917.1,206.8" fill="#83492b" />
+        <polygon points="885.9,168.8 917.1,206.8 886.0,187.7" fill="#83492b" opacity=".88" />
+        <polygon points="885.9,168.8 917.1,206.8 886.0,187.7" fill="#000" opacity=".07" />
+        <polygon points="939.7,193.1 942.7,237.5 924.3,230.2" fill="#45231a" />
+        <polygon points="939.7,193.1 924.3,230.2 917.1,206.8" fill="#45231a" opacity=".88" />
+        <polygon points="939.7,193.1 924.3,230.2 917.1,206.8" fill="#000" opacity=".07" />
+        <polygon points="942.7,237.5 917.3,267.3 903.3,246.4" fill="#331a10" />
+        <polygon points="942.7,237.5 903.3,246.4 924.3,230.2" fill="#331a10" opacity=".88" />
+        <polygon points="942.7,237.5 903.3,246.4 924.3,230.2" fill="#000" opacity=".07" />
+        <polygon points="917.3,267.3 850.4,266.8 866.4,245.6" fill="#3b1e12" />
+        <polygon points="917.3,267.3 866.4,245.6 903.3,246.4" fill="#3b1e12" opacity=".88" />
+        <polygon points="917.3,267.3 866.4,245.6 903.3,246.4" fill="#000" opacity=".07" />
+        <polygon
+          points="866.4,245.6 844.7,237.3 850.8,199.2 886.0,187.7 917.1,206.8 924.3,230.2 903.3,246.4"
+          fill="url(#t17)"
+        />
+        <line
+          x1="850.8"
+          y1="199.2"
+          x2="866.4"
+          y2="245.6"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="850.8"
+          y1="199.2"
+          x2="924.3"
+          y2="230.2"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="866.4"
+          y1="245.6"
+          x2="850.8"
+          y2="199.2"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <polygon
+          points="866.4,245.6 844.7,237.3 850.8,199.2 886.0,187.7 917.1,206.8 924.3,230.2 903.3,246.4"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1.2"
+          opacity=".45"
+        />
+        <line
+          x1="850.4"
+          y1="266.8"
+          x2="866.4"
+          y2="245.6"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="825.7"
+          y1="241.9"
+          x2="844.7"
+          y2="237.3"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="837.3"
+          y1="190.4"
+          x2="850.8"
+          y2="199.2"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="885.9"
+          y1="168.8"
+          x2="886.0"
+          y2="187.7"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="939.7"
+          y1="193.1"
+          x2="917.1"
+          y2="206.8"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="942.7"
+          y1="237.5"
+          x2="924.3"
+          y2="230.2"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="917.3"
+          y1="267.3"
+          x2="903.3"
+          y2="246.4"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <polygon
+          points="850.4,266.8 825.7,241.9 837.3,190.4 885.9,168.8 939.7,193.1 942.7,237.5 917.3,267.3"
+          fill="url(#g18)"
+          clip-path="url(#c16)"
+        />
+        <polygon
+          points="840.7,192.6 864.0,178.5 868.9,181.1 842.7,193.9"
+          fill="#fff4e6"
+          opacity=".55"
+        />
+        <polygon
+          points="850.4,266.8 825.7,241.9 837.3,190.4 885.9,168.8 939.7,193.1 942.7,237.5 917.3,267.3"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1"
+          opacity=".27"
+        />
+        <g clip-path="url(#c16)">
+          <text
+            x="884.8"
+            y="245.8"
+            text-anchor="middle"
+            font-family='"Recursive Variable", monospace'
+            font-weight="780"
+            style="font-variation-settings: &quot;MONO&quot; 1"
+            font-size="67"
+            fill="#fff0dc"
+          >
+            e
+          </text>
         </g>
-        <g transform="translate(704.7,164.3) rotate(1.4 50.9 48.3)">
+        <clipPath id="c19">
           <polygon
-            points="21.7,12.6 82.7,12.6 104.7,34.5 104.7,92.0 87.5,109.1 22.7,109.1 2.9,89.3 2.9,31.4"
-            fill="#5a1c0c"
-            opacity="0.16"
-            filter="url(#soft)"
+            points="1011.1,160.4 1053.3,184.5 1065.8,218.5 1047.8,257.4 995.5,276.8 965.9,255.2 952.3,216.9 971.1,174.8"
           />
-          <clipPath id="cl5">
-            <polygon
-              points="18.8,0.0 79.8,0.0 101.8,22.0 101.8,79.4 84.6,96.6 19.8,96.6 0.0,76.8 0.0,18.8"
-            />
-          </clipPath>
-          <polygon points="18.8,0.0 79.8,0.0 70.8,22.0 32.2,21.6" fill="#ffab7f" />
-          <polygon points="79.8,0.0 101.8,22.0 83.1,34.5 70.8,22.0" fill="#ffc29c" />
-          <polygon points="101.8,22.0 101.8,79.4 82.0,63.1 83.1,34.5" fill="#ea5a2a" />
-          <polygon points="101.8,79.4 84.6,96.6 71.4,76.5 82.0,63.1" fill="#c8461c" />
-          <polygon points="84.6,96.6 19.8,96.6 29.8,77.5 71.4,76.5" fill="#a93a16" />
-          <polygon points="19.8,96.6 0.0,76.8 19.6,63.9 29.8,77.5" fill="#d24c22" />
-          <polygon points="0.0,76.8 0.0,18.8 19.7,31.9 19.6,63.9" fill="#f57440" />
-          <polygon points="0.0,18.8 18.8,0.0 32.2,21.6 19.7,31.9" fill="#ffd0b2" />
-          <polygon
-            points="32.2,21.6 70.8,22.0 83.1,34.5 82.0,63.1 71.4,76.5 29.8,77.5 19.6,63.9 19.7,31.9"
-            fill="url(#tbl1)"
-          />
-          <line
-            x1="32.2"
-            y1="21.6"
-            x2="19.6"
-            y2="63.9"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <line
-            x1="19.7"
-            y1="31.9"
-            x2="19.6"
-            y2="63.9"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <polygon points="34.2,26.4 53.5,24.5 36.1,50.6" fill="#fff" opacity=".55" />
-          <g clip-path="url(#cl5)">
-            <text
-              x="50.9"
-              y="71.2"
-              text-anchor="middle"
-              font-family="Recursive Variable"
-              font-weight="760"
-              style="font-variation-settings: &quot;MONO&quot; 1"
-              font-size="64"
-              fill="#fffaf7"
-              fill-opacity="1"
-            >
-              d
-            </text>
-          </g>
-          <polygon
-            points="18.8,0.0 79.8,0.0 101.8,22.0 101.8,79.4 84.6,96.6 19.8,96.6 0.0,76.8 0.0,18.8"
-            fill="none"
-            stroke="#7a220c"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
+        </clipPath>
+        <linearGradient id="t20" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#6a3d28" />
+          <stop offset="1" stop-color="#26150d" />
+        </linearGradient>
+        <radialGradient id="g21" cx="1009" cy="219" r="59" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#ff6a1c" stop-opacity="0.43" />
+          <stop offset=".5" stop-color="#e2400f" stop-opacity="0.17" />
+          <stop offset="1" stop-color="#e2501d" stop-opacity="0" />
+        </radialGradient>
+        <polygon
+          points="1014.1,173.7 1056.3,197.8 1068.8,231.8 1050.8,270.7 998.5,290.1 968.9,268.5 955.3,230.2 974.1,188.1"
+          fill="#2a1408"
+          opacity=".2"
+          filter="url(#soft)"
+        />
+        <polygon points="1011.1,160.4 1053.3,184.5 1039.3,196.7" fill="#7a4329" />
+        <polygon points="1011.1,160.4 1039.3,196.7 1012.8,180.0" fill="#7a4329" opacity=".88" />
+        <polygon points="1011.1,160.4 1039.3,196.7 1012.8,180.0" fill="#000" opacity=".07" />
+        <polygon points="1053.3,184.5 1065.8,218.5 1048.7,218.2" fill="#45231a" />
+        <polygon points="1053.3,184.5 1048.7,218.2 1039.3,196.7" fill="#45231a" opacity=".88" />
+        <polygon points="1053.3,184.5 1048.7,218.2 1039.3,196.7" fill="#000" opacity=".07" />
+        <polygon points="1065.8,218.5 1047.8,257.4 1033.8,245.1" fill="#3b1e12" />
+        <polygon points="1065.8,218.5 1033.8,245.1 1048.7,218.2" fill="#3b1e12" opacity=".88" />
+        <polygon points="1065.8,218.5 1033.8,245.1 1048.7,218.2" fill="#000" opacity=".07" />
+        <polygon points="1047.8,257.4 995.5,276.8 998.3,254.2" fill="#331a10" />
+        <polygon points="1047.8,257.4 998.3,254.2 1033.8,245.1" fill="#331a10" opacity=".88" />
+        <polygon points="1047.8,257.4 998.3,254.2 1033.8,245.1" fill="#000" opacity=".07" />
+        <polygon points="995.5,276.8 965.9,255.2 979.8,245.3" fill="#6e3c24" />
+        <polygon points="995.5,276.8 979.8,245.3 998.3,254.2" fill="#6e3c24" opacity=".88" />
+        <polygon points="995.5,276.8 979.8,245.3 998.3,254.2" fill="#000" opacity=".07" />
+        <polygon points="965.9,255.2 952.3,216.9 974.4,215.4" fill="#c27a45" />
+        <polygon points="965.9,255.2 974.4,215.4 979.8,245.3" fill="#c27a45" opacity=".88" />
+        <polygon points="965.9,255.2 974.4,215.4 979.8,245.3" fill="#000" opacity=".07" />
+        <polygon points="952.3,216.9 971.1,174.8 984.7,186.9" fill="#b0663c" />
+        <polygon points="952.3,216.9 984.7,186.9 974.4,215.4" fill="#b0663c" opacity=".88" />
+        <polygon points="952.3,216.9 984.7,186.9 974.4,215.4" fill="#000" opacity=".07" />
+        <polygon points="971.1,174.8 1011.1,160.4 1012.8,180.0" fill="#c27a45" />
+        <polygon points="971.1,174.8 1012.8,180.0 984.7,186.9" fill="#c27a45" opacity=".88" />
+        <polygon points="971.1,174.8 1012.8,180.0 984.7,186.9" fill="#000" opacity=".07" />
+        <polygon
+          points="1012.8,180.0 1039.3,196.7 1048.7,218.2 1033.8,245.1 998.3,254.2 979.8,245.3 974.4,215.4 984.7,186.9"
+          fill="url(#t20)"
+        />
+        <line
+          x1="1033.8"
+          y1="245.1"
+          x2="1039.3"
+          y2="196.7"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="979.8"
+          y1="245.3"
+          x2="1039.3"
+          y2="196.7"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <line
+          x1="1033.8"
+          y1="245.1"
+          x2="998.3"
+          y2="254.2"
+          stroke="#ffb080"
+          stroke-width="1"
+          opacity=".18"
+        />
+        <polygon
+          points="1012.8,180.0 1039.3,196.7 1048.7,218.2 1033.8,245.1 998.3,254.2 979.8,245.3 974.4,215.4 984.7,186.9"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1.2"
+          opacity=".45"
+        />
+        <line
+          x1="1011.1"
+          y1="160.4"
+          x2="1012.8"
+          y2="180.0"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="1053.3"
+          y1="184.5"
+          x2="1039.3"
+          y2="196.7"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="1065.8"
+          y1="218.5"
+          x2="1048.7"
+          y2="218.2"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="1047.8"
+          y1="257.4"
+          x2="1033.8"
+          y2="245.1"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="995.5"
+          y1="276.8"
+          x2="998.3"
+          y2="254.2"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="965.9"
+          y1="255.2"
+          x2="979.8"
+          y2="245.3"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="952.3"
+          y1="216.9"
+          x2="974.4"
+          y2="215.4"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <line
+          x1="971.1"
+          y1="174.8"
+          x2="984.7"
+          y2="186.9"
+          stroke="#fff0e0"
+          stroke-width=".9"
+          opacity=".3"
+        />
+        <polygon
+          points="1011.1,160.4 1053.3,184.5 1065.8,218.5 1047.8,257.4 995.5,276.8 965.9,255.2 952.3,216.9 971.1,174.8"
+          fill="url(#g21)"
+          clip-path="url(#c19)"
+        />
+        <polygon
+          points="974.5,177.8 993.1,166.9 997.5,170.3 976.5,179.6"
+          fill="#fff4e6"
+          opacity=".55"
+        />
+        <polygon
+          points="1011.1,160.4 1053.3,184.5 1065.8,218.5 1047.8,257.4 995.5,276.8 965.9,255.2 952.3,216.9 971.1,174.8"
+          fill="none"
+          stroke="#fff0e0"
+          stroke-width="1"
+          opacity=".27"
+        />
+        <g clip-path="url(#c19)">
+          <text
+            x="1008.8"
+            y="243.2"
+            text-anchor="middle"
+            font-family='"Recursive Variable", monospace'
+            font-weight="780"
+            style="font-variation-settings: &quot;MONO&quot; 1"
+            font-size="67"
+            fill="#fff0dc"
+          >
+            v
+          </text>
         </g>
-        <g transform="translate(826.7,167.4) rotate(-1.2 51.1 52.4)">
-          <polygon
-            points="29.7,13.3 83.7,13.3 105.3,34.9 105.3,88.6 75.7,118.2 24.9,118.2 3.1,96.4 3.1,40.0"
-            fill="#5a1c0c"
-            opacity="0.16"
-            filter="url(#soft)"
-          />
-          <clipPath id="cl6">
-            <polygon
-              points="26.7,0.0 80.6,0.0 102.2,21.6 102.2,75.3 72.7,104.9 21.8,104.9 0.0,83.1 0.0,26.7"
-            />
-          </clipPath>
-          <polygon points="26.7,0.0 80.6,0.0 71.8,18.0 29.6,13.7" fill="#f98c78" />
-          <polygon points="80.6,0.0 102.2,21.6 85.1,30.8 71.8,18.0" fill="#ffa996" />
-          <polygon points="102.2,21.6 102.2,75.3 87.3,69.4 85.1,30.8" fill="#dc3c2c" />
-          <polygon points="102.2,75.3 72.7,104.9 72.5,91.2 87.3,69.4" fill="#b52a1d" />
-          <polygon points="72.7,104.9 21.8,104.9 25.8,90.9 72.5,91.2" fill="#9c2416" />
-          <polygon points="21.8,104.9 0.0,83.1 16.0,76.3 25.8,90.9" fill="#c43422" />
-          <polygon points="0.0,83.1 0.0,26.7 19.4,29.6 16.0,76.3" fill="#e8503d" />
-          <polygon points="0.0,26.7 26.7,0.0 29.6,13.7 19.4,29.6" fill="#ffbcab" />
-          <polygon
-            points="29.6,13.7 71.8,18.0 85.1,30.8 87.3,69.4 72.5,91.2 25.8,90.9 16.0,76.3 19.4,29.6"
-            fill="url(#tbl2)"
-          />
-          <line
-            x1="71.8"
-            y1="18.0"
-            x2="19.4"
-            y2="29.6"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <line
-            x1="85.1"
-            y1="30.8"
-            x2="87.3"
-            y2="69.4"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <polygon points="31.6,18.8 52.0,16.7 33.6,44.3" fill="#fff" opacity=".55" />
-          <g clip-path="url(#cl6)">
-            <text
-              x="51.1"
-              y="77.4"
-              text-anchor="middle"
-              font-family="Recursive Variable"
-              font-weight="760"
-              style="font-variation-settings: &quot;MONO&quot; 1"
-              font-size="69"
-              fill="#fffaf7"
-              fill-opacity="1"
-            >
-              e
-            </text>
-          </g>
-          <polygon
-            points="26.7,0.0 80.6,0.0 102.2,21.6 102.2,75.3 72.7,104.9 21.8,104.9 0.0,83.1 0.0,26.7"
-            fill="none"
-            stroke="#7a220c"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-        </g>
-        <g transform="translate(948.7,171.2) rotate(-4.6 51.4 50.1)">
-          <polygon
-            points="28.6,13.0 87.4,13.0 105.7,31.3 105.7,89.2 81.7,113.3 31.1,113.3 3.0,85.2 3.0,38.6"
-            fill="#5a1c0c"
-            opacity="0.16"
-            filter="url(#soft)"
-          />
-          <clipPath id="cl7">
-            <polygon
-              points="25.6,0.0 84.4,0.0 102.7,18.3 102.7,76.2 78.7,100.2 28.1,100.2 0.0,72.2 0.0,25.6"
-            />
-          </clipPath>
-          <polygon points="25.6,0.0 84.4,0.0 72.9,20.9 31.9,19.7" fill="#ff9e86" />
-          <polygon points="84.4,0.0 102.7,18.3 83.7,32.3 72.9,20.9" fill="#ffbaa6" />
-          <polygon points="102.7,18.3 102.7,76.2 86.2,69.2 83.7,32.3" fill="#e45040" />
-          <polygon points="102.7,76.2 78.7,100.2 68.7,78.7 86.2,69.2" fill="#c13a2c" />
-          <polygon points="78.7,100.2 28.1,100.2 37.0,82.7 68.7,78.7" fill="#a8301f" />
-          <polygon points="28.1,100.2 0.0,72.2 20.0,64.7 37.0,82.7" fill="#cf4434" />
-          <polygon points="0.0,72.2 0.0,25.6 17.9,34.4 20.0,64.7" fill="#f06a52" />
-          <polygon points="0.0,25.6 25.6,0.0 31.9,19.7 17.9,34.4" fill="#ffcabb" />
-          <polygon
-            points="31.9,19.7 72.9,20.9 83.7,32.3 86.2,69.2 68.7,78.7 37.0,82.7 20.0,64.7 17.9,34.4"
-            fill="url(#tbl3)"
-          />
-          <line
-            x1="86.2"
-            y1="69.2"
-            x2="68.7"
-            y2="78.7"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <line
-            x1="86.2"
-            y1="69.2"
-            x2="86.2"
-            y2="69.2"
-            stroke="#ffd9cb"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-          <polygon points="33.9,24.7 53.9,22.7 35.9,49.8" fill="#fff" opacity=".55" />
-          <g clip-path="url(#cl7)">
-            <text
-              x="51.4"
-              y="73.9"
-              text-anchor="middle"
-              font-family="Recursive Variable"
-              font-weight="760"
-              style="font-variation-settings: &quot;MONO&quot; 1"
-              font-size="66"
-              fill="#fffaf7"
-              fill-opacity="1"
-            >
-              v
-            </text>
-          </g>
-          <polygon
-            points="25.6,0.0 84.4,0.0 102.7,18.3 102.7,76.2 78.7,100.2 28.1,100.2 0.0,72.2 0.0,25.6"
-            fill="none"
-            stroke="#7a220c"
-            stroke-opacity=".35"
-            stroke-width="1"
-          />
-        </g>
+        <circle cx="662" cy="252" r="101" fill="url(#burst)" />
         <polygon
-          points="711.4,225.0 719.0,245.3 703.3,244.2"
-          fill="#ff9b7b"
-          transform="rotate(98 711.4 237.7)"
+          points="650.1,197.3 655.4,211.8 646.0,209.0"
+          fill="#f2702c"
+          transform="rotate(226 650.1 206.4)"
         />
         <polygon
-          points="607.8,264.5 613.5,276.3 605.3,273.7"
-          fill="#e4482c"
-          transform="rotate(198 607.8 271.9)"
+          points="714.0,220.8 725.5,245.6 706.2,246.8"
+          fill="#331a10"
+          transform="rotate(278 714.0 236.3)"
         />
         <polygon
-          points="630.1,212.6 636.8,230.2 624.9,229.9"
-          fill="#ffb497"
-          transform="rotate(289 630.1 223.6)"
+          points="725.0,274.3 731.6,291.7 721.0,291.7"
+          fill="#331a10"
+          transform="rotate(286 725.0 285.2)"
         />
         <polygon
-          points="593.9,254.3 606.7,277.4 586.4,277.0"
-          fill="#f0603f"
-          transform="rotate(292 593.9 268.7)"
+          points="672.7,188.9 679.8,200.7 667.2,201.0"
+          fill="#f2702c"
+          transform="rotate(162 672.7 196.3)"
         />
         <polygon
-          points="619.3,270.4 629.8,295.8 610.2,295.4"
-          fill="#e4482c"
-          transform="rotate(154 619.3 286.3)"
+          points="663.0,274.5 674.2,299.6 652.2,294.5"
+          fill="#331a10"
+          transform="rotate(47 663.0 290.2)"
         />
         <polygon
-          points="640.7,252.9 648.7,276.6 635.6,274.9"
-          fill="#ffc6b0"
-          transform="rotate(294 640.7 267.7)"
+          points="658.9,192.1 665.2,211.4 651.8,207.7"
+          fill="#7a4329"
+          transform="rotate(296 658.9 204.2)"
         />
         <polygon
-          points="591.9,256.7 596.1,267.1 587.0,266.4"
-          fill="#ad2f17"
-          transform="rotate(178 591.9 263.2)"
+          points="703.4,196.6 708.2,208.8 698.3,206.1"
+          fill="#f2702c"
+          transform="rotate(250 703.4 204.2)"
         />
         <polygon
-          points="664.8,201.2 673.9,225.0 655.5,221.5"
-          fill="#ffb497"
-          transform="rotate(116 664.8 216.1)"
+          points="721.1,266.9 730.4,286.7 717.3,282.9"
+          fill="#7a4329"
+          transform="rotate(330 721.1 279.3)"
         />
         <polygon
-          points="606.9,252.0 619.6,276.1 600.3,274.1"
-          fill="#ad2f17"
-          transform="rotate(165 606.9 267.1)"
+          points="723.5,274.8 730.3,289.1 718.4,286.3"
+          fill="#6e3c24"
+          transform="rotate(114 723.5 283.8)"
         />
         <polygon
-          points="675.2,299.2 685.4,320.6 670.7,320.8"
-          fill="#ff9b7b"
-          transform="rotate(131 675.2 312.6)"
+          points="615.5,260.3 629.7,287.4 609.9,281.3"
+          fill="#ff8a40"
+          transform="rotate(38 615.5 277.3)"
         />
         <polygon
-          points="624.3,264.6 630.8,277.8 618.5,276.7"
-          fill="#e4482c"
-          transform="rotate(64 624.3 272.9)"
+          points="622.6,260.2 637.8,286.9 612.1,280.3"
+          fill="#3b1e12"
+          transform="rotate(256 622.6 276.9)"
         />
         <polygon
-          points="665.2,181.9 669.8,196.4 660.1,195.3"
-          fill="#ad2f17"
-          transform="rotate(348 665.2 191.0)"
+          points="623.0,249.1 630.0,261.8 617.2,262.0"
+          fill="#7a4329"
+          transform="rotate(325 623.0 257.0)"
         />
         <polygon
-          points="620.3,197.8 625.8,209.0 615.5,206.5"
-          fill="#ffb497"
-          transform="rotate(99 620.3 204.8)"
+          points="696.9,275.4 711.2,301.5 684.2,301.2"
+          fill="#d9561c"
+          transform="rotate(240 696.9 291.7)"
         />
         <polygon
-          points="694.2,264.3 699.7,275.0 691.9,275.0"
-          fill="#f0603f"
-          transform="rotate(88 694.2 271.0)"
+          points="660.6,264.8 670.1,287.6 649.6,285.9"
+          fill="#83492b"
+          transform="rotate(161 660.6 279.0)"
+        />
+        <polygon
+          points="641.7,253.8 649.2,274.8 633.6,270.7"
+          fill="#7a4329"
+          transform="rotate(145 641.7 266.9)"
         />
         <path
-          transform="translate(634.0,212.5)"
-          d="M0,-17.28 Q0,0 17.28,0 Q0,0 0,17.28 Q0,0 -17.28,0 Q0,0 0,-17.28Z"
-          fill="#fff"
+          transform="translate(637.4,216.3)"
+          d="M0,-17.92 Q0,0 17.92,0 Q0,0 0,17.92 Q0,0 -17.92,0 Q0,0 0,-17.92Z"
+          fill="#ffe6cc"
           opacity="1"
         />
         <path
-          transform="translate(693.4,239.5)"
-          d="M0,-10.8 Q0,0 10.8,0 Q0,0 0,10.8 Q0,0 -10.8,0 Q0,0 0,-10.8Z"
-          fill="#fff"
+          transform="translate(695.6,243.2)"
+          d="M0,-11.200000000000001 Q0,0 11.200000000000001,0 Q0,0 0,11.200000000000001 Q0,0 -11.200000000000001,0 Q0,0 0,-11.200000000000001Z"
+          fill="#ffe6cc"
           opacity="1"
         />
         <path
-          transform="translate(655.6,277.3)"
-          d="M0,-7.5600000000000005 Q0,0 7.5600000000000005,0 Q0,0 0,7.5600000000000005 Q0,0 -7.5600000000000005,0 Q0,0 0,-7.5600000000000005Z"
-          fill="#fff"
+          transform="translate(659.8,280.2)"
+          d="M0,-7.840000000000001 Q0,0 7.840000000000001,0 Q0,0 0,7.840000000000001 Q0,0 -7.840000000000001,0 Q0,0 0,-7.840000000000001Z"
+          fill="#ffe6cc"
           opacity="1"
         />
         <path
-          transform="translate(709.6,196.3)"
-          d="M0,-6.4799999999999995 Q0,0 6.4799999999999995,0 Q0,0 0,6.4799999999999995 Q0,0 -6.4799999999999995,0 Q0,0 0,-6.4799999999999995Z"
-          fill="#fff"
+          transform="translate(709.0,196.2)"
+          d="M0,-6.72 Q0,0 6.72,0 Q0,0 0,6.72 Q0,0 -6.72,0 Q0,0 0,-6.72Z"
+          fill="#ffe6cc"
           opacity="0.8"
         />
         <path
-          d="M661,277 C681,340 721,370 731,430"
+          d="M662,280 C682,342 722,370 732,430"
           fill="none"
           stroke="#34312c"
           stroke-opacity=".28"
@@ -730,8 +1522,8 @@
           stroke-dasharray="2 7"
           stroke-linecap="round"
         />
-        <circle cx="733.0" cy="441.7" r="13" fill="#000" opacity=".12" filter="url(#soft)" />
-        <circle cx="731.0" cy="430" r="13" fill="url(#marble)" />
+        <circle cx="734.0" cy="441.7" r="13" fill="#000" opacity=".12" filter="url(#soft)" />
+        <circle cx="732.0" cy="430" r="13" fill="url(#marble)" />
         <rect
           x="620"
           y="515"
