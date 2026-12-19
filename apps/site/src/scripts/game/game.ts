@@ -268,11 +268,12 @@ export function play(options: PlayOptions): { leave(): void } {
       }
     },
   })
-  // The gem look (gems.ts), a prototype: on unless `?gems=0`, and only with WebGL2.
+  // The gem look (gems.ts), a prototype: on unless `?gems=0`, and only with WebGL2 on a real
+  // GPU; `?gems=1` forces it on a software one (screenshots in CI-like browsers).
+  const gemsAsked = new URLSearchParams(location.search).get("gems")
   const gemCanvas = el("canvas", "game__gems") as HTMLCanvasElement
   stage.append(flood, gemCanvas, world, hud, hint, live, menu.root)
-  const gems =
-    new URLSearchParams(location.search).get("gems") === "0" ? undefined : createGems(gemCanvas)
+  const gems = gemsAsked === "0" ? undefined : createGems(gemCanvas, { force: gemsAsked === "1" })
   if (gems) stage.classList.add("has-gems")
   else gemCanvas.remove()
   let gemColor: [number, number, number] = [0.95, 0.45, 0.25]

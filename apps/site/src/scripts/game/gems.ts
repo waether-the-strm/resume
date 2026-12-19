@@ -454,9 +454,22 @@ export function readColor(css: string): [number, number, number] {
   return [r / 255, g / 255, b / 255]
 }
 
-export function createGems(canvas: HTMLCanvasElement): Gems | undefined {
+/** A GPU in software only (SwiftShader, llvmpipe): every frame of the stones would cost the
+ *  play its smoothness, so the game keeps its CSS blocks there. */
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|software/i
+
+export function createGems(
+  canvas: HTMLCanvasElement,
+  { force = false }: { force?: boolean } = {}
+): Gems | undefined {
   const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: true, alpha: true })
   if (!gl) return undefined
+  const info = gl.getExtension("WEBGL_debug_renderer_info")
+  const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "")
+  if (!force && SOFTWARE.test(renderer)) {
+    gl.getExtension("WEBGL_lose_context")?.loseContext()
+    return undefined
+  }
   const tileProgram = compile(gl, TILE_VS, TILE_FS)
   const sparkProgram = compile(gl, SPARK_VS, SPARK_FS)
   if (!tileProgram || !sparkProgram) return undefined
