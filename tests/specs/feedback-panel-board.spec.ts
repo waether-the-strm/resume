@@ -9,22 +9,49 @@ import type { BoardEntry } from "../../apps/site/src/worker/board.ts"
 
 const report = buildReport(fixtureRows(), new Date("2026-12-14T09:00:00Z"), fixtureConfig)
 const board: BoardEntry[] = [
-  { id: 1, name: "Ada", ms: 24_300, at: "2026-12-18 10:00:00", stage: "production", hidden: false },
+  {
+    id: 1,
+    name: "Ada",
+    ms: 24_300,
+    at: "2026-12-18 10:00:00",
+    stage: "production",
+    screen: "wide",
+    w: 1440,
+    h: 900,
+    hidden: false,
+  },
   {
     id: 2,
     name: "Rude",
     ms: 25_100,
     at: "2026-12-18 10:05:00",
     stage: "production",
+    screen: "narrow",
+    w: 390,
+    h: 844,
     hidden: false,
   },
-  { id: 3, name: "Gone", ms: 26_000, at: "2026-12-18 10:06:00", stage: "production", hidden: true },
+  {
+    id: 3,
+    name: "Gone",
+    ms: 26_000,
+    at: "2026-12-18 10:06:00",
+    stage: "production",
+    screen: "wide",
+    w: 1440,
+    h: 900,
+    hidden: true,
+  },
   {
     id: 4,
     name: "Preview",
     ms: 30_000,
     at: "2026-12-18 11:00:00",
     stage: "preview",
+    // Saved before the split: migration 0006 puts it on the narrow board, size unknown.
+    screen: "narrow",
+    w: null,
+    h: null,
     hidden: false,
   },
 ]
@@ -63,6 +90,8 @@ test("the board lists every time, by stage, the hidden ones struck out", async (
   await expect(section.locator(".fr-board-row[data-hidden]")).toHaveCount(1)
   await expect(section.locator("[data-board-hide]")).toHaveCount(3)
   await expect(section.locator('[data-board="4"]')).toContainText("preview")
+  await expect(section.locator('[data-board="4"]')).toContainText("narrow size unknown")
+  await expect(section.locator('[data-board="2"]')).toContainText("narrow 390×844")
 })
 
 test("Hide asks first, then takes the time off the board", async ({ page }) => {

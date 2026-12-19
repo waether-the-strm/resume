@@ -2,6 +2,13 @@
 // 0021) is everyone's, kept by the Worker in D1; when it cannot be reached, or refuses a time,
 // the player's own browser keeps it (`localBoard`). Both are a `Board`, so the game asks the
 // same questions of either.
+//
+// Narrow and wide screens have a board each (lib/board-screen.ts): a time goes on the board of the
+// size it was played at, and each board is read for one of the two.
+
+import { screenOf, type Screen } from "../../lib/board-screen.ts"
+
+export type { Screen }
 
 export interface Entry {
   name: string
@@ -14,6 +21,12 @@ export interface Entry {
   play?: number
 }
 
+/** A time to save: an entry and the board's size it was set at, in CSS pixels. */
+export interface NewEntry extends Entry {
+  w: number
+  h: number
+}
+
 export interface Added {
   entries: Entry[]
   /** The entry's place: 0 first, -1 not on the board. */
@@ -23,9 +36,10 @@ export interface Added {
 }
 
 export interface Board {
-  top(): Promise<Entry[]>
-  /** Adds an entry; returns the board after it and the entry's place. */
-  add(entry: Entry): Promise<Added>
+  /** The board of one screen size. */
+  top(screen: Screen): Promise<Entry[]>
+  /** Adds an entry to the board of its size; returns that board after it and the entry's place. */
+  add(entry: NewEntry): Promise<Added>
   /** A game starts (its first launch): the shared board starts its own clock. */
   start?(): void
   /** Whose board is shown now: everyone's, or this browser's (after a failure). */
@@ -86,33 +100,41 @@ function parse(raw: string | null): Entry[] {
 
 type Store = Pick<Storage, "getItem" | "setItem">
 
-/** The board in the browser's storage. Without storage (a private window) it lasts the visit. */
-export function localBoard(storage: Store | undefined, key = "strm-play-board"): Board {
-  let memory: Entry[] = []
+/**
+ * The board in the browser's storage, one key for each screen size (`<prefix>-narrow`,
+ * `<prefix>-wide`). Without storage (a private window) it lasts the visit.
+ */
+export function localBoard(storage: Store | undefined, prefix = "strm-play-board"): Board {
+  const memory: Record<Screen, Entry[]> = { narrow: [], wide: [] }
   /** The storage refused a write: from then on this visit's board is the one in memory. */
   let refused = !storage
-  const read = (): Entry[] => {
-    if (refused) return memory
+  const read = (screen: Screen): Entry[] => {
+    if (refused) return memory[screen]
     try {
-      return parse(storage?.getItem(key) ?? null)
+      return parse(storage?.getItem(`${prefix}-${screen}`) ?? null)
     } catch {
-      return memory
+      return memory[screen]
     }
   }
-  const write = (entries: Entry[]): void => {
-    memory = entries
+  const write = (screen: Screen, entries: Entry[]): void => {
+    memory[screen] = entries
     try {
-      storage?.setItem(key, JSON.stringify(entries))
+      storage?.setItem(`${prefix}-${screen}`, JSON.stringify(entries))
     } catch {
       // Full, or a private window that reads but does not write: kept in memory for this visit.
       refused = true
     }
   }
   return {
-    top: async () => read(),
+    top: async (screen) => read(screen),
     add: async (entry) => {
-      const result = insert(read(), { name: cleanName(entry.name), ms: entry.ms, at: entry.at })
-      write(result.entries)
+      const screen = screenOf(entry.w)
+      const result = insert(read(screen), {
+        name: cleanName(entry.name),
+        ms: entry.ms,
+        at: entry.at,
+      })
+      write(screen, result.entries)
       return result
     },
   }
@@ -158,10 +180,10 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
         .then(async (r) => (r.ok ? (((await r.json()) as { run?: string }).run ?? null) : null))
         .catch(() => null)
     },
-    async top() {
+    async top(screen) {
       if (shared) {
         try {
-          const entries = await read(await fetcher(API, timeout()))
+          const entries = await read(await fetcher(`${API}?screen=${screen}`, timeout()))
           if (entries) {
             shown = true
             return entries
@@ -171,7 +193,7 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
         }
       }
       shown = false
-      return fallback.top()
+      return fallback.top(screen)
     },
     async add(entry) {
       const id = shared ? await run : null
@@ -182,10 +204,14 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
             name: entry.name,
             ms: entry.ms,
             play: entry.play ?? entry.ms,
+            w: entry.w,
+            h: entry.h,
           })
           if (response.status === 422 || response.status === 400) {
             const { error } = (await response.json()) as { error?: string }
-            if (error === "name") return { entries: await this.top(), rank: -1, refused: "name" }
+            if (error === "name") {
+              return { entries: await this.top(screenOf(entry.w)), rank: -1, refused: "name" }
+            }
             shared = shown = false
             return { ...(await fallback.add(entry)), refused: "time" }
           }

@@ -138,6 +138,10 @@ watcher for new ones. Brief Jan before each batch.
 
 ## In progress
 
+- **Two boards, narrow and wide** (ADR 0024, for `v2.0.4`): built, in review. Before the tag, Jan
+  applies migration 0006 to the remote database
+  (`pnpm --filter @strm/site exec wrangler d1 migrations apply strm-telemetry --remote`); it only
+  adds columns and puts the times saved so far on the narrow board.
 - **The share image** (#156): "The break" (strm.dev in gems, the dot shattered into the ball,
   "something is cracking") replaces the screenshot as `en.png`, and without the caption as `pl.png`,
   until Jan writes a Polish line. Live with `v2.0.2`; the platforms keep the old card until they are
