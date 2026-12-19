@@ -1,0 +1,414 @@
+<!doctype html>
+<!--
+  The crack at night: a share card for strm.dev, 1200x630 (issue #156). Drawn in Jan's design canvas on
+  19 Dec 2026 and kept here as the source. tests/share-image.ts renders it to apps/site/public/share/.
+  The colours are strm-ui primitives (paper, coal, stone, red); the font is the site's own Recursive.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The crack at night</title>
+    <style>
+      @font-face {
+        font-family: "Recursive Variable";
+        font-weight: 300 1000;
+        src: url("../../packages/strm-ui/src/fonts/recursive.woff2") format("woff2");
+      }
+      body {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      style="
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #161513;
+        font-family: &quot;Recursive Variable&quot;, ui-monospace, monospace;
+        font-variation-settings: &quot;MONO&quot; 1;
+      "
+    >
+      <svg
+        width="1200"
+        height="630"
+        viewBox="0 0 1200 630"
+        style="position: absolute; inset: 0"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="tbl" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f6805f" />
+            <stop offset="1" stop-color="#dd4424" />
+          </linearGradient>
+          <linearGradient id="tbl0" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f6805f" />
+            <stop offset="1" stop-color="#dd4424" />
+          </linearGradient>
+          <linearGradient id="tbl1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fb9566" />
+            <stop offset="1" stop-color="#e2562a" />
+          </linearGradient>
+          <linearGradient id="tbl2" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ee6c5a" />
+            <stop offset="1" stop-color="#cf3324" />
+          </linearGradient>
+          <linearGradient id="tbl3" x1=".2" y1="0" x2=".9" y2="1">
+            <stop offset="0" stop-color="#f7826c" />
+            <stop offset="1" stop-color="#dc4636" />
+          </linearGradient>
+          <radialGradient id="marble" cx=".35" cy=".3" r=".8">
+            <stop offset="0" stop-color="#f4f1ea" />
+            <stop offset=".45" stop-color="#a39e94" />
+            <stop offset="1" stop-color="#34312c" />
+          </radialGradient>
+          <radialGradient id="glow">
+            <stop offset="0" stop-color="#f0603f" stop-opacity=".55" />
+            <stop offset=".5" stop-color="#e4482c" stop-opacity=".16" />
+            <stop offset="1" stop-color="#e4482c" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="glint" x1="0" x2="1">
+            <stop offset="0" stop-color="#34312c" stop-opacity="0" />
+            <stop offset=".5" stop-color="#ffffff" />
+            <stop offset="1" stop-color="#34312c" stop-opacity="0" />
+          </linearGradient>
+          <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="7" />
+          </filter>
+          <filter id="blur2" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2.5" />
+          </filter>
+        </defs>
+        <circle cx="1110" cy="598" r="1.0" fill="#efece4" opacity="0.47" />
+        <circle cx="508" cy="334" r="1.0" fill="#f0603f" opacity="0.32" />
+        <circle cx="533" cy="139" r="1.6" fill="#efece4" opacity="0.29" />
+        <circle cx="1178" cy="314" r="1.0" fill="#f0603f" opacity="0.49" />
+        <circle cx="518" cy="486" r="1.0" fill="#efece4" opacity="0.47" />
+        <circle cx="789" cy="391" r="1.3" fill="#f0603f" opacity="0.54" />
+        <circle cx="442" cy="360" r="1.3" fill="#f0603f" opacity="0.28" />
+        <circle cx="569" cy="452" r="2.0" fill="#a39e94" opacity="0.51" />
+        <circle cx="196" cy="503" r="2.0" fill="#a39e94" opacity="0.50" />
+        <circle cx="624" cy="367" r="1.0" fill="#efece4" opacity="0.41" />
+        <circle cx="682" cy="592" r="1.3" fill="#f0603f" opacity="0.37" />
+        <circle cx="444" cy="182" r="1.3" fill="#a39e94" opacity="0.46" />
+        <circle cx="310" cy="67" r="1.0" fill="#f0603f" opacity="0.55" />
+        <circle cx="592" cy="207" r="1.0" fill="#f0603f" opacity="0.47" />
+        <circle cx="1135" cy="105" r="1.0" fill="#efece4" opacity="0.49" />
+        <circle cx="472" cy="102" r="1.0" fill="#f0603f" opacity="0.25" />
+        <circle cx="267" cy="467" r="1.0" fill="#f0603f" opacity="0.61" />
+        <circle cx="534" cy="58" r="1.0" fill="#a39e94" opacity="0.43" />
+        <circle cx="44" cy="167" r="2.0" fill="#efece4" opacity="0.54" />
+        <circle cx="551" cy="186" r="1.0" fill="#efece4" opacity="0.46" />
+        <circle cx="779" cy="435" r="2.0" fill="#efece4" opacity="0.34" />
+        <circle cx="506" cy="568" r="1.6" fill="#a39e94" opacity="0.50" />
+        <circle cx="497" cy="104" r="2.0" fill="#f0603f" opacity="0.56" />
+        <circle cx="83" cy="605" r="1.0" fill="#f0603f" opacity="0.36" />
+        <circle cx="492" cy="486" r="2.0" fill="#f0603f" opacity="0.46" />
+        <circle cx="992" cy="68" r="1.0" fill="#a39e94" opacity="0.62" />
+        <circle cx="874" cy="271" r="1.0" fill="#f0603f" opacity="0.28" />
+        <circle cx="674" cy="341" r="1.0" fill="#f0603f" opacity="0.61" />
+        <circle cx="959" cy="623" r="1.3" fill="#efece4" opacity="0.38" />
+        <circle cx="28" cy="603" r="1.6" fill="#efece4" opacity="0.55" />
+        <circle cx="36" cy="412" r="1.6" fill="#efece4" opacity="0.41" />
+        <circle cx="333" cy="376" r="2.0" fill="#f0603f" opacity="0.46" />
+        <circle cx="631" cy="188" r="1.0" fill="#efece4" opacity="0.58" />
+        <circle cx="1036" cy="314" r="1.0" fill="#f0603f" opacity="0.42" />
+        <circle cx="494" cy="429" r="1.6" fill="#a39e94" opacity="0.55" />
+        <circle cx="328" cy="586" r="1.0" fill="#a39e94" opacity="0.26" />
+        <circle cx="1064" cy="421" r="2.0" fill="#a39e94" opacity="0.45" />
+        <circle cx="829" cy="242" r="1.3" fill="#efece4" opacity="0.44" />
+        <circle cx="132" cy="292" r="1.0" fill="#a39e94" opacity="0.46" />
+        <circle cx="531" cy="541" r="1.3" fill="#efece4" opacity="0.34" />
+        <circle cx="1179" cy="400" r="1.0" fill="#a39e94" opacity="0.56" />
+        <circle cx="331" cy="228" r="1.0" fill="#f0603f" opacity="0.57" />
+        <circle cx="108" cy="465" r="1.6" fill="#f0603f" opacity="0.51" />
+        <circle cx="352" cy="49" r="2.0" fill="#efece4" opacity="0.26" />
+        <circle cx="144" cy="470" r="1.0" fill="#efece4" opacity="0.48" />
+        <circle cx="167" cy="461" r="1.6" fill="#f0603f" opacity="0.36" />
+        <circle cx="954" cy="30" r="1.0" fill="#f0603f" opacity="0.54" />
+        <circle cx="123" cy="18" r="1.3" fill="#efece4" opacity="0.31" />
+        <circle cx="257" cy="609" r="1.3" fill="#f0603f" opacity="0.33" />
+        <circle cx="704" cy="591" r="1.3" fill="#f0603f" opacity="0.50" />
+        <circle cx="894" cy="583" r="1.3" fill="#a39e94" opacity="0.59" />
+        <circle cx="1178" cy="619" r="1.0" fill="#a39e94" opacity="0.39" />
+        <circle cx="929" cy="524" r="1.0" fill="#a39e94" opacity="0.40" />
+        <circle cx="869" cy="478" r="2.0" fill="#efece4" opacity="0.33" />
+        <circle cx="488" cy="37" r="1.3" fill="#f0603f" opacity="0.41" />
+        <circle cx="988" cy="371" r="1.6" fill="#a39e94" opacity="0.34" />
+        <circle cx="378" cy="423" r="1.6" fill="#efece4" opacity="0.40" />
+        <circle cx="441" cy="314" r="1.0" fill="#f0603f" opacity="0.59" />
+        <circle cx="758" cy="513" r="1.0" fill="#a39e94" opacity="0.62" />
+        <circle cx="793" cy="271" r="1.0" fill="#a39e94" opacity="0.57" />
+        <circle cx="470" cy="241" r="1.0" fill="#f0603f" opacity="0.26" />
+        <circle cx="469" cy="614" r="1.3" fill="#f0603f" opacity="0.31" />
+        <circle cx="723" cy="40" r="2.0" fill="#f0603f" opacity="0.42" />
+        <circle cx="901" cy="585" r="1.6" fill="#a39e94" opacity="0.51" />
+        <circle cx="1175" cy="503" r="1.0" fill="#f0603f" opacity="0.25" />
+        <circle cx="624" cy="131" r="1.0" fill="#a39e94" opacity="0.55" />
+        <circle cx="375" cy="443" r="1.6" fill="#a39e94" opacity="0.60" />
+        <circle cx="1125" cy="341" r="1.3" fill="#f0603f" opacity="0.25" />
+        <circle cx="948" cy="359" r="2.0" fill="#efece4" opacity="0.27" />
+        <circle cx="937" cy="88" r="1.0" fill="#f0603f" opacity="0.60" />
+        <circle cx="1164" cy="70" r="2.0" fill="#efece4" opacity="0.56" />
+        <circle cx="1154" cy="21" r="1.6" fill="#f0603f" opacity="0.26" />
+        <circle cx="317" cy="343" r="1.6" fill="#f0603f" opacity="0.49" />
+        <circle cx="1051" cy="124" r="1.0" fill="#f0603f" opacity="0.56" />
+        <circle cx="211" cy="137" r="1.0" fill="#f0603f" opacity="0.50" />
+        <circle cx="171" cy="615" r="1.0" fill="#f0603f" opacity="0.56" />
+        <circle cx="911" cy="359" r="2.0" fill="#a39e94" opacity="0.55" />
+        <circle cx="764" cy="88" r="1.0" fill="#a39e94" opacity="0.49" />
+        <circle cx="1129" cy="351" r="1.6" fill="#efece4" opacity="0.57" />
+        <circle cx="98" cy="205" r="2.0" fill="#efece4" opacity="0.57" />
+        <circle cx="249" cy="507" r="1.0" fill="#efece4" opacity="0.31" />
+        <circle cx="984" cy="422" r="1.0" fill="#f0603f" opacity="0.57" />
+        <circle cx="903" cy="124" r="1.0" fill="#f0603f" opacity="0.51" />
+        <circle cx="777" cy="378" r="1.0" fill="#efece4" opacity="0.35" />
+        <circle cx="720" cy="519" r="1.0" fill="#efece4" opacity="0.44" />
+        <circle cx="429" cy="129" r="2.0" fill="#a39e94" opacity="0.62" />
+        <circle cx="922" cy="62" r="1.0" fill="#efece4" opacity="0.39" />
+        <circle cx="1062" cy="289" r="1.0" fill="#f0603f" opacity="0.46" />
+        <circle cx="297" cy="24" r="2.0" fill="#efece4" opacity="0.54" />
+        <circle cx="883" cy="96" r="2.0" fill="#a39e94" opacity="0.49" />
+        <ellipse cx="600" cy="285" rx="430" ry="300" fill="url(#glow)" />
+        <path
+          d="M180,330 C260,120 520,90 720,140 S1060,300 960,420 S520,520 330,450"
+          fill="none"
+          stroke="#efece4"
+          stroke-opacity=".28"
+          stroke-width="1.4"
+        />
+        <g transform="translate(445.0,185.0) rotate(-4 155.0 100.0)">
+          <polygon
+            points="58.0,26.0 264.0,26.0 316.0,78.0 316.0,174.0 264.0,226.0 58.0,226.0 6.0,174.0 6.0,78.0"
+            fill="#5a1c0c"
+            opacity="0.0"
+            filter="url(#soft)"
+          />
+          <clipPath id="cl1">
+            <polygon
+              points="52.0,0.0 258.0,0.0 310.0,52.0 310.0,148.0 258.0,200.0 52.0,200.0 0.0,148.0 0.0,52.0"
+            />
+          </clipPath>
+          <polygon points="52.0,0.0 258.0,0.0 238.0,43.1 69.7,37.4" fill="#ff9b7b" />
+          <polygon points="258.0,0.0 310.0,52.0 269.2,69.5 238.0,43.1" fill="#ffb497" />
+          <polygon points="310.0,52.0 310.0,148.0 271.6,136.8 269.2,69.5" fill="#e4482c" />
+          <polygon points="310.0,148.0 258.0,200.0 241.5,157.1 271.6,136.8" fill="#c2371d" />
+          <polygon points="258.0,200.0 52.0,200.0 65.7,161.8 241.5,157.1" fill="#ad2f17" />
+          <polygon points="52.0,200.0 0.0,148.0 41.5,132.2 65.7,161.8" fill="#cf3e1f" />
+          <polygon points="0.0,148.0 0.0,52.0 40.0,65.1 41.5,132.2" fill="#f0603f" />
+          <polygon points="0.0,52.0 52.0,0.0 69.7,37.4 40.0,65.1" fill="#ffc6b0" />
+          <polygon
+            points="69.7,37.4 238.0,43.1 269.2,69.5 271.6,136.8 241.5,157.1 65.7,161.8 41.5,132.2 40.0,65.1"
+            fill="url(#tbl)"
+          />
+          <line
+            x1="69.7"
+            y1="37.4"
+            x2="269.2"
+            y2="69.5"
+            stroke="#ffd9cb"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+          <line
+            x1="238.0"
+            y1="43.1"
+            x2="69.7"
+            y2="37.4"
+            stroke="#ffd9cb"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+          <polygon points="73.7,47.4 113.7,43.4 77.7,97.4" fill="#fff" opacity=".55" />
+          <polygon
+            points="52.0,0.0 258.0,0.0 310.0,52.0 310.0,148.0 258.0,200.0 52.0,200.0 0.0,148.0 0.0,52.0"
+            fill="none"
+            stroke="#7a220c"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+        </g>
+        <path
+          d="M520,195 L560,250 L548,275 L612,318 L600,342 L646,372"
+          fill="none"
+          stroke="#fff0e8"
+          stroke-width="5"
+          opacity=".55"
+          filter="url(#blur2)"
+        />
+        <path
+          d="M520,195 L560,250 L548,275 L612,318 L600,342 L646,372"
+          fill="none"
+          stroke="#fff8f3"
+          stroke-width="1.6"
+        />
+        <line
+          x1="607"
+          y1="234"
+          x2="679"
+          y2="76"
+          stroke="#ffd2c2"
+          stroke-opacity="0.05"
+          stroke-width="1"
+        />
+        <line
+          x1="622"
+          y1="243"
+          x2="747"
+          y2="110"
+          stroke="#ffd2c2"
+          stroke-opacity="0.14"
+          stroke-width="1"
+        />
+        <line
+          x1="635"
+          y1="256"
+          x2="800"
+          y2="160"
+          stroke="#ffd2c2"
+          stroke-opacity="0.08"
+          stroke-width="1"
+        />
+        <line
+          x1="642"
+          y1="272"
+          x2="833"
+          y2="222"
+          stroke="#ffd2c2"
+          stroke-opacity="0.06"
+          stroke-width="1"
+        />
+        <line
+          x1="645"
+          y1="290"
+          x2="845"
+          y2="290"
+          stroke="#ffd2c2"
+          stroke-opacity="0.14"
+          stroke-width="1"
+        />
+        <line
+          x1="642"
+          y1="308"
+          x2="833"
+          y2="358"
+          stroke="#ffd2c2"
+          stroke-opacity="0.12"
+          stroke-width="1"
+        />
+        <line
+          x1="635"
+          y1="324"
+          x2="800"
+          y2="420"
+          stroke="#ffd2c2"
+          stroke-opacity="0.12"
+          stroke-width="1"
+        />
+        <line
+          x1="622"
+          y1="337"
+          x2="747"
+          y2="470"
+          stroke="#ffd2c2"
+          stroke-opacity="0.13"
+          stroke-width="1"
+        />
+        <line
+          x1="607"
+          y1="346"
+          x2="679"
+          y2="504"
+          stroke="#ffd2c2"
+          stroke-opacity="0.08"
+          stroke-width="1"
+        />
+        <path
+          transform="translate(612.0,318.0)"
+          d="M0,-22 Q0,0 22,0 Q0,0 0,22 Q0,0 -22,0 Q0,0 0,-22Z"
+          fill="#fff"
+          opacity="1"
+        />
+        <path
+          transform="translate(612.0,318.0)"
+          d="M0,-46 Q0,0 46,0 Q0,0 0,46 Q0,0 -46,0 Q0,0 0,-46Z"
+          fill="#fff"
+          opacity="0.2"
+        />
+        <path
+          transform="translate(470.0,200.0)"
+          d="M0,-9 Q0,0 9,0 Q0,0 0,9 Q0,0 -9,0 Q0,0 0,-9Z"
+          fill="#fff"
+          opacity="0.8"
+        />
+        <path
+          transform="translate(770.0,380.0)"
+          d="M0,-7 Q0,0 7,0 Q0,0 0,7 Q0,0 -7,0 Q0,0 0,-7Z"
+          fill="#fff"
+          opacity="0.7"
+        />
+        <polygon
+          points="550.1,450.0 555.9,463.1 547.1,461.0"
+          fill="#f0603f"
+          transform="rotate(243 550.1 458.2)"
+        />
+        <polygon
+          points="665.7,433.8 672.9,447.1 659.7,447.5"
+          fill="#ad2f17"
+          transform="rotate(198 665.7 442.1)"
+        />
+        <polygon
+          points="695.4,349.8 699.8,363.0 691.2,362.8"
+          fill="#ffb497"
+          transform="rotate(99 695.4 358.0)"
+        />
+        <polygon
+          points="705.0,441.2 710.3,449.8 702.2,450.0"
+          fill="#c2371d"
+          transform="rotate(217 705.0 446.6)"
+        />
+        <polygon
+          points="671.4,335.6 676.8,344.5 669.1,342.8"
+          fill="#e4482c"
+          transform="rotate(353 671.4 341.1)"
+        />
+        <polygon
+          points="688.2,387.5 695.5,400.9 682.6,399.0"
+          fill="#c2371d"
+          transform="rotate(212 688.2 395.9)"
+        />
+      </svg>
+      <p
+        style="
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: 462px;
+          margin: 0;
+          text-align: center;
+          font-size: 38px;
+          font-weight: 600;
+          letter-spacing: 0.08em;
+          color: #efece4;
+        "
+      >
+        strm.dev
+      </p>
+      <p
+        style="
+          position: absolute;
+          right: 64px;
+          top: 48px;
+          margin: 0;
+          font-size: 24px;
+          letter-spacing: 0.18em;
+          color: #f0603f;
+        "
+      >
+        11.01.2027
+      </p>
+    </div>
+  </body>
+</html>

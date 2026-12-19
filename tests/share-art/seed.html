@@ -1,0 +1,443 @@
+<!doctype html>
+<!--
+  The seed: a share card for strm.dev, 1200x630 (issue #156). Drawn in Jan's design canvas on
+  19 Dec 2026 and kept here as the source. tests/share-image.ts renders it to apps/site/public/share/.
+  The colours are strm-ui primitives (paper, coal, stone, red); the font is the site's own Recursive.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The seed</title>
+    <style>
+      @font-face {
+        font-family: "Recursive Variable";
+        font-weight: 300 1000;
+        src: url("../../packages/strm-ui/src/fonts/recursive.woff2") format("woff2");
+      }
+      body {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      style="
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: #f6f4ef;
+        font-family: &quot;Recursive Variable&quot;, ui-monospace, monospace;
+        font-variation-settings: &quot;MONO&quot; 1;
+      "
+    >
+      <svg
+        width="1200"
+        height="630"
+        viewBox="0 0 1200 630"
+        style="position: absolute; inset: 0"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="tbl" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f6805f" />
+            <stop offset="1" stop-color="#dd4424" />
+          </linearGradient>
+          <linearGradient id="tbl0" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f6805f" />
+            <stop offset="1" stop-color="#dd4424" />
+          </linearGradient>
+          <linearGradient id="tbl1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fb9566" />
+            <stop offset="1" stop-color="#e2562a" />
+          </linearGradient>
+          <linearGradient id="tbl2" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ee6c5a" />
+            <stop offset="1" stop-color="#cf3324" />
+          </linearGradient>
+          <linearGradient id="tbl3" x1=".2" y1="0" x2=".9" y2="1">
+            <stop offset="0" stop-color="#f7826c" />
+            <stop offset="1" stop-color="#dc4636" />
+          </linearGradient>
+          <radialGradient id="marble" cx=".35" cy=".3" r=".8">
+            <stop offset="0" stop-color="#f4f1ea" />
+            <stop offset=".45" stop-color="#a39e94" />
+            <stop offset="1" stop-color="#34312c" />
+          </radialGradient>
+          <radialGradient id="glow">
+            <stop offset="0" stop-color="#f0603f" stop-opacity=".55" />
+            <stop offset=".5" stop-color="#e4482c" stop-opacity=".16" />
+            <stop offset="1" stop-color="#e4482c" stop-opacity="0" />
+          </radialGradient>
+          <linearGradient id="glint" x1="0" x2="1">
+            <stop offset="0" stop-color="#34312c" stop-opacity="0" />
+            <stop offset=".5" stop-color="#ffffff" />
+            <stop offset="1" stop-color="#34312c" stop-opacity="0" />
+          </linearGradient>
+          <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="7" />
+          </filter>
+          <filter id="blur2" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2.5" />
+          </filter>
+        </defs>
+        <circle cx="747" cy="467" r="2.0" fill="#a39e94" opacity="0.81" />
+        <circle cx="931" cy="157" r="1.0" fill="#a39e94" opacity="0.41" />
+        <circle cx="563" cy="155" r="2.0" fill="#a39e94" opacity="0.67" />
+        <circle cx="16" cy="137" r="1.3" fill="#a39e94" opacity="0.85" />
+        <circle cx="919" cy="101" r="1.0" fill="#a39e94" opacity="0.69" />
+        <circle cx="534" cy="83" r="1.0" fill="#a39e94" opacity="0.78" />
+        <circle cx="1152" cy="104" r="1.0" fill="#6b675f" opacity="0.52" />
+        <circle cx="239" cy="552" r="1.0" fill="#a39e94" opacity="0.87" />
+        <circle cx="829" cy="609" r="1.6" fill="#6b675f" opacity="0.36" />
+        <circle cx="498" cy="590" r="1.3" fill="#a39e94" opacity="0.53" />
+        <circle cx="981" cy="369" r="2.0" fill="#f0603f" opacity="0.74" />
+        <circle cx="79" cy="224" r="1.3" fill="#6b675f" opacity="0.73" />
+        <circle cx="222" cy="298" r="1.0" fill="#a39e94" opacity="0.49" />
+        <circle cx="1127" cy="598" r="1.3" fill="#6b675f" opacity="0.36" />
+        <circle cx="945" cy="231" r="2.0" fill="#a39e94" opacity="0.60" />
+        <circle cx="849" cy="393" r="1.0" fill="#a39e94" opacity="0.77" />
+        <circle cx="1116" cy="593" r="1.3" fill="#f0603f" opacity="0.55" />
+        <circle cx="630" cy="489" r="1.0" fill="#f0603f" opacity="0.76" />
+        <circle cx="957" cy="542" r="1.0" fill="#6b675f" opacity="0.87" />
+        <circle cx="109" cy="215" r="2.0" fill="#6b675f" opacity="0.85" />
+        <circle cx="408" cy="582" r="2.0" fill="#a39e94" opacity="0.52" />
+        <circle cx="380" cy="112" r="1.0" fill="#f0603f" opacity="0.43" />
+        <circle cx="827" cy="628" r="1.0" fill="#f0603f" opacity="0.38" />
+        <circle cx="1184" cy="336" r="1.6" fill="#a39e94" opacity="0.48" />
+        <circle cx="713" cy="521" r="1.6" fill="#f0603f" opacity="0.58" />
+        <circle cx="67" cy="577" r="1.0" fill="#6b675f" opacity="0.53" />
+        <circle cx="248" cy="618" r="2.0" fill="#a39e94" opacity="0.70" />
+        <circle cx="946" cy="67" r="1.6" fill="#6b675f" opacity="0.43" />
+        <circle cx="1014" cy="186" r="1.6" fill="#f0603f" opacity="0.82" />
+        <circle cx="1171" cy="286" r="1.6" fill="#f0603f" opacity="0.75" />
+        <circle cx="575" cy="183" r="1.6" fill="#a39e94" opacity="0.41" />
+        <circle cx="986" cy="335" r="1.0" fill="#f0603f" opacity="0.87" />
+        <circle cx="1041" cy="113" r="1.6" fill="#6b675f" opacity="0.63" />
+        <circle cx="658" cy="317" r="1.0" fill="#6b675f" opacity="0.73" />
+        <circle cx="797" cy="479" r="1.3" fill="#f0603f" opacity="0.74" />
+        <circle cx="337" cy="306" r="1.3" fill="#6b675f" opacity="0.71" />
+        <circle cx="697" cy="7" r="2.0" fill="#6b675f" opacity="0.53" />
+        <circle cx="328" cy="182" r="2.0" fill="#f0603f" opacity="0.72" />
+        <circle cx="428" cy="173" r="1.3" fill="#f0603f" opacity="0.87" />
+        <circle cx="490" cy="581" r="1.0" fill="#f0603f" opacity="0.60" />
+        <circle cx="437" cy="211" r="1.0" fill="#f0603f" opacity="0.89" />
+        <circle cx="238" cy="228" r="1.6" fill="#6b675f" opacity="0.73" />
+        <circle cx="864" cy="460" r="1.0" fill="#f0603f" opacity="0.78" />
+        <circle cx="697" cy="419" r="1.6" fill="#6b675f" opacity="0.69" />
+        <circle cx="930" cy="401" r="1.0" fill="#a39e94" opacity="0.44" />
+        <circle cx="529" cy="410" r="1.0" fill="#f0603f" opacity="0.45" />
+        <circle cx="862" cy="621" r="1.0" fill="#a39e94" opacity="0.38" />
+        <circle cx="160" cy="200" r="1.0" fill="#6b675f" opacity="0.46" />
+        <circle cx="43" cy="293" r="1.6" fill="#f0603f" opacity="0.69" />
+        <circle cx="708" cy="150" r="1.3" fill="#a39e94" opacity="0.54" />
+        <circle cx="1143" cy="539" r="1.0" fill="#f0603f" opacity="0.81" />
+        <circle cx="449" cy="23" r="2.0" fill="#6b675f" opacity="0.40" />
+        <circle cx="654" cy="214" r="2.0" fill="#6b675f" opacity="0.88" />
+        <circle cx="982" cy="264" r="2.0" fill="#f0603f" opacity="0.65" />
+        <circle cx="561" cy="99" r="1.6" fill="#f0603f" opacity="0.61" />
+        <circle cx="239" cy="84" r="1.0" fill="#6b675f" opacity="0.80" />
+        <circle cx="794" cy="241" r="1.3" fill="#f0603f" opacity="0.85" />
+        <circle cx="647" cy="205" r="2.0" fill="#6b675f" opacity="0.59" />
+        <circle cx="1172" cy="311" r="1.6" fill="#f0603f" opacity="0.56" />
+        <circle cx="1153" cy="576" r="2.0" fill="#f0603f" opacity="0.49" />
+        <path
+          d="M-20,470 C140,430 220,520 360,470 S560,330 640,360 S720,420 760,350"
+          fill="none"
+          stroke="#34312c"
+          stroke-width="2.2"
+          stroke-linecap="round"
+        />
+        <path
+          d="M260,486 C300,488 330,478 360,470"
+          fill="none"
+          stroke="url(#glint)"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+        <path
+          transform="translate(352.0,470.0)"
+          d="M0,-14 Q0,0 14,0 Q0,0 0,14 Q0,0 -14,0 Q0,0 0,-14Z"
+          fill="#fff"
+          opacity="1"
+        />
+        <path
+          transform="translate(352.0,470.0)"
+          d="M0,-30 Q0,0 30,0 Q0,0 0,30 Q0,0 -30,0 Q0,0 0,-30Z"
+          fill="#fff"
+          opacity="0.25"
+        />
+        <g transform="translate(740.0,180.0) rotate(-9 125.0 80.0)">
+          <polygon
+            points="46.4,20.8 213.2,20.8 254.8,62.4 254.8,139.2 213.2,180.8 46.4,180.8 4.8,139.2 4.8,62.4"
+            fill="#5a1c0c"
+            opacity="0.16"
+            filter="url(#soft)"
+          />
+          <clipPath id="cl1">
+            <polygon
+              points="41.6,0.0 208.4,0.0 250.0,41.6 250.0,118.4 208.4,160.0 41.6,160.0 0.0,118.4 0.0,41.6"
+            />
+          </clipPath>
+          <polygon points="41.6,0.0 208.4,0.0 195.9,28.7 57.9,30.4" fill="#ff9b7b" />
+          <polygon points="208.4,0.0 250.0,41.6 224.2,53.2 195.9,28.7" fill="#ffb497" />
+          <polygon points="250.0,41.6 250.0,118.4 217.5,106.5 224.2,53.2" fill="#e4482c" />
+          <polygon points="250.0,118.4 208.4,160.0 193.1,130.8 217.5,106.5" fill="#c2371d" />
+          <polygon points="208.4,160.0 41.6,160.0 52.7,127.6 193.1,130.8" fill="#ad2f17" />
+          <polygon points="41.6,160.0 0.0,118.4 33.1,109.9 52.7,127.6" fill="#cf3e1f" />
+          <polygon points="0.0,118.4 0.0,41.6 25.7,53.6 33.1,109.9" fill="#f0603f" />
+          <polygon points="0.0,41.6 41.6,0.0 57.9,30.4 25.7,53.6" fill="#ffc6b0" />
+          <polygon
+            points="57.9,30.4 195.9,28.7 224.2,53.2 217.5,106.5 193.1,130.8 52.7,127.6 33.1,109.9 25.7,53.6"
+            fill="url(#tbl)"
+          />
+          <line
+            x1="193.1"
+            y1="130.8"
+            x2="217.5"
+            y2="106.5"
+            stroke="#ffd9cb"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+          <line
+            x1="25.7"
+            y1="53.6"
+            x2="57.9"
+            y2="30.4"
+            stroke="#ffd9cb"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+          <polygon points="61.1,38.4 93.1,35.2 64.3,78.4" fill="#fff" opacity=".55" />
+          <polygon
+            points="41.6,0.0 208.4,0.0 250.0,41.6 250.0,118.4 208.4,160.0 41.6,160.0 0.0,118.4 0.0,41.6"
+            fill="none"
+            stroke="#7a220c"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+        </g>
+        <g transform="translate(950.0,300.0) rotate(14 65.0 48.0)">
+          <polygon
+            points="27.8,12.5 107.9,12.5 132.9,37.4 132.9,83.5 107.9,108.5 27.8,108.5 2.9,83.5 2.9,37.4"
+            fill="#5a1c0c"
+            opacity="0.16"
+            filter="url(#soft)"
+          />
+          <clipPath id="cl2">
+            <polygon
+              points="25.0,0.0 105.0,0.0 130.0,25.0 130.0,71.0 105.0,96.0 25.0,96.0 0.0,71.0 0.0,25.0"
+            />
+          </clipPath>
+          <polygon points="25.0,0.0 105.0,0.0 96.0,21.1 30.5,16.9" fill="#ff9b7b" />
+          <polygon points="105.0,0.0 130.0,25.0 110.6,32.6 96.0,21.1" fill="#ffb497" />
+          <polygon points="130.0,25.0 130.0,71.0 111.6,64.9 110.6,32.6" fill="#e4482c" />
+          <polygon points="130.0,71.0 105.0,96.0 98.6,79.2 111.6,64.9" fill="#c2371d" />
+          <polygon points="105.0,96.0 25.0,96.0 29.8,79.3 98.6,79.2" fill="#ad2f17" />
+          <polygon points="25.0,96.0 0.0,71.0 17.1,64.2 29.8,79.3" fill="#cf3e1f" />
+          <polygon points="0.0,71.0 0.0,25.0 17.3,30.8 17.1,64.2" fill="#f0603f" />
+          <polygon points="0.0,25.0 25.0,0.0 30.5,16.9 17.3,30.8" fill="#ffc6b0" />
+          <polygon
+            points="30.5,16.9 96.0,21.1 110.6,32.6 111.6,64.9 98.6,79.2 29.8,79.3 17.1,64.2 17.3,30.8"
+            fill="url(#tbl)"
+          />
+          <line
+            x1="30.5"
+            y1="16.9"
+            x2="17.3"
+            y2="30.8"
+            stroke="#ffd9cb"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+          <line
+            x1="29.8"
+            y1="79.3"
+            x2="29.8"
+            y2="79.3"
+            stroke="#ffd9cb"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+          <polygon points="32.4,21.7 51.6,19.8 34.3,45.7" fill="#fff" opacity=".55" />
+          <polygon
+            points="25.0,0.0 105.0,0.0 130.0,25.0 130.0,71.0 105.0,96.0 25.0,96.0 0.0,71.0 0.0,25.0"
+            fill="none"
+            stroke="#7a220c"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+        </g>
+        <g transform="translate(690.0,350.0) rotate(-22 42.0 35.0)">
+          <polygon
+            points="20.3,9.1 67.9,9.1 86.1,27.3 86.1,60.9 67.9,79.1 20.3,79.1 2.1,60.9 2.1,27.3"
+            fill="#5a1c0c"
+            opacity="0.16"
+            filter="url(#soft)"
+          />
+          <clipPath id="cl3">
+            <polygon
+              points="18.2,0.0 65.8,0.0 84.0,18.2 84.0,51.8 65.8,70.0 18.2,70.0 0.0,51.8 0.0,18.2"
+            />
+          </clipPath>
+          <polygon points="18.2,0.0 65.8,0.0 59.1,11.2 24.1,14.6" fill="#ff9b7b" />
+          <polygon points="65.8,0.0 84.0,18.2 70.9,24.1 59.1,11.2" fill="#ffb497" />
+          <polygon points="84.0,18.2 84.0,51.8 69.1,47.5 70.9,24.1" fill="#e4482c" />
+          <polygon points="84.0,51.8 65.8,70.0 59.4,56.4 69.1,47.5" fill="#c2371d" />
+          <polygon points="65.8,70.0 18.2,70.0 24.6,57.1 59.4,56.4" fill="#ad2f17" />
+          <polygon points="18.2,70.0 0.0,51.8 14.1,48.6 24.6,57.1" fill="#cf3e1f" />
+          <polygon points="0.0,51.8 0.0,18.2 13.9,24.8 14.1,48.6" fill="#f0603f" />
+          <polygon points="0.0,18.2 18.2,0.0 24.1,14.6 13.9,24.8" fill="#ffc6b0" />
+          <polygon
+            points="24.1,14.6 59.1,11.2 70.9,24.1 69.1,47.5 59.4,56.4 24.6,57.1 14.1,48.6 13.9,24.8"
+            fill="url(#tbl)"
+          />
+          <line
+            x1="14.1"
+            y1="48.6"
+            x2="13.9"
+            y2="24.8"
+            stroke="#ffd9cb"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+          <line
+            x1="14.1"
+            y1="48.6"
+            x2="69.1"
+            y2="47.5"
+            stroke="#ffd9cb"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+          <polygon points="25.5,18.1 39.5,16.7 26.9,35.6" fill="#fff" opacity=".55" />
+          <polygon
+            points="18.2,0.0 65.8,0.0 84.0,18.2 84.0,51.8 65.8,70.0 18.2,70.0 0.0,51.8 0.0,18.2"
+            fill="none"
+            stroke="#7a220c"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+        </g>
+        <g transform="translate(905.0,170.0) rotate(30 31.0 26.0)">
+          <polygon
+            points="15.1,6.8 50.0,6.8 63.6,20.3 63.6,45.2 50.0,58.8 15.1,58.8 1.6,45.2 1.6,20.3"
+            fill="#5a1c0c"
+            opacity="0.16"
+            filter="url(#soft)"
+          />
+          <clipPath id="cl4">
+            <polygon
+              points="13.5,0.0 48.5,0.0 62.0,13.5 62.0,38.5 48.5,52.0 13.5,52.0 0.0,38.5 0.0,13.5"
+            />
+          </clipPath>
+          <polygon points="13.5,0.0 48.5,0.0 45.5,9.3 18.6,9.8" fill="#ff9b7b" />
+          <polygon points="48.5,0.0 62.0,13.5 50.6,18.2 45.5,9.3" fill="#ffb497" />
+          <polygon points="62.0,13.5 62.0,38.5 52.4,35.1 50.6,18.2" fill="#e4482c" />
+          <polygon points="62.0,38.5 48.5,52.0 44.6,41.5 52.4,35.1" fill="#c2371d" />
+          <polygon points="48.5,52.0 13.5,52.0 16.3,42.7 44.6,41.5" fill="#ad2f17" />
+          <polygon points="13.5,52.0 0.0,38.5 11.1,36.2 16.3,42.7" fill="#cf3e1f" />
+          <polygon points="0.0,38.5 0.0,13.5 10.0,17.1 11.1,36.2" fill="#f0603f" />
+          <polygon points="0.0,13.5 13.5,0.0 18.6,9.8 10.0,17.1" fill="#ffc6b0" />
+          <polygon
+            points="18.6,9.8 45.5,9.3 50.6,18.2 52.4,35.1 44.6,41.5 16.3,42.7 11.1,36.2 10.0,17.1"
+            fill="url(#tbl)"
+          />
+          <line
+            x1="18.6"
+            y1="9.8"
+            x2="45.5"
+            y2="9.3"
+            stroke="#ffd9cb"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+          <line
+            x1="52.4"
+            y1="35.1"
+            x2="44.6"
+            y2="41.5"
+            stroke="#ffd9cb"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+          <polygon points="19.6,12.4 30.0,11.3 20.6,25.4" fill="#fff" opacity=".55" />
+          <polygon
+            points="13.5,0.0 48.5,0.0 62.0,13.5 62.0,38.5 48.5,52.0 13.5,52.0 0.0,38.5 0.0,13.5"
+            fill="none"
+            stroke="#7a220c"
+            stroke-opacity=".35"
+            stroke-width="1"
+          />
+        </g>
+        <polygon
+          points="832.6,354.7 837.5,370.0 826.2,370.9"
+          fill="#f0603f"
+          transform="rotate(252 832.6 364.3)"
+        />
+        <polygon
+          points="876.3,433.0 881.6,443.2 871.4,442.9"
+          fill="#e4482c"
+          transform="rotate(358 876.3 439.4)"
+        />
+        <polygon
+          points="785.0,371.9 788.7,381.7 780.7,379.4"
+          fill="#c2371d"
+          transform="rotate(16 785.0 378.0)"
+        />
+        <polygon
+          points="839.6,440.3 842.4,448.8 836.4,448.6"
+          fill="#e4482c"
+          transform="rotate(4 839.6 445.6)"
+        />
+        <polygon
+          points="858.9,442.2 864.5,455.5 853.7,456.0"
+          fill="#e4482c"
+          transform="rotate(251 858.9 450.5)"
+        />
+        <polygon
+          points="838.9,455.0 846.9,468.5 834.0,467.7"
+          fill="#ad2f17"
+          transform="rotate(23 838.9 463.4)"
+        />
+        <polygon
+          points="807.2,476.5 813.9,487.4 802.3,487.6"
+          fill="#ffc6b0"
+          transform="rotate(265 807.2 483.3)"
+        />
+        <path
+          transform="translate(760.0,190.0)"
+          d="M0,-16 Q0,0 16,0 Q0,0 0,16 Q0,0 -16,0 Q0,0 0,-16Z"
+          fill="#fff"
+          opacity="1"
+        />
+        <path
+          transform="translate(1010.0,300.0)"
+          d="M0,-10 Q0,0 10,0 Q0,0 0,10 Q0,0 -10,0 Q0,0 0,-10Z"
+          fill="#fff"
+          opacity="1"
+        />
+        <path
+          transform="translate(870.0,150.0)"
+          d="M0,-7 Q0,0 7,0 Q0,0 0,7 Q0,0 -7,0 Q0,0 0,-7Z"
+          fill="#fff"
+          opacity="0.85"
+        />
+      </svg>
+      <p
+        style="
+          position: absolute;
+          left: 72px;
+          top: 52px;
+          margin: 0;
+          font-size: 36px;
+          font-weight: 640;
+          color: #34312c;
+        "
+      >
+        strm.dev
+      </p>
+    </div>
+  </body>
+</html>
