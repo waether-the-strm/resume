@@ -166,16 +166,17 @@ watcher for new ones. Brief Jan before each batch.
   set (19 Dec, #385 closed). **The lab's panel** (#387, built in #390 on 19 Dec) is tidy enough to
   show to people: three motions, `Split | Strain | Hint`, each with its own line and settings;
   folded, the first two are 782 px and 563 px (from 4189); a show mode without the panel (`?show`);
-  a switch for each animation in the stage (`?off=split,strain,hint`). **The hint** (#394, built in
-  #397 on 19 Dec; ADR 0016, "The hint"): while the pill is whole and the visitor is idle it plays a
-  round by itself, two twitches (the strain's first 300 ms, let go), then "pssst…", then "pssst…
-  hold me!" in place of its words, then its words back, round and round; the first twitch after 6 s.
-  It lives beside the state (`data-hint`), a press at any moment is a press at rest, the link keeps
-  its name, and with no fine pointer that hovers it stops at "pssst…". The twitch creaks only after
-  the visitor's first press: no audio context is made without a gesture. **Jan saw it and sent it
-  back** (19 Dec, #399, being built): the twitch becomes a rubber wobble of the pill, not the
-  strain's beginning, and the pill shrinks and grows with the length of its words, with a spring; no
-  settings in the panel for it yet.
+  a switch for each animation in the stage (`?off=split,strain,hint`). **The hint** (ADR 0016, "The
+  hint"; built twice on 19 Dec, #397 then #401 after Jan sent the first back): while the pill is
+  whole and the visitor is idle it plays a round by itself: two twitches, then "pssst…", then
+  "pssst… hold me!" in place of its words, then its words back, round and round; the first twitch
+  after 6 s. **The pill is rubber** (`rubber.ts`): a twitch is a wobble both ways (about +12.5,
+  -6.8, +3.2 px), and the pill shrinks and grows to the length of its words with a spring, drawn by
+  the gum while the layout stays as it is. The spring's numbers are constants, not settings, by
+  Jan's word. It lives beside the state (`data-hint`), a press at any moment is a press at rest, the
+  link keeps its name, and with no fine pointer that hovers it stops at "pssst…". The twitch creaks
+  only after the visitor's first press. Reviewed on stills and numbers; nobody has seen the second
+  build play.
 - **The feedback panel has one code for each kind of information** (ADR 0020 on the structure of ADR
   0019; #338, built in #356 to #365 on 18 Dec): five status tiles, the variants as one row of cards
   beside a rail of labels (three open, the rest strips), quotes as bubbles with "this person", the
@@ -206,15 +207,20 @@ watcher for new ones. Brief Jan before each batch.
   parked in #389. #317 stays open until `v2.0.1` is out and a game on strm.dev has saved a time. **A
   failed read no longer decides** (#388, 19 Dec): only a failed save hands the visit to the
   browser's board; a slow or failed read falls back for that read alone.
-- **The game's gem look** (#396, a draft by Opus in the cloud, steered by Jan in six rounds): the
-  bricks as faceted stones in WebGL2, the words inside them, a board that leans. A prototype, not
-  for merge as it stands; the lead's review for what production would need is under way (19 Dec).
-- In the lead session: #399 with a subagent, the review of #396 with another.
+- **The game's stones are in** (#396, by Opus in the cloud, steered by Jan in six rounds; merged on
+  19 Dec on Jan's word after the lead's review and one round of fixes): the bricks as faceted stones
+  in WebGL2, the words inside them, a board that leans, a marble ball, a stone paddle, new sounds.
+  On wherever WebGL2 runs on a real GPU; a software GPU, no WebGL2, `?gems=0` and a lost context
+  play on the CSS blocks. Known and open: words are cut at a stone's edge with no other copy on
+  screen; no fallback by frame time; colours beside the tokens (#402, by Opus, starts on that and is
+  still moving: it needs a rebase onto `rebuild` and reads tier 1 primitives; the lead's note is on
+  it); nobody has run the stones on a phone, in Safari or in Firefox.
+- Nothing is half-done in the lead session. #402 waits for Opus's hand-over.
 
 ## Waiting for Jan
 
-- **The signal for `v2.0.1`**, after the hint's rework (#399). Then a session moves `main` to
-  `rebuild`, tags, watches the deploy and plays once on strm.dev to see that the board saves.
+- **The signal for `v2.0.1`.** Then a session moves `main` to `rebuild`, tags, watches the deploy
+  and plays once on strm.dev to see that the board saves.
 - Before the first invitation (step 12): the welcome line "Both English and Polish versions are
   live", which is wrong for an English-only production, and #249, three of the five copy variants.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
@@ -229,9 +235,9 @@ watcher for new ones. Brief Jan before each batch.
 - **The pill that splits:** whether a touch press should strain (ADR 0016, open); the words of
   `/lab/` and of `/play/` (drafts; the cover's and the game's words stand for now, Jan, 19 Dec);
   #316, a package of effects or the site's scripts; where the pill lives after the premiere; a look
-  at the lab's new panel and at the hint (its motion `Hint`: how deep the twitch goes, the times,
-  the words sliding) on the `rebuild` preview, after which the panel's standard goes into the
-  `motion-lab` skill.
+  at the lab's new panel and at the hint in motion (the wobble, the pill following its words, the
+  times) on the `rebuild` preview, after which the panel's standard goes into the `motion-lab`
+  skill.
 - **After the release**: the cover, the pill and the game in iOS Safari, on Android, in Firefox, and
   with VoiceOver or TalkBack (every press splits now; ADR 0018, amended).
 

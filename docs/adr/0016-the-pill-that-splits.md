@@ -4,9 +4,10 @@ Status: accepted by Jan, 19 Dec 2026 (proposed on 16 Dec). Jan asked for the int
 in the lab and said it is going into the site; the same evening he answered the open questions
 (below, "Jan's answers"). The points marked _default_ were settled by the lead session while
 building the lab; he accepted the record with them. With the acceptance he sent the hint back for
-more work (#399): its section below says what is built, not what is final. What changed since 16 Dec
-is in "The strain (18 Dec 2026)", "The release (19 Dec 2026)" and "The hint (19 Dec 2026)". Code and
-how to run it: `apps/site/src/lab/split-pill/README.md`. Bringing it in: #305.
+more work; its section below records the second build (#401), which he has not yet seen in motion.
+What changed since 16 Dec is in "The strain (18 Dec 2026)", "The release (19 Dec 2026)" and "The
+hint (19 Dec 2026)". Code and how to run it: `apps/site/src/lab/split-pill/README.md`. Bringing it
+in: #305.
 
 ## Context
 
@@ -205,42 +206,53 @@ it changes the motion or what the cover loads beyond two optional callbacks of t
 
 ## The hint (19 Dec 2026)
 
-Jan, before `v2.0.1`: after a moment of inactivity the pill may, once in a while, start the very
-beginning of the strain by itself, to suggest that something hides under it; not the full strain,
-only its first snatches, with the sound. After a while it says "pssst…", after another "hold me!" is
-added to it; the words come onto the pill by the cover's rise, in place of the words about the CV; a
-few seconds later those come back, and so on, round and round. Built in #397 (issue #394).
+Jan, before `v2.0.1`: after a moment of inactivity the pill may, once in a while, move by itself, to
+suggest that something hides under it, with the sound. After a while it says "pssst…", after another
+"hold me!" is added to it; the words come onto the pill by the cover's rise, in place of the words
+about the CV; a few seconds later those come back, and so on, round and round.
 
-**Sent back by Jan the same day**, after seeing it: the pill should stretch a little like rubber,
-one way and the other, which is a new animation and not the strain's beginning; and a change in the
-length of the words should stretch or shrink the pill too, in a jelly, rubber way. Being built in
-#399, without settings in the lab's panel for now. Of what follows, the twitch as the strain's first
-300 ms and the box that does not follow the words are what changes.
+Built twice the same day. The first build (#397, issue #394) played the strain's first 300 ms as the
+twitch and kept the pill's box as it was. Jan saw it and sent it back: the pill should stretch a
+little like rubber, one way and the other, which is a new animation and not the strain's beginning;
+and a change in the length of the words should stretch or shrink the pill too, in a jelly, rubber
+way; no settings for that motion in the lab's panel for now. The second build (#401, issue #399) is
+what this section records.
 
 **Decision.**
 
 - **A round is a pure function of the time since the visitor's last input** (`hint.ts`; `hinter.ts`
-  keeps the clock): the wait, the twitches, "pssst…", "hold me!", back. The twitch is the strain's
-  own function pulled for a short time and let go by the strain's own return, not a new motion.
+  keeps the clock): the wait, the twitches, "pssst…", "hold me!", back.
+- **The pill is rubber** (`rubber.ts`). A twitch is a kick to a damped spring: the pill goes wider,
+  back through narrower, and settles (on the cover's 146.5 px pill about +12.5, -6.8, +3.2 px, in
+  under a second). A change of the words is a step of the same kind: the pill shrinks to "pssst…"
+  (89.7 px), grows to "pssst… hold me!" (167.3 px) and returns to its own width, each time past the
+  mark by about a fifth and back. The widths are measured from the words and the pill's own room at
+  its ends. The height answers only while the width is on its way: the pill has its own height at
+  every settled width. Linear springs in closed form, so the shape needs no moment before it.
+- **Drawn, not laid out.** The pill's box and the root's box do not move or resize: the gum draws a
+  real pill of the width and height of the moment, with round ends, and the real pill takes over at
+  rest, the same pixels as before the round. "pssst…" moves aside for "hold me!" as far as the pill
+  has grown, so the words stand centred in the pill as it is drawn.
 - **Beside the state, not in it.** The root says `data-hint` (`twitch`, `pssst`, `hold`, `back`)
   while a round shows something; `data-state` stays `whole`. A press at any moment of the hint is a
-  press at rest: the hint stops at once, the pill's own words are back with no animation, and only
-  then is anything measured.
+  press at rest: the hint stops at once, the pill's own shape and words are back with no animation,
+  and only then is anything measured.
 - **Input starts the wait again.** Words that are showing stay their time and leave by the rise;
   nothing new starts until the visitor is idle again.
 - **The link keeps its name** (ADR 0018). The hint's words stand over the pill's in a box of their
-  own, beside the link and hidden from readers; the link's text stays "Read the CV". The pill's box
-  does not move or resize.
+  own, beside the link and hidden from readers; the link's text stays "Read the CV".
 - **Not at all** with motion off, with no JavaScript, while the pair is open or moving, while the
   game runs, while the document is hidden.
 - **The words are Jan's**: "pssst…" and "hold me!" (`i18n/cover.ts`).
 
-**Set by the lead, for Jan to tune or correct** (each a setting of the lab's third motion, `Hint`):
+**Set by the lead, for Jan to tune or correct.**
 
-- The times: the first twitch after 6 s without input, two twitches 3 s apart, each 300 ms into the
-  strain; "pssst…" 2 s after the last, "hold me!" 2 s later, the words stay 4 s, the next round 6 s
-  after they are back. The agent built 450 ms from the lead's issue; at its peak that widened the
-  pill by half and showed the first strands, which is the strain and not its beginning.
+- The times, each a setting of the lab's third motion, `Hint`: the first twitch after 6 s without
+  input, two twitches 3 s apart, "pssst…" 2 s after the last, "hold me!" 2 s later, the words stay 4
+  s, the next round 6 s after they are back.
+- The spring's numbers, named constants in `rubber.ts` and not settings, as Jan asked: a twitch of
+  about a tenth of the width with a damping of 0.2 (each swing about half the one before); the steps
+  with a damping of 0.42; 280 ms a swing; the height answering by a third.
 - **Where the strain cannot happen the pill does not say "hold me!"**: with no fine pointer that
   hovers (a phone) the round is the twitches and "pssst…".
 - **The creak of the twitch sounds only through an audio context that already runs**: a browser
@@ -249,6 +261,14 @@ length of the words should stretch or shrink the pill too, in a jelly, rubber wa
 
 **Options rejected.**
 
+- _The strain's beginning as the twitch_ (the first build). It is the motion of tearing; Jan wanted
+  the material. At 450 ms it also showed the first strands.
+- _A `scale` on the real pill._ Its round ends become ellipses once the width changes by more than a
+  little.
+- _One damping for the twitch and the steps._ At 0.42 a twitch's second swing was 3 px: it went one
+  way only.
+- _The height answering the width's distance from the pill's own width._ A pill with shorter words
+  then stood taller for as long as it said them.
 - _A new value of `data-state` for the hint._ Every handler and spec reads `whole` as the pill at
   rest; the hint would have had to be let through each of them.
 - _The hint's words inside the link, hidden with `aria-hidden`._ The link's text became "Read the
@@ -256,16 +276,14 @@ length of the words should stretch or shrink the pill too, in a jelly, rubber wa
 - _Making an audio context for the twitch._ Not allowed without a gesture; and a page that sounds by
   itself is not this one.
 
-**Cost.** The cover's script grows by 2.2 KB gzip (6.3 KB raw), to about 14 KB gzip.
+**Cost.** The cover's script grows by 2.7 KB gzip in the two builds, to about 14.5 KB gzip.
 
 **Open.**
 
-1. Everything Jan has not seen in motion: how deep the twitch goes, the words riding the gum in it,
-   "pssst…" sliding aside for "hold me!", the times.
-2. "pssst… hold me!" fits the pill's box with about 5 px to spare at its round ends. A longer word,
-   or another language, will not; then the box or the words have to give.
-3. The hint runs under a pointer that rests on the pill: a still mouse is not an input.
-4. What a phone should say after "pssst…", where holding does nothing.
+1. Everything Jan has not seen in motion: the second build was reviewed on stills and numbers.
+2. The hint runs under a pointer that rests on the pill: a still mouse is not an input.
+3. What a phone should say after "pssst…", where holding does nothing.
+4. Settings for the spring in the lab, when Jan wants them.
 
 ## Open
 
