@@ -174,8 +174,9 @@ watcher for new ones. Brief Jan before each batch.
   as the quiet one, back as a word). **The game's menu** is a third PR on top of #381: the site's
   blob in a compact draft (`is-compact`, `is-down` in strm-ui, at `/ui`), a round button with a
   hamburger in the top corner; open, it pauses the play and shows the board and the settings (sound,
-  shakes, theme). Merge order: #378, #381, the menu (#383). #378 and #383 wait for a review, and
-  #381 for a check of its fixes.
+  shakes, theme). All three were reviewed by Fable and merged into `rebuild` on 19 Dec as one
+  commit. **A failed read no longer decides** (#388, waits for a review): only a failed save hands
+  the visit to the browser's board; a slow or failed read falls back for that read alone.
 - Nothing is half-done in the lead session.
 
 ## Waiting for Jan
