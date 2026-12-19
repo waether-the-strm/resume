@@ -5,15 +5,15 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
 import { emitsNoindex } from "../../apps/site/src/lib/indexing.ts"
-import { shareHeight, shareWidth } from "../../apps/site/src/lib/share.ts"
+import { shareHeight, shareImagePath, shareWidth } from "../../apps/site/src/lib/share.ts"
 
 const root = fileURLToPath(new URL("../../", import.meta.url))
 
 const pages = [
-  { path: "/", image: "https://strm.dev/share/en.png" },
-  { path: "/pl/", image: "https://strm.dev/share/pl.png" },
-  { path: "/cv/", image: "https://strm.dev/share/en.png" },
-  { path: "/pl/cv/", image: "https://strm.dev/share/pl.png" },
+  { path: "/", image: `https://strm.dev${shareImagePath("en")}` },
+  { path: "/pl/", image: `https://strm.dev${shareImagePath("pl")}` },
+  { path: "/cv/", image: `https://strm.dev${shareImagePath("en")}` },
+  { path: "/pl/cv/", image: `https://strm.dev${shareImagePath("pl")}` },
 ] as const
 
 interface SitemapUrl {
@@ -175,8 +175,8 @@ test.describe("what a crawler and a link preview get", () => {
     const seen = new Map<string, { width: number; height: number }>()
     const targets = [
       ...pages,
-      { path: "/ui/", image: "https://strm.dev/share/en.png" },
-      { path: "/ui/primitives/", image: "https://strm.dev/share/en.png" },
+      { path: "/ui/", image: `https://strm.dev${shareImagePath("en")}` },
+      { path: "/ui/primitives/", image: `https://strm.dev${shareImagePath("en")}` },
     ]
     for (const entry of targets) {
       await page.goto(entry.path)
