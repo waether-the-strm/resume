@@ -1,7 +1,14 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { COLUMN, DEFAULTS, type SplitParams } from "./params.ts"
-import { GROUPS, withDefaults, type Knob } from "./knobs.ts"
+import {
+  GROUPS,
+  STAGES_OF,
+  strainLength,
+  strainStagesOf,
+  withDefaults,
+  type Knob,
+} from "./knobs.ts"
 import { creakMoment } from "./creak.ts"
 import { simulate, type Geometry, type Timeline } from "./sim.ts"
 import { MARGIN_FRAMES, jerks, labelAt, strainAt, strainLimits } from "./strain.ts"
@@ -295,4 +302,82 @@ test("the label stays through the wind-up and leaves at the split's own pace", (
     last = label
   }
   assert.equal(last, 0)
+})
+
+test("the stages of a strain: the wait, the wind-up, the pull in, the hold, and a tick per jerk", () => {
+  const timeline = simulate(row, DEFAULTS)
+  const marks = strainStagesOf(timeline, DEFAULTS)
+  const end = strainLength(timeline, DEFAULTS)
+  const limits = strainLimits(timeline, DEFAULTS)
+  const windup = DEFAULTS.strainDelay + Math.round(limits.windup * 1000)
+  const rise = windup + DEFAULTS.strainRise
+  const spans = marks.filter((mark) => mark.to > mark.from)
+  // In the order they happen, edge to edge.
+  assert.deepEqual(
+    spans.map((mark) => mark.stage),
+    ["Wait", "Wind-up", "Pull in", "Hold"]
+  )
+  assert.deepEqual(spans[0], { stage: "Wait", from: 0, to: DEFAULTS.strainDelay })
+  assert.deepEqual(spans[1], { stage: "Wind-up", from: DEFAULTS.strainDelay, to: windup })
+  assert.deepEqual(spans[2], { stage: "Pull in", from: windup, to: rise })
+  assert.deepEqual(spans[3], { stage: "Hold", from: rise, to: end })
+  // The line is the wait, the wind-up, the pull in and two seconds, rounded up to a round number.
+  assert.ok(end >= rise + 2000 && end < rise + 2000 + 500)
+  assert.equal(end % 500, 0)
+  // The ticks are the jerks inside the line, in the hold.
+  const ticks = marks.filter((mark) => mark.to === mark.from)
+  const expected = jerks(end - DEFAULTS.strainDelay, limits, DEFAULTS).map((jerk) =>
+    Math.round(jerk.at + DEFAULTS.strainDelay)
+  )
+  assert.ok(ticks.length > 0)
+  assert.deepEqual(
+    ticks.map((mark) => mark.from),
+    expected
+  )
+  assert.ok(ticks.every((mark) => mark.stage === "Hold" && mark.from >= rise && mark.from <= end))
+  // A reach of 0 is a strain that is off: no jerks.
+  const off = { ...DEFAULTS, strainReach: 0 }
+  assert.equal(strainStagesOf(timeline, off).filter((mark) => mark.to === mark.from).length, 0)
+  // No wind-up: the stage is left out, and the pull in starts at the end of the wait.
+  const plain = { ...DEFAULTS, squeeze: 0 }
+  const flat = strainStagesOf(simulate(row, plain), plain)
+  assert.ok(!flat.some((mark) => mark.stage === "Wind-up"))
+  assert.equal(flat.find((mark) => mark.stage === "Pull in")?.from, plain.strainDelay)
+  // A slower pull in lengthens the line, and the stages are all the strain's.
+  const slow = { ...DEFAULTS, strainRise: 2000 }
+  assert.ok(strainLength(simulate(row, slow), slow) > end)
+  for (const mark of marks) assert.ok(STAGES_OF.strain.includes(mark.stage), mark.stage)
+})
+
+test("every setting belongs to one motion and to one stage of that motion", () => {
+  const keys = new Set<string>()
+  for (const group of GROUPS) {
+    for (const knob of group.knobs) {
+      assert.ok(!keys.has(knob.key), `${knob.key} is in two groups`)
+      keys.add(knob.key)
+      assert.ok(
+        STAGES_OF[group.motion].includes(knob.stage),
+        `${knob.key} is the ${group.motion}'s, and its stage ${knob.stage} is not`
+      )
+      const other = group.motion === "split" ? "strain" : "split"
+      // The wind-up is the one stage the two share: the split's own settings are in it.
+      if (knob.stage !== "Wind-up") assert.ok(!STAGES_OF[other].includes(knob.stage), knob.key)
+    }
+  }
+  // The strain's settings, and the creak, are the strain's; the ploop and the merge the split's.
+  const motionOf = (key: string) =>
+    GROUPS.find((group) => group.knobs.some((knob) => knob.key === key))?.motion
+  for (const key of ["strainReach", "strainReturn", "creakVolume", "creakPitch", "creakRough"]) {
+    assert.equal(motionOf(key), "strain", key)
+  }
+  for (const key of ["squeeze", "windup", "volume", "mergeRate"])
+    assert.equal(motionOf(key), "split")
+  // Each motion has a stage for every setting, and every one of its stages has a setting or a mark.
+  for (const motion of ["split", "strain"] as const) {
+    const used = new Set(
+      GROUPS.filter((group) => group.motion === motion).flatMap((g) => g.knobs.map((k) => k.stage))
+    )
+    assert.ok(used.size > 0)
+    for (const stage of used) assert.ok(STAGES_OF[motion].includes(stage))
+  }
 })

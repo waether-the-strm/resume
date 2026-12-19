@@ -4,15 +4,20 @@
 
 import { DEFAULTS, type SplitParams } from "./params.ts"
 import type { Timeline } from "./sim.ts"
+import { jerks, strainLimits } from "./strain.ts"
+
+/** The two motions of the one object. Each has a clock of its own, and so a line in the panel. */
+export type Motion = "split" | "strain"
 
 /**
- * When in the motion a setting shows: a stage. Some are spans of time (the wind-up, the pull,
- * after the snap), some are moments (each strand letting go, the snap, the pair pressable, the
- * pair at rest). The strain (the mouse held on the pill) and the merge (the motion played
- * backwards, later) come before and after the split, so they have no place on its clock. The panel prints a setting's stage over its explanation ("When"), marks the
- * stages on the scrubber, and shows only one stage's settings when it is chosen there.
+ * When in a motion a setting shows: a stage. Some are spans of time (the wind-up, the pull, after
+ * the snap), some are moments (each strand letting go, the snap, the pair pressable, the pair at
+ * rest). The merge (the split played backwards, later) and the letting go (the strain's end) are
+ * not on a clock, so they are stages of their own. The panel prints a setting's stage over its
+ * explanation ("When"), marks the stages on the scrubber, and shows only one stage's settings
+ * when it is chosen there.
  */
-export type Stage =
+export type SplitStage =
   | "Wind-up"
   | "Pull"
   | "Strands let go"
@@ -20,21 +25,33 @@ export type Stage =
   | "After the snap"
   | "Pressable"
   | "Rest"
-  | "Strain"
   | "Merge"
 
-/** Every stage, in the order of the motion. */
-export const STAGES: Stage[] = [
-  "Wind-up",
-  "Pull",
-  "Strands let go",
-  "Snap",
-  "After the snap",
-  "Pressable",
-  "Rest",
-  "Strain",
-  "Merge",
-]
+/**
+ * The strain's stages, as moments of a press held on the pill. The wind-up is the split's own, and
+ * is set there.
+ */
+export type StrainStage = "Wait" | "Wind-up" | "Pull in" | "Hold" | "Letting go"
+
+export type Stage = SplitStage | StrainStage
+
+/** Every stage of each motion, in the order it happens. */
+export const STAGES_OF: Record<Motion, Stage[]> = {
+  split: [
+    "Wind-up",
+    "Pull",
+    "Strands let go",
+    "Snap",
+    "After the snap",
+    "Pressable",
+    "Rest",
+    "Merge",
+  ],
+  strain: ["Wait", "Wind-up", "Pull in", "Hold", "Letting go"],
+}
+
+/** Every stage there is. */
+export const STAGES: Stage[] = [...new Set([...STAGES_OF.split, ...STAGES_OF.strain])]
 
 /** Where a stage is on the split's clock, in milliseconds. A moment has `from` equal to `to`. */
 export interface StageMark {
@@ -73,6 +90,49 @@ export function stagesOf(timeline: Timeline, params: SplitParams): StageMark[] {
   return marks
 }
 
+/** How long the strain's line runs past the end of the pull in, in milliseconds. */
+const HOLD_MS = 2000
+/** The strain's line is rounded up to a multiple of this, so its scale holds still. */
+const ROUND_MS = 500
+
+/**
+ * The length of the strain's line, in milliseconds since the press: the wait, the wind-up, the
+ * pull in and two seconds of hold, rounded up to a round number.
+ */
+export function strainLength(timeline: Timeline, params: SplitParams): number {
+  const limits = strainLimits(timeline, params)
+  const raw = params.strainDelay + limits.windup * 1000 + Math.max(1, params.strainRise) + HOLD_MS
+  return Math.ceil(raw / ROUND_MS) * ROUND_MS
+}
+
+/**
+ * The stages of one press held on the pill, on its own clock, in milliseconds since the press:
+ * spans for the wait before the strain starts, the wind-up, the pull in and the hold to the end of
+ * the line, and a moment for each jerk inside the hold. A reach of 0 is a strain that is off: no
+ * jerks. The letting go is not on this clock. A stage that does not happen (no wind-up) is left
+ * out.
+ */
+export function strainStagesOf(timeline: Timeline, params: SplitParams): StageMark[] {
+  const limits = strainLimits(timeline, params)
+  const end = strainLength(timeline, params)
+  const wait = Math.round(params.strainDelay)
+  const windup = wait + Math.round(limits.windup * 1000)
+  const rise = windup + Math.round(Math.max(1, params.strainRise))
+  const marks: StageMark[] = []
+  const span = (stage: Stage, from: number, to: number): void => {
+    if (to > from) marks.push({ stage, from, to })
+  }
+  span("Wait", 0, wait)
+  span("Wind-up", wait, windup)
+  span("Pull in", windup, rise)
+  span("Hold", rise, end)
+  for (const jerk of jerks(end - params.strainDelay, limits, params)) {
+    const at = Math.round(jerk.at + params.strainDelay)
+    if (at <= end) marks.push({ stage: "Hold", from: at, to: at })
+  }
+  return marks
+}
+
 /** What decides whether a setting does anything: the settings, and the pair's layout. */
 export interface Context {
   params: SplitParams
@@ -103,6 +163,13 @@ export interface Knob {
 
 export interface KnobGroup {
   title: string
+  /** The motion whose line, stages and panel the group belongs to. */
+  motion: Motion
+  /**
+   * Where it sits among its motion's groups: the groups in the order they happen ("motion"), what
+   * returns it ("back": the merge, the letting go) and its sound.
+   */
+  part: "motion" | "back" | "sound"
   /** True for the groups that change the timeline; the sound's group does not. */
   moves: boolean
   knobs: Knob[]
@@ -124,10 +191,12 @@ const strains = ({ params }: Context): boolean => params.strainReach > 0
 /** A creak that can be heard: the strain is on, and its volume is above 0. */
 const creaks = ({ params }: Context): boolean => params.strainReach > 0 && params.creakVolume > 0
 
-/** The panel, in the order the motion happens. */
+/** The panel: each motion's groups in the order they happen, then what returns it, then its sound. */
 export const GROUPS: KnobGroup[] = [
   {
     title: "Wind-up",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -155,6 +224,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Pull",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -232,6 +303,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Neck",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -294,6 +367,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Cheese",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -380,6 +455,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Swell",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -404,6 +481,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Recoil",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -448,6 +527,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Wave",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -507,6 +588,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Two pills",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -553,6 +636,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Labels",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -589,6 +674,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Pressable",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -605,6 +692,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Merge",
+    motion: "split",
+    part: "back",
     moves: false,
     knobs: [
       {
@@ -639,123 +728,9 @@ export const GROUPS: KnobGroup[] = [
     ],
   },
   {
-    title: "Strain",
-    moves: false,
-    knobs: [
-      {
-        key: "strainReach",
-        label: "reach",
-        min: 0,
-        max: 1,
-        step: 0.01,
-        stage: "Strain",
-        hint: "How far the gum is pulled while the mouse is held, as a share of the way from the end of the wind-up to the first strand letting go. It never gets further than that: a held pill strains and does not tear. Higher: nearly at the point of tearing. Lower: a gentle tug. 0: holding does nothing, and the settings below are hidden.",
-      },
-      {
-        key: "strainDelay",
-        label: "starts after",
-        min: 60,
-        max: 600,
-        step: 10,
-        unit: "ms",
-        stage: "Strain",
-        shows: strains,
-        hint: "How long the button must be held before the pill starts to strain. A press that ends sooner is a click and splits it as before. Short: it strains at once, on any firm press. Long: only a deliberate hold.",
-      },
-      {
-        key: "strainRise",
-        label: "pull in",
-        min: 150,
-        max: 2000,
-        step: 10,
-        unit: "ms",
-        stage: "Strain",
-        shows: strains,
-        hint: "How long the gum takes to be pulled to its reach, after the wind-up. It starts fast and slows as it tightens. Short: a yank. Long: a slow, heavy pull.",
-      },
-      {
-        key: "strainSlip",
-        label: "slip",
-        min: 0.02,
-        max: 0.5,
-        step: 0.01,
-        stage: "Strain",
-        shows: strains,
-        hint: "Once there, the gum creeps on, slips back and creeps again. This is how far it slips each time, as a share of the way pulled. Higher: it gives a lot, and tightens again. Lower: it barely gives.",
-      },
-      {
-        key: "strainPace",
-        label: "jerks",
-        min: 1,
-        max: 8,
-        step: 0.1,
-        unit: "/s",
-        stage: "Strain",
-        shows: strains,
-        hint: "How many times a second the gum slips, on average. Each one is a little sooner or later than the last. Higher: a nervous judder. Lower: long, slow creeps between the slips.",
-      },
-      {
-        key: "strainTremble",
-        label: "tremble",
-        min: 0.005,
-        max: 0.06,
-        step: 0.005,
-        stage: "Strain",
-        shows: strains,
-        hint: "A fine shiver of the gum on top of the jerks, as a share of the way pulled. It is what keeps it from ever standing dead still. Higher: it shakes. Lower: a smooth creep.",
-      },
-      {
-        key: "strainReturn",
-        label: "return",
-        min: 1,
-        max: 12,
-        step: 0.5,
-        unit: "×",
-        stage: "Strain",
-        shows: strains,
-        hint: "Letting go anywhere but on the pill (the pointer leaves it, Escape) eases the gum back to the one pill, this many times faster than it was pulled. Letting go on the pill tears it instead. Higher: it snaps back. Lower: it sags back.",
-      },
-    ],
-  },
-  {
-    title: "Creak",
-    moves: false,
-    knobs: [
-      {
-        key: "creakVolume",
-        label: "volume",
-        min: 0,
-        max: 0.5,
-        step: 0.01,
-        stage: "Strain",
-        shows: strains,
-        hint: "How loud the stretched rubber creaks while the gum is held. It creaks while the gum moves and goes quiet where it holds. 0: the strain is silent.",
-      },
-      {
-        key: "creakPitch",
-        label: "pitch",
-        min: 150,
-        max: 1200,
-        step: 10,
-        unit: "Hz",
-        stage: "Strain",
-        shows: creaks,
-        hint: "Where the creak sits when the gum is slack. Its pitch rises from here as the gum tightens. Higher: a thin squeak. Lower: a groan.",
-      },
-      {
-        key: "creakRough",
-        label: "roughness",
-        min: 0,
-        max: 1,
-        step: 0.01,
-        stage: "Strain",
-        shows: creaks,
-        hint: "How coarse the creak is. Lower: a smooth squeal, like a wet finger on glass. Higher: a rough stick and slip, like a rubber glove pulled apart.",
-      },
-    ],
-  },
-  {
     title: "Ploop",
+    motion: "split",
+    part: "sound",
     moves: false,
     knobs: [
       {
@@ -878,6 +853,142 @@ export const GROUPS: KnobGroup[] = [
         stage: "Snap",
         shows: bubbles,
         hint: "Where the bubble's pitch starts. It rises from there. Higher: a smaller drop.",
+      },
+    ],
+  },
+  {
+    title: "Pull in",
+    motion: "strain",
+    part: "motion",
+    moves: false,
+    knobs: [
+      {
+        key: "strainDelay",
+        label: "starts after",
+        min: 60,
+        max: 600,
+        step: 10,
+        unit: "ms",
+        stage: "Wait",
+        shows: strains,
+        hint: "How long the button must be held before the pill starts to strain. A press that ends sooner is a click and splits it as before. Short: it strains at once, on any firm press. Long: only a deliberate hold.",
+      },
+      {
+        key: "strainReach",
+        label: "reach",
+        min: 0,
+        max: 1,
+        step: 0.01,
+        stage: "Pull in",
+        hint: "How far the gum is pulled while the mouse is held, as a share of the way from the end of the wind-up to the first strand letting go. It never gets further than that: a held pill strains and does not tear. Higher: nearly at the point of tearing. Lower: a gentle tug. 0: holding does nothing, and the settings below are hidden.",
+      },
+      {
+        key: "strainRise",
+        label: "pull in",
+        min: 150,
+        max: 2000,
+        step: 10,
+        unit: "ms",
+        stage: "Pull in",
+        shows: strains,
+        hint: "How long the gum takes to be pulled to its reach, after the wind-up. It starts fast and slows as it tightens. Short: a yank. Long: a slow, heavy pull.",
+      },
+    ],
+  },
+  {
+    title: "Hold",
+    motion: "strain",
+    part: "motion",
+    moves: false,
+    knobs: [
+      {
+        key: "strainSlip",
+        label: "slip",
+        min: 0.02,
+        max: 0.5,
+        step: 0.01,
+        stage: "Hold",
+        shows: strains,
+        hint: "Once there, the gum creeps on, slips back and creeps again. This is how far it slips each time, as a share of the way pulled. Higher: it gives a lot, and tightens again. Lower: it barely gives.",
+      },
+      {
+        key: "strainPace",
+        label: "jerks",
+        min: 1,
+        max: 8,
+        step: 0.1,
+        unit: "/s",
+        stage: "Hold",
+        shows: strains,
+        hint: "How many times a second the gum slips, on average. Each one is a little sooner or later than the last. Higher: a nervous judder. Lower: long, slow creeps between the slips.",
+      },
+      {
+        key: "strainTremble",
+        label: "tremble",
+        min: 0.005,
+        max: 0.06,
+        step: 0.005,
+        stage: "Hold",
+        shows: strains,
+        hint: "A fine shiver of the gum on top of the jerks, as a share of the way pulled. It is what keeps it from ever standing dead still. Higher: it shakes. Lower: a smooth creep.",
+      },
+    ],
+  },
+  {
+    title: "Letting go",
+    motion: "strain",
+    part: "back",
+    moves: false,
+    knobs: [
+      {
+        key: "strainReturn",
+        label: "return",
+        min: 1,
+        max: 12,
+        step: 0.5,
+        unit: "×",
+        stage: "Letting go",
+        shows: strains,
+        hint: "Letting go anywhere but on the pill (the pointer leaves it, Escape) eases the gum back to the one pill, this many times faster than it was pulled. Letting go on the pill tears it instead. Higher: it snaps back. Lower: it sags back.",
+      },
+    ],
+  },
+  {
+    title: "Creak",
+    motion: "strain",
+    part: "sound",
+    moves: false,
+    knobs: [
+      {
+        key: "creakVolume",
+        label: "volume",
+        min: 0,
+        max: 0.5,
+        step: 0.01,
+        stage: "Hold",
+        shows: strains,
+        hint: "How loud the stretched rubber creaks while the gum is held. It creaks while the gum moves and goes quiet where it holds. 0: the strain is silent.",
+      },
+      {
+        key: "creakPitch",
+        label: "pitch",
+        min: 150,
+        max: 1200,
+        step: 10,
+        unit: "Hz",
+        stage: "Hold",
+        shows: creaks,
+        hint: "Where the creak sits when the gum is slack. Its pitch rises from here as the gum tightens. Higher: a thin squeak. Lower: a groan.",
+      },
+      {
+        key: "creakRough",
+        label: "roughness",
+        min: 0,
+        max: 1,
+        step: 0.01,
+        stage: "Hold",
+        shows: creaks,
+        hint: "How coarse the creak is. Lower: a smooth squeal, like a wet finger on glass. Higher: a rough stick and slip, like a rubber glove pulled apart.",
       },
     ],
   },
