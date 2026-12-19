@@ -38,7 +38,15 @@ test("the list keeps to its own rules: words, bounded numbers, yes or no", () =>
     }
   }
   // Free text is the exception; a new one is a decision (ADR 0022), not an edit.
-  assert.deepEqual(free, ["visit.browser", "visit.os", "error.message", "error.source"])
+  // The country (ADR 0022, amended 19 Dec 2026) is two letters the Worker writes.
+  assert.deepEqual(free, [
+    "visit.browser",
+    "visit.os",
+    "visit.country",
+    "error.message",
+    "error.source",
+  ])
+  assert.deepEqual(USAGE_EVENTS.visit.country, { text: 2 })
 })
 
 test("a cap names a type of the list, and the width classes are the bounds", () => {

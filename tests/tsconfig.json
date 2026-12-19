@@ -10,6 +10,8 @@
     "perf-budget.test.ts",
     "rest.ts",
     "rest.test.ts",
+    "flaky-reporter.ts",
+    "flaky-reporter.test.ts",
     "specs/**/*.ts"
   ]
 }

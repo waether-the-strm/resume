@@ -1025,9 +1025,11 @@ export function play(options: PlayOptions): { leave(): void } {
     })
   }
 
-  /** The game ended: won, left by the player, or the page was hidden under it (once a game). */
+  /** The game ended: won, left by the player, or the page was hidden under it (once a game).
+   *  A game not yet on screen (`game_start` waits for its first frame, and a hidden page draws
+   *  none) has not ended: it says nothing, and if the page is shown again it starts then. */
   function finish(outcome: "won" | "left" | "hidden"): void {
-    if (said.ended || (outcome === "hidden" && said.hidden)) return
+    if (!said.shown || said.ended || (outcome === "hidden" && said.hidden)) return
     if (outcome === "hidden") said.hidden = true
     else said.ended = true
     const control = said.controls.most(now())
@@ -1184,7 +1186,8 @@ export function play(options: PlayOptions): { leave(): void } {
   function leave(via: Via = "other"): void {
     const after = phase === "end" ? "end" : "play"
     done()
-    report?.("game_exit", { game: said.game, via, after })
+    // Left before its first frame: no start was said, so no exit is.
+    if (said.shown) report?.("game_exit", { game: said.game, via, after })
     cancelAnimationFrame(frame)
     sound.close()
     released = true

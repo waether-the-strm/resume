@@ -288,13 +288,20 @@ watcher for new ones. Brief Jan before each batch.
 - **#441, production's data apart from the other stages'** (Jan, 19 Dec: before any new feature of
   the panel). His choice between a database of their own for the previews (recommended), a `stage`
   column on the three tables that lack one, or both; the answer becomes an ADR.
-- **`v2.0.4`, on his word**: the pair stays 3.5 s on a phone before it merges by itself (his
-  decision of 19 Dec, from the first production rows; was 1.5 s). In a pull request by a subagent;
-  the lead reviews and merges, then asks.
-- **What a visitor is told, and where** (#152; ADR 0022, amended 19 Dec): his direction is to say
-  what is recorded at the place it is recorded, starting with the name on the game's board. Owed to
-  him: the lead's proposal for that first place (the line by the field, what a visitor who declines
-  sees, his idea of a first letter and stars), as words on a render.
+- **`v2.0.4`, on his word.** On `rebuild` and green: the pair stays 3.5 s on a phone before it
+  merges by itself (#446; his decision of 19 Dec, was 1.5 s), and the measuring's corrections (#450,
+  closing #442): a tap on iOS is a touch, a choice made while the pair tears has its time
+  (`pressMs`), one opening is one choice, in-app browsers are named or `in-app`, a country code on
+  the visit. Checked on the `rebuild` preview: the Worker writes the country itself and drops one
+  the page sends. Not checked: a real iPhone, a real in-app browser.
+- **What a visitor is told, and where** (#152; ADR 0022, amended 19 Dec). With him, as a local
+  render of the game's end card: three variants of the name field (one line; the line and "only my
+  first letter", recommended; his own idea, masked unless asked to show). And one question the rows
+  raised: whether a name on the board may be joined to its visit (the lead recommends not: the
+  measuring stops carrying the game's time to the millisecond, and analyses use no names).
+- **The pair stays pressable while the game loads** (found in #450): a second press there is
+  swallowed with no sign the first was taken. A friction candidate; his call whether the pair shows
+  it was pressed.
 - **#415, the reading**: blocked by #441. The direction the lead proposed (a funnel in plain counts
   split by phone and desktop, then the visits as timelines, then a short list of friction) is now
   drawn on real rows in that local report; his reaction to it is the answer.
@@ -322,10 +329,9 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Next step
 
-1. #441: put the three options to Jan on one screen; his answer is the ADR; then one delegable issue
-   builds it. Next to it #442 (delegable): five faults of the measuring found in the first
-   production rows, the first being that a tap on an iPhone is still recorded as a mouse, and the
-   country code of ADR 0022's amendment.
+1. `v2.0.4` on Jan's word (the release steps are under "Branches": move `main`, WAIT for CI on
+   `main`, then tag). Then #441: put the three options to Jan on one screen; his answer is the ADR;
+   then one delegable issue builds it.
 2. #415 after #441, starting from Jan's reaction to the local report. **Weekly usage analysis**
    (Jan, 19 Dec: collect to the end of the year, one larger analysis a week): due Sat 26 Dec and Thu
    31 Dec. The thread is a private draft on the project board ("Usage analyses: the weekly thread");

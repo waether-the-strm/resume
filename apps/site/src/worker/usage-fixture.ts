@@ -347,6 +347,7 @@ function eventsOf(kind: Kind, random: () => number): { page: UsagePage; events: 
         choice: "cv",
         pointer: phone ? "touch" : "mouse",
         openMs: 900,
+        pressMs: 1280,
         n: 1,
       })
     )
@@ -379,6 +380,7 @@ function eventsOf(kind: Kind, random: () => number): { page: UsagePage; events: 
       choice: "fun",
       pointer: phone ? "touch" : kind === "game-desktop-keys" ? "key" : "mouse",
       openMs: 700,
+      pressMs: 950,
       n: 1,
     })
   )
@@ -436,6 +438,15 @@ function eventsOf(kind: Kind, random: () => number): { page: UsagePage; events: 
 /** The next won game takes this save result, so refused and failed each appear once. */
 let forcedSave: "refused" | "failed" | undefined
 
+/**
+ * The visit's country, as the Worker writes it (ADR 0022, amended): taken by the visit's place in
+ * the list, not from the generator, so the other samples stay as they were. Every seventh has
+ * none (unknown, or one of Cloudflare's special values).
+ */
+const COUNTRIES = ["NO", "PL", "NO", "SE", "DE", "US", "GB", "PL", "NO", "DK", "NL", "FR", "ES"]
+const countryOf = (index: number): string | undefined =>
+  index % 7 === 6 ? undefined : COUNTRIES[index % COUNTRIES.length]
+
 /** About 200 visits over 14 days. Same seed, same visits. */
 export function usageFixture(): SampleVisit[] {
   const random = rng(SEED)
@@ -452,6 +463,8 @@ export function usageFixture(): SampleVisit[] {
     const age = Math.floor((i / VISITS) * DAYS * 86_400_000) + between(random, 0, 3_600_000)
     const receivedAt = stamp(END - (DAYS * 86_400_000 - age))
     const { page, events } = eventsOf(kind, random)
+    const country = countryOf(i)
+    if (country && events[0]?.t === "visit") events[0].f.country = country
     if (failedPending && forcedSave === undefined) {
       forcedSave = "failed"
       failedPending = false
