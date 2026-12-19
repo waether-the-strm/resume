@@ -1,12 +1,13 @@
 # 0022. The site measures its own use, anonymously, in its own database
 
-Status: accepted, 19 Dec 2026, by Jan; amended by Jan the same day, after the first production rows
-(the last section). He asked for statistics on the cover and its game before `v2.0.1`: where a
-visitor meets friction, whether they manage to start the game and understand it, which control they
-pick, on a phone or a desktop, whether they waited for the pill's hint or pressed before it. Not for
-him and his friends, who know the page; for a stranger from the internet. He took the proposed list
-of signals and the recommended option of each of three questions (privacy, storage, scope). The
-points under "Decided by the lead session" are the lead's and are his to overrule.
+Status: accepted, 19 Dec 2026, by Jan; amended by Jan the same day, after the first production rows,
+and on 20 Dec (the last two sections). He asked for statistics on the cover and its game before
+`v2.0.1`: where a visitor meets friction, whether they manage to start the game and understand it,
+which control they pick, on a phone or a desktop, whether they waited for the pill's hint or pressed
+before it. Not for him and his friends, who know the page; for a stranger from the internet. He took
+the proposed list of signals and the recommended option of each of three questions (privacy,
+storage, scope). The points under "Decided by the lead session" are the lead's and are his to
+overrule.
 
 This closes the decision half of #49 ("a provider and a consent model") and builds the events seam
 of #43.
@@ -145,3 +146,26 @@ exact. The wording, what a visitor who declines sees, and the note that gathers 
 are Jan's and are decided as each is built.
 
 Not changed: no cookie, no storage, Global Privacy Control and Do Not Track honoured, 180 days.
+
+## Amended, 20 Dec 2026: a name is not joined to a visit
+
+Jan, on a render of the game's end card with three variants of the name field, and after asking
+whether a name a visitor typed may be joined to what the site measured of their visit.
+
+**The name on the board.** The end card says in one line what saving does: the name and the time are
+shown to everyone. Under it a box, off by default: show only my first letter. Ticked, the time is
+saved under the first letter and three marks, and that form is made in the page, so the name never
+leaves the browser. Typing a name and saving it, with that line beside the field, is the visitor's
+own act; nothing more is asked. Rejected: the line alone (no way between a full name and no entry),
+and a box that must be ticked to show the name (most of the board would be initials).
+
+**A name is never joined to a visit.** Putting a name on a board agrees to a name on a board, not to
+having a visit read under that name, and among people Jan knows a first name is enough to know who
+it is. So the measuring stops carrying what made the join exact: a game's times in the usage rows
+are rounded to the second. The analyses use no names: counts and times only. The first decision of
+this record stands for every visitor: nobody is followed.
+
+**Testers are the one exception, and it is theirs to grant.** A tester is invited by name. In the
+welcome Jan asks whether what the site measures of their session may be joined to their name, and
+says why: the whole picture of a session, and a way to ask them about a difficulty they met. Without
+that consent nothing is joined. This is recorded here and built later (#452).
