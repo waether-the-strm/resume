@@ -264,6 +264,10 @@ test.describe("what the game reports", () => {
     expect(fieldsOf(sent, "game_control")).toEqual([{ game: 1, to: "keys", n: 1 }])
     const [end] = fieldsOf(sent, "game_end")
     expect(end).toMatchObject({ game: 1, outcome: "left", switches: 1, menus: 0, lost: 0 })
+    // The bricks on the board, as at the start; the bricks broken, fewer than all of them.
+    expect(end?.bricks).toBe(fieldsOf(sent, "game_start")[0]?.bricks)
+    expect(end?.broken).toBeGreaterThanOrEqual(0)
+    expect(end?.broken).toBeLessThan(Number(end?.bricks))
     expect(["mouse", "keys"]).toContain(end?.control)
     expect(["under30", "30to50", "over50"]).toContain(end?.fps)
     expect(fieldsOf(sent, "game_exit")).toEqual([{ game: 1, via: "escape", after: "play" }])
@@ -342,7 +346,9 @@ test.describe("what the game reports", () => {
 
     const [end] = fieldsOf(sent, "game_end")
     expect(end).toMatchObject({ game: 1, outcome: "won", switches: 0 })
+    // Won: every brick on the board was broken.
     expect(end?.bricks).toBe(fieldsOf(sent, "game_start")[0]?.bricks)
+    expect(end?.broken).toBe(end?.bricks)
     expect(end?.freed).toBeGreaterThan(0)
     expect(end?.playMs).toBeGreaterThan(0)
     expect(end?.scoreMs).toBeGreaterThanOrEqual(0)

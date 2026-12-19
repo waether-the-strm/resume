@@ -623,6 +623,7 @@ export function play(options: PlayOptions): { leave(): void } {
           game: said.game,
           n: said.lost,
           atMs: Math.round(state.clock * 1000),
+          broken: state.broken,
           freed: state.freed,
         })
         combo = 0
@@ -1018,8 +1019,9 @@ export function play(options: PlayOptions): { leave(): void } {
       playMs: Math.round(state.clock * 1000),
       scoreMs: Math.round(timeOf(state) * 1000),
       lost: said.lost,
+      bricks: state.bricks.length,
+      broken: state.broken,
       freed: state.freed,
-      bricks: state.broken,
       ...(control ? { control } : {}),
       switches: said.controls.switches,
       menus: said.menus,

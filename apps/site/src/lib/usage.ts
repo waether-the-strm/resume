@@ -143,8 +143,8 @@ export const USAGE_EVENTS = {
   game_move: { game: COUNT, control: CONTROL, waitMs: MS },
   /** The player took up another control. */
   game_control: { game: COUNT, to: CONTROL, n: COUNT },
-  /** A ball was lost. */
-  game_ball_lost: { game: COUNT, n: COUNT, atMs: MS, freed: COUNT },
+  /** A ball was lost. `broken`: the bricks broken so far; `freed`: the letters freed so far. */
+  game_ball_lost: { game: COUNT, n: COUNT, atMs: MS, broken: COUNT, freed: COUNT },
   /** A game ended: won, left by the player, or the page was hidden under it (`hidden`; if the
    *  player comes back and ends it, the later event of that game is the true one). */
   game_end: {
@@ -153,8 +153,12 @@ export const USAGE_EVENTS = {
     playMs: MS,
     scoreMs: MS,
     lost: COUNT,
-    freed: COUNT,
+    /** The bricks on the board, as in `game_start`. */
     bricks: COUNT,
+    /** The bricks broken: all of them when the game was won. */
+    broken: COUNT,
+    /** The letters freed from the broken bricks. */
+    freed: COUNT,
     control: CONTROL,
     switches: COUNT,
     menus: COUNT,
@@ -162,7 +166,8 @@ export const USAGE_EVENTS = {
     fps: ["under30", "30to50", "over50"],
     render: RENDER,
   },
-  /** What became of the time: on the shared board, on this browser's, refused, or not kept. */
+  /** What became of the time: on the shared board, on this browser's, refused, or not kept.
+   *  A won game with no `game_save` means the page was closed on the end card. */
   game_save: {
     game: COUNT,
     result: ["saved", "local", "refused", "failed", "skipped"],
