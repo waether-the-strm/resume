@@ -3,7 +3,7 @@
 //   POST   /api/board/runs   a game starts: the server notes the time and answers with a run id
 //   GET    /api/board        the ten fastest, visible, of this stage
 //   POST   /api/board        { run, name, ms }: saves a time; answers with the board and its place
-//   DELETE /api/board/<id>   hides a time (the panel's Hide; behind the panel's password)
+//   DELETE /_/api/board/<id> hides a time (the panel's Hide; behind the private gate, /_/)
 //
 // The time is the browser's, so it can be faked. What stops the cheap fakes (Jan's choice,
 // 18 Dec 2026): a rate limit per address; a run is used once and must have been started on the
@@ -20,6 +20,8 @@ import { allow, type TelemetryLimiter } from "./telemetry.ts"
 export const BOARD_PATH = "/api/board"
 export const RUNS_PATH = "/api/board/runs"
 const BOARD_PREFIX = "/api/board/"
+/** Hiding is the panel's, so it lives under the private prefix (ADR 0023). */
+export const HIDE_PREFIX = "/_/api/board/"
 
 /** The board shows this many. */
 export const BOARD_SIZE = 10
@@ -162,6 +164,8 @@ export interface BoardOptions {
   now?: () => number
   hits?: Map<string, number[]>
   newId?: () => string
+  /** The request already passed the gate of /_/ (private.ts). */
+  passed?: boolean
 }
 
 export function isBoardPath(pathname: string): boolean {
@@ -180,16 +184,19 @@ export async function handleBoard(
   const url = new URL(request.url)
   const now = options.now ?? Date.now
   const stage = stageOf(url)
+  // Hiding is the panel's: the gate first, before anything is said about the database.
+  const hiding = url.pathname.startsWith(HIDE_PREFIX)
+  if (hiding) {
+    const denied = await authorize(request, env, options.passed ? { passed: true } : {})
+    if (denied) return denied
+  }
   const store = options.store ?? (env.TELEMETRY_DB ? d1Board(env.TELEMETRY_DB as BoardDb) : null)
   if (!store) return json(503, { error: "no database" })
 
-  // Hiding is the panel's: its password, its own limit.
-  if (url.pathname.startsWith(BOARD_PREFIX) && url.pathname !== RUNS_PATH) {
+  if (hiding) {
     if (request.method !== "DELETE") return json(405, { error: "method" })
-    const denied = await authorize(request, env)
-    if (denied) return denied
     if (foreign(request, url)) return json(403, { error: "origin" })
-    const id = Number(url.pathname.slice(BOARD_PREFIX.length))
+    const id = Number(url.pathname.slice(HIDE_PREFIX.length))
     if (!Number.isInteger(id) || id <= 0) return json(400, { error: "invalid" })
     return (await store.hide(id)) ? json(200, { hidden: true }) : json(404, { error: "not found" })
   }

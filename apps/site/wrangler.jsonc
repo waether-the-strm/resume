@@ -3,7 +3,8 @@
   "name": "strm-dev",
   "compatibility_date": "2026-11-20",
   // Static assets (ADR 0002: no Astro adapter), served by the assets router. The script
-  // runs first for the paths in `run_worker_first`: /api/* and /_feedback-review*, and /t and
+  // runs first for the paths in `run_worker_first`: /api/*; /_ and /_/*, the private part behind
+  // its gate (ADR 0023), and /_feedback-review*, its old address; and /t and
   // /t/*, the tester path that checks an invitation key before serving the page (#291, ADR 0015).
   // "/t/*" is a glob that goes deep; "/t" is listed too so the address without the slash is
   // checked rather than redirected by the assets router. Not "/t*": that would also catch /tools.
@@ -16,7 +17,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/_feedback-review*", "/t", "/t/*"],
+    "run_worker_first": ["/api/*", "/_", "/_/*", "/_feedback-review*", "/t", "/t/*"],
   },
   // Temporary testing notes and reading events (#165, #173). The schema is
   // migrations/0001_telemetry.sql, applied with `wrangler d1 migrations apply

@@ -68,7 +68,7 @@ async function serve(page: Page): Promise<void> {
     return null
   })
   expect(href, "the built strm-ui stylesheet").toBeTruthy()
-  await page.route("**/_feedback-review**", (route: Route) => {
+  await page.route("**/_/feedback/**", (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
     return route.fulfill({
       status: 200,
@@ -76,7 +76,7 @@ async function serve(page: Page): Promise<void> {
       body: renderPage(report, { stylesheet: href, config: fixtureConfig, invites }),
     })
   })
-  await page.goto("/_feedback-review")
+  await page.goto("/_/feedback/")
   const details = page.locator("#fr-invites > details")
   if (!(await details.evaluate((node: HTMLDetailsElement) => node.open))) {
     await details.locator("> summary").click()
@@ -153,7 +153,7 @@ test.describe("the invitation cards at 1440", () => {
       (await count(/^revoked/))
     expect(await count(/^All/)).toBe(5)
     expect(await sum()).toBe(5)
-    await page.route("**/api/invites/*", (route) =>
+    await page.route("**/_/api/invites/*", (route) =>
       route.request().method() === "DELETE"
         ? route.fulfill({ status: 200, contentType: "application/json", body: '{"revoked":true}' })
         : route.continue()
@@ -194,7 +194,7 @@ test.describe("the invitation cards at 1440", () => {
     page,
   }) => {
     await serve(page)
-    await page.route("**/api/invites", (route) =>
+    await page.route("**/_/api/invites", (route) =>
       route.request().method() === "POST"
         ? route.fulfill({
             status: 201,

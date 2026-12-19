@@ -131,6 +131,10 @@ watcher for new ones. Brief Jan before each batch.
 
 ## In progress
 
+- **The private part, `/_/`** (#409, ADR 0023, accepted; not in `v2.0.1`): one prefix behind one
+  gate for Jan's panels and the pages not public yet. The feedback panel moves to `/_/feedback/`;
+  the gate on strm.dev is Cloudflare Access with GitHub, checked again in the Worker, once Jan picks
+  it and sets it up. Next: the lab, `/ui` and the work under `/_/` on production.
 - **#291, the soft start, is built and checked.** Jan saw the cover (#299, closed) and ran an
   invitation end to end on the preview (#300, closed). His one change to the cover, the blob, is in
   (#302).

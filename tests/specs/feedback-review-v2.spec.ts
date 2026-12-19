@@ -23,7 +23,7 @@ async function serve(page: Page, invites: InviteView[] = []): Promise<void> {
     return null
   })
   expect(href, "the built strm-ui stylesheet").toBeTruthy()
-  await page.route("**/_feedback-review**", async (route: Route) => {
+  await page.route("**/_/feedback/**", async (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
     const asked = new URL(route.request().url()).searchParams.get("persona")
     const persona = fixtureConfig.personas.find((p) => p.id === asked)?.id ?? null
@@ -33,7 +33,7 @@ async function serve(page: Page, invites: InviteView[] = []): Promise<void> {
       body: renderPage(report, { stylesheet: href, config: fixtureConfig, persona, invites }),
     })
   })
-  await page.goto("/_feedback-review")
+  await page.goto("/_/feedback/")
 }
 
 /** Opens a folded section (#338) the way a reader does: a click on its summary, once. */
@@ -201,10 +201,10 @@ test.describe("the decision review", () => {
     const html = renderPage(report, { config: fixtureConfig })
     const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
     const plain = await bare.newPage()
-    await plain.route("**/_feedback-review", (route) =>
+    await plain.route("**/_/feedback/", (route) =>
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
-    await plain.goto("/_feedback-review")
+    await plain.goto("/_/feedback/")
     await expect(plain.locator(".fr-variant").first()).toBeVisible()
     await expect(plain.locator(".fr-variant")).toHaveCount(5)
     await expect(plain.locator("#note-sub-ada-0001-body .fr-friction")).toBeVisible()
@@ -336,7 +336,7 @@ test.describe("the invitations", () => {
     // Omar (C) is an open link, so B (3 rated) is the next copy until a link is made for it.
     await serveOpen(page, four.slice(1))
     const bodies: unknown[] = []
-    await page.route("**/api/invites", async (route) => {
+    await page.route("**/_/api/invites", async (route) => {
       if (route.request().method() !== "POST") return route.continue()
       bodies.push(route.request().postDataJSON())
       return route.fulfill({
@@ -389,7 +389,7 @@ test.describe("the invitations", () => {
     page,
   }) => {
     await serveOpen(page, four)
-    await page.route("**/api/invites", (route) =>
+    await page.route("**/_/api/invites", (route) =>
       route.request().method() === "POST"
         ? route.fulfill({
             status: 400,
@@ -409,7 +409,7 @@ test.describe("the invitations", () => {
     await expect(name).toBeFocused()
     await expect(rows(page)).toHaveCount(4)
     // A request that fails says so, and the row's mark goes.
-    await page.route("**/api/invites", (route) =>
+    await page.route("**/_/api/invites", (route) =>
       route.request().method() === "POST" ? route.abort() : route.continue()
     )
     await dialog.getByRole("button", { name: "Create 1 invitation" }).click()
@@ -446,7 +446,7 @@ test.describe("the invitations", () => {
   }) => {
     await serveOpen(page, four)
     const deletes: string[] = []
-    await page.route("**/api/invites/*", (route) => {
+    await page.route("**/_/api/invites/*", (route) => {
       if (route.request().method() !== "DELETE") return route.continue()
       deletes.push(new URL(route.request().url()).pathname)
       return route.fulfill({
@@ -470,7 +470,7 @@ test.describe("the invitations", () => {
     await row.getByRole("button", { name: /^Revoke/ }).click()
     await dialog.getByRole("button", { name: "Revoke link" }).click()
     await expect(row).toHaveAttribute("data-status", "revoked")
-    expect(deletes).toEqual(["/api/invites/BBBBBB"])
+    expect(deletes).toEqual(["/_/api/invites/BBBBBB"])
     await expect(row.locator('[data-slot="status"]')).toHaveText("revoked")
     await expect(row.getByRole("button")).toHaveCount(0)
     await expect(row.getByRole("link")).toHaveCount(0)
@@ -486,10 +486,10 @@ test.describe("the invitations", () => {
     const html = renderPage(report, { config: fixtureConfig, invites: four })
     const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
     const plain = await bare.newPage()
-    await plain.route("**/_feedback-review", (route) =>
+    await plain.route("**/_/feedback/", (route) =>
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
-    await plain.goto("/_feedback-review")
+    await plain.goto("/_/feedback/")
     await plain.locator("#fr-invites > details > summary").click()
     await expect(plain.locator("#fr-inv-list .fr-inv-row")).toHaveCount(4)
     await expect(plain.locator(".fr-inv-row:visible")).toHaveCount(4)
@@ -596,10 +596,10 @@ test.describe("one calm page", () => {
     const html = renderPage(report, { config: fixtureConfig, invites: four })
     const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
     const plain = await bare.newPage()
-    await plain.route("**/_feedback-review", (route) =>
+    await plain.route("**/_/feedback/", (route) =>
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
-    await plain.goto("/_feedback-review")
+    await plain.goto("/_/feedback/")
     await expect(plain.locator("#fr-inv-list")).toBeHidden()
     await plain.locator("#fr-invites > details > summary").click()
     await expect(plain.locator("#fr-inv-list .fr-inv-row").first()).toBeVisible()
@@ -610,15 +610,15 @@ test.describe("one calm page", () => {
 
   test("an address that names a section, or something inside it, opens it", async ({ page }) => {
     await serve(page, four)
-    await page.goto("/_feedback-review#fr-invites")
+    await page.goto("/_/feedback/#fr-invites")
     await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
     await expect(
       page.getByRole("button", { name: "Create invitations", exact: true })
     ).toBeVisible()
-    await page.goto("/_feedback-review#fr-inv-create-slot")
+    await page.goto("/_/feedback/#fr-inv-create-slot")
     await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
     // The status link to the variants still goes to the section, which is always open.
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     await page.locator(".fr-status-link", { hasText: "Variants" }).click()
     await expect(page.locator("#variants .fr-variant").first()).toBeVisible()
   })
@@ -657,7 +657,7 @@ test.describe("one calm page", () => {
 
   test("the invitations line follows a revoke", async ({ page }) => {
     await serveOpen(page, four)
-    await page.route("**/api/invites/*", (route) =>
+    await page.route("**/_/api/invites/*", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: "{}" })
     )
     await page.locator('.fr-inv-row[data-key="AAAAAA"] [data-revoke]').click()

@@ -69,8 +69,7 @@ export function renderFilters(
   persona: string | null
 ): string {
   const chip = (id: string | null, label: string, count: number): string => {
-    const href =
-      id === null ? "/_feedback-review" : `/_feedback-review?persona=${encodeURIComponent(id)}`
+    const href = id === null ? "/_/feedback/" : `/_/feedback/?persona=${encodeURIComponent(id)}`
     return `<a class="fr-chip" href="${href}"${id === persona ? ' aria-current="true"' : ""}>${esc(label)} <span class="fr-count">${count}</span></a>`
   }
   const chips = [
@@ -198,7 +197,7 @@ document.addEventListener("click", (event) => {
     ok: "Delete session",
     run: async () => {
       button.disabled = true
-      const response = await fetch("/api/feedback/" + encodeURIComponent(button.dataset.delete), { method: "DELETE" })
+      const response = await fetch("/_/api/feedback/" + encodeURIComponent(button.dataset.delete), { method: "DELETE" })
       if (response.ok) { history.replaceState(null, "", location.pathname + location.search); location.reload() }
       else { button.disabled = false; button.textContent = "Failed, try again" }
     },

@@ -202,7 +202,7 @@ test("hiding needs the panel's password", async () => {
   r.wait(31_000)
   await r.save({ run, name: "Ada", ms: 30_000 })
   const anonymous = await handleBoard(
-    new Request(`${PREVIEW}/api/board/1`, { method: "DELETE" }),
+    new Request(`${PREVIEW}/_/api/board/1`, { method: "DELETE" }),
     {},
     {
       store: r.store,
@@ -211,7 +211,7 @@ test("hiding needs the panel's password", async () => {
   assert.equal(anonymous.status, 401)
   const auth = `Basic ${btoa("jan:secret")}`
   const hidden = await handleBoard(
-    new Request(`${PREVIEW}/api/board/1`, { method: "DELETE", headers: { authorization: auth } }),
+    new Request(`${PREVIEW}/_/api/board/1`, { method: "DELETE", headers: { authorization: auth } }),
     { FEEDBACK_PASSWORD: "secret" },
     { store: r.store }
   )
