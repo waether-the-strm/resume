@@ -97,7 +97,7 @@ export interface Hint {
 
 /** What decides which steps a round has. */
 export interface PlanOptions {
-  /** The strain can happen here (a mouse hovers): "hold me!" is said. */
+  /** The strain can happen here (its reach is not 0, and it is on): "hold me!" is said. */
   holdMe: boolean
 }
 

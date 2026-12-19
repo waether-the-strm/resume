@@ -144,8 +144,8 @@ export function strainStagesOf(timeline: Timeline, params: SplitParams): StageMa
 /**
  * The stages of one round of the hint, on its own clock, in milliseconds from the start of
  * its count: spans for the wait, each twitch, "pssst…", "hold me!" and the way back.
- * `holdMe` is whether the strain can happen on this device; without it the round says "pssst…"
- * only. A round with no twitches (`hintTwitches` 0) has none on its line.
+ * `holdMe` is whether the strain can happen (it is on, and its reach is not 0); without it the
+ * round says "pssst…" only. A round with no twitches (`hintTwitches` 0) has none on its line.
  */
 export function hintStagesOf(params: SplitParams, holdMe: boolean): StageMark[] {
   return hintMarks(params, { holdMe })
@@ -1093,7 +1093,7 @@ export const GROUPS: KnobGroup[] = [
         step: 100,
         unit: "ms",
         stage: "hold me!",
-        hint: 'How long after "pssst…" "hold me!" is added to it. Only where a mouse can hover and the strain is on: elsewhere the round ends with "pssst…", because nothing can be held.',
+        hint: 'How long after "pssst…" "hold me!" is added to it. Only while the strain is on: with it off the round ends with "pssst…", because nothing can be held.',
       },
       {
         key: "hintRise",

@@ -179,10 +179,30 @@ reduced motion (no strain, no creak).
   synthesis; he may polish them in the lab later.
 - **Production**: the strain goes out with the split ("The release", below).
 
-**Open.**
+**A finger strains it too** (Jan, 19 Dec 2026, after `v2.0.1` was out and his phone showed "pssst…"
+with no "hold me!"). Until then a touch press did not strain, because a long press on a phone opens
+the system's menu on a link, and the question was left open for him. His answer: the strain on touch
+as well, with the system's menu blocked, because "this button opens nothing, it is only a control of
+the interface". So:
 
-1. **Touch.** A long press on a phone opens the system's menu on a link, so a touch press does not
-   strain. Whether it should, with the menu suppressed, is Jan's.
+- a touch press strains like a mouse's or a pen's: held past `strainDelay`, let go on the pill to
+  tear it, slid off it or cancelled (a scroll that starts under the finger) to ease back;
+- on the pill the script has taken over, a finger that stays opens no menu and no sheet for the
+  link, selects no words and does not lift the link to drag it: `contextmenu` is cancelled for a
+  touch, and strm-ui's `ui-split` sets `-webkit-touch-callout: none` and `user-select: none` once
+  the script has written `data-state`. A mouse's right click and the menu key keep the menu of a
+  link, and without the script the pill is a plain link with everything a link has;
+- the hint says "hold me!" wherever the strain is on, a phone included.
+
+What it costs: on a phone the pill's link can no longer be opened in a new tab or copied from the
+pill. It was the way to the CV only for a reader with no script, who keeps it.
+
+**Options rejected:** other words on a phone ("tap me!"), which would name a lesser thing than the
+pill does; leaving the round at "pssst…", which promises something and shows no way to it.
+
+Not checked on a device when this was written: the block of the system's sheet on iOS Safari is a
+CSS property that only that browser reads, and no test here runs it. A trusted touch in Chromium's
+phone emulation strains, tears on letting go, eases back when it slides off, and a tap still splits.
 
 ## The release (19 Dec 2026)
 
@@ -260,8 +280,10 @@ preview: the waits 40% shorter (#404), and no waiting for the visitor to be idle
 - The spring's numbers, named constants in `rubber.ts` and not settings, as Jan asked: a twitch of
   about a tenth of the width with a damping of 0.2 (each swing about half the one before); the steps
   with a damping of 0.42; 280 ms a swing; the height answering by a third.
-- **Where the strain cannot happen the pill does not say "hold me!"**: with no fine pointer that
-  hovers (a phone) the round is the twitches and "pssst…".
+- **Where the strain cannot happen the pill does not say "hold me!"**: with the strain off or its
+  reach at 0 the round is the twitches and "pssst…". Until 19 Dec 2026 that was also every device
+  with no fine pointer that hovers; since a finger strains the pill too ("A finger strains it too",
+  above), a phone's round ends with "hold me!" like any other.
 - **The creak of the twitch sounds only through an audio context that already runs**: a browser
   gives one only inside a gesture, so before the visitor's first press the twitch is silent. At 0.6
   of the strain's volume.

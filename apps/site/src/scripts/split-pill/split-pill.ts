@@ -156,8 +156,11 @@ const ACTIVITY = [
 const live = (state: SplitState): boolean =>
   state === "straining" || state === "splitting" || state === "merging"
 
-/** The presses that can strain: a mouse and a pen. A finger's long press belongs to the system. */
-const STRAINING_POINTERS = ["mouse", "pen"]
+/** The presses that can strain: a mouse, a pen and a finger. A finger's long press would open the
+ *  system's menu on a link; the pill keeps it for the strain (`contextmenu` below, and
+ *  `-webkit-touch-callout` in strm-ui's `split.css`). Jan, 19 Dec 2026: the pill is a control of
+ *  the page, not a link to carry away. */
+const STRAINING_POINTERS = ["mouse", "pen", "touch"]
 /** The pointer is still on the pill within this many pixels of its box when it was pressed. */
 const ON_PILL_PX = 2
 
@@ -209,7 +212,7 @@ function enhance(
   let idle: ReturnType<typeof setTimeout> | undefined
   /** The merge's sound has been played on this way back. */
   let sealed = false
-  /** A mouse or pen press is on, from its pointerdown to its pointerup. */
+  /** A press that can strain is on, from its pointerdown to its pointerup. */
   let pressing = false
   let pressBox: DOMRect | undefined
   let pressTimer: ReturnType<typeof setTimeout> | undefined
@@ -264,14 +267,14 @@ function enhance(
   }
 
   function tellStrain(end: "tear" | "back" | "escape"): void {
-    // Only a mouse or a pen strains (`STRAINING_POINTERS`). The lab's hold has no press, and the
-    // lab is not measured.
+    // Only a press strains (`STRAINING_POINTERS`). The lab's hold has no press, and the lab is
+    // not measured.
     // The whole press, from the pointerdown to now, not the strain's own clock (which starts
     // after `strainDelay`).
     report?.("pill_strain", {
       heldMs: Math.round(performance.now() - (pressedAt ?? performance.now())),
       end,
-      pointer: pressPointer as "mouse" | "pen",
+      pointer: pressPointer as "mouse" | "pen" | "touch",
     })
   }
 
@@ -745,7 +748,6 @@ function enhance(
     options.onChange?.()
   }
 
-  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)")
   const hinter = createHinter({
     params: () => laid,
     size: () =>
@@ -763,7 +765,7 @@ function enhance(
       root.getClientRects().length > 0,
     enabled: () => !!hintWords && options.hints?.() !== false,
     // Where the strain cannot happen (no mouse that hovers) the pill does not say to hold it.
-    holdMe: () => finePointer.matches && laid.strainReach > 0 && options.strains?.() !== false,
+    holdMe: () => laid.strainReach > 0 && options.strains?.() !== false,
     rate: () => options.rate?.() ?? 1,
     show: showHint,
     clear: clearHint,
@@ -891,6 +893,8 @@ function enhance(
   function onPressUp(event: PointerEvent): void {
     if (state === "straining") {
       if (onPill(event) && options.splits?.() !== false) {
+        // A finger's pointerdown does not let a browser start sound; its pointerup does.
+        wake()
         tear()
         // A click that did not reach the link must not leave its press behind for a later
         // click with no pointer event, which follows the link (ADR 0018).
@@ -1017,9 +1021,16 @@ function enhance(
     document.addEventListener("keydown", onPressKey, true)
     window.addEventListener("blur", onPressAway)
   })
-  // A link is dragged by the mouse; while a press is on, it is held and not dragged.
+  // A link is dragged by the mouse, and lifted by a finger that stays; while a press is on, it
+  // is held and not dragged.
   whole.addEventListener("dragstart", (event) => {
     if (pressing) event.preventDefault()
+  })
+  // A finger that stays opens the system's menu on a link. Here it is the strain, so the menu
+  // does not open; a mouse's right click and the menu key keep theirs.
+  whole.addEventListener("contextmenu", (event) => {
+    const own = (event as PointerEvent).pointerType
+    if (own === "touch" || (pressing && pressPointer === "touch")) event.preventDefault()
   })
   whole.addEventListener("pointercancel", () => {
     fromPointer = false
@@ -1158,6 +1169,6 @@ function enhance(
     hintPlay: () => hinter.play(),
     hintSeek: (time) => hinter.seek(time),
     hintTime: () => hinter.time(),
-    hintSaysHold: () => finePointer.matches && laid.strainReach > 0,
+    hintSaysHold: () => laid.strainReach > 0,
   }
 }

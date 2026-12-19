@@ -50,6 +50,8 @@ test.describe("without JavaScript", () => {
     await expect(whole(page)).toHaveAttribute("href", "/cv/")
     await expect(whole(page)).toHaveText("Read the CV")
     await expect(parts(page)).toBeHidden()
+    // A plain link: its words can be selected, and a long press on a phone is the system's.
+    await expect(whole(page)).not.toHaveCSS("user-select", "none")
   })
 })
 
@@ -278,23 +280,96 @@ test.describe("the strain: a held mouse", () => {
     await expect(page).toHaveURL(/\/cover\/$/)
   })
 
-  test("a touch press does not strain", async ({ page }) => {
+  test("a finger that stays strains it, and letting go on the pill tears it", async ({ page }) => {
     await open(page)
-    await whole(page).evaluate((element) => {
-      element.dispatchEvent(
-        new PointerEvent("pointerdown", {
+    const finger = {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerId: 7,
+      pointerType: "touch",
+      isPrimary: true,
+      button: 0,
+    }
+    await whole(page).evaluate((element, pointer) => {
+      const box = element.getBoundingClientRect()
+      const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }
+      element.dispatchEvent(new PointerEvent("pointerdown", { ...pointer, ...at, buttons: 1 }))
+    }, finger)
+    await page.waitForTimeout(500)
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+    // The system's menu on a link belongs to a long press: it stays away, here and nowhere else.
+    const menu = await whole(page).evaluate((element, pointer) => {
+      const asked = new PointerEvent("contextmenu", { ...pointer, buttons: 1 })
+      element.dispatchEvent(asked)
+      return asked.defaultPrevented
+    }, finger)
+    expect(menu).toBe(true)
+    await whole(page).evaluate((element, pointer) => {
+      const box = element.getBoundingClientRect()
+      const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }
+      element.dispatchEvent(new PointerEvent("pointerup", { ...pointer, ...at, buttons: 0 }))
+    }, finger)
+    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 3_000 })
+    await expect(page).toHaveURL(/\/cover\/$/)
+  })
+
+  test("a finger that leaves the pill lets go, and a cancelled press does too", async ({
+    page,
+  }) => {
+    await open(page)
+    for (const end of ["pointermove", "pointercancel"]) {
+      await whole(page).evaluate(
+        (element, { end }) => {
+          const box = element.getBoundingClientRect()
+          const finger = {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: 7,
+            pointerType: "touch",
+            isPrimary: true,
+            button: 0,
+          }
+          const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }
+          element.dispatchEvent(new PointerEvent("pointerdown", { ...finger, ...at, buttons: 1 }))
+          setTimeout(() => {
+            // A scroll that starts under the finger cancels the press; a slide takes it away.
+            const away =
+              end === "pointermove" ? { clientX: at.clientX, clientY: box.bottom + 40 } : at
+            element.dispatchEvent(new PointerEvent(end, { ...finger, ...away, buttons: 1 }))
+          }, 500)
+        },
+        { end }
+      )
+      await expect(split(page)).toHaveAttribute("data-state", "straining")
+      await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 3_000 })
+      await expect(page).toHaveURL(/\/cover\/$/)
+    }
+  })
+
+  test("a mouse's right click and the menu key keep the menu of a link", async ({ page }) => {
+    await open(page)
+    const prevented = await whole(page).evaluate((element) =>
+      ["mouse", ""].map((pointerType) => {
+        const asked = new PointerEvent("contextmenu", {
           bubbles: true,
           cancelable: true,
-          pointerId: 7,
-          pointerType: "touch",
-          isPrimary: true,
-          button: 0,
-          buttons: 1,
+          pointerType,
+          button: pointerType ? 2 : 0,
         })
-      )
-    })
-    await page.waitForTimeout(500)
-    await expect(split(page)).toHaveAttribute("data-state", "whole")
+        element.dispatchEvent(asked)
+        return asked.defaultPrevented
+      })
+    )
+    expect(prevented).toEqual([false, false])
+  })
+
+  test("the pill the script has taken over is not selected by a press that stays", async ({
+    page,
+  }) => {
+    await open(page)
+    await expect(whole(page)).toHaveCSS("user-select", "none")
   })
 
   test("a press of no length by a mouse splits, and never strains", async ({ page }) => {
@@ -858,7 +933,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
     }
   })
 
-  test("with no fine pointer that hovers, the round is the twitches and pssst… only", async ({
+  test("on a phone the round says hold me! too: a finger strains the pill as a mouse does", async ({
     browser,
   }) => {
     const context = await browser.newContext({
@@ -873,10 +948,8 @@ test.describe("the hint: the pill plays a round by itself", () => {
     for (let spent = 0; spent < 30_000; spent += 100) {
       await page.clock.runFor(100)
       seen.add(await hint(page))
-      const now = await shown(page)
-      if (now.overlay === "visible") expect(now.words[1]).toBe(0)
     }
-    expect([...seen].sort()).toEqual(["back", "pssst", "twitch", null].sort())
+    expect([...seen].sort()).toEqual(["back", "hold", "pssst", "twitch", null].sort())
     await context.close()
   })
 })
