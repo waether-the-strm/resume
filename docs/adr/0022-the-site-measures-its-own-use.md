@@ -1,12 +1,12 @@
 # 0022. The site measures its own use, anonymously, in its own database
 
-Status: accepted, 19 Dec 2026, by Jan. He asked for statistics on the cover and its game before
-`v2.0.1`: where a visitor meets friction, whether they manage to start the game and understand it,
-which control they pick, on a phone or a desktop, whether they waited for the pill's hint or pressed
-before it. Not for him and his friends, who know the page; for a stranger from the internet. He took
-the proposed list of signals and the recommended option of each of three questions (privacy,
-storage, scope). The points under "Decided by the lead session" are the lead's and are his to
-overrule.
+Status: accepted, 19 Dec 2026, by Jan; amended by Jan the same day, after the first production rows
+(the last section). He asked for statistics on the cover and its game before `v2.0.1`: where a
+visitor meets friction, whether they manage to start the game and understand it, which control they
+pick, on a phone or a desktop, whether they waited for the pill's hint or pressed before it. Not for
+him and his friends, who know the page; for a stranger from the internet. He took the proposed list
+of signals and the recommended option of each of three questions (privacy, storage, scope). The
+points under "Decided by the lead session" are the lead's and are his to overrule.
 
 This closes the decision half of #49 ("a provider and a consent model") and builds the events seam
 of #43.
@@ -117,3 +117,31 @@ dashboard) follows, on real rows. Until then the rows are exported.
   `v2.0.1` is Jan's.
 - Numbers from this table are for improving the page. None of them is a claim about Jan, and none
   goes into copy ("Facts only").
+
+## Amended, 19 Dec 2026: a country code, and telling visitors where a thing is recorded
+
+After the first production rows (20 visits, the link shared among friends) Jan decided two things.
+
+**A visit carries a country code.** The Worker writes `visit.country`: the two letters Cloudflare
+gives with the request (`request.cf.country`), nothing finer. The page never sends it, and a value
+sent by the page is dropped, as with `browser` and `os`. No region, no city, no address: the IP is
+still used only for the rate limit and still never stored. An unknown country, or one of
+Cloudflare's special values, is stored as no country.
+
+Why: his own visits came from one country and his friends' from another, and nothing in the rows
+could tell them apart; later it says where strangers come from. It is recorded without asking: a
+country does not identify a person, and a visit stays what it was, one load of a page with an id
+kept nowhere. This is the "anything that could name a place is a decision for Jan" of the
+consequences above, decided.
+
+**Visitors are told what is recorded at the place where it is recorded**, one thing at a time, when
+the site starts needing it, and not in one page of everything up front. The first place is the
+game's board, where a visitor types a name: there the site says what saving does, and a visitor who
+does not want their name shown is not shown by name. The rows gave a reason of their own: a time on
+the board equals that game's `scoreMs` to the millisecond, so a name on the board can be joined to
+one visit. The first decision of this record ("nobody can be followed") holds for a visitor who
+saves nothing; for one who signs a time, the site says so or stops carrying what makes the join
+exact. The wording, what a visitor who declines sees, and the note that gathers these places (#152)
+are Jan's and are decided as each is built.
+
+Not changed: no cookie, no storage, Global Privacy Control and Do Not Track honoured, 180 days.
