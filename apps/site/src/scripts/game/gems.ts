@@ -53,6 +53,8 @@ export interface Gems {
   /** The words to look at through the stones (text-layer.ts), and the view's size it was
    *  drawn at, in CSS px. Until then the stones are empty and the DOM shows the words. */
   setText(image: TexImageSource, width: number, height: number): void
+  /** The largest texture side this GPU takes, in device px: the text layer must fit in it. */
+  maxTexture: number
   /** A burst of sparkles at a place (a break), in CSS px. */
   burst(x: number, y: number, size: number, count: number): void
   destroy(): void
@@ -456,7 +458,7 @@ export function readColor(css: string): [number, number, number] {
 
 /** A GPU in software only (SwiftShader, llvmpipe): every frame of the stones would cost the
  *  play its smoothness, so the game keeps its CSS blocks there. */
-const SOFTWARE = /swiftshader|llvmpipe|softpipe|software/i
+export const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i
 
 export function createGems(
   canvas: HTMLCanvasElement,
@@ -683,5 +685,7 @@ export function createGems(
     gl!.getExtension("WEBGL_lose_context")?.loseContext()
   }
 
-  return { draw, setText, burst, destroy }
+  const maxTexture = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096
+
+  return { draw, setText, burst, destroy, maxTexture }
 }

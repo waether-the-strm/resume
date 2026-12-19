@@ -273,9 +273,20 @@ export function play(options: PlayOptions): { leave(): void } {
   const gemsAsked = new URLSearchParams(location.search).get("gems")
   const gemCanvas = el("canvas", "game__gems") as HTMLCanvasElement
   stage.append(flood, gemCanvas, world, hud, hint, live, menu.root)
-  const gems = gemsAsked === "0" ? undefined : createGems(gemCanvas, { force: gemsAsked === "1" })
+  let gems = gemsAsked === "0" ? undefined : createGems(gemCanvas, { force: gemsAsked === "1" })
   if (gems) stage.classList.add("has-gems")
   else gemCanvas.remove()
+  // The stones are a layer over the content, never the content: a lost context (a tab in the
+  // background, a driver reset) gives the board back to the CSS blocks and the DOM's words, and
+  // the play goes on.
+  gemCanvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault()
+    gems = undefined
+    textTurn += 1
+    stage.classList.remove("has-gems", "has-gem-text")
+    world.style.transform = ""
+    gemCanvas.remove()
+  })
   let gemColor: [number, number, number] = [0.95, 0.45, 0.25]
   let tiles: (GemTile & { setAt: number })[] = []
   /** The shake's last offset, for the tilt's speed. */
@@ -657,7 +668,8 @@ export function play(options: PlayOptions): { leave(): void } {
       lastPaddle = s.paddle.x
       paddleLean +=
         (Math.max(-0.1, Math.min(0.1, slide * 0.06)) - paddleLean) * Math.min(1, (dt / 1000) * 6)
-      const lean = paddleLean + (s.paddle.x / Math.max(1, width) - 0.5) * 0.05
+      // The shakes setting covers the lean too: off, the board stays level.
+      const lean = menu.shakes() ? paddleLean + (s.paddle.x / Math.max(1, width) - 0.5) * 0.05 : 0
       const goal = {
         x: (off.x / unit) * 22 + vx * 0.25 + lean,
         y: (off.y / unit) * 22 + vy * 0.25,
@@ -693,24 +705,22 @@ export function play(options: PlayOptions): { leave(): void } {
   function drawText(): void {
     if (!gems) return
     const turn = ++textTurn
-    const layerWords = measured.map((m, i) => ({
-      text: m.text,
-      font: m.font,
-      rect: state.bricks[i]?.rect ?? m.spec.rect,
-    }))
-    const w = Math.max(1024, width)
+    // Each word in its slot at the size it was measured, once: the stones map their own size,
+    // however the board is resized, onto it (gems.ts, `v_srcScale`).
+    const layerWords = measured.map((m) => ({ text: m.text, font: m.font, rect: m.spec.rect }))
+    const w = 1024
     const { slots, height: h } = pack(layerWords, w)
+    // Within the GPU's largest texture, or the words would be blank in both places.
+    const dpr = Math.min(2, window.devicePixelRatio || 1, gems.maxTexture / w, gems.maxTexture / h)
     slots.forEach((slot, i) => {
       const tile = tiles[i]
       if (tile) tile.src = slot
     })
-    void textLayer(layerWords, slots, w, h, Math.min(2, window.devicePixelRatio || 1)).then(
-      (image) => {
-        if (!image || turn !== textTurn || !gems) return
-        gems.setText(image, w, h)
-        stage.classList.add("has-gem-text")
-      }
-    )
+    void textLayer(layerWords, slots, w, h, dpr).then((image) => {
+      if (!image || turn !== textTurn || !gems) return
+      gems.setText(image, w, h)
+      stage.classList.add("has-gem-text")
+    })
   }
 
   /** The stones where their words stand now: a pop, a wobble and the shake included. */
@@ -951,7 +961,6 @@ export function play(options: PlayOptions): { leave(): void } {
       place(node, b.rect.x, b.rect.y)
     })
     if (phase === "intro") fall.y = Math.min(fall.y, state.paddle.y)
-    drawText()
   }
 
   function leave(): void {
