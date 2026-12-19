@@ -34,7 +34,7 @@ test.describe("the cover", () => {
 
   test("the CV link goes to the CV", async ({ page }) => {
     await open(page)
-    // Here the pill splits (splitsPill, #305); production's plain link is in seo.spec.ts.
+    // The pill splits (#305, #317) on every stage; production's markup is checked in seo.spec.ts.
     const link = page.locator(".cover__cv a.ui-split__whole")
     await expect(link).toHaveText("Read the CV")
     await expect(link).toHaveAttribute("href", "/cv/")

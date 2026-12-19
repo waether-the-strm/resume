@@ -22,7 +22,7 @@ export function staysUnindexed(pathname: string): boolean {
   if (path === "/ui" || path.startsWith("/ui/")) return true
   // The lab (ADR 0017): experiments to play with, not pages to be found.
   if (path === "/lab" || path.startsWith("/lab/")) return true
-  // The stand-in for the game the cover's split pill opens (#305).
+  // Where the cover's filled pill goes with no JavaScript and under reduced motion (#305, #317).
   if (path === "/play") return true
   // The cover's own address: previews and local builds show it there; production has it at /.
   if (path === "/cover") return true

@@ -16,41 +16,77 @@ not. Bringing it onto the cover is #305.
 - **Stage**, left: the pill. Holding the mouse on it strains it, and letting go on it tears it (the
   strain, below). A press that lasts, or focus and Space, splits. Enter follows the link to the CV
   (ADR 0018). Escape merges the pair back. (The two pills at rest that stood under it are gone: not
-  needed, and in the way on a phone.)
-- **Panel**, right: Split / Merge, Replay, speed down to 0.1×, a scrubber over the whole motion, one
-  frame back and on, Hold at snap, loop, replay on change, sound, motion, light / dark. Then every
-  setting as a slider, each with a tooltip that says **When** in the motion to watch ("When · Pull")
-  and what a change does. The panel edits the record of the layout in effect (the Layout toggle, or
-  a screen of 760 px or less). Switching layout shows that layout's values. At the bottom both
-  records as JSON, `{ "row": {…}, "column": {…} }`: Copy JSON hands both over. Pasting that shape
-  loads both; pasting a single record applies it to the layout in effect. Settings are kept in
-  `localStorage` under `strm-lab-split-pill` (both records; an old stored single record loads as the
-  row, and the column starts from its shipped defaults).
-- **The stage bar**, over the scrubber, drawn from `stagesOf(timeline, params)` in `knobs.ts` on the
-  scrubber's own scale (the thumb has a fixed width, so a moment sits at the thumb's centre for that
-  time). Spans (wind-up, pull, after the snap) are accent segments with gaps between them; moments
-  (each strand letting go, the snap, pressable, rest) are ticks. Two more segments, after a gap to
-  the right of the clock, are the strain (the mouse held, before the split) and the merge (the split
-  played backwards). Hover or focus thickens a stage and names it with its time. It is redrawn when
-  the timeline changes and absent when the pair has no gum.
-- **Filter by stage.** Click or tap a segment or tick and the panel shows only the settings of that
-  stage (groups open while it is on and go back after); the chosen stage stays pressed and the rest
-  dim. Click it again, or press "Settings of: <stage> · Show all" at the top of the panel. Nothing
-  is remembered across reloads.
+  needed, and in the way on a phone.) In its top corner two switches, **split** and **strain**, each
+  On | Off (both On), say how the pill answers a press; see "The stage's switches" below.
+- **Panel**, right (#387). The top is three labelled rows: **motion** (Split | Strain, and Show),
+  **play** and **view** (Light | Dark, Row | Column, sound, motion); then the line with its stage
+  bar, scrubber and readout. Under it **more** (folded): one frame back and on, Hold at snap, loop,
+  replay on change, and the words. Then the groups, **folded**, each with its name and how many
+  settings it shows now, and at the bottom a **Settings as JSON** drawer, folded, with Copy JSON on
+  its row (one press copies without opening it); Reset and the text are inside. Folded, the panel
+  fits 900 px of height at 1440 wide, in each motion, and is 782 px (Split) and 563 px (Strain) tall
+  on a phone. Which groups are open is not kept across reloads.
+- **Two motions, a line each.** The switch at the top of the panel chooses whose play controls,
+  stage bar, scrubber, readout and settings are shown. It is kept in the address, `?motion=strain`
+  (not in storage); `?strain=<ms>` opens on Strain too.
+  - _Split_: Split / Merge, Replay, speed; its line is the split's clock, with the merge a segment
+    off it. Its groups: Wind-up to Pressable in the order they happen, then Merge, then Ploop.
+  - _Strain_: Hold (Off | Hold: the strain runs without a mouse), Tear (lets go on the pill: the
+    split plays on from the playhead), speed. Its line is the time since the press, in milliseconds:
+    the wait (`strainDelay`), the wind-up, the pull in (`strainRise`) and two seconds of hold,
+    rounded up to a multiple of 500. Stages, from `strainStagesOf` in `knobs.ts`: **Wait**,
+    **Wind-up** (the split's own, set there), **Pull in**, **Hold** with a tick for each jerk, and
+    off the clock **Letting go**. Scrubbing holds the strain frozen at that moment (`strain(held)`,
+    held = the line's time minus the delay; in the wait, the whole pill). While Hold runs, or a real
+    mouse holds, the thumb and the readout follow `held()`; past the end the thumb waits at the end
+    and the readout goes on counting. Its groups: Pull in, Hold, Letting go, Creak. A quiet line
+    under the line says the wind-up and the gum's shape are set in Split.
+  - Every setting belongs to one motion (a field on its group in `knobs.ts`) and to one stage of it;
+    a test says so.
+- **The stage bar**, over the scrubber, drawn from `stagesOf(timeline, params)` (Split) or
+  `strainStagesOf` (Strain) in `knobs.ts` on the scrubber's own scale (the thumb has a fixed width,
+  so a moment sits at the thumb's centre for that time). Spans are accent segments with gaps between
+  them; moments (each strand letting go, the snap, pressable, rest; each jerk) are ticks. One more
+  segment, after a gap to the right of the clock, is the merge (Split) or the letting go (Strain).
+  Hover or focus thickens a stage and names it with its time. It is redrawn when the timeline
+  changes and absent when the pair has no gum.
+- **Filter by stage.** Tap a segment or tick and the panel shows only the settings of that stage and
+  opens their groups; the chosen stage stays pressed and the rest dim. Tap it again, or press
+  "Settings of: <stage> · Show all", and the groups fold back. Changing the motion clears it.
+- **Show mode.** The Show button, or `?show` in the address (not in storage). The panel is put away
+  and the pill has the page; a bar at the foot of the stage keeps the motion switch, the play
+  controls, the speed, the line with its readout, and Panel to come back. They are the same
+  controls, moved, not a second set. A stage names itself on hover and does not filter. Escape is
+  not bound to it: it merges the pair.
+- **The stage's switches.** `split` and `strain`, On | Off, both On at first, kept in the address
+  (`?off=split`, `?off=strain`, `?off=split,strain`), through Show and the motion switch. They are
+  switches of the bench like sound and motion, not settings in the JSON. They govern how the pill
+  answers a press: strain Off, holding does not strain; split Off, a press does not tear (a click
+  does nothing and does not follow the link; letting go on the pill after a strain eases back as
+  letting go elsewhere does; Space does nothing; Enter still follows the link); both Off, a plain
+  pill. The panel's own controls (Split, Replay, the scrubbers, Hold, Tear) keep working whatever
+  they say. In the controller they are the options `splits` and `strains`, read at each press and
+  absent for the cover.
 - **Only what applies.** A setting whose `shows` in `knobs.ts` says it does nothing now is hidden
   (Row hides the column's settings and the reverse; no squeeze hides the wind-up's time; one strand
-  hides the order of letting go). The layout in effect is the Column toggle or a screen of 760 px or
-  less. Hidden settings keep their values in that layout's JSON.
+  hides the order of letting go; a reach of 0 hides the strain's others). The layout in effect is
+  the Column toggle or a screen of 760 px or less. Hidden settings keep their values in that
+  layout's JSON. A group with none to show is hidden.
+- **Settings** are kept in `localStorage` under `strm-lab-split-pill` (both records; an old stored
+  single record loads as the row, and the column starts from its shipped defaults). The panel edits
+  the record of the layout in effect. The JSON is `{ "row": {…}, "column": {…} }`; pasting that
+  shape loads both, a single record applies to the layout in effect. `?set=key:value,key:value` lays
+  settings over the stored ones.
 
-A setting that is only on or off (`options` in `knobs.ts`) is a two-half toggle. The transport row's
-Light | Dark and Row | Column are too, so the state is always readable.
+A setting that is only on or off (`options` in `knobs.ts`) is a two-half toggle. So are Light |
+Dark, Row | Column and Split | Strain, so the state is always readable.
 
 Tuning: hold a moment with the scrubber, then move a slider; the held frame is redrawn live. To tune
-the strain, switch the **strain** toggle in the transport row to Hold: the strain runs without a
-mouse, and a slider moved while it holds is in force on the next frame. Off lets go off the pill
-(the gum eases back); the real mouse tears it. `?strain=800` in the address holds the strain as it
-is 800 ms into a press, and `&after=60` the split 60 ms after letting go on the pill at that moment:
-for the film tool.
+the strain, choose Strain and switch Hold on: the strain runs without a mouse, and a slider moved
+while it holds is in force on the next frame. Off lets go off the pill (the gum eases back); Tear,
+or the real mouse, tears it. `?strain=800` in the address holds the strain as it is 800 ms into a
+press, and `&after=60` the split 60 ms after letting go on the pill at that moment: for the film
+tool, which reads the Split line's scrubber and readout (`lab__scrub`, `lab__readout`).
 
 ## The files
 
@@ -151,8 +187,7 @@ shape model and the tear that follows has nothing to match.
   playhead eases back to 0 at `strainReturn` times its speed and the state lands on `whole`. Nothing
   splits and nothing follows the link; the click that still arrives is swallowed.
 - _Not_ a touch press (a long press on a phone opens the system's menu), the keyboard, reduced
-  motion, or production: the controller is the cover's, and nothing new is loaded where `splitsPill`
-  is off.
+  motion: the controller is the cover's, and nothing new is loaded for it.
 - _State._ `data-state="straining"`, with `data-moment` (ms) on the root, which the specs read. The
   idle merge does not run during a strain, and the pair is not open.
 
@@ -220,15 +255,15 @@ still 2550 ms. The panel's readout says it and the stage bar has a tick there.
 
 **Accessibility.** The pill stays the link the server rendered, "Read the CV", to the CV (ADR 0018).
 The script does not turn it into a button and does not set `aria-expanded`. Enter follows the link.
-A pointer press that lasts (tap, mouse) and Space split. A press shorter than 10 ms, decided on
-`pointerup`, follows the link: a reader's synthesized `pointerdown`, `pointerup` and `click` arrive
-in the same task. A click with no preceding pointer event follows the link. The pair and the SVG are
-hidden from readers while the pill is whole (`visibility: hidden`, `inert`, `aria-hidden` on the
-gum). Once the pair is open its two controls are real, focusable and named. The side that is not
-there is `visibility: hidden` or `inert`. Focus follows the object: the pair's first control from
-`ready`, the pill when it is one. A pointer open on a narrow screen or a coarse pointer drops that
-focus at `ready` instead, so a tap does not leave `:focus-visible` holding the idle merge. Escape
-merges, also in mid-flight. A modified click still opens the link.
+Every pointer press (tap, mouse, touchpad) and Space split, however short the press: until 19 Dec
+2026 a press shorter than 10 ms followed the link, as a reader's synthesized press, and a touchpad's
+tap was lost to that rule (ADR 0018, amended). A click with no preceding pointer event follows the
+link. The pair and the SVG are hidden from readers while the pill is whole (`visibility: hidden`,
+`inert`, `aria-hidden` on the gum). Once the pair is open its two controls are real, focusable and
+named. The side that is not there is `visibility: hidden` or `inert`. Focus follows the object: the
+pair's first control from `ready`, the pill when it is one. A pointer open on a narrow screen or a
+coarse pointer drops that focus at `ready` instead, so a tap does not leave `:focus-visible` holding
+the idle merge. Escape merges, also in mid-flight. A modified click still opens the link.
 
 ## Checked
 
@@ -294,9 +329,9 @@ merges, also in mid-flight. A modified click still opens the link.
 ## Bringing it into the site (#305)
 
 One pull request each, into `rebuild`: the quiet pill, `ui-split`, the modules with Jan's settings,
-`ready`, the lab on `rebuild`, then the cover behind `splitsPill(stage)` with Playwright specs and
-the cover's script budget, then ADR 0016 brought up to date. After that, in the lab: the new merge
-(answer 6), the vertical split (answer 7).
+`ready`, the lab on `rebuild`, then the cover (first behind a stage flag, `splitsPill`, deleted in
+#317) with Playwright specs and the cover's script budget, then ADR 0016 brought up to date. After
+that, in the lab: the new merge (answer 6), the vertical split (answer 7).
 
 ## Looking at a motion without watching it
 

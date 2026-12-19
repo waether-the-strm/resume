@@ -1,6 +1,7 @@
 # 0018. The pill is a link for screen readers
 
-Status: accepted by Jan, 17 Dec 2026, in the review of #329. Issue: #334. Follows ADR 0016.
+Status: accepted by Jan, 17 Dec 2026, in the review of #329; amended by Jan, 19 Dec 2026 (the last
+section). Issue: #334. Follows ADR 0016.
 
 ## Context
 
@@ -53,3 +54,28 @@ real-device reader check stays Jan's.
 - Where a reader's activation synthesizes a pointer event before the click, that activation looks
   like a pointer press. The pull request for #334 says what the engines do. The phone check with
   VoiceOver and TalkBack is Jan's.
+
+## Amended, 19 Dec 2026: every pointer press splits
+
+**What was found.** In Jan's tests before `v2.0.1`, a tap on a touchpad was often so short that the
+pill did not split: it followed the link to the CV, and the split, its strain and the game behind it
+were out of reach. The controller told a reader's synthesized press from a real one by its length
+(under 10 ms from `pointerdown` to `pointerup`, decided on `pointerup`), and a touchpad's tap is
+that short too. Length cannot tell them apart.
+
+**Decision (Jan).** The length rule is gone: **every pointer press splits the pill, however short.**
+His words: this happened too often in testing, visitors lose the cover's key function, and that
+matters more than handling screen readers correctly.
+
+**What stays.** The pill is still the link the server rendered, with its role and name. Enter
+follows it. A click with no preceding pointer event follows it. Space splits. The pair and the SVG
+are hidden from readers while the pill is whole. A modified click opens the link.
+
+**What it costs.** A reader whose activation arrives as `pointerdown`, `pointerup` and `click` (a
+VoiceOver or TalkBack double tap, by the engine notes in #334) now gets the split and not the CV.
+The pair it lands on is two real, named controls, and the quiet one goes to the CV; the game behind
+the filled one is not usable without sight; the idle merge can take the pair away again, as the
+context above describes. The cover's blob also holds a link to the CV.
+
+**Open.** A way to give those readers the plain link without telling them apart by length: not
+looked for yet. A check on a phone with VoiceOver and TalkBack is still Jan's.

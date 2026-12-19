@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// The pill that splits (ADR 0016, #305), on the cover of a local build, where `splitsPill` is on.
-// Production keeps the plain link (seo.spec.ts). The suite asks for reduced motion by default;
+// The pill that splits (ADR 0016, #305), on the cover of a local build; production ships the same
+// pill (seo.spec.ts checks its markup). The suite asks for reduced motion by default;
 // the motion's own tests opt back in.
 
 const PATH = "/cover/"
@@ -12,12 +12,13 @@ const parts = (page: Page) => page.locator(".ui-split__parts")
 const fun = (page: Page) => page.locator(".ui-split__parts .ui-pill:not(.is-quiet)")
 const cv = (page: Page) => page.locator(".ui-split__parts .ui-pill.is-quiet")
 
-/** A real pointer press lasts tens of milliseconds. Playwright's default click can be shorter
- *  than the 10 ms threshold that treats a synthesized reader press as the link. */
+/** A press that lasts, as a finger's or a mouse's does. A press of no length splits too (ADR
+ *  0018, amended): `shortPress` below is that one. */
 const press = (page: Page) => whole(page).click({ delay: 50 })
 
-/** VoiceOver and TalkBack dispatch pointerdown, pointerup and click in one task. */
-async function synthesizedPress(page: Page) {
+/** A press of no length: pointerdown, pointerup and click in one task. A tap on a touchpad can be
+ *  this short, and VoiceOver and TalkBack dispatch their activation this way. */
+async function shortPress(page: Page) {
   await whole(page).evaluate((element) => {
     const target = element as HTMLElement
     const pointer = {
@@ -296,7 +297,7 @@ test.describe("the strain: a held mouse", () => {
     await expect(split(page)).toHaveAttribute("data-state", "whole")
   })
 
-  test("a synthesized press by a mouse-typed pointer still follows the link", async ({ page }) => {
+  test("a press of no length by a mouse splits, and never strains", async ({ page }) => {
     await open(page)
     await whole(page).evaluate((element) => {
       const target = element as HTMLElement
@@ -313,7 +314,9 @@ test.describe("the strain: a held mouse", () => {
       target.dispatchEvent(new PointerEvent("pointerup", { ...pointer, buttons: 0 }))
       target.click()
     })
-    await expect(page).toHaveURL(/\/cv\/$/)
+    await expect(split(page)).not.toHaveAttribute("data-state", "straining")
+    await expect(split(page)).toHaveAttribute("data-state", "split")
+    await expect(page).toHaveURL(new RegExp(`${PATH}$`))
   })
 
   test("a press that is not the main button, or has a modifier, does not strain", async ({
@@ -476,8 +479,9 @@ test.describe("the idle merge", () => {
 
 test.describe("a link for screen readers", () => {
   // ADR 0018, #334: while the pill is whole the accessibility tree has one link, "Read the CV".
-  // Enter follows it. Space and a pointer press that lasts split. A synthesized reader press
-  // and a click with no pointer event follow the link. Wide and 390, as the issue asks.
+  // Enter follows it, and so does a click with no pointer event. Space and every pointer press
+  // split, however short (amended 19 Dec 2026: a touchpad's tap is as short as a reader's
+  // synthesized press, and visitors lost the split to the old 10 ms rule). Wide and 390.
 
   const pairNames = ["Boring, gimme some fun!", "noo, I really want to see your CV!"] as const
 
@@ -537,10 +541,12 @@ test.describe("a link for screen readers", () => {
         await assertOpenTree(page)
       })
 
-      test("a synthesized reader press follows the link", async ({ page }) => {
+      test("a press of no length splits: a touchpad's tap is not lost", async ({ page }) => {
         await open(page)
-        await synthesizedPress(page)
-        await expect(page).toHaveURL(/\/cv\/$/)
+        await shortPress(page)
+        await expect(split(page)).toHaveAttribute("data-state", "split")
+        await expect(page).toHaveURL(new RegExp(`${PATH}$`))
+        await assertOpenTree(page)
       })
 
       test("a click with no preceding pointer event follows the link", async ({ page }) => {
@@ -565,11 +571,81 @@ test.describe("a link for screen readers", () => {
 })
 
 test.describe("the lab: stages, filter, only what applies", () => {
-  const knobs = (page: Page) => page.locator(".lab__knob:not([hidden])")
+  const LAB = "/lab/split-pill/"
+  test.use({ viewport: { width: 1440, height: 900 } })
 
-  test("a stage filters the settings, and Show all brings them back", async ({ page }) => {
-    await page.goto("/lab/split-pill/")
+  /** The settings on show: those of a group that is on show, and not hidden themselves. */
+  const knobs = (page: Page) => page.locator(".lab__group:not([hidden]) .lab__knob:not([hidden])")
+  const groupNames = (page: Page) =>
+    page.locator(".lab__group:not([hidden]) > summary .lab__group-name").allTextContents()
+  /** Opens every group, as a reader would one by one, to reach a setting in it. */
+  const openAll = (page: Page) =>
+    page.evaluate(() =>
+      document
+        .querySelectorAll<HTMLDetailsElement>(".lab__group")
+        .forEach((group) => (group.open = true))
+    )
+  const motionSwitch = (page: Page) => page.locator(".lab__seg[aria-label='Motion']")
+  const fresh = async (page: Page, query = "") => {
+    await page.goto(LAB)
+    await page.evaluate(() => localStorage.clear())
+    await page.goto(LAB + query)
     await expect(page.locator(".lab__stagebtn").first()).toBeVisible()
+  }
+
+  test("it opens on Split with every group folded, and the panel fits the screen", async ({
+    page,
+  }) => {
+    await fresh(page)
+    await expect(motionSwitch(page).locator("input:checked")).toHaveValue("0")
+    expect(
+      await page.locator(".lab__group[open], .lab__more[open], .lab__drawer[open]").count()
+    ).toBe(0)
+    const height = () => page.locator("[data-lab-panel]").evaluate((el) => el.scrollHeight)
+    expect(await height()).toBeLessThanOrEqual(900)
+    expect(await groupNames(page)).toContain("Wind-up")
+    expect(await groupNames(page)).not.toContain("Creak")
+    // Each group says how many settings it shows now.
+    await expect(
+      page.locator(".lab__group", { hasText: "Pull" }).first().locator(".lab__count")
+    ).toHaveText(/^\d+$/)
+    await motionSwitch(page).getByText("Strain").click()
+    expect(await height()).toBeLessThanOrEqual(900)
+  })
+
+  test("Strain shows its own line and only its own settings, and the address says so", async ({
+    page,
+  }) => {
+    await fresh(page)
+    await motionSwitch(page).getByText("Strain").click()
+    await expect(page).toHaveURL(/[?&]motion=strain/)
+    expect(await groupNames(page)).toEqual(["Pull in", "Hold", "Letting go", "Creak"])
+    // The strain's stages: the wait, the wind-up, the pull in, the hold, the letting go.
+    for (const name of [/^Wait, /, /^Wind-up, /, /^Pull in, /, /^Hold, /, /^Letting go, /]) {
+      await expect(page.getByRole("button", { name }).first()).toBeVisible()
+    }
+    await expect(page.getByRole("button", { name: /^Snap, / })).toHaveCount(0)
+    expect(await page.locator(".lab__stagebtn.is-moment").count()).toBeGreaterThan(2)
+    await expect(page.locator(".lab__readout")).toContainText("the whole pill")
+    await expect(page.locator(".lab__note.is-strain-only")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Replay" })).toBeHidden()
+    // And back: the split's again, and the address is clear.
+    await motionSwitch(page).getByText("Split").click()
+    await expect(page).not.toHaveURL(/motion=/)
+    expect(await groupNames(page)).toContain("Wind-up")
+    await expect(page.locator(".lab__readout")).toContainText("snap")
+  })
+
+  test("?strain=<ms> and ?motion=strain open on Strain", async ({ page }) => {
+    await page.goto(LAB + "?motion=strain")
+    await expect(motionSwitch(page).locator("input:checked")).toHaveValue("1")
+    await page.goto(LAB + "?strain=600")
+    await expect(motionSwitch(page).locator("input:checked")).toHaveValue("1")
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+  })
+
+  test("a stage opens its group, and a second tap folds it", async ({ page }) => {
+    await fresh(page)
     const all = await knobs(page).count()
     const pull = page.getByRole("button", { name: /^Pull, \d+ to \d+ ms/ })
     // The strands' ticks have a lane of their own: the middle of the pull is the pull's.
@@ -578,31 +654,41 @@ test.describe("the lab: stages, filter, only what applies", () => {
     const some = await knobs(page).count()
     expect(some).toBeGreaterThan(0)
     expect(some).toBeLessThan(all)
+    expect(await page.locator(".lab__group:not([hidden])[open]").count()).toBeGreaterThan(0)
     // Every visible setting's tooltip names the stage.
     for (const tip of await knobs(page).locator(".lab__stage-name").allTextContents()) {
       expect(tip).toContain("Pull")
     }
     await expect(page.locator(".lab__filter")).toHaveText("Settings of: Pull · Show all")
+    await pull.click()
+    await expect(page.locator(".lab__filter")).toBeHidden()
+    expect(await page.locator(".lab__group[open]").count()).toBe(0)
+    expect(await knobs(page).count()).toBe(all)
+    // Show all clears it as well.
+    await pull.click()
     await page.locator(".lab__filter").click()
     await expect(page.locator(".lab__filter")).toBeHidden()
-    expect(await knobs(page).count()).toBe(all)
+    expect(await page.locator(".lab__group[open]").count()).toBe(0)
   })
 
   test("a row hides the column's settings, a column hides the row's", async ({ page }) => {
-    await page.goto("/lab/split-pill/")
+    await fresh(page)
+    await openAll(page)
     await expect(page.locator("#lab-pull")).toBeVisible()
     await expect(page.locator("#lab-columnPull")).toBeHidden()
-    await page.goto("/lab/split-pill/?column")
+    await page.goto(LAB + "?column")
+    await openAll(page)
     await expect(page.locator("#lab-columnPull")).toBeVisible()
     await expect(page.locator("#lab-pull")).toBeHidden()
   })
 
-  test("each layout keeps its own record, and Copy JSON hands both over", async ({
+  test("each layout keeps its own record, and Copy JSON hands both over from the folded drawer", async ({
     page,
     context,
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"])
-    await page.goto("/lab/split-pill/")
+    await fresh(page)
+    await openAll(page)
     const squeeze = page.locator("#lab-squeeze")
     const layout = page.locator(".lab__seg[aria-label='Layout']")
     await expect(squeeze).toBeVisible()
@@ -627,17 +713,25 @@ test.describe("the lab: stages, filter, only what applies", () => {
     }
     expect(json.row.squeeze).toBe(Number(rowSqueeze))
     expect(json.column.squeeze).toBe(Number(next))
+    // The drawer is folded, and one press copies both records without opening it.
+    await expect(page.locator(".lab__drawer")).not.toHaveAttribute("open", "")
     await page.getByRole("button", { name: "Copy JSON" }).click()
+    await expect(page.locator(".lab__drawer")).not.toHaveAttribute("open", "")
     const copied = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as {
       row: { squeeze: number }
       column: { squeeze: number }
     }
     expect(copied.row.squeeze).toBe(Number(rowSqueeze))
     expect(copied.column.squeeze).toBe(Number(next))
+    // Reset and the text are in the drawer.
+    await expect(page.getByRole("button", { name: "Reset" })).toBeHidden()
+    await page.locator(".lab__drawer > summary .lab__group-name").click()
+    await expect(page.getByRole("button", { name: "Reset" })).toBeVisible()
+    await expect(page.locator(".lab__json")).toBeVisible()
   })
 
   test("a moment on the stage bar sits at the thumb's centre for that time", async ({ page }) => {
-    await page.goto("/lab/split-pill/")
+    await page.goto(LAB)
     const tick = page.getByRole("button", { name: /^Snap, at \d+ ms/ })
     await expect(tick).toBeVisible()
     const at = Number(
@@ -659,26 +753,21 @@ test.describe("the lab: stages, filter, only what applies", () => {
     expect(Math.abs(tickBox.x + tickBox.width / 2 - centre)).toBeLessThan(2)
   })
 
-  test("the strain: a stage of its own, and a toggle that holds it without a mouse", async ({
+  test("the strain's stages filter to their settings, and a reach of 0 hides the rest", async ({
     page,
   }) => {
-    await page.goto("/lab/split-pill/")
-    await page.evaluate(() => localStorage.clear())
-    await page.goto("/lab/split-pill/")
-    await expect(page.locator(".lab__stagebtn").first()).toBeVisible()
-    // Off the clock, beside the merge: a stage whose settings are the strain's and the creak's.
-    const stage = page.getByRole("button", { name: /^Strain, the mouse held on the pill/ })
-    await expect(stage).toBeVisible()
+    await fresh(page, "?motion=strain")
     const all = await knobs(page).count()
-    await stage.click()
-    const some = await knobs(page).count()
-    expect(some).toBe(10)
-    expect(some).toBeLessThan(all)
+    const hold = page.getByRole("button", { name: /^Hold, \d+ to \d+ ms/ })
+    await hold.click()
+    // The hold's own: slip, jerks, tremble, and the creak's three.
+    expect(await knobs(page).count()).toBe(6)
     for (const tip of await knobs(page).locator(".lab__stage-name").allTextContents()) {
-      expect(tip).toContain("Strain")
+      expect(tip).toContain("Hold")
     }
     await page.locator(".lab__filter").click()
-    // A reach of 0 turns the strain off and hides its other settings.
+    expect(await knobs(page).count()).toBe(all)
+    await openAll(page)
     const reach = page.locator("#lab-strainReach")
     await expect(page.locator("#lab-strainSlip")).toBeVisible()
     await reach.fill("0")
@@ -696,20 +785,86 @@ test.describe("the lab: stages, filter, only what applies", () => {
     await expect(page.locator("#lab-creakRough")).toBeHidden()
   })
 
+  test("scrubbing the strain's line holds the strain at that moment", async ({ page }) => {
+    await fresh(page, "?motion=strain")
+    const scrub = page.locator(".lab__scrub")
+    const scrubTo = (value: number) =>
+      scrub.evaluate((input, at) => {
+        const range = input as HTMLInputElement
+        range.value = String(at)
+        range.dispatchEvent(new Event("input", { bubbles: true }))
+      }, value)
+    // In the wait, the whole pill: held for no time at all.
+    await scrubTo(60)
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+    expect(Number(await split(page).getAttribute("data-moment"))).toBe(0)
+    await scrubTo(1500)
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+    const late = Number(await split(page).getAttribute("data-moment"))
+    expect(late).toBeGreaterThan(250)
+    await expect(page.locator(".lab__readout")).toContainText("1500 /")
+    // Frozen: it does not move; and a setting moved at that point of the line redraws it.
+    await page.waitForTimeout(300)
+    expect(Number(await split(page).getAttribute("data-moment"))).toBe(late)
+    await scrubTo(400)
+    const early = Number(await split(page).getAttribute("data-moment"))
+    expect(early).toBeLessThan(late)
+    // Tear lets go on the pill: the split plays on from the playhead, to the pair.
+    await page.getByRole("button", { name: "Tear" }).click()
+    await expect(split(page)).toHaveAttribute("data-state", /splitting|split/)
+    expect(Number(await split(page).getAttribute("data-moment"))).toBeGreaterThanOrEqual(early)
+  })
+
+  test("show mode: the panel is put away, a bar keeps the controls, Panel brings it back", async ({
+    page,
+  }) => {
+    await fresh(page, "?show")
+    await expect(page.locator("[data-lab-panel]")).toBeHidden()
+    const bar = page.locator("[data-lab-bar]")
+    await expect(bar).toBeVisible()
+    await expect(bar.locator(".lab__scrub")).toBeVisible()
+    await expect(bar.locator(".lab__seg[aria-label='Motion']")).toBeVisible()
+    await expect(bar.getByRole("button", { name: "Replay" })).toBeVisible()
+    // The pill has the page: the bar is under it, and does not cover it.
+    const [pill, strip] = [await split(page).boundingBox(), await bar.boundingBox()]
+    expect(pill && strip && pill.y + pill.height < strip.y).toBe(true)
+    // A stage names itself and does not filter: there is no panel.
+    await bar.getByRole("button", { name: /^Pull, \d+ to \d+ ms$/ }).click()
+    await expect(page.locator(".lab__filter")).toBeHidden()
+    // The motion switch is in the bar too, and the address keeps both.
+    await bar.locator(".lab__seg[aria-label='Motion']").getByText("Strain").click()
+    await expect(page).toHaveURL(/show/)
+    await expect(page).toHaveURL(/motion=strain/)
+    await expect(bar.getByRole("button", { name: "Tear" })).toBeVisible()
+    await bar.getByRole("button", { name: "Panel", exact: true }).click()
+    await expect(page.locator("[data-lab-panel]")).toBeVisible()
+    await expect(bar).toBeHidden()
+    await expect(page).not.toHaveURL(/show/)
+    await expect(page).toHaveURL(/motion=strain/)
+    // The Show button is back in the panel.
+    await page.getByRole("button", { name: "Show", exact: true }).click()
+    await expect(page).toHaveURL(/show/)
+    await expect(page.locator("[data-lab-panel]")).toBeHidden()
+  })
+
   test.describe("with motion", () => {
     test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
-    test("Hold keeps the strain on; a slider applies at once; Off lets go", async ({ page }) => {
-      await page.goto("/lab/split-pill/")
-      await page.evaluate(() => localStorage.clear())
-      await page.goto("/lab/split-pill/")
+    test("Hold keeps the strain on and the thumb follows; a slider applies at once; Off lets go", async ({
+      page,
+    }) => {
+      await fresh(page, "?motion=strain")
       await expect(split(page)).toHaveAttribute("data-state", "whole")
       const toggle = page.locator(".lab__seg[aria-label='Hold the strain']")
+      const thumb = async () => Number(await page.locator(".lab__scrub").inputValue())
+      expect(await thumb()).toBe(0)
       await toggle.getByText("Hold").click()
       await expect(split(page)).toHaveAttribute("data-state", "straining")
-      await expect(page.locator(".lab__readout")).toContainText("straining")
-      // It runs on, and a setting moved while it holds is in force on the next frame.
-      await page.waitForTimeout(800)
+      await expect(page.locator(".lab__readout")).toContainText("holding")
+      // It runs on: the thumb moves along the line with the time held.
+      await page.waitForTimeout(600)
+      expect(await thumb()).toBeGreaterThan(300)
+      await openAll(page)
       const reach = page.locator("#lab-strainReach")
       await reach.fill("0.3")
       await reach.dispatchEvent("input")
@@ -726,19 +881,100 @@ test.describe("the lab: stages, filter, only what applies", () => {
       await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 3_000 })
     })
 
+    test("Tear ends in the pair open", async ({ page }) => {
+      await fresh(page, "?motion=strain")
+      await page.locator(".lab__seg[aria-label='Hold the strain']").getByText("Hold").click()
+      await expect(split(page)).toHaveAttribute("data-state", "straining")
+      await page.waitForTimeout(500)
+      await page.getByRole("button", { name: "Tear" }).click()
+      await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 6_000 })
+      await expect(fun(page)).toBeVisible()
+    })
+
     test("?strain=<ms> holds that moment of the strain, and &after= the tear that follows", async ({
       page,
     }) => {
-      await page.goto("/lab/split-pill/?strain=600")
+      await page.goto(LAB + "?strain=600")
       await expect(split(page)).toHaveAttribute("data-state", "straining")
       const moment = Number(await split(page).getAttribute("data-moment"))
       expect(moment).toBeGreaterThan(250)
       // Frozen: it does not move.
       await page.waitForTimeout(300)
       expect(Number(await split(page).getAttribute("data-moment"))).toBe(moment)
-      await page.goto("/lab/split-pill/?strain=600&after=40")
+      await page.goto(LAB + "?strain=600&after=40")
       await expect(split(page)).toHaveAttribute("data-state", "splitting")
       expect(Number(await split(page).getAttribute("data-moment"))).toBe(moment + 40)
+    })
+
+    test.describe("the stage's switches for the split and the strain", () => {
+      const pressPill = async (page: Page, ms: number) => {
+        const box = await split(page).locator(".ui-split__whole").boundingBox()
+        if (!box) throw new Error("the pill has no box")
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+        await page.mouse.down()
+        await page.waitForTimeout(ms)
+      }
+      const toggleOf = (page: Page, name: "split" | "strain") =>
+        page.locator(`.lab__seg[aria-label='The ${name} on a press']`)
+
+      test("both are on at first, and ?off=split opens with that one off", async ({ page }) => {
+        await page.goto(LAB)
+        await expect(toggleOf(page, "split").locator("input:checked")).toHaveValue("0")
+        await expect(toggleOf(page, "strain").locator("input:checked")).toHaveValue("0")
+        await page.goto(LAB + "?off=split")
+        await expect(toggleOf(page, "split").locator("input:checked")).toHaveValue("1")
+        await expect(toggleOf(page, "strain").locator("input:checked")).toHaveValue("0")
+        await toggleOf(page, "strain").getByText("Off").click()
+        await expect(page).toHaveURL(/off=split,strain/)
+        // It stays through the other switches.
+        await page.getByRole("button", { name: "Show", exact: true }).click()
+        await expect(page).toHaveURL(/off=split,strain/)
+      })
+
+      test("strain off: a held mouse does not strain, and the click still tears", async ({
+        page,
+      }) => {
+        await page.goto(LAB + "?off=strain")
+        await pressPill(page, 700)
+        await expect(split(page)).toHaveAttribute("data-state", "whole")
+        await page.mouse.up()
+        await expect(split(page)).toHaveAttribute("data-state", /splitting|split/)
+        await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 6_000 })
+      })
+
+      test("split off: a held mouse strains, and letting go on the pill eases back, no pair", async ({
+        page,
+      }) => {
+        await page.goto(LAB + "?off=split")
+        await pressPill(page, 700)
+        await expect(split(page)).toHaveAttribute("data-state", "straining")
+        await page.mouse.up()
+        await expect(split(page)).not.toHaveAttribute("data-state", "split")
+        await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 4_000 })
+        await expect(page).toHaveURL(/\/lab\/split-pill\//)
+        expect(await parts(page).evaluate((element) => (element as HTMLElement).inert)).toBe(true)
+        // A quick click does nothing either, and does not leave the lab.
+        await whole(page).click()
+        await page.waitForTimeout(500)
+        await expect(split(page)).toHaveAttribute("data-state", "whole")
+        await expect(page).toHaveURL(/\/lab\/split-pill\//)
+      })
+
+      test("both off: a plain pill that does nothing on a press", async ({ page }) => {
+        await page.goto(LAB + "?off=split,strain")
+        await pressPill(page, 700)
+        await expect(split(page)).toHaveAttribute("data-state", "whole")
+        await page.mouse.up()
+        await page.waitForTimeout(400)
+        await expect(split(page)).toHaveAttribute("data-state", "whole")
+        await whole(page).click()
+        await page.waitForTimeout(400)
+        await expect(split(page)).toHaveAttribute("data-state", "whole")
+        await expect(page).toHaveURL(/\/lab\/split-pill\//)
+        // The panel's own controls still play a motion on purpose.
+        await page.getByRole("button", { name: "Replay" }).click()
+        await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 6_000 })
+      })
     })
   })
 })

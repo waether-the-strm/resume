@@ -17,7 +17,6 @@ import { t } from "../i18n/ui"
 import { typeset } from "../i18n/typography"
 import { PREMIERE, writtenDate } from "../lib/premiere"
 import { sky, starStyle } from "../lib/sky"
-import { buildStage, splitsPill } from "../lib/stage"
 
 interface Props {
   locale: Locale
@@ -29,9 +28,9 @@ const copy = coverCopy(locale)
 const say = (text: string) => typeset(text, locale)
 const stars = sky()
 const cv = localePath(locale, "/cv/")
-// The pill that splits (ADR 0016, #305): where it is on, "Read the CV" is still a plain link to
-// the CV, with the two buttons it tears into hidden beside it; SplitPill's script takes it over.
-const splits = splitsPill(buildStage())
+// The pill that splits (ADR 0016, ADR 0018): "Read the CV" is still a plain link to the CV, with
+// the two buttons it tears into hidden beside it; SplitPill's script takes it over. Without
+// JavaScript it stays the one link.
 ---
 
 <Base
@@ -73,25 +72,19 @@ const splits = splitsPill(buildStage())
           {copy.opens}{" "}<time datetime={PREMIERE}>{writtenDate(PREMIERE)}</time>
         </p>
       </div>
-      {
-        splits ? (
-          // In an element of the cover's own: its scoped styles (the room above, the rise) do not
-          // reach into another component.
-          <div class="cover__cv">
-            {/* The game's words (#317), for the script that loads on "Boring, gimme some fun!". */}
-            <script type="application/json" data-game-words set:html={JSON.stringify(copy.game)} />
-            <SplitPill
-              whole={{ text: say(copy.cv), href: cv }}
-              left={{ text: say(copy.split.fun), href: localePath(locale, "/play/") }}
-              right={{ text: say(copy.split.cv), href: cv }}
-            />
-          </div>
-        ) : (
-          <a class="ui-pill cover__cv" href={cv}>
-            {say(copy.cv)}
-          </a>
-        )
-      }
+      <!--
+        In an element of the cover's own: its scoped styles (the room above, the rise) do not
+        reach into another component.
+      -->
+      <div class="cover__cv">
+        {/* The game's words (#317), for the script that loads on "Boring, gimme some fun!". */}
+        <script type="application/json" data-game-words set:html={JSON.stringify(copy.game)} />
+        <SplitPill
+          whole={{ text: say(copy.cv), href: cv }}
+          left={{ text: say(copy.split.fun), href: localePath(locale, "/play/") }}
+          right={{ text: say(copy.split.cv), href: cv }}
+        />
+      </div>
     </div>
   </main>
   <Blob locale={locale} context="cover" label={copy.blob} />

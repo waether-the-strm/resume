@@ -255,11 +255,19 @@ test.describe("what a crawler and a link preview get", () => {
       expect(home).not.toContain("data-track")
       expect(existsSync(join(out, "cover"))).toBe(false)
       expect(xml).not.toContain("/cover/")
-      // The pill does not split in production until the game is in (#305): the one link to the
-      // CV, no pair, no stand-in for the game. Nor is the lab shipped (ADR 0017).
-      expect(home).toContain('class="ui-pill cover__cv"')
-      expect(home).not.toContain("data-split")
-      expect(existsSync(join(out, "play"))).toBe(false)
+      // The pill splits in production too (#317): a plain link to the CV with the pair beside it,
+      // hidden until the script takes over, and the game's words. /play/ is shipped (where the
+      // filled pill goes with no JavaScript and under reduced motion) but never indexed. The lab
+      // is not shipped (ADR 0017).
+      expect(home).toContain("data-split")
+      expect(home).toMatch(/<a class="ui-pill ui-split__whole" href="\/cv\/">Read the CV<\/a>/)
+      expect(home).toContain('<span class="ui-split__parts" hidden>')
+      expect(home).toContain('href="/play/"')
+      expect(home).toContain("data-game-words")
+      expect(home).not.toContain('class="ui-pill cover__cv"')
+      const play = readFileSync(join(out, "play/index.html"), "utf8")
+      expect(play).toContain('name="robots" content="noindex"')
+      expect(play).not.toContain('rel="canonical"')
       expect(existsSync(join(out, "lab"))).toBe(false)
       expect(xml).not.toContain("/play/")
       expect(xml).not.toContain("/lab/")

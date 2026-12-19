@@ -7,8 +7,11 @@ import { createPrefs } from "../../lib/prefs"
 import {
   GROUPS,
   stagesOf,
+  strainLength,
+  strainStagesOf,
   withDefaults,
   type Knob,
+  type Motion,
   type Stage,
   type StageMark,
 } from "../../scripts/split-pill/knobs.ts"
@@ -145,9 +148,16 @@ const ms = (seconds: number): string => `${Math.round(seconds * 1000)}`
 function lab(): void {
   const root = document.querySelector<HTMLElement>("[data-split]")
   const host = document.querySelector<HTMLElement>("[data-lab-panel]")
+  const bar = document.querySelector<HTMLElement>("[data-lab-bar]")
+  const animations = document.querySelector<HTMLElement>("[data-lab-anim]")
+  const labRoot = document.querySelector<HTMLElement>(".lab")
   const whole = root?.querySelector<HTMLElement>(".ui-split__whole")
   const [left, right] = root?.querySelectorAll<HTMLElement>(".ui-split__parts .ui-pill") ?? []
-  if (!root || !host || !whole || !left || !right) return
+  if (!root || !host || !bar || !animations || !labRoot || !whole || !left || !right) return
+  // Narrowed here, and named again for the functions below, which TypeScript does not narrow for.
+  const panelHost: HTMLElement = host
+  const barHost: HTMLElement = bar
+  const page: HTMLElement = labRoot
 
   const prefs = createPrefs()
   const text = (element: HTMLElement): string => element.textContent?.trim() ?? ""
@@ -177,6 +187,18 @@ function lab(): void {
     setPlaying(withDefaults({ ...playing(), ...given }, base))
   }
 
+  // The motion chosen, and show mode, are kept in the address and not in storage: a link opens
+  // them. `?strain=<ms>` is the strain's, so it opens on Strain too.
+  const strained = query.get("strain")
+  const strainAsked = strained !== null && Number.isFinite(Number(strained))
+  let motion: Motion = query.get("motion") === "strain" || strainAsked ? "strain" : "split"
+  let showing = false
+  /** The strain's line while it is frozen at a moment, in milliseconds since the press. */
+  let lineAt: number | undefined
+  // `?off=split,strain`: which animations the pill on the stage does not answer a press with.
+  const offNamed = (query.get("off") ?? "").split(",")
+  const off = { split: offNamed.includes("split"), strain: offNamed.includes("strain") }
+
   let ready = false
   let held = false
   let replayTimer = 0
@@ -189,6 +211,8 @@ function lab(): void {
     motion: () => prefs.motionAllowed(),
     sound: () => prefs.sound(),
     rate: () => stored.speed,
+    splits: () => !off.split,
+    strains: () => !off.strain,
     onChange: () => {
       if (ready) sync()
     },
@@ -197,8 +221,20 @@ function lab(): void {
   const the: SplitPill = pill
 
   // --- transport -------------------------------------------------------------------------
+  // The split's play controls.
   const toggle = el("button", { type: "button", className: "lab__act is-main" }, "Split")
   const replay = el("button", { type: "button", className: "lab__act" }, "Replay")
+  // The strain's: Hold keeps the strain going without a mouse, so a slider can be moved while it
+  // strains; Tear lets go on the pill, and the split plays on from there.
+  const strainToggle = segmented("Hold the strain", ["Off", "Hold"], 0, (index) => {
+    held = false
+    lineAt = undefined
+    window.clearTimeout(loopTimer)
+    window.clearTimeout(replayTimer)
+    strainToggle.set(the.hold(index === 1) ? 1 : 0)
+  })
+  const tear = el("button", { type: "button", className: "lab__act is-main" }, "Tear")
+  tear.title = "Let go on the pill: the split plays on from here"
   const hold = el("button", { type: "button", className: "lab__act" }, "Hold at snap")
   const back = el(
     "button",
@@ -207,23 +243,20 @@ function lab(): void {
   )
   const forth = el("button", { type: "button", className: "lab__act", title: "One frame on" }, "+1")
   const scrub = el("input", { type: "range", className: "lab__scrub", min: "0", step: "1" })
-  scrub.setAttribute("aria-label", "The moment shown")
   // The stages of the motion, drawn over the scrubber on its own scale (see drawStages).
   const stageBar = el("div", { className: "lab__stages" })
   stageBar.setAttribute("role", "group")
   stageBar.setAttribute("aria-label", "Stages of the motion")
-  // The strain and the merge are not on the split's clock: a segment each, beside it.
-  const strainSlot = el("div", { className: "lab__stages is-strain" })
-  const mergeSlot = el("div", { className: "lab__stages is-merge" })
-  const scrubber = el("div", { className: "lab__scrubber" }, stageBar, strainSlot, mergeSlot, scrub)
+  // The merge and the letting go are not on a clock: a segment beside it.
+  const offSlot = el("div", { className: "lab__stages is-merge" })
+  const scrubber = el("div", { className: "lab__scrubber" }, stageBar, offSlot, scrub)
   const readout = el("output", { className: "lab__readout" })
-  // Keeps the strain going without a mouse, so a slider can be moved while it strains.
-  const strainToggle = segmented("Hold the strain", ["Off", "Hold"], 0, (index) => {
-    held = false
-    window.clearTimeout(loopTimer)
-    window.clearTimeout(replayTimer)
-    strainToggle.set(the.hold(index === 1) ? 1 : 0)
-  })
+  const aside = el(
+    "p",
+    { className: "lab__note is-strain-only" },
+    "The wind-up and the shape of the gum are set in Split."
+  )
+  const line = el("div", { className: "lab__line" }, scrubber, readout, aside)
 
   const speed = el("select", { className: "lab__select" })
   speed.setAttribute("aria-label", "Speed")
@@ -251,23 +284,39 @@ function lab(): void {
     else the.merge()
   })
   replay.addEventListener("click", play)
+  tear.addEventListener("click", () => {
+    lineAt = undefined
+    the.split()
+  })
   hold.addEventListener("click", () => {
     const timeline = the.timeline()
     if (!timeline) return
     held = true
     the.seek((timeline.snap - 1) * timeline.dt)
   })
+
+  const lengthOf = (): number => {
+    const timeline = the.timeline()
+    return timeline ? strainLength(timeline, playing()) : 0
+  }
+  /** Shows the strain frozen at a moment of its line: the press held that long past the wait. */
+  function seekStrain(at: number): void {
+    lineAt = Math.min(lengthOf(), Math.max(0, at))
+    the.strain(Math.max(0, lineAt - playing().strainDelay))
+  }
   const stepBy = (frames: number): void => {
     const timeline = the.timeline()
     if (!timeline) return
+    if (motion === "strain") return seekStrain(Number(scrub.value) + frames * timeline.dt * 1000)
     held = true
     the.seek(the.time() + frames * timeline.dt)
   }
   back.addEventListener("click", () => stepBy(-1))
   forth.addEventListener("click", () => stepBy(1))
   scrub.addEventListener("input", () => {
-    held = true
     window.clearTimeout(loopTimer)
+    if (motion === "strain") return seekStrain(Number(scrub.value))
+    held = true
     the.seek(Number(scrub.value) / 1000)
   })
   speed.addEventListener("change", () => {
@@ -280,8 +329,12 @@ function lab(): void {
   const toggles = new Map<keyof SplitParams, Segmented>()
   /** Each setting's row and each group's element, for showing only what applies. */
   const rowOf = new Map<Knob, HTMLElement>()
-  const panels: { group: (typeof GROUPS)[number]; element: HTMLDetailsElement; open: boolean }[] =
-    []
+  const panels: {
+    group: (typeof GROUPS)[number]
+    element: HTMLDetailsElement
+    count: HTMLElement
+    open: boolean
+  }[] = []
   /** The stage the panel is filtered to, or none. Not kept across reloads. */
   let filter: Stage | undefined
   const json = el("textarea", { className: "lab__json", spellcheck: false, rows: 8 })
@@ -309,23 +362,25 @@ function lab(): void {
   const narrow = narrowAtLoad
 
   const clear = el("button", { type: "button", className: "lab__act lab__filter", hidden: true })
-  const words = el("details", { className: "lab__group" })
 
-  /** Shows the settings that do something now, and, when a stage is chosen, only its own. */
+  /**
+   * Shows the settings that do something now, of the motion chosen and, when a stage is chosen,
+   * of that stage only. Each group says how many it shows.
+   */
   function refresh(): void {
     const column = inColumn()
     for (const panel of panels) {
-      let any = false
+      let shown = 0
       for (const knob of panel.group.knobs) {
         const applies = knob.shows?.({ params: playing(), column }) ?? true
         const visible = applies && (filter === undefined || knob.stage === filter)
         const row = rowOf.get(knob)
         if (row) row.hidden = !visible
-        any ||= visible
+        if (visible) shown++
       }
-      panel.element.hidden = !any
+      panel.count.textContent = String(shown)
+      panel.element.hidden = panel.group.motion !== motion || shown === 0
     }
-    words.hidden = filter !== undefined
     clear.hidden = filter === undefined
     clear.textContent = filter === undefined ? "" : `Settings of: ${filter} · Show all`
     paintStages()
@@ -353,22 +408,31 @@ function lab(): void {
 
   function paintStages(): void {
     stageBar.dataset.filtered = filter === undefined ? "false" : "true"
-    mergeSlot.dataset.filtered = strainSlot.dataset.filtered = stageBar.dataset.filtered
+    offSlot.dataset.filtered = stageBar.dataset.filtered
     for (const { stage, button } of stageButtons) {
       button.setAttribute("aria-pressed", String(stage === filter))
     }
   }
 
   /**
-   * The stages of the current timeline over the scrubber, on its scale: the CSS puts a moment at
-   * the centre of the thumb for that time (--from and --to are fractions of the whole). A span is
-   * a segment, a moment a tick; the merge is a segment of its own after the clock.
+   * The stages of the current motion over the scrubber, on its scale: the CSS puts a moment at the
+   * centre of the thumb for that time (--from and --to are fractions of the whole). A span is a
+   * segment, a moment a tick; the merge and the letting go are a segment of their own after the
+   * clock. In show mode a stage names itself on hover and does not filter: there is no panel.
    */
   function drawStages(timeline: NonNullable<ReturnType<SplitPill["timeline"]>> | undefined): void {
-    const marks: StageMark[] = timeline ? stagesOf(timeline, playing()) : []
-    const total = timeline ? Math.round(timeline.duration * 1000) : 0
-    const key = JSON.stringify([marks, total])
-    stageBar.hidden = strainSlot.hidden = mergeSlot.hidden = marks.length === 0
+    const marks: StageMark[] = !timeline
+      ? []
+      : motion === "split"
+        ? stagesOf(timeline, playing())
+        : strainStagesOf(timeline, playing())
+    const total = !timeline
+      ? 0
+      : motion === "split"
+        ? Math.round(timeline.duration * 1000)
+        : strainLength(timeline, playing())
+    const key = JSON.stringify([motion, showing, marks, total])
+    stageBar.hidden = offSlot.hidden = marks.length === 0
     if (key === drawn) return
     drawn = key
     stageButtons.length = 0
@@ -383,8 +447,10 @@ function lab(): void {
         { type: "button", className: `lab__stagebtn ${moment ? "is-moment" : "is-span"}` },
         el("span", { className: "lab__stage-tip" }, label)
       )
-      button.setAttribute("aria-label", aria)
-      button.addEventListener("click", () => setFilter(filter === stage ? undefined : stage))
+      button.setAttribute("aria-label", showing ? aria : `${aria}: show its settings`)
+      button.addEventListener("click", () => {
+        if (!showing) setFilter(filter === stage ? undefined : stage)
+      })
       stageButtons.push({ stage, button })
       return button
     }
@@ -392,8 +458,8 @@ function lab(): void {
       const moment = mark.to === mark.from
       const when = moment ? `${mark.from} ms` : `${mark.from}\u2013${mark.to} ms`
       const aria = moment
-        ? `${mark.stage}, at ${mark.from} ms: show its settings`
-        : `${mark.stage}, ${mark.from} to ${mark.to} ms: show its settings`
+        ? `${mark.stage}, at ${mark.from} ms`
+        : `${mark.stage}, ${mark.from} to ${mark.to} ms`
       const button = make(mark.stage, `${mark.stage} \u00b7 ${when}`, aria, moment)
       const from = mark.from / total
       button.style.setProperty("--from", String(from))
@@ -402,23 +468,23 @@ function lab(): void {
       button.dataset.align = from < 0.2 ? "start" : from > 0.75 ? "end" : "middle"
       return button
     })
-    const merge = make(
-      "Merge",
-      "Merge \u00b7 the split played backwards",
-      "Merge, the split played backwards: show its settings",
-      false
-    )
-    merge.dataset.align = "end"
-    const strain = make(
-      "Strain",
-      "Strain \u00b7 the mouse held on the pill, before the split",
-      "Strain, the mouse held on the pill: show its settings",
-      false
-    )
-    strain.dataset.align = "end"
+    const last =
+      motion === "split"
+        ? make(
+            "Merge",
+            "Merge \u00b7 the split played backwards",
+            "Merge, the split played backwards",
+            false
+          )
+        : make(
+            "Letting go",
+            "Letting go \u00b7 the gum eased back to the one pill",
+            "Letting go, the gum easing back to the one pill",
+            false
+          )
+    last.dataset.align = "end"
     stageBar.replaceChildren(...buttons)
-    strainSlot.replaceChildren(strain)
-    mergeSlot.replaceChildren(merge)
+    offSlot.replaceChildren(last)
     paintStages()
   }
 
@@ -428,6 +494,11 @@ function lab(): void {
     save(stored)
     the.configure(stored.row, stored.columnParams)
     window.clearTimeout(replayTimer)
+    // A strain frozen on its line stays at the same point of the line, and is drawn again.
+    if (motion === "strain") {
+      if (lineAt !== undefined) seekStrain(lineAt)
+      return
+    }
     if (!moves || held || the.holding() || !stored.replay) return
     replayTimer = window.setTimeout(play, REPLAY_AFTER_MS)
   }
@@ -470,6 +541,8 @@ function lab(): void {
     return row
   }
 
+  /** The group before this one in its motion: a gap opens where the part of the panel changes. */
+  const lastPart: Partial<Record<Motion, string>> = {}
   const groups = GROUPS.map((group) => {
     const rows = group.knobs.map((knob) => {
       if (knob.options) return optionRow(knob, knob.options, group.moves)
@@ -505,7 +578,8 @@ function lab(): void {
       rowOf.set(knob, row)
       return row
     })
-    const head = el("summary", {}, group.title)
+    const count = el("span", { className: "lab__count" })
+    const head = el("summary", {}, el("span", { className: "lab__group-name" }, group.title))
     if (group.title === "Ploop") {
       const hear = el("button", { type: "button", className: "lab__act" }, "Play")
       hear.addEventListener("click", (event) => {
@@ -522,8 +596,16 @@ function lab(): void {
       })
       head.append(hear)
     }
-    const element = el("details", { className: "lab__group", open: true }, head, ...rows)
-    panels.push({ group, element, open: true })
+    head.append(count)
+    const apart = lastPart[group.motion] !== undefined && lastPart[group.motion] !== group.part
+    lastPart[group.motion] = group.part
+    const element = el(
+      "details",
+      { className: `lab__group${apart ? " is-apart" : ""}` },
+      head,
+      ...rows
+    )
+    panels.push({ group, element, count, open: false })
     return element
   })
 
@@ -543,7 +625,9 @@ function lab(): void {
   }
 
   const copy = el("button", { type: "button", className: "lab__act is-main" }, "Copy JSON")
-  copy.addEventListener("click", () => {
+  copy.addEventListener("click", (event) => {
+    // The button is on the drawer's summary row: one press copies, and the drawer stays as it is.
+    event.preventDefault()
     void navigator.clipboard.writeText(json.value).then(() => {
       copy.textContent = "Copied"
       window.setTimeout(() => (copy.textContent = "Copy JSON"), 1200)
@@ -592,108 +676,251 @@ function lab(): void {
     the.configure(stored.row, stored.columnParams)
   })
 
-  words.append(
-    el("summary", {}, "Words"),
+  // --- the two motions, and show mode -------------------------------------------------------
+  /** Where the mode is kept: the address, not storage, so a link opens it. */
+  function address(change: (parts: string[]) => string[]): void {
+    const parts = location.search.slice(1).split("&").filter(Boolean)
+    const next = change(parts)
+    const search = next.length > 0 ? `?${next.join("&")}` : ""
+    history.replaceState(history.state, "", `${location.pathname}${search}${location.hash}`)
+  }
+  const without = (parts: string[], ...keys: string[]): string[] =>
+    parts.filter((part) => !keys.includes(part.split("=")[0] ?? ""))
+
+  const motionSwitch = segmented(
+    "Motion",
+    ["Split", "Strain"],
+    motion === "strain" ? 1 : 0,
+    (index) => chooseMotion(index === 1 ? "strain" : "split")
+  )
+  const showButton = el("button", { type: "button", className: "lab__act lab__show" }, "Show")
+  showButton.title = "Hide the panel: the pill has the page, and a bar keeps the controls"
+  showButton.addEventListener("click", () => setShowing(!showing))
+
+  // The two animations of the pill on the stage, each on or off: how the pill answers a press.
+  // Switches of the bench, like sound and motion, kept in the address (`?off=split,strain`).
+  const animation = (name: "split" | "strain"): HTMLElement => {
+    const choice = segmented(
+      `The ${name} on a press`,
+      ["On", "Off"],
+      off[name] ? 1 : 0,
+      (index) => {
+        off[name] = index === 1
+        the.reset()
+        const named = (["split", "strain"] as const).filter((each) => off[each])
+        address((parts) => {
+          const rest = without(parts, "off")
+          return named.length > 0 ? [...rest, `off=${named.join(",")}`] : rest
+        })
+      }
+    )
+    return el(
+      "div",
+      { className: "lab__anim-item" },
+      el("span", { className: "lab__label" }, name),
+      choice.element
+    )
+  }
+  animations.append(animation("split"), animation("strain"))
+
+  function chooseMotion(next: Motion): void {
+    if (next === motion) return
+    window.clearTimeout(loopTimer)
+    window.clearTimeout(replayTimer)
+    held = false
+    lineAt = undefined
+    setFilter(undefined)
+    motion = next
+    motionSwitch.set(motion === "strain" ? 1 : 0)
+    address((parts) =>
+      motion === "strain"
+        ? [...without(parts, "motion"), "motion=strain"]
+        : without(parts, "motion", "strain", "after")
+    )
+    arrange()
+    the.reset()
+    drawn = ""
+    paint()
+    sync()
+  }
+
+  /** The controls of the motion chosen: the other's are put away. */
+  function arrange(): void {
+    const strain = motion === "strain"
+    for (const control of [toggle, replay, hold, loopCheck, replayCheck]) control.hidden = strain
+    for (const control of [strainToggle.element, tear, aside]) control.hidden = !strain
+    scrub.setAttribute("aria-label", strain ? "Time since the press" : "The moment shown")
+    stageBar.setAttribute("aria-label", strain ? "Stages of the strain" : "Stages of the split")
+  }
+
+  /** Show mode: the panel is put away and the pill has the page; a bar keeps the controls. */
+  function setShowing(on: boolean): void {
+    showing = on
+    if (on) setFilter(undefined)
+    panelHost.hidden = on
+    barHost.hidden = !on
+    page.toggleAttribute("data-show", on)
+    // The same controls, moved: the motion switch, the play controls, the line.
+    if (on) barHost.replaceChildren(motionField, playField, line, showButton)
+    else {
+      transport.replaceChildren(motionField, playField, viewField, line)
+      motionCells.append(showButton)
+    }
+    showButton.textContent = on ? "Panel" : "Show"
+    showButton.title = on
+      ? "Bring the panel back"
+      : "Hide the panel: the pill has the page, and a bar keeps the controls"
+    address((parts) => (on ? [...without(parts, "show"), "show"] : without(parts, "show")))
+    drawn = ""
+    sync()
+  }
+
+  // --- the panel ---------------------------------------------------------------------------
+  /** A row with its small label at the left; the cells wrap under each other, not under it. */
+  const field = (name: string, ...cells: Child[]): { field: HTMLElement; cells: HTMLElement } => {
+    const holder = el("div", { className: "lab__cells" }, ...cells)
+    return {
+      field: el(
+        "div",
+        { className: "lab__field" },
+        el("span", { className: "lab__label" }, name),
+        holder
+      ),
+      cells: holder,
+    }
+  }
+  const motionRow = field("motion", motionSwitch.element, showButton)
+  const motionField = motionRow.field
+  motionField.classList.add("is-motion")
+  const motionCells = motionRow.cells
+  const playField = field("play", toggle, replay, strainToggle.element, tear, speed).field
+  playField.classList.add("is-play")
+  const viewField = field(
+    "view",
+    theme.element,
+    axis.element,
+    check("sound", prefs.sound(), (on) => prefs.setSound(on)),
+    check("motion", prefs.motionAllowed(), (on) => prefs.setMotion(on ? "full" : "reduced"))
+  ).field
+  const transport = el(
+    "div",
+    { className: "lab__transport" },
+    motionField,
+    playField,
+    viewField,
+    line
+  )
+
+  // Rarely used: kept behind one disclosure.
+  const loopCheck = check("loop", stored.loop, (on) => {
+    stored.loop = on
+    save(stored)
+    if (on) play()
+    else window.clearTimeout(loopTimer)
+  })
+  const replayCheck = check("replay on change", stored.replay, (on) => {
+    stored.replay = on
+    save(stored)
+  })
+  const more = el(
+    "details",
+    { className: "lab__more" },
+    el("summary", {}, el("span", { className: "lab__group-name" }, "more")),
+    el("div", { className: "lab__row" }, back, forth, hold),
+    el("div", { className: "lab__row" }, loopCheck, replayCheck),
     word("one", "whole", whole),
     word("left", "left", left),
     word("right", "right", right)
   )
 
-  host.append(
+  // The JSON is a drawer at the bottom. Copy is on its summary row, so one press copies both
+  // records without opening it; Reset and the text are inside.
+  const drawer = el(
+    "details",
+    { className: "lab__drawer" },
+    el("summary", {}, el("span", { className: "lab__group-name" }, "Settings as JSON"), copy),
+    el("div", { className: "lab__row" }, defaults),
+    json,
     el(
-      "div",
-      { className: "lab__transport" },
-      el("div", { className: "lab__row" }, toggle, replay, speed, theme.element, axis.element),
-      el(
-        "div",
-        { className: "lab__row" },
-        el("span", { className: "lab__name" }, "strain"),
-        strainToggle.element
-      ),
-      scrubber,
-      el("div", { className: "lab__row" }, back, forth, hold, readout),
-      el(
-        "div",
-        { className: "lab__row" },
-        check("loop", stored.loop, (on) => {
-          stored.loop = on
-          save(stored)
-          if (on) play()
-          else window.clearTimeout(loopTimer)
-        }),
-        check("replay on change", stored.replay, (on) => {
-          stored.replay = on
-          save(stored)
-        }),
-        check("sound", prefs.sound(), (on) => prefs.setSound(on)),
-        check("motion", prefs.motionAllowed(), (on) => prefs.setMotion(on ? "full" : "reduced"))
-      )
-    ),
-    clear,
-    words,
-    ...groups,
-    el(
-      "div",
-      { className: "lab__out" },
-      el("div", { className: "lab__row" }, copy, defaults),
-      json,
-      el(
-        "p",
-        { className: "lab__note" },
-        "Paste both layouts, or one record for the layout in effect, and leave the field to load it."
-      )
+      "p",
+      { className: "lab__note" },
+      "Paste both layouts, or one record for the layout in effect, and leave the field to load it."
     )
   )
+
+  host.append(transport, more, clear, el("div", { className: "lab__groups" }, ...groups), drawer)
 
   /** The pill moved or changed state: the transport shows where it is. */
   function sync(): void {
     const timeline = the.timeline()
     const state = the.state()
-    toggle.textContent =
-      state === "straining"
-        ? "Let go"
-        : held || state === "whole" || state === "merging"
-          ? "Split"
-          : "Merge"
+    // A strain frozen on its line is a strain held at a moment: once it is anything else, it is not.
+    if (state !== "straining") lineAt = undefined
     strainToggle.set(the.holding() ? 1 : 0)
+    tear.disabled = state !== "straining"
     const gum = timeline !== undefined
     for (const control of [scrub, hold, back, forth]) control.disabled = !gum
     drawStages(timeline)
-    if (timeline) {
+    if (!timeline) {
+      readout.textContent = "no gum: the pair is not on one row"
+    } else if (motion === "split") {
+      toggle.textContent =
+        state === "straining"
+          ? "Let go"
+          : held || state === "whole" || state === "merging"
+            ? "Split"
+            : "Merge"
       scrub.max = ms(timeline.duration)
       scrub.value = ms(the.time())
       const snap = ms(timeline.snap * timeline.dt)
       const pressable = ms(timeline.ready * timeline.dt)
-      const strained = the.held()
+      const strainedFor = the.held()
       readout.textContent =
-        (strained === undefined
+        (strainedFor === undefined
           ? `${ms(the.time())} / ${ms(timeline.duration)} ms`
-          : `straining · held ${Math.round(strained)} ms · playhead ${ms(the.time())} ms`) +
+          : `straining · held ${Math.round(strainedFor)} ms · playhead ${ms(the.time())} ms`) +
         ` · snap ${snap} · pressable ${pressable}` +
         (held ? " · held" : "")
     } else {
-      readout.textContent = "no gum: the pair is not on one row"
+      // The strain's line: the time since the press. The thumb follows the time held, and stays
+      // at the end of the line when that is past it, while the readout goes on counting.
+      const length = strainLength(timeline, playing())
+      scrub.max = String(length)
+      if (state === "straining") {
+        const heldFor = the.held() ?? 0
+        const at = lineAt ?? playing().strainDelay + heldFor
+        scrub.value = String(Math.min(length, Math.round(at)))
+        readout.textContent =
+          `${Math.round(at)} / ${length} ms · held ${Math.round(heldFor)} ms` +
+          (the.holding() ? " · holding" : lineAt !== undefined ? " · frozen" : "")
+      } else if (state === "whole") {
+        scrub.value = "0"
+        readout.textContent = `0 / ${length} ms · the whole pill`
+      } else {
+        readout.textContent = `let go · the pair is ${state}`
+      }
     }
     if (state !== seen) {
       seen = state
       window.clearTimeout(loopTimer)
-      if (stored.loop && !held && state === "split") {
+      if (motion === "split" && stored.loop && !held && state === "split") {
         loopTimer = window.setTimeout(() => the.merge(), LOOP_SPLIT_MS)
       }
-      if (stored.loop && !held && state === "whole") {
+      if (motion === "split" && stored.loop && !held && state === "whole") {
         loopTimer = window.setTimeout(() => the.split(), LOOP_WHOLE_MS)
       }
     }
   }
 
+  arrange()
   paint()
   ready = true
-  sync()
+  if (query.has("show")) setShowing(true)
+  else sync()
 
   // `?strain=800` holds the strain as it is 800 ms into a press, and `&after=60` the split 60 ms
   // after letting go on the pill at that moment: for the film tool, which needs an address.
-  const strained = query.get("strain")
-  if (strained !== null && Number.isFinite(Number(strained))) {
+  if (strainAsked) {
     held = true
     the.strain(Number(strained), Number(query.get("after") ?? 0))
   }

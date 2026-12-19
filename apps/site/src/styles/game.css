@@ -23,7 +23,9 @@
   cursor: default;
   outline: none;
 }
-.game.is-playing {
+/* The cursor stays while the mouse steers: the player has to know where it is. It goes only
+   while the keys steer, and comes back with the first move of the mouse. */
+.game.is-playing.is-keyed {
   cursor: none;
 }
 .game.is-ended {

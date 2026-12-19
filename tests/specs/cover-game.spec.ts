@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// The game behind "Boring, gimme some fun!" (#317), the MVP, on the cover of a local build, where
-// `splitsPill` is on. The play itself is unit-tested (scripts/game/sim.test.ts); these check the
+// The game behind "Boring, gimme some fun!" (#317), the MVP, on the cover of a local build; production ships it too
+// (seo.spec.ts checks its markup). The play itself is unit-tested (scripts/game/sim.test.ts); these check the
 // page: what starts it, what it hides and gives back, the end and the board.
 
 const PATH = "/cover/"
@@ -69,6 +69,23 @@ test.describe("with motion", () => {
     await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
     await expect(page.locator(".game__hint")).toBeVisible()
     await expect(page.locator(".game__clock")).toHaveText(/^0\.0/)
+  })
+
+  test("the cursor stays while the mouse steers, and goes only while the keys do", async ({
+    page,
+  }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    const stage = page.locator(".game.is-playing")
+    await expect(stage).toBeVisible({ timeout: 5000 })
+    await page.mouse.move(300, 300)
+    await page.mouse.move(340, 300)
+    await expect(stage).toHaveCSS("cursor", "default")
+    await page.keyboard.press("ArrowLeft")
+    await expect(stage).toHaveCSS("cursor", "none")
+    await page.mouse.move(380, 300)
+    await expect(stage).toHaveCSS("cursor", "default")
   })
 
   test("the cover carries none of the game until the press", async ({ page }) => {
