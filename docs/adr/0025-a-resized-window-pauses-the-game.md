@@ -15,8 +15,12 @@ shape under the player is neither fair nor pleasant.
 - Until the play starts (the flood and the fall), the board follows the window, as before.
 - Once it starts, the board keeps its size and shape. A resized window draws it whole, scaled to fit
   and centred, on a quiet backdrop that shows as two bars, at the sides or above and below.
-- The play pauses and a notice asks: **Start over** (a new game that fills the window) or **Play
-  on** (between the bars). Escape plays on; returning to the board's own size takes the bars and the
+- A small change, at most 15% on each side (a browser's bar sliding in or out), is only fitted: the
+  play goes on (Jan). A larger one, or any one across the 760 px line between narrow and wide,
+  pauses, so small steps never walk a desktop onto the narrow side unnoticed (Jan). The rule is
+  `asksOnResize` in `lib/board-screen.ts`.
+- When it pauses, a notice asks: **Start over** (a new game that fills the window) or **Play on**
+  (between the bars). Escape plays on; returning to the board's own size takes the bars and the
   notice away. The pointer still steers over the bars.
 - On the end card a resize only fits the board; there is no play to pause.
 - The time keeps the board's size it was played at (ADR 0024), so the "narrowest width" rule there

@@ -20,7 +20,7 @@
 
 import type { UsageReport } from "../../lib/usage.ts"
 import { cleanName, NAME_MAX, type Board, type Entry } from "./board.ts"
-import { screenOf } from "../../lib/board-screen.ts"
+import { asksOnResize, screenOf } from "../../lib/board-screen.ts"
 import { JUICE, PARAMS, scaleOf } from "./params.ts"
 import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
 import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
@@ -1213,14 +1213,15 @@ export function play(options: PlayOptions): { leave(): void } {
       return
     }
     // Once it is played, the board keeps its size and shape, so a time stays a time of that
-    // board (ADR 0024): it is drawn whole in the new window, and the play waits for the player.
+    // board (ADR 0024): it is drawn whole in the new window. A small change (a browser's bar) is
+    // only fitted; a larger one, or one across the narrow and wide line, pauses and asks.
     if (w === width && h === height) {
       unfit()
       closeNotice()
       return
     }
     fitTo(w, h)
-    if (phase === "play") ask()
+    if (phase === "play" && asksOnResize({ w: width, h: height }, { w, h })) ask()
   }
 
   /** Draws the board whole and centred in a window of `w` by `h`. */
