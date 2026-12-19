@@ -56,6 +56,10 @@ export interface SplitPillOptions {
   rate?: () => number
   /** Called when the state or the moment shown changes. */
   onChange?: () => void
+  /** False: a press does not tear the pill. For the lab's switches; read at each press. */
+  splits?: () => boolean
+  /** False: a held press does not strain. For the lab's switches; read at each press. */
+  strains?: () => boolean
 }
 
 export interface SplitPill {
@@ -647,7 +651,7 @@ function enhance(
 
   function onPressUp(event: PointerEvent): void {
     if (state === "straining") {
-      if (onPill(event)) {
+      if (onPill(event) && options.splits?.() !== false) {
         tear()
         // A click that did not reach the link must not leave its press behind for a later
         // click with no pointer event, which follows the link (ADR 0018).
@@ -754,6 +758,7 @@ function enhance(
       event.button !== 0 ||
       !plain ||
       state !== "whole" ||
+      options.strains?.() === false ||
       !strainable()
     ) {
       return
@@ -803,7 +808,9 @@ function enhance(
     shortPress = false
     // Enter, a click with no preceding pointer event, and a synthesized reader press follow
     // the link. A press that lasted splits.
-    if (!pointer || synthesized) return
+    if (!pointer) return
+    if (options.splits?.() === false) return event.preventDefault()
+    if (synthesized) return
     openedByPointer = true
     event.preventDefault()
     split()
@@ -817,7 +824,7 @@ function enhance(
     }
     if (event.key !== " ") return
     event.preventDefault()
-    split()
+    if (options.splits?.() !== false) split()
   })
   root.addEventListener("keydown", (event) => {
     if (event.key === "Escape") merge()

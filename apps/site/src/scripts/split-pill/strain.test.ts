@@ -370,7 +370,8 @@ test("every setting belongs to one motion and to one stage of that motion", () =
   for (const key of ["strainReach", "strainReturn", "creakVolume", "creakPitch", "creakRough"]) {
     assert.equal(motionOf(key), "strain", key)
   }
-  for (const key of ["squeeze", "windup", "volume", "mergeRate"]) assert.equal(motionOf(key), "split")
+  for (const key of ["squeeze", "windup", "volume", "mergeRate"])
+    assert.equal(motionOf(key), "split")
   // Each motion has a stage for every setting, and every one of its stages has a setting or a mark.
   for (const motion of ["split", "strain"] as const) {
     const used = new Set(

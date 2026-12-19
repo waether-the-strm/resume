@@ -13,7 +13,10 @@ const fun = "#fun"
 <Base title="Lab · the pill that splits" locale="en">
   <div class="lab">
     <main class="lab__stage">
-      <p class="lab__title type-micro">Lab · the pill that splits</p>
+      <div class="lab__head">
+        <p class="lab__title type-micro">Lab · the pill that splits</p>
+        <div class="lab__anim" data-lab-anim role="group" aria-label="Animations of the pill"></div>
+      </div>
       <span class="ui-split" data-split>
         <a class="ui-pill ui-split__whole" href="/cv/">{copy.cv}</a>
         <span class="ui-split__parts" hidden>
@@ -21,6 +24,7 @@ const fun = "#fun"
           <a class="ui-pill is-quiet" href="/cv/">{copy.split.cv}</a>
         </span>
       </span>
+      <div class="lab__bar" data-lab-bar hidden></div>
     </main>
     <aside class="lab__panel" data-lab-panel aria-label="Settings"></aside>
   </div>
@@ -42,7 +46,7 @@ const fun = "#fun"
     top: 0;
     height: 100svh;
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto 1fr auto;
     justify-items: center;
     align-items: center;
     padding: var(--space-loose);
@@ -51,22 +55,47 @@ const fun = "#fun"
     margin: 0;
     color: var(--ink-mute);
   }
-  .lab__title {
-    justify-self: start;
+  /* The top of the stage: the title, and the two animations' switches, which wrap under it on a
+     phone. They are in their own row, so they never cover the pill. */
+  .lab__head {
+    justify-self: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-tight) var(--space-base);
+  }
+  .lab__anim {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-tight) var(--space-base);
+  }
+  .lab__anim-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-tight);
   }
 
-  .lab__panel {
-    display: grid;
-    align-content: start;
-    gap: var(--space-base);
-    padding: var(--space-base);
-    border-inline-start: 1px solid var(--line);
+  .lab__panel,
+  .lab__bar {
     background: var(--paper-raised);
     font-size: var(--type-label-size);
     line-height: var(--type-label-leading);
     font-variation-settings:
       "MONO" var(--voice-mono),
       "wght" 400;
+  }
+  .lab__panel {
+    display: grid;
+    align-content: start;
+    gap: var(--space-tight);
+    padding: var(--space-base);
+    border-inline-start: 1px solid var(--line);
+  }
+  /* A hidden control is gone, whatever display its class gives it. */
+  .lab [hidden] {
+    display: none !important;
   }
   .lab__transport {
     position: sticky;
@@ -84,6 +113,36 @@ const fun = "#fun"
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-tight);
+  }
+  /* A row of the top, with its small label at the left; what wraps stays under the controls. */
+  .lab__field {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--space-tight);
+  }
+  .lab__cells {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-tight);
+    min-height: 32px;
+  }
+  .lab__label {
+    align-self: start;
+    line-height: 32px;
+    color: var(--ink-mute);
+    font-size: var(--type-micro-size);
+    letter-spacing: var(--type-micro-tracking);
+    text-transform: uppercase;
+  }
+  .lab__show {
+    margin-inline-start: auto;
+  }
+  .lab__line {
+    display: grid;
+    gap: var(--space-hair);
+    min-width: 0;
   }
   .lab__act,
   .lab__select {
@@ -149,7 +208,7 @@ const fun = "#fun"
     --lane: 12px;
     --stage-h: calc(2 * var(--lane));
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     column-gap: var(--merge-gap);
     row-gap: 2px;
     width: 100%;
@@ -160,12 +219,8 @@ const fun = "#fun"
     grid-column: 1;
     height: var(--stage-h);
   }
-  .lab__stages.is-strain {
-    grid-column: 2;
-    width: var(--merge-w);
-  }
   .lab__stages.is-merge {
-    grid-column: 3;
+    grid-column: 2;
     width: var(--merge-w);
   }
   .lab__scrub {
@@ -248,7 +303,7 @@ const fun = "#fun"
     width: calc((100% - var(--thumb)) * (var(--to) - var(--from)));
     min-width: 6px;
   }
-  .lab__stages:is(.is-strain, .is-merge) .lab__stagebtn {
+  .lab__stages.is-merge .lab__stagebtn {
     position: absolute;
     left: 0;
     width: 100%;
@@ -328,17 +383,11 @@ const fun = "#fun"
     }
   }
 
-  /* Hidden settings and groups: their display would win over the attribute. */
-  .lab__knob[hidden],
-  .lab__group[hidden],
-  .lab__filter[hidden],
-  .lab__stages[hidden] {
-    display: none;
-  }
   .lab__filter {
     justify-self: start;
   }
-  .lab__panel input[type="range"] {
+  .lab__panel input[type="range"],
+  .lab__bar input[type="range"] {
     width: 100%;
     margin: 0;
     accent-color: var(--accent);
@@ -358,21 +407,96 @@ const fun = "#fun"
     accent-color: var(--accent);
   }
 
-  .lab__group {
+  /* The groups: folded, one line each with the name and how many settings it shows now. */
+  .lab__groups {
     display: grid;
-    gap: var(--space-tight);
   }
-  .lab__group summary {
+  .lab__group,
+  .lab__more,
+  .lab__drawer {
+    display: grid;
+    border-bottom: 1px solid var(--line);
+  }
+  .lab__group.is-apart {
+    margin-top: var(--space-snug);
+    border-top: 1px solid var(--line);
+  }
+  .lab__group summary,
+  .lab__more summary,
+  .lab__drawer summary {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-bottom: var(--space-hair);
-    border-bottom: 1px solid var(--line);
+    gap: var(--space-tight);
+    min-height: 32px;
     color: var(--ink);
     font-variation-settings:
       "MONO" var(--voice-mono),
       "wght" 600;
     cursor: pointer;
+  }
+  .lab__group summary,
+  .lab__more summary,
+  .lab__drawer summary {
+    list-style: none;
+  }
+  .lab__group summary::-webkit-details-marker,
+  .lab__more summary::-webkit-details-marker,
+  .lab__drawer summary::-webkit-details-marker {
+    display: none;
+  }
+  /* The disclosure mark: a small chevron that turns down when the group is open. */
+  .lab__group summary::before,
+  .lab__more summary::before,
+  .lab__drawer summary::before {
+    content: "";
+    flex: none;
+    width: 5px;
+    height: 5px;
+    margin-inline-end: var(--space-tight);
+    border-inline-end: 1.5px solid var(--ink-mute);
+    border-bottom: 1.5px solid var(--ink-mute);
+    rotate: -45deg;
+    transition: rotate var(--motion-micro) var(--ease-out);
+  }
+  :is(.lab__group, .lab__more, .lab__drawer)[open] > summary::before {
+    rotate: 45deg;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lab__group summary::before,
+    .lab__more summary::before,
+    .lab__drawer summary::before {
+      transition: none;
+    }
+  }
+  .lab__group-name {
+    margin-inline-end: auto;
+  }
+  .lab__group summary .lab__act,
+  .lab__drawer summary .lab__act {
+    min-height: 24px;
+  }
+  .lab__count {
+    min-width: 2ch;
+    text-align: end;
+    color: var(--ink-mute);
+    font-variant-numeric: tabular-nums;
+    font-variation-settings:
+      "MONO" var(--voice-mono),
+      "wght" 400;
+  }
+  .lab__group[open] > summary,
+  .lab__more[open] > summary,
+  .lab__drawer[open] > summary {
+    margin-bottom: var(--space-tight);
+  }
+  .lab__group[open],
+  .lab__more[open],
+  .lab__drawer[open] {
+    padding-bottom: var(--space-tight);
+  }
+  .lab__more[open] {
+    gap: var(--space-tight);
   }
   .lab__knob {
     display: grid;
@@ -468,10 +592,6 @@ const fun = "#fun"
     border-radius: var(--radius-control);
     padding: var(--space-hair) var(--space-tight);
   }
-  .lab__out {
-    display: grid;
-    gap: var(--space-tight);
-  }
   .lab__json {
     width: 100%;
     box-sizing: border-box;
@@ -483,6 +603,37 @@ const fun = "#fun"
   .lab__note {
     margin: 0;
     color: var(--ink-mute);
+  }
+
+  /* The bar of show mode: the same controls, moved to the foot of the stage. */
+  .lab__bar {
+    justify-self: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-tight) var(--space-base);
+    margin: 0 calc(var(--space-loose) * -1) calc(var(--space-loose) * -1);
+    padding: var(--space-snug) var(--space-base);
+    border-top: 1px solid var(--line);
+  }
+  .lab__bar .lab__label,
+  .lab__bar .lab__note {
+    display: none;
+  }
+  .lab__bar .lab__field {
+    display: block;
+  }
+  .lab__bar .lab__line {
+    flex: 1 1 280px;
+  }
+  .lab__bar .lab__show {
+    margin-inline-start: 0;
+  }
+  .lab[data-show] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lab[data-show] .lab__stagebtn {
+    cursor: default;
   }
 
   @media (max-width: 899px) {
@@ -500,6 +651,31 @@ const fun = "#fun"
     }
     .lab__panel {
       border-inline-start: 0;
+    }
+    .lab[data-show] .lab__stage {
+      height: 100svh;
+      border-bottom: 0;
+    }
+    /* On a phone the bar is three lines: the motion and Panel, the play controls, the line. */
+    .lab__bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        "motion panel"
+        "play play"
+        "line line";
+    }
+    .lab__bar .is-motion {
+      grid-area: motion;
+    }
+    .lab__bar .is-play {
+      grid-area: play;
+    }
+    .lab__bar .lab__line {
+      grid-area: line;
+    }
+    .lab__bar .lab__show {
+      grid-area: panel;
     }
   }
 </style>
