@@ -46,6 +46,11 @@ const GLIDE_MAX_MS = 900
 const GLIDE_MS_PER_SCREEN = 700
 /** A glide shorter than this, in px, is skipped. The prototype's `Math.abs(d) < 2`. */
 const ALREADY_THERE_PX = 2
+/**
+ * After a fling's rest, wait this long with no scroll before the fling is over. A pause
+ * inside a title hold is shorter than this; a real stop is longer.
+ */
+const FLING_CALM_MS = 280
 /** The reader took over when the position leaves the last write by more than this, in px. */
 const DIVERGE_PX = 3
 /** A return lands this far inside the hold edge, in screens. Onward lands on the centre. */
@@ -137,6 +142,18 @@ export function createSettle(deps: SettleDeps): Settle {
   let target = -1
   let direction: 1 | -1 = 1
   let last = scroller.read()
+  /** Where the current fling started. A pause mid-fling does not move this. */
+  let passOrigin = last
+  /** Arrival stops already landed on, or passed by a deliberate jump, in this visit. */
+  const seen = new Set<number>()
+  /**
+   * The last input was a finger or a wheel. A programmatic `scrollTo` (tests, a restored
+   * place) is neither, and must still land where it was put. Stays set across a rest: a
+   * fling can look idle inside a title hold and then carry on past it.
+   */
+  let flung = false
+  let calm: unknown = null
+  let calmOn = false
   let frame: unknown = null
   let frameOn = false
   let timer: unknown = null
@@ -153,6 +170,25 @@ export function createSettle(deps: SettleDeps): Settle {
     clearTimer()
     timer = clock.setTimeout(rest, ms)
     timerOn = true
+  }
+
+  function clearCalm(): void {
+    if (!calmOn) return
+    clock.clearTimeout(calm)
+    calmOn = false
+    calm = null
+  }
+
+  function armCalm(): void {
+    if (!flung) return
+    clearCalm()
+    calm = clock.setTimeout(() => {
+      calmOn = false
+      calm = null
+      flung = false
+      passOrigin = scroller.read()
+    }, FLING_CALM_MS)
+    calmOn = true
   }
 
   function stopFrame(): void {
@@ -192,8 +228,50 @@ export function createSettle(deps: SettleDeps): Settle {
   function arrive(): void {
     const position = scroller.read()
     store.setPosition(position)
-    if (holdAt(track, position) < 0) return
+    const held = holdAt(track, position)
+    if (held < 0) return
+    // A landing mid-fling is not "seen": momentum can pause in the hold and then leave it.
+    if (track.stops[held]?.arrival && !flung) seen.add(held)
+    if (!flung) passOrigin = position
     store.land()
+  }
+
+  /** Leaving a title card under the reader's own input: the next fling may pass it. */
+  function markHere(): void {
+    const held = holdAt(track, scroller.read())
+    if (held >= 0 && track.stops[held]?.arrival) seen.add(held)
+  }
+
+  /**
+   * A momentum scroll can cross an arrival hold before idle, so the usual settle would land
+   * on the content after it. The first unseen arrival the rest started before and ended past
+   * is the stop to land on (#242). A rest that started on the card is leaving it, not skipping.
+   */
+  function skippedArrival(from: number, to: number): number {
+    if (direction > 0) {
+      for (let index = 0; index < track.stops.length; index++) {
+        const stop = track.stops[index]!
+        if (stop.arrival && !seen.has(index) && from < stop.from && to > stop.to) return index
+      }
+    } else {
+      for (let index = track.stops.length - 1; index >= 0; index--) {
+        const stop = track.stops[index]!
+        if (stop.arrival && !seen.has(index) && from > stop.to && to < stop.from) return index
+      }
+    }
+    return -1
+  }
+
+  /** A rail click or a key chose to pass these cards: a later flick does not pull back. */
+  function markPassed(from: number, toIndex: number): void {
+    const dest = track.stops[toIndex]
+    if (!dest) return
+    const end = (dest.from + dest.to) / 2
+    track.stops.forEach((stop, index) => {
+      if (!stop.arrival) return
+      if (end >= from && from < stop.from && end > stop.to) seen.add(index)
+      if (end < from && from > stop.to && end < stop.from) seen.add(index)
+    })
   }
 
   function glide(position: number, to: number): void {
@@ -203,6 +281,7 @@ export function createSettle(deps: SettleDeps): Settle {
     const distance = position - origin
     if (Math.abs(distance) * screenHeight() < ALREADY_THERE_PX) {
       arrive()
+      armCalm()
       return
     }
     target = to
@@ -212,6 +291,7 @@ export function createSettle(deps: SettleDeps): Settle {
       active = false
       target = -1
       arrive()
+      armCalm()
       return
     }
     const duration = Math.min(GLIDE_MAX_MS, GLIDE_MIN_MS + Math.abs(distance) * GLIDE_MS_PER_SCREEN)
@@ -257,6 +337,7 @@ export function createSettle(deps: SettleDeps): Settle {
       target = -1
       generation += 1
       arrive()
+      armCalm()
     }
 
     frame = clock.requestFrame(onFrame)
@@ -269,10 +350,21 @@ export function createSettle(deps: SettleDeps): Settle {
     if (disposed || active || touching) return
     const position = scroller.read()
     store.setPosition(position)
+    if (flung) {
+      const skipped = skippedArrival(passOrigin, position)
+      if (skipped >= 0) {
+        glide(centre(skipped), skipped)
+        return
+      }
+    }
     // The prototype returns before the hold check at the exact top and at the exact end.
-    if (position <= 0 || position >= track.length) return
+    if (position <= 0 || position >= track.length) {
+      armCalm()
+      return
+    }
     if (holdAt(track, position) >= 0) {
       arrive()
+      armCalm()
       return
     }
     const index = track.stops.findIndex((stop) => position < stop.from)
@@ -299,7 +391,10 @@ export function createSettle(deps: SettleDeps): Settle {
       if (!active) direction = position > last ? 1 : -1
       last = position
     }
-    if (!active) arm(IDLE_MS)
+    if (!active) {
+      clearCalm()
+      arm(IDLE_MS)
+    }
   }
 
   function scrollEnd(): void {
@@ -309,20 +404,27 @@ export function createSettle(deps: SettleDeps): Settle {
 
   function wheel(): void {
     if (disposed) return
+    markHere()
+    passOrigin = scroller.read()
+    flung = true
     halt()
     arm(IDLE_MS)
   }
 
   function touchStart(): void {
     if (disposed) return
+    markHere()
+    passOrigin = scroller.read()
     touching = true
     halt()
     clearTimer()
+    clearCalm()
   }
 
   function touchEnd(): void {
     if (disposed) return
     touching = false
+    flung = true
     arm(IDLE_MS)
   }
 
@@ -334,6 +436,7 @@ export function createSettle(deps: SettleDeps): Settle {
   function step(stepDirection: number): boolean {
     if (disposed) return false
     const position = scroller.read()
+    markHere()
     const lastStop = track.stops.length - 1
     if (position > track.length + PAST_TRACK) {
       const slack = CARD_SLACK_PX / screenHeight()
@@ -357,6 +460,9 @@ export function createSettle(deps: SettleDeps): Settle {
       glide(cardAt(), -1)
       return true
     }
+    flung = false
+    clearCalm()
+    markPassed(position, to)
     glide(centre(to), to)
     return true
   }
@@ -364,6 +470,10 @@ export function createSettle(deps: SettleDeps): Settle {
   function goTo(stopIndex: number): void {
     if (disposed) return
     if (!track.stops[stopIndex]) return
+    flung = false
+    clearCalm()
+    markHere()
+    markPassed(scroller.read(), stopIndex)
     glide(centre(stopIndex), stopIndex)
   }
 
@@ -372,6 +482,7 @@ export function createSettle(deps: SettleDeps): Settle {
     touching = false
     halt()
     clearTimer()
+    clearCalm()
   }
 
   return {
