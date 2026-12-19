@@ -150,16 +150,16 @@ watcher for new ones. Brief Jan before each batch.
   tag). Checked on strm.dev by a scripted visit: the pill splits, the game starts, a ball is lost,
   Escape gives the cover back, 14 rows arrive with the stage `production`, the board answers with no
   entries. Not checked: a time saved on the production board. The tag was pushed before CI on `main`
-  had finished, against the order above; the suite's result is in the log of 19 Dec. What went out:
-  the pill that splits, its strain, its hint, the game, its shared board and its menu, on every
-  stage. The flag `splitsPill` and `removedWhenPillIsWhole` are deleted (#392, 19 Dec); `/play/`
-  ships, unindexed, as the place the filled pill's link goes with no JavaScript and under reduced
-  motion. A production build was driven by hand before the hint went in: the cover splits, strains,
-  starts the game and gives the cover back; before any press it loaded 31.8 KB gzip of scripts and
-  styles (19.7 KB before), the game and the board only after the press; the hint adds about 2.4 KB
-  gzip to that. CI builds production only in `seo.spec.ts`, which reads markup. Not checked before
-  the release, by Jan's choice: iOS Safari, Android, Firefox, a pen, the real Worker's board on
-  strm.dev.
+  had finished, against the order above; the suite then passed on the released commit (the log of 19
+  Dec). What went out: the pill that splits, its strain, its hint, the game, its shared board and
+  its menu, on every stage. The flag `splitsPill` and `removedWhenPillIsWhole` are deleted (#392, 19
+  Dec); `/play/` ships, unindexed, as the place the filled pill's link goes with no JavaScript and
+  under reduced motion. A production build was driven by hand before the hint went in: the cover
+  splits, strains, starts the game and gives the cover back; before any press it loaded 31.8 KB gzip
+  of scripts and styles (19.7 KB before), the game and the board only after the press; the hint adds
+  about 2.4 KB gzip to that. CI builds production only in `seo.spec.ts`, which reads markup. Not
+  checked before the release, by Jan's choice: iOS Safari, Android, Firefox, a pen, the real
+  Worker's board on strm.dev.
 - **The pill that splits** (ADR 0016 proposed, 0017, 0018; #305). The cover's "Read the CV"
   stretches, tears with a ploop and lands as two buttons, "Boring, gimme some fun!" and "noo, I
   really want to see your CV!". **Every pointer press splits, however short** (#393, 19 Dec): a tap
