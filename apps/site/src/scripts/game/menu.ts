@@ -8,7 +8,7 @@
 
 import type { Theme } from "../../lib/prefs"
 import type { UsageReport } from "../../lib/usage.ts"
-import type { Board, Entry } from "./board.ts"
+import type { Board, Entry, Screen } from "./board.ts"
 
 export interface MenuWords {
   menu: string
@@ -41,6 +41,8 @@ export interface MenuPrefs {
 export interface MenuOptions {
   words: MenuWords
   board: Board
+  /** Which screen's board to show: the one this game is played on. */
+  screen(): Screen
   prefs?: MenuPrefs | undefined
   /** Where the shakes setting is kept. */
   storage?: Pick<Storage, "getItem" | "setItem"> | undefined
@@ -228,7 +230,7 @@ export function gameMenu(options: MenuOptions): GameMenu {
   async function fill(): Promise<void> {
     let entries: Entry[] = []
     try {
-      entries = await board.top()
+      entries = await board.top(options.screen())
     } catch {
       entries = []
     }

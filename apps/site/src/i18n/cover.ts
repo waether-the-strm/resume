@@ -40,7 +40,11 @@ const en = {
     save: "Put me on the board",
     saved: "On the board",
     board: "Fastest",
-    boardNote: "Everyone who played: the ten fastest.",
+    /** Narrow and wide screens race on boards of their own (ADR 0024, 19 Dec 2026). These two
+     * titles and the note are the lead session's draft, for Jan to word. */
+    boardNarrow: "Fastest on narrow screens",
+    boardWide: "Fastest on wide screens",
+    boardNote: "Everyone who played on a screen like yours: the ten fastest.",
     boardLocal: "The shared board could not be reached, so this one lives in this browser.",
     nameRefused: "That name cannot go on the board. Try another.",
     timeRefused: "The shared board did not take this time, so it is kept in this browser.",

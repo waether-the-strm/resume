@@ -42,7 +42,9 @@ function rig(origin = PREVIEW, store: BoardStore = memoryBoard()) {
     return { status: response.status, body: (await response.json()) as Record<string, unknown> }
   }
   const start = async () => (await call("/api/board/runs", { method: "POST" })).body.run as string
-  const save = (body: unknown) => call("/api/board", { method: "POST", body: JSON.stringify(body) })
+  // A wide board unless the body says otherwise.
+  const save = (body: object) =>
+    call("/api/board", { method: "POST", body: JSON.stringify({ w: 1280, h: 800, ...body }) })
   return {
     store,
     call,
@@ -231,6 +233,7 @@ test("the board shows the ten fastest, without the hidden", async () => {
       ms: 20_000 + i * 1_000,
       at: "2026-12-18 10:00:00",
       stage: "preview" as const,
+      screen: "wide" as const,
       hidden: i === 0,
     }))
   )
@@ -278,4 +281,74 @@ test("writes from another site and floods from one address are refused", async (
 test("without a database it says so", async () => {
   const response = await handleBoard(new Request(`${PREVIEW}/api/board`), {})
   assert.equal(response.status, 503)
+})
+
+test("narrow and wide screens keep their own boards; the size is the board's width", async () => {
+  const r = rig()
+  const wide = await r.start()
+  const narrow = await r.start()
+  r.wait(40_000)
+  const a = await r.save({ run: wide, name: "Wide", ms: 30_000, w: 760, h: 900 })
+  assert.equal(a.body.screen, "wide")
+  // A tablet held upright plays on the narrow board, whatever the device.
+  const b = await r.save({ run: narrow, name: "Narrow", ms: 20_000, w: 759, h: 1024 })
+  assert.equal(b.body.screen, "narrow")
+  assert.equal(b.body.rank, 0)
+  const names = async (path: string) =>
+    ((await r.call(path)).body.entries as { name: string }[]).map((e) => e.name)
+  assert.deepEqual(await names("/api/board?screen=narrow"), ["Narrow"])
+  assert.deepEqual(await names("/api/board?screen=wide"), ["Wide"])
+  // A page from before the split asks for the wide board.
+  assert.deepEqual(await names("/api/board"), ["Wide"])
+  assert.equal((await r.call("/api/board?screen=tall")).status, 400)
+  // The panel keeps the exact size.
+  const kept = await r.store.all(10)
+  assert.deepEqual(
+    kept.map((e) => [e.name, e.screen, e.w, e.h]),
+    [
+      ["Wide", "wide", 760, 900],
+      ["Narrow", "narrow", 759, 1024],
+    ]
+  )
+})
+
+test("a time without the board's size is refused, and leaves the run to try again", async () => {
+  const r = rig()
+  const run = await r.start()
+  r.wait(31_000)
+  const body = (extra: object) =>
+    r.call("/api/board", {
+      method: "POST",
+      body: JSON.stringify({ run, name: "Ada", ms: 30_000, ...extra }),
+    })
+  assert.equal((await body({})).status, 400)
+  assert.equal((await body({ w: 50, h: 800 })).status, 400)
+  assert.equal((await body({ w: 1280.5, h: 800 })).status, 400)
+  assert.equal((await body({ w: 1280, h: 800 })).status, 201)
+})
+
+test("the times saved before the split are on the narrow board, without a size", async () => {
+  // As migration 0006 leaves them: on the narrow board, w and h unknown.
+  const store = memoryBoard([
+    {
+      name: "Before",
+      ms: 9_000,
+      at: "2026-12-19 10:00:00",
+      stage: "production",
+      screen: "narrow",
+      hidden: false,
+    },
+  ])
+  const r = rig(PRODUCTION, store)
+  assert.deepEqual((await r.call("/api/board?screen=wide")).body.entries, [])
+  assert.deepEqual(
+    ((await r.call("/api/board?screen=narrow")).body.entries as { name: string }[]).map(
+      (e) => e.name
+    ),
+    ["Before"]
+  )
+  assert.deepEqual(
+    (await store.all(10)).map((e) => [e.name, e.screen, e.w, e.h]),
+    [["Before", "narrow", null, null]]
+  )
 })
