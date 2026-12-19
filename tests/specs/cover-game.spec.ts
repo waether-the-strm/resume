@@ -47,13 +47,16 @@ test.describe("with motion", () => {
     await fun(page).click()
     await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
     const paddle = page.locator(".game__paddle")
-    const at = () => paddle.evaluate((p) => (p as HTMLElement).style.translate)
+    const at = () => paddle.evaluate((p) => Number.parseFloat((p as HTMLElement).style.translate))
     // Held, then the window loses the keyboard: the key is let go there, and the paddle stops.
     await page.keyboard.down("ArrowLeft")
     await page.evaluate(() => window.dispatchEvent(new Event("blur")))
+    // The drawn paddle eases into place by fractions of a pixel; a held key would carry it
+    // hundreds of pixels in this time.
+    await page.waitForTimeout(150)
     const stopped = await at()
     await page.waitForTimeout(300)
-    expect(await at()).toBe(stopped)
+    expect(Math.abs((await at()) - stopped)).toBeLessThan(1)
     await page.keyboard.up("ArrowLeft")
     // Escape, then a second game from the same pill.
     await page.keyboard.press("Escape")
