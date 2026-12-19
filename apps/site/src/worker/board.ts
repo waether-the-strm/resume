@@ -1,8 +1,9 @@
 // The game's shared board (#317, ADR 0021): the ten fastest times of everyone who played.
 //
 //   POST   /api/board/runs   a game starts: the server notes the time and answers with a run id
-//   GET    /api/board        the ten fastest, visible, of this stage
-//   POST   /api/board        { run, name, ms }: saves a time; answers with the board and its place
+//   GET    /api/board?screen=narrow|wide   the ten fastest, visible, of this stage and screen
+//   POST   /api/board        { run, name, ms, play, w, h }: saves a time on the board of its
+//                            screen (narrow or wide, from `w`); answers with that board and its place
 //   DELETE /api/board/<id>   hides a time (the panel's Hide; behind the panel's password)
 //
 // The time is the browser's, so it can be faked. What stops the cheap fakes (Jan's choice,
@@ -13,9 +14,13 @@
 // wait out a run and claim a time a little under it; Jan hides it.
 //
 // Previews share production's database, so every row carries the stage of the host it came from.
+//
+// Narrow and wide screens have a board each (src/lib/board-screen.ts): a narrow board is much
+// easier. The size is the browser's word too; it is kept with the time, so the panel shows it.
 
 import { authorize, type FeedbackAuthEnv } from "./feedback-auth.ts"
 import { allow, type TelemetryLimiter } from "./telemetry.ts"
+import { isScreen, isSide, screenOf, type Screen } from "../lib/board-screen.ts"
 
 export const BOARD_PATH = "/api/board"
 export const RUNS_PATH = "/api/board/runs"
@@ -45,6 +50,11 @@ export interface BoardEntry {
   /** When it was saved, SQLite's UTC datetime. */
   at: string
   stage: Stage
+  /** Which board it is on. Null only before migration 0006, which puts those on the narrow one. */
+  screen: Screen | null
+  /** The board's size when it was set, in CSS pixels; null for a time saved before the split. */
+  w: number | null
+  h: number | null
   hidden: boolean
 }
 
@@ -55,10 +65,19 @@ export interface BoardStore {
   peek(id: string, stage: Stage): Promise<number | null>
   /** Marks the run used and returns when it started; null if unknown, used or of another stage. */
   use(id: string, stage: Stage, now: number): Promise<number | null>
-  add(entry: { stage: Stage; name: string; ms: number; run: string }): Promise<number>
-  /** The fastest visible entries of a stage. */
-  top(stage: Stage, size: number): Promise<BoardEntry[]>
-  /** Every entry, hidden too, fastest first, at most `size` of each stage, production first:
+  add(entry: {
+    stage: Stage
+    screen: Screen
+    w: number
+    h: number
+    name: string
+    ms: number
+    run: string
+  }): Promise<number>
+  /** The fastest visible entries of a stage's board for a screen. */
+  top(stage: Stage, screen: Screen, size: number): Promise<BoardEntry[]>
+  /** Every entry, hidden too, fastest first, at most `size` of each stage and screen (the times
+   * without a screen, before migration 0006, are a third group), production first:
    * for the panel, so a flood of previews never pushes production's rows off it. */
   all(size: number): Promise<BoardEntry[]>
   /** Hides one. False when the id is unknown. */
@@ -195,7 +214,10 @@ export async function handleBoard(
   }
 
   if (url.pathname === BOARD_PATH && (request.method === "GET" || request.method === "HEAD")) {
-    return readBoard(request, () => store.top(stage, BOARD_SIZE))
+    // A page from before the split asks without a screen: the wide board.
+    const asked = url.searchParams.get("screen") ?? "wide"
+    if (!isScreen(asked)) return json(400, { error: "screen" })
+    return readBoard(request, asked, () => store.top(stage, asked, BOARD_SIZE))
   }
   if (request.method !== "POST") return json(405, { error: "method" })
   if (foreign(request, url)) return json(403, { error: "origin" })
@@ -225,13 +247,16 @@ export async function handleBoard(
   } catch {
     return json(400, { error: "invalid" })
   }
-  const { run, name, ms, play = ms } = (body ?? {}) as Record<string, unknown>
+  const { run, name, ms, play = ms, w, h } = (body ?? {}) as Record<string, unknown>
   if (typeof run !== "string" || !/^[a-z0-9]{16,40}$/.test(run)) {
     return json(400, { error: "run" })
   }
   if (typeof name !== "string" || typeof ms !== "number" || typeof play !== "number") {
     return json(400, { error: "invalid" })
   }
+  // Without the board's size the time has no board to go on.
+  if (!isSide(w) || !isSide(h)) return json(400, { error: "size" })
+  const screen = screenOf(w)
   const clean = cleanName(name)
   if (!clean) return json(400, { error: "name" })
   if (blockedName(clean)) return json(422, { error: "name" })
@@ -243,9 +268,10 @@ export async function handleBoard(
   const verdict = judge(ms, play, startedAt, at)
   if (!verdict.ok) return json(422, { error: verdict.error })
   if ((await store.use(run, stage, at)) === null) return json(409, { error: "run" })
-  const id = await store.add({ stage, name: clean, ms, run })
-  const entries = await store.top(stage, BOARD_SIZE)
+  const id = await store.add({ stage, screen, w, h, name: clean, ms, run })
+  const entries = await store.top(stage, screen, BOARD_SIZE)
   return json(201, {
+    screen,
     entries: entries.map(publicEntry),
     rank: entries.findIndex((e) => e.id === id),
   })
@@ -279,14 +305,18 @@ const edge = (): Cache | undefined =>
  * one query on the database that feedback and telemetry share. A save answers with the board
  * itself, so the saver never waits on the cache.
  */
-async function readBoard(request: Request, read: () => Promise<BoardEntry[]>): Promise<Response> {
+async function readBoard(
+  request: Request,
+  screen: Screen,
+  read: () => Promise<BoardEntry[]>
+): Promise<Response> {
   const cache = edge()
-  const key = new Request(new URL(request.url).origin + BOARD_PATH)
+  const key = new Request(`${new URL(request.url).origin}${BOARD_PATH}?screen=${screen}`)
   const hit = await cache?.match(key).catch(() => undefined)
   if (hit) return hit
   const response = json(
     200,
-    { entries: (await read()).map(publicEntry) },
+    { screen, entries: (await read()).map(publicEntry) },
     `public, max-age=${BOARD_CACHE_S}`
   )
   await cache?.put(key, response.clone()).catch(() => undefined)
@@ -305,7 +335,8 @@ export interface BoardDb {
   prepare(sql: string): BoardStatement & { bind(...values: unknown[]): BoardStatement }
 }
 
-const COLUMNS = "id, name, ms, created_at AS at, stage, hidden_at IS NOT NULL AS hidden"
+const COLUMNS =
+  "id, name, ms, created_at AS at, stage, screen, w, h, hidden_at IS NOT NULL AS hidden"
 
 export const SQL = {
   sweep: "DELETE FROM board_runs WHERE started_at < ?",
@@ -313,12 +344,14 @@ export const SQL = {
   peek: "SELECT started_at AS startedAt FROM board_runs WHERE id = ? AND stage = ? AND used_at IS NULL",
   use: `UPDATE board_runs SET used_at = ? WHERE id = ? AND stage = ? AND used_at IS NULL
   RETURNING started_at AS startedAt`,
-  add: "INSERT INTO board (stage, name, ms, run_id) VALUES (?, ?, ?, ?)",
-  top: `SELECT ${COLUMNS} FROM board WHERE stage = ? AND hidden_at IS NULL ORDER BY ms, id LIMIT ?`,
+  add: "INSERT INTO board (stage, screen, w, h, name, ms, run_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  top: `SELECT ${COLUMNS} FROM board WHERE stage = ? AND screen = ? AND hidden_at IS NULL
+  ORDER BY ms, id LIMIT ?`,
   all: `SELECT ${COLUMNS} FROM (
-    SELECT *, ROW_NUMBER() OVER (PARTITION BY stage ORDER BY ms, id) AS place FROM board
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY stage, screen ORDER BY ms, id) AS place FROM board
   ) WHERE place <= ?
-  ORDER BY CASE stage WHEN 'production' THEN 0 WHEN 'preview' THEN 1 ELSE 2 END, ms, id`,
+  ORDER BY CASE stage WHEN 'production' THEN 0 WHEN 'preview' THEN 1 ELSE 2 END,
+    CASE screen WHEN 'wide' THEN 0 WHEN 'narrow' THEN 1 ELSE 2 END, ms, id`,
   hide: "UPDATE board SET hidden_at = COALESCE(hidden_at, datetime('now')) WHERE id = ?",
 } as const
 
@@ -341,12 +374,14 @@ export function d1Board(db: BoardDb): BoardStore {
       const row = await db.prepare(SQL.use).bind(now, id, stage).first<{ startedAt: number }>()
       return row ? Number(row.startedAt) : null
     },
-    async add({ stage, name, ms, run }) {
-      const result = await db.prepare(SQL.add).bind(stage, name, ms, run).run()
+    async add({ stage, screen, w, h, name, ms, run }) {
+      const result = await db.prepare(SQL.add).bind(stage, screen, w, h, name, ms, run).run()
       return Number(result.meta?.last_row_id ?? 0)
     },
-    async top(stage, size) {
-      return (await db.prepare(SQL.top).bind(stage, size).all<BoardEntry>()).results.map(fromRow)
+    async top(stage, screen, size) {
+      return (await db.prepare(SQL.top).bind(stage, screen, size).all<BoardEntry>()).results.map(
+        fromRow
+      )
     },
     async all(size) {
       return (await db.prepare(SQL.all).bind(size).all<BoardEntry>()).results.map(fromRow)
@@ -359,9 +394,18 @@ export function d1Board(db: BoardDb): BoardStore {
 }
 
 /** The same in memory: tests and the local preview server. */
-export function memoryBoard(seed: Omit<BoardEntry, "id">[] = []): BoardStore {
+export function memoryBoard(
+  seed: (Omit<BoardEntry, "id" | "screen" | "w" | "h"> &
+    Partial<Pick<BoardEntry, "screen" | "w" | "h">>)[] = []
+): BoardStore {
   const runs = new Map<string, { stage: Stage; startedAt: number; used: boolean }>()
-  const rows: BoardEntry[] = seed.map((e, i) => ({ ...e, id: i + 1 }))
+  const rows: BoardEntry[] = seed.map((e, i) => ({
+    screen: null,
+    w: null,
+    h: null,
+    ...e,
+    id: i + 1,
+  }))
   const fastest = (a: BoardEntry, b: BoardEntry) => a.ms - b.ms || a.id - b.id
   return {
     async start(id, stage, now) {
@@ -378,27 +422,30 @@ export function memoryBoard(seed: Omit<BoardEntry, "id">[] = []): BoardStore {
       run.used = true
       return run.startedAt
     },
-    async add({ stage, name, ms }) {
+    async add({ stage, screen, w, h, name, ms }) {
       const id = rows.length + 1
       const at = new Date().toISOString().slice(0, 19).replace("T", " ")
-      rows.push({ id, stage, name, ms, at, hidden: false })
+      rows.push({ id, stage, screen, w, h, name, ms, at, hidden: false })
       return id
     },
-    async top(stage, size) {
+    async top(stage, screen, size) {
       return rows
-        .filter((r) => r.stage === stage && !r.hidden)
+        .filter((r) => r.stage === stage && r.screen === screen && !r.hidden)
         .sort(fastest)
         .slice(0, size)
         .map((r) => ({ ...r }))
     },
     async all(size) {
       const order: Stage[] = ["production", "preview", "local"]
+      const screens: (Screen | null)[] = ["wide", "narrow", null]
       return order.flatMap((stage) =>
-        rows
-          .filter((r) => r.stage === stage)
-          .sort(fastest)
-          .slice(0, size)
-          .map((r) => ({ ...r }))
+        screens.flatMap((screen) =>
+          rows
+            .filter((r) => r.stage === stage && r.screen === screen)
+            .sort(fastest)
+            .slice(0, size)
+            .map((r) => ({ ...r }))
+        )
       )
     },
     async hide(id) {
