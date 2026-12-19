@@ -2,8 +2,9 @@
 //
 // The browser sends a batch of events of one visit (one load of a page). The Worker keeps what
 // the contract allows (`lib/usage.ts`) and nothing else: no address, no user agent, no cookie.
-// From the request it adds two things to the `visit` event: the browser's and the system's
-// family, without versions. The address is read for the rate limit only and is not stored.
+// From the request it adds three things to the `visit` event: the browser's and the system's
+// family, without versions, and the country Cloudflare gives the request, as two letters
+// (ADR 0022, amended). The address is read for the rate limit only and is not stored.
 //
 // A visitor who asks not to be tracked (Sec-GPC, DNT) is not stored even if the page sent
 // something. The answer is 204 whether or not the batch was kept, so the page never retries;
@@ -13,7 +14,7 @@
 
 import { BODY_MAX, parseBatch, type UsageBatch, type UsageValue } from "../lib/usage.ts"
 import { stageOf, type Stage } from "./board.ts"
-import { readAgent } from "./environment.ts"
+import { placeOf, readAgent } from "./environment.ts"
 import { allow, type TelemetryLimiter } from "./telemetry.ts"
 
 export { USAGE_PATH } from "../lib/usage.ts"
@@ -98,17 +99,37 @@ const refuse = (status: number, error: string): Response =>
     headers: { "content-type": "application/json" },
   })
 
-/** The rows of a batch, with the browser's and the system's family on its `visit`. */
-export function rowsOf(batch: UsageBatch, stage: Stage, userAgent: string): UsageRow[] {
+/**
+ * A country as two capital letters, or undefined: unknown, missing, malformed, or one of
+ * Cloudflare's special values (`XX` unknown, `T1` Tor).
+ */
+export function countryOf(value: unknown): string | undefined {
+  if (typeof value !== "string" || !/^[A-Z]{2}$/.test(value)) return undefined
+  return value === "XX" || value === "T1" ? undefined : value
+}
+
+/**
+ * The rows of a batch, with the browser's and the system's family and the country on its
+ * `visit`. `country` is Cloudflare's `request.cf.country`; a local server has none.
+ */
+export function rowsOf(
+  batch: UsageBatch,
+  stage: Stage,
+  userAgent: string,
+  country?: unknown
+): UsageRow[] {
   return batch.events.map((event) => {
     const payload = { ...event.f }
     if (event.t === "visit") {
-      // Whatever the page sent for these two is not believed.
+      // Whatever the page sent for these three is not believed.
       delete payload.browser
       delete payload.os
+      delete payload.country
       const agent = readAgent(userAgent)
       if (agent.browser) payload.browser = agent.browser.slice(0, 24)
       if (agent.os) payload.os = agent.os.slice(0, 16)
+      const place = stage === "local" ? undefined : countryOf(country)
+      if (place) payload.country = place
     }
     return { stage, visit: batch.visit, page: batch.page, type: event.t, atMs: event.at, payload }
   })
@@ -146,7 +167,12 @@ export async function handleUsage(
   const batch = parseBatch(body)
   if (!batch) return refuse(400, "invalid")
 
-  const rows = rowsOf(batch, stageOf(url), request.headers.get("user-agent") ?? "")
+  const rows = rowsOf(
+    batch,
+    stageOf(url),
+    request.headers.get("user-agent") ?? "",
+    placeOf(request)?.country
+  )
   const store = options.store ?? (env.TELEMETRY_DB ? d1Usage(env.TELEMETRY_DB as UsageDb) : null)
   if (!store) {
     log(JSON.stringify({ usage: rows }))
