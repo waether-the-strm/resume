@@ -655,7 +655,8 @@ test.describe("the name on the board", () => {
     await page.getByRole("checkbox", { name: "Show only my first letter" }).check()
     await page.locator(".game__save").click()
     await expect(page.locator(".game__entry.is-mine")).toContainText(`M${BULLETS}`)
-    const stored = await page.evaluate(() => localStorage.getItem("strm-play-board"))
+    // The browser's board is kept per screen size since #445; this test's window is wide.
+    const stored = await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))
     expect(JSON.parse(stored ?? "[]").map((e: { name: string }) => e.name)).toEqual([`M${BULLETS}`])
     expect(stored).not.toContain("Marta")
   })
