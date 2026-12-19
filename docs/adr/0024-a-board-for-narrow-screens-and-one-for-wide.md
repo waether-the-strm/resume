@@ -20,7 +20,8 @@ were racing on different games.
   third board or a fair conversion can come later, from real rows.
 - If the window is resized during a game, the **narrowest** size it was played at counts: a time
   cannot be moved to the wide board by widening the window before saving.
-- The times saved before the split (since `v2.0.1`) went on the **narrow** board, size unknown (Jan).
+- The times saved before the split (since `v2.0.1`) went on the **narrow** board, size unknown
+  (Jan).
 - The browser's own board, used when the shared one fails, is split the same way
   (`strm-play-board-narrow`, `strm-play-board-wide`).
 - The end card names its board ("Fastest on narrow screens", "Fastest on wide screens"); the in-game
