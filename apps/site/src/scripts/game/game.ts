@@ -1168,7 +1168,9 @@ export function play(options: PlayOptions): { leave(): void } {
     rescale(state, w, h)
     width = w
     height = h
-    if (phase !== "end" && w < played.w) played = { w: Math.round(w), h: Math.round(h) }
+    // Before the play the board is simply the window; once it starts, the narrowest counts.
+    if (phase === "intro") played = { w: Math.round(w), h: Math.round(h) }
+    else if (phase === "play" && w < played.w) played = { w: Math.round(w), h: Math.round(h) }
     state.bricks.forEach((b, i) => {
       const node = bricks[i]
       if (!node) return
