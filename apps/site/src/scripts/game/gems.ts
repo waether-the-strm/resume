@@ -29,6 +29,10 @@ export interface GemTile {
   brokenAge: number
   /** A number of its own, 0 to 1: the inner facets, the crack, the way it rocks. */
   seed: number
+  /** Where its word's box stands in the text layer (`setText`), in the layer's CSS px. */
+  src: { x: number; y: number; w: number; h: number }
+  /** How far the stone stands out of the word's box on each side, in px (x, y). */
+  grow: { x: number; y: number }
 }
 
 export interface GemFrame {
@@ -44,6 +48,9 @@ export interface GemFrame {
 
 export interface Gems {
   draw(frame: GemFrame): void
+  /** The words to look at through the stones (text-layer.ts), and the view's size it was
+   *  drawn at, in CSS px. Until then the stones are empty and the DOM shows the words. */
+  setText(image: TexImageSource, width: number, height: number): void
   /** A burst of sparkles at a place (a break), in CSS px. */
   burst(x: number, y: number, size: number, count: number): void
   destroy(): void
@@ -54,8 +61,13 @@ layout(location=0) in vec2 a_corner;
 layout(location=1) in vec4 a_rect;
 layout(location=2) in vec4 a_state;
 layout(location=3) in float a_seed;
+layout(location=4) in vec4 a_src;
+layout(location=5) in vec2 a_grow;
 uniform vec2 u_view;
 out vec2 v_p;
+out vec2 v_srcCenter;
+out vec2 v_srcScale;
+out vec2 v_srcHalf;
 out vec2 v_half;
 out vec4 v_state;
 out float v_seed;
@@ -73,6 +85,9 @@ void main() {
   v_half = hs;
   v_state = a_state;
   v_seed = a_seed;
+  v_srcCenter = a_src.xy + a_src.zw * 0.5;
+  v_srcScale = a_src.zw / max(a_rect.zw - 2.0 * a_grow, vec2(1.0));
+  v_srcHalf = a_src.zw * 0.5;
   vec2 clip = world / u_view * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
 }`
@@ -83,12 +98,28 @@ in vec2 v_p;
 in vec2 v_half;
 in vec4 v_state;
 in float v_seed;
+in vec2 v_srcCenter;
+in vec2 v_srcScale;
+in vec2 v_srcHalf;
+uniform sampler2D u_text;
+uniform vec2 u_textSize;
+uniform float u_hasText;
 uniform vec3 u_color;
 uniform vec2 u_tilt;
 uniform float u_time;
 out vec4 o;
 
 const float R2 = 0.70710678;
+
+float hash1(vec2 p) {
+  return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453);
+}
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x),
+             mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y);
+}
 
 vec2 hash2(vec2 p) {
   p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
@@ -192,6 +223,8 @@ void main() {
   facetLine = max(facetLine, 1.0 - smoothstep(0.0, px, abs(depth - b1)));
   facetLine = max(facetLine, (1.0 - smoothstep(0.0, px, abs(depth - b2))) * 0.8);
 
+  // The facet before the tilt: what bends the light coming through the stone.
+  vec2 bend = N.xy / max(N.z, 0.3);
   // The tilt turns every normal.
   N = normalize(vec3(N.xy - tilt, N.z));
 
@@ -231,6 +264,34 @@ void main() {
     float crack = 1.0 - smoothstep(0.4, 1.4, cl);
     col = mix(col, vec3(1.0, 0.97, 0.92), crack * 0.85);
     col = mix(col, deep, (1.0 - smoothstep(1.4, 3.5, cl)) * (1.0 - crack) * 0.35);
+  }
+
+  // Not chemically clean: clouds inside the stone, a fine grain, a few bright specks.
+  vec2 nq = v_p / max(m, 8.0) * 1.4 + v_seed * 31.0;
+  float cloud = vnoise(nq) * 0.65 + vnoise(nq * 2.7 + 5.0) * 0.35;
+  col *= 0.92 + 0.16 * cloud;
+  col = mix(col, col * vec3(1.04, 0.95, 0.9), smoothstep(0.55, 0.9, cloud) * 0.5);
+  col += (hash1(floor(v_p * 1.5) + v_seed * 97.0) - 0.5) * 0.045;
+  float speck = step(0.996, hash1(floor(v_p * 0.5) + v_seed * 13.0))
+    * smoothstep(0.5, 0.15, length(fract(v_p * 0.5) - 0.5));
+  col += speck * 0.18 * (0.6 + 0.4 * sin(u_time * 3.0 + v_seed * 40.0));
+
+  // The word, seen through the stone: bent hard at the bevels, a little by the table's inner
+  // facets, shifted by the tilt as if it sat deeper than the surface, and cut at the edge.
+  if (u_hasText > 0.5) {
+    // Small stones bend less, or their words would be lost in the bevels.
+    float k = (ring > 1.5 ? 0.26 : ring > 0.5 ? 0.12 : 0.06) * mix(0.3, 1.0, detail);
+    vec2 refr = -bend * m * k + tilt * m * 0.35;
+    // Never past the word's own box: the neighbours' letters are not in this stone.
+    vec2 at = clamp(v_srcCenter + v_p * v_srcScale + refr, v_srcCenter - v_srcHalf, v_srcCenter + v_srcHalf);
+    vec2 spread = refr * 0.06 + vec2(0.6, 0.0);
+    float tr = texture(u_text, (at - spread) / u_textSize).a;
+    float tg = texture(u_text, at / u_textSize).a;
+    float tb = texture(u_text, (at + spread) / u_textSize).a;
+    // Seen through the bevels the letters scatter: fainter.
+    float clear = ring > 1.5 ? 0.32 : ring > 0.5 ? 0.62 : 0.9;
+    vec3 ink = vec3(1.0, 0.96, 0.91);
+    col = mix(col, ink, vec3(tr, tg, tb) * clear * (0.82 + 0.1 * cloud));
   }
 
   // A fresh hit flashes.
@@ -349,7 +410,7 @@ export function createGems(canvas: HTMLCanvasElement): Gems | undefined {
   gl.enableVertexAttribArray(0)
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
   gl.bindBuffer(gl.ARRAY_BUFFER, tileBuf)
-  const TS = 9 * 4
+  const TS = 15 * 4
   gl.enableVertexAttribArray(1)
   gl.vertexAttribPointer(1, 4, gl.FLOAT, false, TS, 0)
   gl.vertexAttribDivisor(1, 1)
@@ -359,6 +420,12 @@ export function createGems(canvas: HTMLCanvasElement): Gems | undefined {
   gl.enableVertexAttribArray(3)
   gl.vertexAttribPointer(3, 1, gl.FLOAT, false, TS, 32)
   gl.vertexAttribDivisor(3, 1)
+  gl.enableVertexAttribArray(4)
+  gl.vertexAttribPointer(4, 4, gl.FLOAT, false, TS, 36)
+  gl.vertexAttribDivisor(4, 1)
+  gl.enableVertexAttribArray(5)
+  gl.vertexAttribPointer(5, 2, gl.FLOAT, false, TS, 52)
+  gl.vertexAttribDivisor(5, 1)
 
   // The sparkles: x, y, size, life (4), rotation (1).
   const sparkVao = gl.createVertexArray()
@@ -382,8 +449,25 @@ export function createGems(canvas: HTMLCanvasElement): Gems | undefined {
     tColor: gl.getUniformLocation(tileProgram, "u_color"),
     tTilt: gl.getUniformLocation(tileProgram, "u_tilt"),
     tTime: gl.getUniformLocation(tileProgram, "u_time"),
+    tText: gl.getUniformLocation(tileProgram, "u_text"),
+    tTextSize: gl.getUniformLocation(tileProgram, "u_textSize"),
+    tHasText: gl.getUniformLocation(tileProgram, "u_hasText"),
     sView: gl.getUniformLocation(sparkProgram, "u_view"),
     sTint: gl.getUniformLocation(sparkProgram, "u_tint"),
+  }
+
+  const textTexture = gl.createTexture()
+  let textSize: [number, number] | undefined
+
+  function setText(image: TexImageSource, width: number, height: number): void {
+    gl!.bindTexture(gl!.TEXTURE_2D, textTexture)
+    gl!.pixelStorei(gl!.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+    gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, image)
+    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR)
+    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MAG_FILTER, gl!.LINEAR)
+    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE)
+    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE)
+    textSize = [width, height]
   }
 
   const sparks: Spark[] = []
@@ -438,11 +522,11 @@ export function createGems(canvas: HTMLCanvasElement): Gems | undefined {
     gl!.blendFunc(gl!.ONE, gl!.ONE_MINUS_SRC_ALPHA)
 
     const tiles = frame.tiles
-    if (tileData.length < tiles.length * 9) tileData = new Float32Array(tiles.length * 9 + 36)
+    if (tileData.length < tiles.length * 15) tileData = new Float32Array(tiles.length * 15 + 60)
     let n = 0
     for (const t of tiles) {
       if (t.brokenAge > 0.3 || t.set <= 0) continue
-      const o = n * 9
+      const o = n * 15
       tileData[o] = t.x
       tileData[o + 1] = t.y
       tileData[o + 2] = t.w
@@ -452,6 +536,12 @@ export function createGems(canvas: HTMLCanvasElement): Gems | undefined {
       tileData[o + 6] = t.hitAge
       tileData[o + 7] = t.brokenAge
       tileData[o + 8] = t.seed
+      tileData[o + 9] = t.src.x
+      tileData[o + 10] = t.src.y
+      tileData[o + 11] = t.src.w
+      tileData[o + 12] = t.src.h
+      tileData[o + 13] = t.grow.x
+      tileData[o + 14] = t.grow.y
       n++
     }
     gl!.useProgram(tileProgram!)
@@ -459,9 +549,14 @@ export function createGems(canvas: HTMLCanvasElement): Gems | undefined {
     gl!.uniform3f(u.tColor, frame.color[0], frame.color[1], frame.color[2])
     gl!.uniform2f(u.tTilt, frame.tilt.x, frame.tilt.y)
     gl!.uniform1f(u.tTime, frame.time)
+    gl!.activeTexture(gl!.TEXTURE0)
+    gl!.bindTexture(gl!.TEXTURE_2D, textTexture)
+    gl!.uniform1i(u.tText, 0)
+    gl!.uniform2f(u.tTextSize, textSize?.[0] ?? 1, textSize?.[1] ?? 1)
+    gl!.uniform1f(u.tHasText, textSize ? 1 : 0)
     gl!.bindVertexArray(tileVao)
     gl!.bindBuffer(gl!.ARRAY_BUFFER, tileBuf)
-    gl!.bufferData(gl!.ARRAY_BUFFER, tileData.subarray(0, n * 9), gl!.DYNAMIC_DRAW)
+    gl!.bufferData(gl!.ARRAY_BUFFER, tileData.subarray(0, n * 15), gl!.DYNAMIC_DRAW)
     if (n) gl!.drawArraysInstanced(gl!.TRIANGLE_STRIP, 0, 4, n)
 
     // Sparkles at rest: now and then a glint on a corner of a stone.
@@ -510,5 +605,5 @@ export function createGems(canvas: HTMLCanvasElement): Gems | undefined {
     gl!.getExtension("WEBGL_lose_context")?.loseContext()
   }
 
-  return { draw, burst, destroy }
+  return { draw, setText, burst, destroy }
 }

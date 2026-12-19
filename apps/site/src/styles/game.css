@@ -534,3 +534,9 @@
     0 1px 0 rgb(120 40 0 / 0.18),
     0 0 0.35em rgb(255 240 225 / 0.45);
 }
+/* Once the stones can show the words themselves, bent and cut at their edges, the DOM's word
+   steps aside; the freed letters are their own elements and stay. */
+.game.has-gem-text .game__brick.is-set {
+  color: transparent;
+  text-shadow: none;
+}

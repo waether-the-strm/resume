@@ -24,6 +24,7 @@ import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
 import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
 import { gameSound } from "./sound.ts"
 import { createGems, readColor, type GemTile } from "./gems.ts"
+import { pack, textLayer } from "./text-layer.ts"
 import { gameMenu, type MenuPrefs, type MenuWords } from "./menu.ts"
 import {
   aim,
@@ -279,6 +280,8 @@ export function play(options: PlayOptions): { leave(): void } {
   /** The shake's last offset, for the tilt's speed. */
   let lastOff = { x: 0, y: 0 }
   const tilt = { x: 0, y: 0 }
+  let lastPaddle = 0
+  let paddleLean = 0
 
   let width = window.innerWidth
   let height = window.innerHeight
@@ -357,7 +360,10 @@ export function play(options: PlayOptions): { leave(): void } {
       hitAge: 99,
       brokenAge: -1,
       seed: Math.random(),
+      src: { x: 0, y: 0, w: 1, h: 1 },
+      grow: { x: 0, y: 0 },
     }))
+    drawText()
     gemColor = readColor(getComputedStyle(flood).backgroundColor)
     const size = crumbSize(state)
     stage.style.setProperty("--crumb", `${size}px`)
@@ -634,7 +640,13 @@ export function play(options: PlayOptions): { leave(): void } {
       const vx = ((off.x - lastOff.x) * k) / unit
       const vy = ((off.y - lastOff.y) * k) / unit
       lastOff = { x: off.x, y: off.y }
-      const lean = (s.paddle.x / Math.max(1, width) - 0.5) * 0.14
+      // A slide of the paddle turns the view a touch, the way it went, and lets it come back:
+      // enough to see the stones are solid, never enough to get in the way of the play.
+      const slide = dt > 0 ? (s.paddle.x - lastPaddle) / Math.max(1, width) / (dt / 1000) : 0
+      lastPaddle = s.paddle.x
+      paddleLean +=
+        (Math.max(-0.07, Math.min(0.07, slide * 0.045)) - paddleLean) * Math.min(1, (dt / 1000) * 6)
+      const lean = paddleLean + (s.paddle.x / Math.max(1, width) - 0.5) * 0.05
       const goal = {
         x: (off.x / unit) * 22 + vx * 0.25 + lean,
         y: (off.y / unit) * 22 + vy * 0.25,
@@ -666,6 +678,31 @@ export function play(options: PlayOptions): { leave(): void } {
     freed.textContent = `${s.freed} / ${s.letters} ${words.freed}`
   }
 
+  /** The words, drawn once into a picture the stones look through (text-layer.ts). */
+  let textTurn = 0
+  function drawText(): void {
+    if (!gems) return
+    const turn = ++textTurn
+    const layerWords = measured.map((m, i) => ({
+      text: m.text,
+      font: m.font,
+      rect: state.bricks[i]?.rect ?? m.spec.rect,
+    }))
+    const w = Math.max(1024, width)
+    const { slots, height: h } = pack(layerWords, w)
+    slots.forEach((slot, i) => {
+      const tile = tiles[i]
+      if (tile) tile.src = slot
+    })
+    void textLayer(layerWords, slots, w, h, Math.min(2, window.devicePixelRatio || 1)).then(
+      (image) => {
+        if (!image || turn !== textTurn || !gems) return
+        gems.setText(image, w, h)
+        stage.classList.add("has-gem-text")
+      }
+    )
+  }
+
   /** The stones where their words stand now: a pop, a wobble and the shake included. */
   function drawGems(dt: number): void {
     if (!gems) return
@@ -686,6 +723,7 @@ export function play(options: PlayOptions): { leave(): void } {
       t.y = r.top + iy
       t.w = r.width - ix * 2
       t.h = r.height - iy * 2
+      t.grow = { x: -ix, y: -iy }
     })
     gems.draw({ tiles, tilt, color: gemColor, time: now / 1000, dt: s })
   }
@@ -901,6 +939,7 @@ export function play(options: PlayOptions): { leave(): void } {
       place(node, b.rect.x, b.rect.y)
     })
     if (phase === "intro") fall.y = Math.min(fall.y, state.paddle.y)
+    drawText()
   }
 
   function leave(): void {
