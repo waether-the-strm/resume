@@ -830,13 +830,13 @@ test.describe("the lab: stages, filter, only what applies", () => {
     await expect(page).toHaveURL(/show/)
     await expect(page).toHaveURL(/motion=strain/)
     await expect(bar.getByRole("button", { name: "Tear" })).toBeVisible()
-    await bar.getByRole("button", { name: "Panel" }).click()
+    await bar.getByRole("button", { name: "Panel", exact: true }).click()
     await expect(page.locator("[data-lab-panel]")).toBeVisible()
     await expect(bar).toBeHidden()
     await expect(page).not.toHaveURL(/show/)
     await expect(page).toHaveURL(/motion=strain/)
     // The Show button is back in the panel.
-    await page.getByRole("button", { name: "Show" }).click()
+    await page.getByRole("button", { name: "Show", exact: true }).click()
     await expect(page).toHaveURL(/show/)
     await expect(page.locator("[data-lab-panel]")).toBeHidden()
   })
@@ -921,7 +921,7 @@ test.describe("the lab: stages, filter, only what applies", () => {
         await toggleOf(page, "strain").getByText("Off").click()
         await expect(page).toHaveURL(/off=split,strain/)
         // It stays through the other switches.
-        await page.getByRole("button", { name: "Show" }).click()
+        await page.getByRole("button", { name: "Show", exact: true }).click()
         await expect(page).toHaveURL(/off=split,strain/)
       })
 
