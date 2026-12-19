@@ -601,7 +601,7 @@
 .game.has-gems .game__paddle::before {
   content: "";
   position: absolute;
-  inset: 4px 6px;
+  inset: 3px 5px;
   border-radius: inherit;
   /* The flat face, a shade lighter than the chamfers round it. */
   background: linear-gradient(rgb(255 245 235 / 0.1), rgb(255 245 235 / 0.03));

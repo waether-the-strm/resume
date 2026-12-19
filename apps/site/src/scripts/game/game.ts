@@ -19,7 +19,7 @@
 // (sound-plan.ts, sound.ts), and the bricks' pops and cracks, the ball's trail, the combo.
 
 import { cleanName, NAME_MAX, type Board, type Entry } from "./board.ts"
-import { JUICE, scaleOf } from "./params.ts"
+import { JUICE, PARAMS, scaleOf } from "./params.ts"
 import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
 import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
 import { gameSound } from "./sound.ts"
@@ -332,14 +332,18 @@ export function play(options: PlayOptions): { leave(): void } {
     field.replaceChildren()
     crumbs = []
     for (const p of particles.splice(0)) p.el.remove()
+    // With the stones the pill sheds its words and slims into a slab on the way down (Jan).
+    const slimH = gems ? Math.round(Math.max(12, start.height * 0.4)) : start.height
     state = create({
       width,
       height,
       bricks: measured.map((m) => m.spec),
       paddle: {
         w: Math.max(120, Math.min(start.width, width * 0.32)),
-        h: start.height,
+        h: slimH,
       },
+      // The slab keeps the pill's line above the bottom: its lift grows as it thins.
+      params: { ...PARAMS, paddleLift: (PARAMS.paddleLift * start.height) / slimH },
     })
     state.paddle.x = Math.min(
       width - state.paddle.w / 2,
@@ -644,12 +648,17 @@ export function play(options: PlayOptions): { leave(): void } {
     })
     const w = phase === "intro" ? lerpWidth() : paddleWidth(s)
     const y = phase === "intro" ? fall.y : s.paddle.y
+    const k = phase === "intro" ? fallShare() : 1
+    const h = start.height + (s.paddle.h - start.height) * k
     paddle.style.width = `${w}px`
-    const pose = stepJelly(jelly, s.paddle.x, dt / 1000, { w, h: s.paddle.h, width }, juice)
+    paddle.style.height = `${h}px`
+    // The words go as it slims, before it lands.
+    paddleLabel.style.opacity = s.paddle.h < start.height ? String(Math.max(0, 1 - k * 1.8)) : ""
+    const pose = stepJelly(jelly, s.paddle.x, dt / 1000, { w, h, width }, juice)
     place(
       paddle,
       s.paddle.x - w / 2 + pose.dx,
-      y - s.paddle.h / 2 + pose.dy,
+      y - h / 2 + pose.dy,
       ` scale(${pose.sx.toFixed(4)}, ${pose.sy.toFixed(4)})`
     )
     // The label keeps its shape while the rubber stretches round it.
@@ -752,9 +761,13 @@ export function play(options: PlayOptions): { leave(): void } {
 
   /** The pill's width shrinks to the paddle's on the way down. */
   function lerpWidth(): number {
+    return start.width + (state.paddle.w - start.width) * fallShare()
+  }
+
+  /** How far down the pill has fallen, 0 at the press to 1 on the floor. */
+  function fallShare(): number {
     const from = start.top + start.height / 2
-    const k = Math.min(1, Math.max(0, (fall.y - from) / Math.max(1, state.paddle.y - from)))
-    return start.width + (state.paddle.w - start.width) * k
+    return Math.min(1, Math.max(0, (fall.y - from) / Math.max(1, state.paddle.y - from)))
   }
 
   function tick(now: number): void {
