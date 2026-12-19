@@ -4,6 +4,7 @@
 import { createPrefs } from "../lib/prefs"
 import { daysUntil } from "../lib/premiere"
 import { blobMenu } from "./parts/blob"
+import { pressMemory } from "./split-pill/report.ts"
 import { startUsage, track } from "./usage.ts"
 
 function countdown(): void {
@@ -144,9 +145,14 @@ function deadClicks(): void {
   // A press that began with the blob open folds it (the blob's own press outside): it did
   // something. Read before the blob hears the press.
   let folds = false
+  // A click in WebKit has no pointer type of its own: it is the one of the press before it.
+  const press = pressMemory()
   document.addEventListener(
     "pointerdown",
-    () => (folds = !!document.querySelector(".ui-blob.is-open")),
+    (event) => {
+      folds = !!document.querySelector(".ui-blob.is-open")
+      press.note(event)
+    },
     { capture: true, passive: true }
   )
   document.addEventListener("click", (event) => {
@@ -161,12 +167,8 @@ function deadClicks(): void {
       return
     const where = DEAD.find(([selector]) => target.closest(selector))?.[1]
     // Only a pointer lands on something that is not a control.
-    const type = (event as PointerEvent).pointerType
-    if (where)
-      track("dead_click", {
-        target: where,
-        pointer: type === "touch" || type === "pen" ? type : "mouse",
-      })
+    const pointer = press.of(event)
+    if (where) track("dead_click", { target: where, pointer })
   })
 }
 

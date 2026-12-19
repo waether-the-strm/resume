@@ -20,12 +20,37 @@ export function furthest(seen: HintSeen, moment: string | undefined): HintSeen {
 
 /**
  * What pressed: a pointer's own type, or the keyboard. A click that a key made (or a reader
- * synthesized) has no pointer type in Chromium and a `detail` of 0 everywhere.
+ * synthesized) has a `detail` of 0 everywhere. In WebKit, which every iOS browser is, a click is
+ * a plain MouseEvent with no pointer type: the type then is the one of the press before it
+ * (`press`, from its `pointerdown`), and with no press before it the click is a key's.
  */
-export function pointerOf(event: { pointerType?: string; detail?: number }): Pointer {
-  const type = event.pointerType
-  if (type === "mouse" || type === "touch" || type === "pen") return type
-  return event.detail === 0 ? "key" : "mouse"
+export function pointerOf(
+  event: { pointerType?: string; detail?: number },
+  press?: string
+): Pointer {
+  const own = event.pointerType
+  if (own === "mouse" || own === "touch" || own === "pen") return own
+  if (event.detail === 0) return "key"
+  return press === "mouse" || press === "touch" || press === "pen" ? press : "key"
+}
+
+/**
+ * The type of the last press, for the click it makes. `of` reads a click's pointer and forgets
+ * the press, so a later click that no press made is not given its type.
+ */
+export function pressMemory(): {
+  note: (event: { pointerType?: string }) => void
+  of: (event: { pointerType?: string; detail?: number }) => Pointer
+} {
+  let last: string | undefined
+  return {
+    note: (event) => (last = event.pointerType),
+    of: (event) => {
+      const pointer = pointerOf(event, last)
+      last = undefined
+      return pointer
+    },
+  }
 }
 
 /**

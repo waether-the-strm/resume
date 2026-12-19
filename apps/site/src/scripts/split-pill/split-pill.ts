@@ -53,6 +53,7 @@ import {
   furthest,
   navTo,
   pointerOf,
+  pressMemory,
   type HintOnScreen,
   type HintSeen,
   type Pointer,
@@ -241,6 +242,10 @@ function enhance(
   let seen: HintSeen = "none"
   /** The pointer of the last press on the pill, for its strain. */
   let pressPointer: string | undefined
+  /** When the last press began, for how long it was held. */
+  let pressedAt: number | undefined
+  /** The pair's pills: the type of the press that a click came from. */
+  const pairPress = pressMemory()
   /** An Enter is on its way to the click it makes: that click is not a second press. */
   let keyed = false
   /** What opened the pair that is on its way, and what closes the one that stands. */
@@ -261,8 +266,10 @@ function enhance(
   function tellStrain(end: "tear" | "back" | "escape"): void {
     // Only a mouse or a pen strains (`STRAINING_POINTERS`). The lab's hold has no press, and the
     // lab is not measured.
+    // The whole press, from the pointerdown to now, not the strain's own clock (which starts
+    // after `strainDelay`).
     report?.("pill_strain", {
-      heldMs: Math.round(heldMs),
+      heldMs: Math.round(performance.now() - (pressedAt ?? performance.now())),
       end,
       pointer: pressPointer as "mouse" | "pen",
     })
@@ -982,6 +989,7 @@ function enhance(
   whole.addEventListener("pointerdown", (event) => {
     if (event.button === 0) tellPress(pointerOf(event))
     pressPointer = event.pointerType
+    pressedAt = performance.now()
     pressed()
     fromPointer = true
     swallow = false
@@ -1078,11 +1086,12 @@ function enhance(
     [left, "fun"],
     [right, "cv"],
   ] as const) {
+    pill.addEventListener("pointerdown", pairPress.note, { passive: true })
     pill.addEventListener("click", (event) => {
       choices += 1
       report?.("pill_choice", {
         choice,
-        pointer: pointerOf(event as PointerEvent),
+        pointer: pairPress.of(event),
         openMs: standing(),
         n: choices,
       })

@@ -288,6 +288,40 @@ test.describe("what the game reports", () => {
     ])
   })
 
+  test("leaving a game that drew the stones is not an error", async ({ page }) => {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.goto(`${PATH}?play&gems=1`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game__gems")).toHaveCount(1)
+    await page.mouse.move(200, 200)
+    await page.keyboard.press("Escape")
+    await expect(page.locator(".game")).toHaveCount(0)
+    await expect.poll(() => fieldsOf(sent, "game_exit"), { timeout: 5_000 }).toHaveLength(1)
+    // The context is let go on leaving; its event comes a moment after.
+    await page.waitForTimeout(1_000)
+    expect(fieldsOf(sent, "error")).toEqual([])
+  })
+
+  test("a context lost during play is one error", async ({ page }) => {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.goto(`${PATH}?play&gems=1`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game__gems")).toHaveCount(1)
+    await page.mouse.move(200, 200)
+    await page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>(".game__gems")
+      canvas?.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext()
+    })
+    await expect.poll(() => fieldsOf(sent, "error"), { timeout: 5_000 }).toHaveLength(1)
+    expect(fieldsOf(sent, "error")).toEqual([{ kind: "webgl-lost" }])
+    await page.keyboard.press("Escape")
+    await expect(page.locator(".game")).toHaveCount(0)
+    await page.waitForTimeout(500)
+    expect(fieldsOf(sent, "error")).toHaveLength(1)
+  })
+
   test("the menu, and a setting changed in it", async ({ page }) => {
     await asVisitor(page)
     const sent = await everyBatch(page)
@@ -370,6 +404,59 @@ test.describe("what the game reports", () => {
     expect(order.indexOf("game_end")).toBeLessThan(order.indexOf("game_save"))
     // Nothing typed is ever reported.
     expect(JSON.stringify(sent)).not.toContain("Grace")
+  })
+})
+
+test.describe("a tap in a browser whose click has no pointer type (WebKit)", () => {
+  test.use({
+    contextOptions: { reducedMotion: "no-preference" },
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  })
+
+  const split = (page: Page) => page.locator(".cover__cv [data-split]")
+  const fieldsOf = (sent: Sent[], type: string) =>
+    sent.flatMap((batch) => batch.events.filter((event) => event.t === type).map((e) => e.f))
+
+  test("a tap on nothing and a tap on the pair are a touch", async ({ page }) => {
+    await asVisitor(page)
+    await page.addInitScript(() => {
+      // As WebKit: a click is not told its pointer's type.
+      const own = Object.getOwnPropertyDescriptor(PointerEvent.prototype, "pointerType")
+      Object.defineProperty(PointerEvent.prototype, "pointerType", {
+        configurable: true,
+        get() {
+          return this.type === "click" ? undefined : own?.get?.call(this)
+        },
+      })
+    })
+    const sent = batches(page)
+    await page.goto(PATH)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    const title = page.locator(".cover__title")
+    const at = await title.boundingBox()
+    if (!at) throw new Error("the title has no box")
+    await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2)
+    await expect
+      .poll(() => fieldsOf(sent, "dead_click"), { timeout: 5_000 })
+      .toEqual([{ target: "title", pointer: "touch" }])
+
+    const whole = page.locator(".cover__cv .ui-split__whole")
+    const box = await whole.boundingBox()
+    if (!box) throw new Error("the pill has no box")
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 6_000 })
+    const fun = page.locator(".cover__cv .ui-split__parts .ui-pill").first()
+    const choice = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname === API && /pill_choice/.test(request.postData() ?? "")
+    )
+    await fun.tap()
+    await choice
+    expect(fieldsOf(sent, "pill_press")[0]).toMatchObject({ pointer: "touch" })
+    expect(fieldsOf(sent, "pill_choice")).toEqual([
+      expect.objectContaining({ choice: "fun", pointer: "touch" }),
+    ])
   })
 })
 
@@ -528,7 +615,10 @@ test.describe("the pill and the cover say what happened", () => {
     await expect.poll(() => fieldsOf(sent, "pill_split"), { timeout: 5_000 }).toHaveLength(1)
     const [strain] = fieldsOf(sent, "pill_strain")
     expect(strain).toMatchObject({ end: "tear", pointer: "mouse" })
-    expect(strain?.heldMs).toBeGreaterThan(500)
+    // The press, from the pointerdown to the letting go (a hold of about 900 ms).
+    expect(strain?.heldMs).toBeGreaterThan(800)
+    expect(strain?.heldMs).toBeLessThan(1_300)
+    expect(Number.isInteger(strain?.heldMs)).toBe(true)
     expect(fieldsOf(sent, "pill_split")[0]).toMatchObject({ via: "strain", layout: "row" })
     // One press, not two: the click that ends the tear is not another.
     expect(fieldsOf(sent, "pill_press")).toHaveLength(1)
