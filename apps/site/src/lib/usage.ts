@@ -28,7 +28,7 @@ const MS = { int: [0, DAY_MS] } as const
 const COUNT = { int: [0, 999] } as const
 
 const POINTER = ["mouse", "touch", "pen", "key"] as const
-const CONTROL = ["mouse", "touch", "keys"] as const
+const CONTROL = ["mouse", "touch", "pen", "keys"] as const
 const RENDER = ["gems", "css"] as const
 /** The hint's moment on screen (`data-hint`), or none. */
 const HINT = ["none", "twitch", "pssst", "hold", "back"] as const
@@ -133,7 +133,8 @@ export const USAGE_EVENTS = {
     from: ["pair", "query", "again"],
     loadMs: MS,
     render: RENDER,
-    why: ["chosen", "no-webgl2", "software", "off", "lost"],
+    /** `failed`: WebGL2 is there, but the stones' shaders did not build. */
+    why: ["chosen", "no-webgl2", "software", "failed", "off", "lost"],
     bricks: COUNT,
   },
   /** The ball was launched for the first time in a game. `waitMs` runs from the start. */
@@ -142,8 +143,8 @@ export const USAGE_EVENTS = {
   game_move: { game: COUNT, control: CONTROL, waitMs: MS },
   /** The player took up another control. */
   game_control: { game: COUNT, to: CONTROL, n: COUNT },
-  /** A ball was lost. */
-  game_ball_lost: { game: COUNT, n: COUNT, atMs: MS, freed: COUNT },
+  /** A ball was lost. `broken`: the bricks broken so far; `freed`: the letters freed so far. */
+  game_ball_lost: { game: COUNT, n: COUNT, atMs: MS, broken: COUNT, freed: COUNT },
   /** A game ended: won, left by the player, or the page was hidden under it (`hidden`; if the
    *  player comes back and ends it, the later event of that game is the true one). */
   game_end: {
@@ -152,8 +153,12 @@ export const USAGE_EVENTS = {
     playMs: MS,
     scoreMs: MS,
     lost: COUNT,
-    freed: COUNT,
+    /** The bricks on the board, as in `game_start`. */
     bricks: COUNT,
+    /** The bricks broken: all of them when the game was won. */
+    broken: COUNT,
+    /** The letters freed from the broken bricks. */
+    freed: COUNT,
     control: CONTROL,
     switches: COUNT,
     menus: COUNT,
@@ -161,7 +166,8 @@ export const USAGE_EVENTS = {
     fps: ["under30", "30to50", "over50"],
     render: RENDER,
   },
-  /** What became of the time: on the shared board, on this browser's, refused, or not kept. */
+  /** What became of the time: on the shared board, on this browser's, refused, or not kept.
+   *  A won game with no `game_save` means the page was closed on the end card. */
   game_save: {
     game: COUNT,
     result: ["saved", "local", "refused", "failed", "skipped"],

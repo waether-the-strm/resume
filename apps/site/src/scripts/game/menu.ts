@@ -7,6 +7,7 @@
 // of its markup; the words come from the page with the game's other words.
 
 import type { Theme } from "../../lib/prefs"
+import type { UsageReport } from "../../lib/usage.ts"
 import type { Board, Entry } from "./board.ts"
 
 export interface MenuWords {
@@ -49,6 +50,8 @@ export interface MenuOptions {
   format?(seconds: number): string
   /** Told when the menu opens or folds. */
   onToggle?(open: boolean): void
+  /** Told what happened, for the site's own measuring (ADR 0022). Absent: nothing is measured. */
+  report?: UsageReport | undefined
 }
 
 export interface GameMenu {
@@ -121,7 +124,7 @@ function setting(
 }
 
 export function gameMenu(options: MenuOptions): GameMenu {
-  const { words, board, prefs, storage } = options
+  const { words, board, prefs, storage, report } = options
   const format = options.format ?? ((seconds: number) => seconds.toFixed(1))
   const root = make("nav", "game__menu")
   root.setAttribute("aria-label", words.menu)
@@ -255,6 +258,7 @@ export function gameMenu(options: MenuOptions): GameMenu {
       // Opened, it shows the board first: the menu is mostly for that.
       unfold("board")
     } else unfold(null)
+    report?.("menu", { where: "game", action: open ? "open" : "close" })
     options.onToggle?.(open)
   }
 
@@ -276,10 +280,14 @@ export function gameMenu(options: MenuOptions): GameMenu {
   sound.button.addEventListener("click", () => {
     prefs?.setSound(!prefs.sound())
     showValues()
+    if (prefs)
+      report?.("setting", { name: "sound", value: prefs.sound() ? "on" : "off", where: "game" })
   })
   theme.button.addEventListener("click", () => {
     prefs?.setTheme(nextTheme(prefs.theme()))
     showValues()
+    if (prefs)
+      report?.("setting", { name: "theme", value: prefs.theme() ?? "system", where: "game" })
   })
   shaking.button.addEventListener("click", () => {
     shakesOn = !shakesOn
@@ -289,6 +297,7 @@ export function gameMenu(options: MenuOptions): GameMenu {
       // Kept for this visit.
     }
     showValues()
+    report?.("setting", { name: "shake", value: shakesOn ? "on" : "off", where: "game" })
   })
 
   return {

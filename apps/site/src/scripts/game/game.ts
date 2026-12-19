@@ -24,9 +24,10 @@ import { JUICE, PARAMS, scaleOf } from "./params.ts"
 import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
 import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
 import { gameSound } from "./sound.ts"
-import { createGems, readColor, type GemTile } from "./gems.ts"
+import { createGems, readColor, type GemTile, type NoGems } from "./gems.ts"
 import { pack, textLayer } from "./text-layer.ts"
 import { gameMenu, type MenuPrefs, type MenuWords } from "./menu.ts"
+import { controlOf, controls, countFrame, fpsClass, noFrames, type Control } from "./report.ts"
 import {
   aim,
   ballRadius,
@@ -91,7 +92,14 @@ export interface PlayOptions {
   /** Told what happened in the game, for the site's own measuring (ADR 0022). Absent: nothing
    *  is measured. The game never posts by itself. */
   report?: UsageReport
+  /** What started the game, for the measuring: the pair's pill, or `?play`. */
+  via?: "pair" | "query"
+  /** When the player pressed to play (`performance.now()`), for the measuring of the load. */
+  pressedAt?: number
 }
+
+/** The games of this visit so far: the measuring numbers each game from 1. */
+let games = 0
 
 /** The paddle's flash on a hit, and a brick's wobble, keyframes (the times are in JUICE). */
 const WOBBLE: Keyframe[] = [
@@ -213,8 +221,11 @@ const place = (node: HTMLElement, x: number, y: number, extra = ""): void => {
 
 const formatTime = (seconds: number): string => seconds.toFixed(1)
 
+/** How the player left the game, for the measuring. */
+type Via = "back" | "escape" | "menu" | "other"
+
 export function play(options: PlayOptions): { leave(): void } {
-  const { from, words, board, hide } = options
+  const { from, words, board, hide, report } = options
   const root = document.documentElement
   const start = from.getBoundingClientRect()
   const measured = measureWords(options.targets)
@@ -254,6 +265,37 @@ export function play(options: PlayOptions): { leave(): void } {
   hint.append(el("span", "game__hint-launch", words.launch), el("span", "", words.controls))
   const live = el("p", "game__live")
   live.setAttribute("aria-live", "polite")
+  // What the site measures about the game (ADR 0022), counted here beside the loop and never in
+  // the simulation. `said` is one game's; `build` starts a new one. The bot is not a player: its
+  // controls are not counted.
+  const fresh = () => ({
+    /** The number of the game in this visit. */
+    game: 0,
+    /** Where it came from, and when the press was. */
+    from: options.via ?? ("pair" as "pair" | "query" | "again"),
+    pressedAt: options.pressedAt ?? performance.now(),
+    /** `game_start` waits for the first frame. */
+    shown: false,
+    /** When the ball could first be launched. */
+    playable: 0,
+    launched: false,
+    moved: false,
+    /** The control of the last launch asked for. */
+    launchBy: undefined as Control | undefined,
+    controls: controls(),
+    lost: 0,
+    menus: 0,
+    combo: 0,
+    frames: noFrames(),
+    /** `game_end` was said (won or left), or `hidden` was. */
+    ended: false,
+    hidden: false,
+  })
+  let said = fresh()
+  /** Why the board is drawn as it is: the stones, or why not. */
+  let why: "chosen" | NoGems | "off" | "lost" = "chosen"
+  const now = (): number => performance.now()
+
   // The menu (menu.ts): the board and the settings, in the corner. Open, it pauses the play.
   const menu = gameMenu({
     words,
@@ -262,8 +304,10 @@ export function play(options: PlayOptions): { leave(): void } {
     storage: options.storage,
     format: formatTime,
     again: () => restart(),
-    leave: () => leave(),
+    leave: () => leave("menu"),
+    report,
     onToggle: (open) => {
+      if (open) said.menus += 1
       stage.classList.toggle("is-paused", open)
       // Folding leaves the focus where it is (the burger); again and leave move it themselves.
       if (open) {
@@ -277,7 +321,11 @@ export function play(options: PlayOptions): { leave(): void } {
   const gemsAsked = new URLSearchParams(location.search).get("gems")
   const gemCanvas = el("canvas", "game__gems") as HTMLCanvasElement
   stage.append(flood, gemCanvas, world, hud, hint, live, menu.root)
-  let gems = gemsAsked === "0" ? undefined : createGems(gemCanvas, { force: gemsAsked === "1" })
+  let gems =
+    gemsAsked === "0"
+      ? undefined
+      : createGems(gemCanvas, { force: gemsAsked === "1", without: (reason) => (why = reason) })
+  if (gemsAsked === "0") why = "off"
   if (gems) stage.classList.add("has-gems")
   else gemCanvas.remove()
   // The stones are a layer over the content, never the content: a lost context (a tab in the
@@ -285,6 +333,11 @@ export function play(options: PlayOptions): { leave(): void } {
   // the play goes on.
   gemCanvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault()
+    // Only stones that were drawn can be lost (a software GPU's context is let go on purpose).
+    if (gems) {
+      why = "lost"
+      report?.("error", { kind: "webgl-lost" })
+    }
     gems = undefined
     textTurn += 1
     stage.classList.remove("has-gems", "has-gem-text")
@@ -338,6 +391,13 @@ export function play(options: PlayOptions): { leave(): void } {
   function build(): void {
     // A key held at the end of the last game is not held in this one.
     release()
+    const first = said.game === 0
+    const pressedAt = first ? said.pressedAt : now()
+    said = fresh()
+    games += 1
+    said.game = games
+    said.pressedAt = pressedAt
+    if (!first) said.from = "again"
     field.replaceChildren()
     crumbs = []
     for (const p of particles.splice(0)) p.el.remove()
@@ -472,6 +532,7 @@ export function play(options: PlayOptions): { leave(): void } {
 
   function begin(): void {
     phase = "play"
+    said.playable = now()
     flood.style.opacity = "0"
     bricks.forEach((_, i) => setBrick(i))
     stage.classList.add("is-playing")
@@ -493,6 +554,14 @@ export function play(options: PlayOptions): { leave(): void } {
     switch (e.type) {
       case "launch":
         hint.hidden = true
+        if (!said.launched) {
+          said.launched = true
+          report?.("game_launch", {
+            game: said.game,
+            ...(said.launchBy ? { control: said.launchBy } : {}),
+            waitMs: Math.round(now() - said.playable),
+          })
+        }
         if (!told) {
           told = true
           board.start?.()
@@ -523,6 +592,7 @@ export function play(options: PlayOptions): { leave(): void } {
       }
       case "break":
         combo += 1
+        said.combo = Math.max(said.combo, combo)
         shatter(e.brick)
         if (menu.shakes()) shake(rumble, juice.shakeBreak * unit, juice.shakeMax * unit)
         stopUntil = performance.now() + juice.hitStopMs
@@ -548,6 +618,14 @@ export function play(options: PlayOptions): { leave(): void } {
         )
         break
       case "miss":
+        said.lost += 1
+        report?.("game_ball_lost", {
+          game: said.game,
+          n: said.lost,
+          atMs: Math.round(state.clock * 1000),
+          broken: state.broken,
+          freed: state.freed,
+        })
         combo = 0
         if (menu.shakes()) shake(rumble, juice.shakeMiss * unit, juice.shakeMax * unit)
         sound.play({ type: "miss" })
@@ -555,6 +633,7 @@ export function play(options: PlayOptions): { leave(): void } {
         hint.hidden = false
         break
       case "win":
+        finish("won")
         sound.play({ type: "win" })
         end(e.time)
         break
@@ -780,6 +859,19 @@ export function play(options: PlayOptions): { leave(): void } {
   }
 
   function tick(now: number): void {
+    // Counted beside the loop: one class per game, never a report per frame.
+    if (phase === "play" && !menu.isOpen()) countFrame(said.frames, now - (last || now))
+    if (!said.shown) {
+      said.shown = true
+      report?.("game_start", {
+        game: said.game,
+        from: said.from,
+        loadMs: Math.round(now - said.pressedAt),
+        render: gems ? "gems" : "css",
+        why,
+        bricks: measured.length,
+      })
+    }
     const dt = Math.min(100, now - (last || now))
     last = now
     if (phase === "intro") intro(now, dt)
@@ -852,17 +944,34 @@ export function play(options: PlayOptions): { leave(): void } {
     }
     // The card works at once; the board fills in when it arrives, unless a save answered first.
     let saved = false
+    // What became of the time, said once: here, or as skipped when the player plays again or
+    // leaves. The name itself is never said.
+    const keeping = { game: said.game, said: false, refusedName: false }
+    pending = keeping
+    const kept = (result: "saved" | "local" | "refused" | "failed", rank = -1): void => {
+      if (keeping.said) return
+      keeping.said = true
+      report?.("game_save", { game: keeping.game, result, place: rank >= 0 ? rank + 1 : 0 })
+    }
     form.addEventListener("submit", async (event) => {
       event.preventDefault()
       const name = cleanName(nameInput.value)
       if (!name) return
       nameInput.disabled = save.disabled = true
-      const { entries, rank, refused } = await board.add({
-        name,
-        ms,
-        play,
-        at: new Date().toISOString(),
-      })
+      const { entries, rank, refused } = await board
+        .add({
+          name,
+          ms,
+          play,
+          at: new Date().toISOString(),
+        })
+        .catch((error: unknown) => {
+          kept("failed")
+          throw error
+        })
+      if (refused === "name") keeping.refusedName = true
+      else if (refused === "time") kept("refused", rank)
+      else kept(board.shared?.() === true ? "saved" : "local", rank)
       saved = true
       show(entries, rank)
       tell()
@@ -878,7 +987,7 @@ export function play(options: PlayOptions): { leave(): void } {
       again.focus()
     })
     again.addEventListener("click", restart)
-    back.addEventListener("click", leave)
+    back.addEventListener("click", () => leave("back"))
     if (options.bot) {
       nameInput.value = "Bot"
     }
@@ -897,7 +1006,62 @@ export function play(options: PlayOptions): { leave(): void } {
     })
   }
 
+  /** The game ended: won, left by the player, or the page was hidden under it (once a game). */
+  function finish(outcome: "won" | "left" | "hidden"): void {
+    if (said.ended || (outcome === "hidden" && said.hidden)) return
+    if (outcome === "hidden") said.hidden = true
+    else said.ended = true
+    const control = said.controls.most(now())
+    const fps = fpsClass(said.frames)
+    report?.("game_end", {
+      game: said.game,
+      outcome,
+      playMs: Math.round(state.clock * 1000),
+      scoreMs: Math.round(timeOf(state) * 1000),
+      lost: said.lost,
+      bricks: state.bricks.length,
+      broken: state.broken,
+      freed: state.freed,
+      ...(control ? { control } : {}),
+      switches: said.controls.switches,
+      menus: said.menus,
+      combo: said.combo,
+      ...(fps ? { fps } : {}),
+      render: gems ? "gems" : "css",
+    })
+  }
+
+  /** The time of the game that ended, not yet saved. */
+  let pending: { game: number; said: boolean; refusedName: boolean } | undefined
+  /** The game is over for the player: unless it was won, it was left; a time not saved, skipped. */
+  function done(): void {
+    if (phase !== "end") finish("left")
+    else if (pending && !pending.said) {
+      pending.said = true
+      report?.("game_save", {
+        game: pending.game,
+        result: pending.refusedName ? "refused" : "skipped",
+        place: 0,
+      })
+    }
+    pending = undefined
+  }
+
+  /** The player used a control: the first move, and another control than before. */
+  function use(control: Control | undefined, moves: boolean): void {
+    if (options.bot || !control) return
+    const at = now()
+    if (said.controls.take(control, at) === "switch") {
+      report?.("game_control", { game: said.game, to: control, n: said.controls.switches })
+    }
+    if (moves && !said.moved) {
+      said.moved = true
+      report?.("game_move", { game: said.game, control, waitMs: Math.round(at - said.playable) })
+    }
+  }
+
   function restart(): void {
+    done()
     card?.remove()
     card = undefined
     width = window.innerWidth
@@ -912,6 +1076,7 @@ export function play(options: PlayOptions): { leave(): void } {
     if (event.pointerType === "mouse") stage.classList.remove("is-keyed")
     if (phase !== "play" || menu.isOpen()) return
     target = event.clientX
+    use(controlOf(event.pointerType), true)
   }
   const onDown = (event: PointerEvent): void => {
     sound.wake()
@@ -924,6 +1089,8 @@ export function play(options: PlayOptions): { leave(): void } {
     if (phase !== "play" || (event.target as HTMLElement).closest(".game__card")) return
     target = event.clientX
     launch = true
+    said.launchBy = controlOf(event.pointerType)
+    use(said.launchBy, true)
   }
   const onKey = (event: KeyboardEvent, down: boolean): void => {
     if (down) sound.wake()
@@ -931,7 +1098,7 @@ export function play(options: PlayOptions): { leave(): void } {
       event.preventDefault()
       // Escape folds the menu first, then leaves.
       if (menu.isOpen()) menu.close()
-      else leave()
+      else leave("escape")
       return
     }
     // A key let go always lets go, whatever the phase: else a key held across the end stays held.
@@ -948,14 +1115,18 @@ export function play(options: PlayOptions): { leave(): void } {
       target = undefined
       stage.classList.add("is-keyed")
       event.preventDefault()
+      use("keys", true)
     } else if (RIGHT.has(event.key)) {
       keys.right = down
       target = undefined
       stage.classList.add("is-keyed")
       event.preventDefault()
+      use("keys", true)
     } else if (down && (event.key === " " || event.key === "ArrowUp")) {
       launch = true
       event.preventDefault()
+      said.launchBy = "keys"
+      use("keys", false)
     }
   }
   /** Nothing held: a new game, or the page lost the keyboard (another window, a hidden tab). */
@@ -964,7 +1135,10 @@ export function play(options: PlayOptions): { leave(): void } {
     launch = false
   }
   const onHidden = (): void => {
-    if (document.hidden) release()
+    if (!document.hidden) return
+    release()
+    // Heard before the measuring sends its last batch (it listens on `window`, after this).
+    if (phase !== "end") finish("hidden")
   }
   const keydown = (event: KeyboardEvent): void => onKey(event, true)
   const keyup = (event: KeyboardEvent): void => onKey(event, false)
@@ -985,7 +1159,10 @@ export function play(options: PlayOptions): { leave(): void } {
     if (phase === "intro") fall.y = Math.min(fall.y, state.paddle.y)
   }
 
-  function leave(): void {
+  function leave(via: Via = "other"): void {
+    const after = phase === "end" ? "end" : "play"
+    done()
+    report?.("game_exit", { game: said.game, via, after })
     cancelAnimationFrame(frame)
     sound.close()
     gems?.destroy()
@@ -1023,5 +1200,5 @@ export function play(options: PlayOptions): { leave(): void } {
   for (const node of hide) node.style.visibility = "hidden"
   stage.focus({ preventScroll: true })
   frame = requestAnimationFrame(tick)
-  return { leave }
+  return { leave: () => leave() }
 }
