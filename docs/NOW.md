@@ -284,10 +284,10 @@ watcher for new ones. Brief Jan before each batch.
 - **#441, production's data apart from the other stages'** (Jan, 19 Dec: before any new feature of
   the panel). His choice between a database of their own for the previews (recommended), a `stage`
   column on the three tables that lack one, or both; the answer becomes an ADR.
-- **The pair on a phone closes before a choice** (from the first production rows): in the column
-  layout it merges by itself after 1.5 s (`mergeAfter` in `COLUMN`, his number of 17 Dec), and 7 of
-  18 phone visits saw it close with no choice made, one of them five times. His call whether that
-  number changes; a local report of the first visits is with him.
+- **The pair on a phone closed before a choice** (from the first production rows): in the column
+  layout it merged by itself after 1.5 s, and 7 of 18 phone visits saw it close with no choice made,
+  one of them five times. Jan decided on 19 Dec: 3.5 s, the row's (`mergeAfter` in `COLUMN`). Once
+  it is live, the next rows show whether it holds.
 - **#415, the reading**: blocked by #441. The direction the lead proposed (a funnel in plain counts
   split by phone and desktop, then the visits as timelines, then a short list of friction) is now
   drawn on real rows in that local report; his reaction to it is the answer.
