@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { furthest, navTo, pointerOf } from "./report.ts"
+import { furthest, navTo, pointerOf, pressMemory } from "./report.ts"
 
 test("the furthest moment of the hint only moves on: twitch, pssst, hold", () => {
   assert.equal(furthest("none", undefined), "none")
@@ -30,7 +30,16 @@ test("what pressed is a pointer's type, or the keyboard for a click no pointer m
   assert.equal(pointerOf({ pointerType: "", detail: 0 }), "key")
   // A browser whose click is not a pointer event: the detail still tells.
   assert.equal(pointerOf({ detail: 0 }), "key")
-  assert.equal(pointerOf({ detail: 1 }), "mouse")
+  assert.equal(pointerOf({ detail: 1 }, "mouse"), "mouse")
+  // WebKit: a click is a MouseEvent with no pointer type, and the type is the press's before it.
+  assert.equal(pointerOf({ detail: 1 }, "touch"), "touch")
+  assert.equal(pointerOf({ detail: 1 }, "pen"), "pen")
+  assert.equal(pointerOf({ pointerType: "", detail: 1 }, "touch"), "touch")
+  // No press before it: a key's. A click with a detail of 0 is a key's whatever press came before.
+  assert.equal(pointerOf({ detail: 1 }), "key")
+  assert.equal(pointerOf({ detail: 0 }, "touch"), "key")
+  // The click's own type wins.
+  assert.equal(pointerOf({ pointerType: "mouse", detail: 1 }, "touch"), "mouse")
 })
 
 test("where the pill's link leads is a word of the list, never an address", () => {
@@ -52,4 +61,12 @@ test("where the pill's link leads is a word of the list, never an address", () =
   assert.equal(navTo("/plays/"), undefined)
   assert.equal(navTo(""), undefined)
   assert.equal(navTo(null), undefined)
+})
+
+test("a press is remembered for the one click it makes", () => {
+  const press = pressMemory()
+  press.note({ pointerType: "touch" })
+  assert.equal(press.of({ detail: 1 }), "touch")
+  // The press is spent: a click that no press made is a key's.
+  assert.equal(press.of({ detail: 1 }), "key")
 })

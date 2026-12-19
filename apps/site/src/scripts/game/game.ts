@@ -321,6 +321,8 @@ export function play(options: PlayOptions): { leave(): void } {
   const gemsAsked = new URLSearchParams(location.search).get("gems")
   const gemCanvas = el("canvas", "game__gems") as HTMLCanvasElement
   stage.append(flood, gemCanvas, world, hud, hint, live, menu.root)
+  /** The game let the stones' context go itself (leaving): that is not a loss. */
+  let released = false
   let gems =
     gemsAsked === "0"
       ? undefined
@@ -334,7 +336,7 @@ export function play(options: PlayOptions): { leave(): void } {
   gemCanvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault()
     // Only stones that were drawn can be lost (a software GPU's context is let go on purpose).
-    if (gems) {
+    if (gems && !released) {
       why = "lost"
       report?.("error", { kind: "webgl-lost" })
     }
@@ -1165,6 +1167,7 @@ export function play(options: PlayOptions): { leave(): void } {
     report?.("game_exit", { game: said.game, via, after })
     cancelAnimationFrame(frame)
     sound.close()
+    released = true
     gems?.destroy()
     stage.removeEventListener("pointermove", onPointer)
     stage.removeEventListener("pointerdown", onDown)

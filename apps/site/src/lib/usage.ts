@@ -98,7 +98,7 @@ export const USAGE_EVENTS = {
     seen: ["none", "twitch", "pssst", "hold"],
     n: COUNT,
   },
-  /** A held press ended: torn on the pill, eased back off it, or Escape. */
+  /** A held press ended: torn on the pill, eased back off it, or Escape. `heldMs` is the time from the press to the letting go. */
   pill_strain: {
     heldMs: MS,
     end: ["tear", "back", "escape"],
