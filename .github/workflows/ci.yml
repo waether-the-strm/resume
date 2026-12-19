@@ -9,13 +9,19 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      workers:
+        description: "Playwright workers for e2e. Empty: the variable E2E_WORKERS, else the runner's own setting."
+        required: false
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  # The event too, so a merge into rebuild does not cancel the nightly run.
-  group: ci-${{ github.ref }}-${{ github.event_name }}
+  # The event too, so a merge into rebuild does not cancel the nightly run. A run started by
+  # hand has a group of its own: several can measure one branch side by side.
+  group: ci-${{ github.ref }}-${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -116,7 +122,16 @@ jobs:
             pnpm --filter @strm/tests exec playwright install --with-deps chromium
           fi
       - name: Playwright
-        run: pnpm --filter @strm/tests e2e --project=chromium --project=scenarios-g
+        # How many workers: the run's own input, else the repository variable E2E_WORKERS, else
+        # what the machine says (the self-hosted container sets E2E_WORKERS itself; a
+        # GitHub-hosted one leaves it to Playwright, half the cores). An empty value must not
+        # reach the environment, or it would hide the container's.
+        env:
+          WORKERS: ${{ inputs.workers || vars.E2E_WORKERS }}
+        run: |
+          if [ -n "$WORKERS" ]; then export E2E_WORKERS="$WORKERS"; fi
+          echo "E2E_WORKERS=${E2E_WORKERS:-unset}"
+          pnpm --filter @strm/tests e2e --project=chromium --project=scenarios-g
       - name: Playwright, performance
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         # Its own output and report folders, so this run does not clear the first one's; and the
