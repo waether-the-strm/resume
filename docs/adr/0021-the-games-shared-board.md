@@ -56,5 +56,6 @@ browser measured from its own screen and font, and is several times the work.
 - Accepted limits, from the review of 19 Dec: the score is not tied to the clock (a claim of 8 s
   with a clock of 8 s passes 6 s after a run starts); a hidden time can show for up to 20 s more (10
   s cached at the edge, 10 s in the browser); the panel's 50 rows per stage count hidden ones.
-- Any failure of the shared board, a slow read included, hands the visit to the browser's board.
-  Letting only a failed save decide is a proposal for Jan, not built.
+- Only a failed save hands the visit to the browser's board (Jan, 2026-12-19). A read that fails or
+  takes over 5 s shows the browser's board for that read alone, says so, and the save that follows
+  still goes to the server.

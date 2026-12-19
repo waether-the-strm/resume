@@ -391,4 +391,25 @@ test.describe("the shared board, unreachable", () => {
     const stored = await page.evaluate(() => localStorage.getItem("strm-play-board"))
     expect(JSON.parse(stored ?? "[]")).toHaveLength(1)
   })
+
+  test("a read that fails is that read alone: the save still goes to the shared board", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    await page.route("**/api/board", (route) =>
+      route.request().method() === "GET" ? route.abort() : route.fallback()
+    )
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await expect(page.locator(".game__card .game__note")).toHaveText(
+      "The shared board could not be reached, so this one lives in this browser."
+    )
+    await page.locator(".game__input").fill("Read Lost")
+    await page.locator(".game__save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Read Lost")
+    await expect(page.locator(".game__card .game__note")).toHaveText(
+      "Everyone who played: the ten fastest."
+    )
+    expect(await page.evaluate(() => localStorage.getItem("strm-play-board"))).toBeNull()
+  })
 })
