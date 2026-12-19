@@ -89,8 +89,8 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
   in its own project; the tour, rail, blob, accessibility) and a performance budget for the finished
   page and the tour. Run Playwright locally with a port of your own (`E2E_PORT`). Since 19 Dec
   (ADR 0023) the suite runs in one job, on pull requests, nightly on `rebuild` when it moved, and on
-  a push to `main`; a merge into `rebuild` runs only `verify`. The repository variable
-  `E2E_RUNNER` sends e2e to the self-hosted runner in `infra/runner`; it is not set yet.
+  a push to `main`; a merge into `rebuild` runs only `verify`. The repository variable `E2E_RUNNER`
+  sends e2e to the self-hosted runner in `infra/runner`; it is not set yet.
 - **Stages and the testing layer** (ADR 0013): production builds English only; `STRM_STAGE`
   (`production`, `preview`, `local`) decides what a build serves. On previews the testing layer
   opens through `?tester=`, `?test` or `?fl=`; a production build also asks for an invitation key.
