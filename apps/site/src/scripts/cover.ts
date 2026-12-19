@@ -123,11 +123,59 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
   }
 }
 
+/** The words the cover's own parts are reported by, nearest first. A press elsewhere on the
+ *  cover, not on a control, is on the sky. */
+const DEAD = [
+  [".cover__title", "title"],
+  [".cover__line", "line"],
+  ["[data-days]", "days"],
+  [".cover__when", "when"],
+  [".cover", "sky"],
+] as const
+/** The cover's controls: its links and buttons are in the blob and the pill. */
+const ACTIVE = "a,button,[tabindex],.ui-blob,.ui-split"
+
+/**
+ * Presses on the cover that land on nothing (ADR 0022). It only listens: nothing here changes
+ * what a press does. The pill, the blob and the game report themselves.
+ */
+function deadClicks(): void {
+  const root = document.documentElement
+  // A press that began with the blob open folds it (the blob's own press outside): it did
+  // something. Read before the blob hears the press.
+  let folds = false
+  document.addEventListener(
+    "pointerdown",
+    () => (folds = !!document.querySelector(".ui-blob.is-open")),
+    { capture: true, passive: true }
+  )
+  document.addEventListener("click", (event) => {
+    const target = event.target
+    // While the game is on, the cover is its field: a press there is play.
+    if (
+      folds ||
+      !(target instanceof Element) ||
+      target.closest(ACTIVE) ||
+      root.classList.contains("is-gaming")
+    )
+      return
+    const where = DEAD.find(([selector]) => target.closest(selector))?.[1]
+    // Only a pointer lands on something that is not a control.
+    const type = (event as PointerEvent).pointerType
+    if (where)
+      track("dead_click", {
+        target: where,
+        pointer: type === "touch" || type === "pen" ? type : "mouse",
+      })
+  })
+}
+
 // What the cover reports about its own use (ADR 0022): the visit, the first sign of a person,
 // leaving, a script that failed. Off for a visitor who asks not to be tracked.
 startUsage("cover")
 
 const prefs = createPrefs()
-blobMenu(prefs)
+blobMenu(prefs, track)
+deadClicks()
 countdown()
 game(prefs)

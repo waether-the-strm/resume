@@ -49,6 +49,14 @@ import { RISE_PX, type Hint, type HintSize, type Twitch } from "./hint.ts"
 import { createHinter } from "./hinter.ts"
 import { COLUMN, type SplitParams } from "./params.ts"
 import { ploop, unploop, unploopLead } from "./ploop.ts"
+import {
+  furthest,
+  navTo,
+  pointerOf,
+  type HintOnScreen,
+  type HintSeen,
+  type Pointer,
+} from "./report.ts"
 import { pillPath } from "./rubber.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
 import { frameAt, simulate, type Frame, type Geometry, type Timeline } from "./sim.ts"
@@ -224,6 +232,42 @@ function enhance(
   /** The pill's size with each set of the hint's words in it: measured with the words. */
   let hintSize: Pick<HintSize, "pssst" | "hold"> | undefined
 
+  // What is told to `report` (ADR 0022). Only observed: nothing here changes what the pill does.
+  const report = options.report
+  let presses = 0
+  let splits = 0
+  let choices = 0
+  /** The furthest moment the hint has reached in this visit. */
+  let seen: HintSeen = "none"
+  /** The pointer of the last press on the pill, for its strain. */
+  let pressPointer: string | undefined
+  /** An Enter is on its way to the click it makes: that click is not a second press. */
+  let keyed = false
+  /** What opened the pair that is on its way, and what closes the one that stands. */
+  let openVia: "press" | "strain" | "key" | "other" = "other"
+  let closeVia: "idle" | "escape" | undefined
+  /** When the pair landed, while it stands or merges. */
+  let landedAt: number | undefined
+
+  /** How long the pair has stood, in whole milliseconds; 0 before it has landed. */
+  const standing = (): number => Math.round(performance.now() - (landedAt ?? performance.now()))
+
+  function tellPress(pointer: Pointer, moment = root.dataset.hint): void {
+    presses += 1
+    // `data-hint` is only ever one of the list's words: the hint writes it (`showHint`).
+    report?.("pill_press", { pointer, hint: (moment as HintOnScreen) ?? "none", seen, n: presses })
+  }
+
+  function tellStrain(end: "tear" | "back" | "escape"): void {
+    // Only a mouse or a pen strains (`STRAINING_POINTERS`). The lab's hold has no press, and the
+    // lab is not measured.
+    report?.("pill_strain", {
+      heldMs: Math.round(heldMs),
+      end,
+      pointer: pressPointer as "mouse" | "pen",
+    })
+  }
+
   // The gum: one group at the centre of the one pill, and a path for each thing it can be.
   const svg = document.createElementNS(SVG, "svg")
   svg.classList.add("ui-split__gum")
@@ -271,7 +315,10 @@ function enhance(
       // are there.
       if (parts.querySelector(":focus-visible")) return arm()
       // A frame held by the lab's scrubber is not at rest, so it is not merged.
-      if (state === "split") merge()
+      if (state === "split") {
+        closeVia = "idle"
+        merge()
+      }
     }, laid.mergeAfter)
   }
 
@@ -465,6 +512,20 @@ function enhance(
     const focusLost =
       document.activeElement === document.body || root.contains(document.activeElement)
     clearLabels()
+    if (next === "split") {
+      splits += 1
+      const layout = geometry ? (geometry.axis === "column" ? "column" : "row") : undefined
+      report?.("pill_split", { via: openVia, ...(layout ? { layout } : {}), n: splits })
+      landedAt = performance.now()
+    } else if (landedAt !== undefined) {
+      report?.("pill_merge", {
+        via: closeVia ?? "other",
+        openMs: standing(),
+      })
+      landedAt = undefined
+    }
+    openVia = "other"
+    closeVia = undefined
     setState(next)
     if (stale) measure()
     // Focus follows the object: the pair's first button once it is two, the pill once it is one.
@@ -648,6 +709,13 @@ function enhance(
     hinting = true
     if (hint.moment) root.dataset.hint = hint.moment
     else delete root.dataset.hint
+    // A round reaches its moments in order, so a moment is new to this visit exactly when it is
+    // further than any before it.
+    const reached = furthest(seen, hint.moment)
+    if (reached !== seen && reached !== "none") {
+      seen = reached
+      report?.("pill_hint", { moment: reached, round: hinter.rounds() })
+    }
     drawRubber(hint.shape)
     if (hint.twitch) twitchSound(hint.twitch)
     else stopCreak()
@@ -739,6 +807,8 @@ function enhance(
   /** Letting go on the pill: the split plays on from the playhead, with no return to the whole. */
   function tear(): void {
     if (state !== "straining") return
+    tellStrain("tear")
+    openVia = "strain"
     endStrain()
     // The click that follows may land on the parent and never reach the link: the bookkeeping
     // of a pointer open is done here, not there.
@@ -747,8 +817,9 @@ function enhance(
   }
 
   /** Letting go anywhere else: the gum eases back to the one pill, and nothing happens. */
-  function letGo(): void {
+  function letGo(end: "back" | "escape" = "back"): void {
     if (state !== "straining") return
+    tellStrain(end)
     endStrain()
     easing = true
     play(-1)
@@ -838,7 +909,7 @@ function enhance(
   function onPressKey(event: KeyboardEvent): void {
     if (event.key !== "Escape" || state !== "straining") return
     swallow = true
-    letGo()
+    letGo("escape")
   }
 
   function split(): void {
@@ -871,6 +942,7 @@ function enhance(
     easing = false
     strained = false
     disarm()
+    landedAt = undefined
     clock = 0
     clearLabels()
     setState("whole")
@@ -908,6 +980,8 @@ function enhance(
   configure(params)
 
   whole.addEventListener("pointerdown", (event) => {
+    if (event.button === 0) tellPress(pointerOf(event))
+    pressPointer = event.pointerType
     pressed()
     fromPointer = true
     swallow = false
@@ -943,6 +1017,9 @@ function enhance(
     fromPointer = false
   })
   whole.addEventListener("click", (event) => {
+    const moment = root.dataset.hint
+    const afterKey = keyed
+    keyed = false
     pressed()
     // The click of a press that let go off the pill, or after Escape: nothing, not the link.
     if (swallow) {
@@ -960,14 +1037,25 @@ function enhance(
     // Enter and a click with no preceding pointer event follow the link. A pointer press
     // splits, however short it was: a touchpad's tap lasts no longer than a reader's
     // synthesized press, and it must not lose the split (ADR 0018, amended).
-    if (!pointer) return
+    if (!pointer) {
+      // A click with no press before it is a reader's; Enter's press was told at its key.
+      if (!afterKey) tellPress("key", moment)
+      const to = navTo(whole.getAttribute("href"))
+      report?.("nav", { from: "pill", ...(to ? { to } : {}) })
+      return
+    }
     if (options.splits?.() === false) return event.preventDefault()
+    // A tear has already said "strain", and while the pair stands the pill is not there.
+    if (state !== "splitting") openVia = state === "straining" ? "strain" : "press"
     openedByPointer = true
     event.preventDefault()
     split()
   })
   whole.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
+      if (!event.repeat) tellPress("key")
+      keyed = event.key === "Enter"
+      if (event.key === " " && state !== "splitting") openVia = "key"
       pressed()
       swallow = false
       fromPointer = false
@@ -978,8 +1066,28 @@ function enhance(
     if (options.splits?.() !== false) split()
   })
   root.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") merge()
+    if (event.key === "Escape") {
+      if (state === "split" || state === "splitting") closeVia = "escape"
+      merge()
+    }
   })
+
+  // A choice from the pair. The pair is laid out by the page with the game first and the CV
+  // second (SplitPill.astro: `left`, `right`), which is what the list's words name.
+  for (const [pill, choice] of [
+    [left, "fun"],
+    [right, "cv"],
+  ] as const) {
+    pill.addEventListener("click", (event) => {
+      choices += 1
+      report?.("pill_choice", {
+        choice,
+        pointer: pointerOf(event as PointerEvent),
+        openMs: standing(),
+        n: choices,
+      })
+    })
+  }
 
   // Any input, inside the pair or outside it, starts the pair's idle count again. The hint does
   // not listen: it comes whatever the visitor is doing.

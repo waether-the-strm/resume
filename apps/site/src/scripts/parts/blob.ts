@@ -6,6 +6,7 @@
 // builds markup.
 import type { Settle, Store } from "@strm/narrative"
 import type { Prefs, Theme } from "../../lib/prefs"
+import type { UsageReport } from "../../lib/usage.ts"
 import { watchCopySelect } from "../copy-variant.ts"
 import { browserMemory, copySwitchWanted } from "../testing/active.ts"
 import type { TourPart } from "./types"
@@ -174,6 +175,9 @@ interface BlobDeps {
   store?: Store
   /** Steering. Absent, or null when a moment is frozen: `the start` then scrolls the page. */
   settle?: Settle | null
+  /** Told what the reader did with the blob, for the site's own measuring (ADR 0022). Absent:
+   *  nothing is measured. It only listens: nothing the blob does depends on it. */
+  report?: UsageReport | undefined
 }
 
 /**
@@ -181,7 +185,7 @@ interface BlobDeps {
  * it (reduced motion, or any page where the tour did not start) it is only the menu, the
  * settings and the preferences, and the finished page stays as the server rendered it.
  */
-function bindBlob({ prefs, store, settle }: BlobDeps): void {
+function bindBlob({ prefs, store, settle, report }: BlobDeps): void {
   const root = document.querySelector<HTMLElement>(".ui-blob")
   const title = root?.querySelector<HTMLButtonElement>(".ui-blob__title")
   const menu = root?.querySelector<HTMLElement>(".ui-blob__menu")
@@ -261,6 +265,7 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
       else menuEl.setAttribute("inert", "")
       // The blob opens on its navigation. The settings are asked for each time.
       if (!open) setSettings(false)
+      report?.("menu", { where: "blob", action: open ? "open" : "close" })
     }
   )
 
@@ -285,6 +290,7 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
   })
   theme?.addEventListener("click", () => {
     prefs.setTheme(nextTheme(prefs.theme()))
+    report?.("setting", { name: "theme", value: prefs.theme() ?? "system", where: "blob" })
   })
   start?.addEventListener("click", () => {
     fold.close()
@@ -293,7 +299,15 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
   })
   // A link of the grid leads somewhere: the blob folds as the page moves.
   for (const link of blobEl.querySelectorAll<HTMLAnchorElement>(".ui-blob__grid > a")) {
-    link.addEventListener("click", () => fold.close())
+    link.addEventListener("click", () => {
+      // Where it leads, as the server named the cell (`data-blob`).
+      const to = link.dataset.blob
+      report?.("nav", {
+        from: "blob",
+        ...(to === "cv" || to === "home" || to === "pdf" ? { to } : {}),
+      })
+      fold.close()
+    })
   }
 
   const onPointerDown = (event: PointerEvent): void => {
@@ -346,7 +360,8 @@ function bindBlob({ prefs, store, settle }: BlobDeps): void {
 /** On the tour: the part that follows the story. */
 export const blob: TourPart = ({ store, settle, prefs }) => bindBlob({ prefs, store, settle })
 
-/** On the finished page: the menu and the settings, with no store. Safe to call twice. */
-export function blobMenu(prefs: Prefs): void {
-  bindBlob({ prefs })
+/** On the finished page: the menu and the settings, with no store. Safe to call twice. With a
+ *  `report`, it says what the reader did with it (the cover, ADR 0022). */
+export function blobMenu(prefs: Prefs, report?: UsageReport): void {
+  bindBlob({ prefs, report })
 }
