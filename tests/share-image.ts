@@ -12,9 +12,11 @@
  * - `seed.html` and `night.html`: kept for the rotation that comes later; nothing links them yet.
  *
  * The pixel size is `shareWidth` × `shareHeight` in apps/site/src/lib/share.ts (1200×630). Each
- * file must stay under 300 KB, the size above which WhatsApp shows no preview.
+ * file must stay under 300 KB, the size above which WhatsApp shows no preview. After a redraw, copy
+ * the printed versions of en.png and pl.png into `shareVersion` in share.ts.
  */
-import { statSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { readFileSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { chromium } from "@playwright/test"
@@ -48,7 +50,10 @@ try {
     await page.screenshot({ path: file, type: "png" })
     const size = statSync(file).size
     if (size > limit) throw new Error(`${card.file} is ${size} B, over ${limit} B`)
-    console.log(`${card.file} from ${card.source}, ${(size / 1024).toFixed(0)} KB`)
+    const version = createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 10)
+    console.log(
+      `${card.file} from ${card.source}, ${(size / 1024).toFixed(0)} KB, version ${version}`
+    )
   }
 } finally {
   await browser.close()
