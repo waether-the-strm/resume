@@ -18,20 +18,33 @@ on the same code.
 
 ## Decision
 
-1. **One e2e job.** The whole suite in one Playwright run. The performance project depends on the
-   other two, so it starts after their browsers are closed: the timed cold load still has the
-   machine to itself, as it had in its own job. The HTML report is written directly; no blob
-   reports, no merge job. The required check keeps its name, `playwright`.
-2. **No e2e after a merge into `rebuild`.** `verify` still runs. The pull request ran e2e on the
-   same code. Instead, the full suite runs at 03:17 UTC when `rebuild` moved in the last day, and on
-   a push to `main` (a release) and by hand. A red nightly run, or a red `verify` after a merge,
-   opens the `ci-broken` issue, as a red push did before.
+1. **One e2e job.** The two functional projects in one Playwright run, then the performance project
+   in a second run in the same job, after their browsers are closed: the timed cold load still has
+   the machine to itself, as it had in its own job, and is measured even when a functional test
+   failed. HTML reports are written directly; no blob reports, no merge job. The required check
+   keeps its name, `playwright`.
+2. **No e2e after a merge into `rebuild`.** `verify` still runs. The pull request ran e2e on its own
+   merge with `rebuild` as it was then. The ruleset does not ask a branch to be up to date, so two
+   pull requests merged one after the other were first tested together by the push run this removes;
+   turning that on would re-run e2e on every update and give the minutes back. Instead, the full
+   suite runs at 03:17 UTC when `rebuild` moved in the last day, and on a push to `main` (a release)
+   and by hand. A red nightly run, or a red `verify` after a merge, opens the `ci-broken` issue, as
+   a red push did before. What it costs:
+   - **a release waits for CI on `main`**: after `main` is moved to `rebuild`, the push run on
+     `main` (which runs e2e) must be green before the tag, because the tag deploys at once. Or the
+     workflow is run by hand on `rebuild` first;
+   - a red night names a day's merges, not one pull request;
+   - one flaky test re-runs the whole suite, not one shard.
 3. **Where e2e runs is a switch.** The repository variable `E2E_RUNNER`, a JSON array of labels,
-   sends the job to a self-hosted runner. Unset, it runs on `ubuntu-latest`. A pull request from a
-   fork never goes to the self-hosted runner.
+   sends the job to a self-hosted runner. Unset, it runs on `ubuntu-latest`. `ci.yml` keeps a pull
+   request from a fork off the runner, but a fork's run uses the fork's copy of the workflow, so the
+   real lock is the setting "Require approval for all external contributors". The runner is left on
+   only once the repository is private.
 4. **The runner** (`infra/runner`): an ephemeral container per job, from the Playwright image, on
-   its own cores, without the Docker socket, without sudo, registered just in time by the host.
-   Preview and Deploy stay on GitHub's machines with the Cloudflare secrets.
+   its own cores, without the Docker socket, without sudo, registered just in time by the host, on a
+   bridge that reaches the internet and not the host, the tailnet or a private address. The host
+   keeps a token with the repository's administration rights; there is nothing narrower. Preview and
+   Deploy stay on GitHub's machines with the Cloudflare secrets.
 
 ## The performance budget
 

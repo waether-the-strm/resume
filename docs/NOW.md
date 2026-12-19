@@ -52,8 +52,10 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
 - `rebuild` is v2 and the default branch, and it is protected: it changes only through a pull
   request with green checks. **`main` is the released line**: it was moved to `rebuild` at the
   cutover and carries the tag `v2.0.0` (17 Dec), which is what strm.dev serves. A release is: `main`
-  fast-forwarded to a green `rebuild`, a `v*.*.*` tag on it, the Deploy run watched (the runbook on
-  #47). Only on Jan's word.
+  fast-forwarded to a green `rebuild`, **CI on `main` green** (since ADR 0023 a merge into `rebuild`
+  no longer runs e2e, so this run, or a manual one on `rebuild`, is the first e2e of the merges
+  together), then a `v*.*.*` tag on it, the Deploy run watched (the runbook on #47). Only on Jan's
+  word.
 - **The tour runs**, with motion allowed: the first frame holds a seed of the line that glints once;
   scrolling draws the equation in phases, then takes the one message through words, structure and
   the look, with a band and a haze under the guide. The rail and the blob show where the reader is;

@@ -33,6 +33,7 @@ JIT_CONFIG="$(
 )"
 unset token
 export JIT_CONFIG
+export RUNNER_INSTANCE="$instance"
 
 exec docker compose -f "${here}/docker-compose.yml" -p "strm-runner-${instance}" \
   run --rm -T --name "strm-runner-${instance}" runner

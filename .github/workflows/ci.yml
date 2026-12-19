@@ -80,9 +80,9 @@ jobs:
               - '!*.md'
               - '!.github/*.md'
 
-  # One job runs the whole suite. Playwright runs the performance project last, after the
-  # other two have closed their browsers, so the timed cold load still has the machine to
-  # itself. One job instead of three shards, a perf job and a merge job: each job is billed
+  # One job runs the whole suite: first the two functional projects, then the performance
+  # project in its own Playwright run, after their browsers are closed, so the timed cold load
+  # still has the machine to itself and is measured even when a functional test failed. One job instead of three shards, a perf job and a merge job: each job is billed
   # its own setup and rounded up to a minute, so one costs fewer minutes than five, at the
   # cost of a longer wall time on a GitHub-hosted machine.
   #
@@ -106,6 +106,7 @@ jobs:
       - name: Build
         run: pnpm build
       - name: Install Chromium
+        id: install
         # The self-hosted image carries the system libraries and has no sudo; it only needs
         # the browser, and none at all when the image matches the pinned Playwright.
         run: |
@@ -115,13 +116,23 @@ jobs:
             pnpm --filter @strm/tests exec playwright install --with-deps chromium
           fi
       - name: Playwright
-        run: pnpm --filter @strm/tests e2e
+        run: pnpm --filter @strm/tests e2e --project=chromium --project=scenarios-g
+      - name: Playwright, performance
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        # Its own output and report folders, so this run does not clear the first one's; and the
+        # global teardown does not write scenario G to the summary a second time.
+        env:
+          E2E_REST_SUMMARY: "off"
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-performance
+        run: pnpm --filter @strm/tests e2e --project=performance --no-deps --output=test-results-performance
       - name: Upload HTML report
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
-          path: tests/playwright-report
+          path: |
+            tests/playwright-report
+            tests/playwright-report-performance
           if-no-files-found: ignore
           retention-days: 7
       - name: Upload Playwright diagnostics
@@ -129,7 +140,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-diagnostics
-          path: tests/test-results
+          path: |
+            tests/test-results
+            tests/test-results-performance
           if-no-files-found: ignore
           retention-days: 7
       - name: Performance budget summary

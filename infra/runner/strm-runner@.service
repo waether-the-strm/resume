@@ -2,8 +2,8 @@
 # Each start registers a fresh runner, runs one job in a new container, and removes it.
 [Unit]
 Description=strm.dev e2e runner %i
-After=docker.service network-online.target
-Requires=docker.service
+After=docker.service network-online.target strm-runner-firewall.service
+Requires=docker.service strm-runner-firewall.service
 Wants=network-online.target
 # A failing registration (a revoked token, GitHub down) must not loop forever.
 StartLimitIntervalSec=600

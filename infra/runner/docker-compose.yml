@@ -31,6 +31,10 @@ services:
         max-size: 10m
 
 networks:
-  # Its own bridge, apart from the services on the same machine.
+  # Its own bridge, apart from the services on the same machine, with a name firewall.sh knows:
+  # strm-run1, strm-run2. That script keeps the bridge off the host and the private ranges.
   runner:
     driver: bridge
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: strm-run${RUNNER_INSTANCE:?start through start.sh}
