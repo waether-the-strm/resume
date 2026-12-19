@@ -557,9 +557,12 @@ test.describe("the name on the board", () => {
       "game__initial",
       "ui-pill game__save",
     ])
-    // The whole line is the target: at least 44 px tall.
-    const target = await page.locator(".game__initial").boundingBox()
-    expect(target?.height ?? 0).toBeGreaterThanOrEqual(44)
+    // The whole line is the target: at least 44 px tall. Its own height, not its box on screen:
+    // the card is still scaling in (from 0.96) while this is read.
+    const target = await page
+      .locator(".game__initial")
+      .evaluate((node) => (node as HTMLElement).offsetHeight)
+    expect(target).toBeGreaterThanOrEqual(44)
     // Tab from the field reaches the box, Space ticks it, Tab goes on to the button.
     await expect(field).toBeFocused()
     await page.keyboard.press("Tab")
