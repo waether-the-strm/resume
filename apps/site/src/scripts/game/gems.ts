@@ -39,6 +39,8 @@ export interface GemFrame {
   tiles: readonly GemTile[]
   /** The board's tilt, in radians-ish: x leans right, y leans down. */
   tilt: { x: number; y: number }
+  /** The board's lean in 3D, in radians: about the vertical (x) and the horizontal (y). */
+  board: { x: number; y: number }
   /** The accent, as linear-ish RGB 0 to 1. */
   color: readonly [number, number, number]
   /** Seconds, for the glints that breathe. */
@@ -64,6 +66,7 @@ layout(location=3) in float a_seed;
 layout(location=4) in vec4 a_src;
 layout(location=5) in vec2 a_grow;
 uniform vec2 u_view;
+uniform vec2 u_board;
 out vec2 v_p;
 out vec2 v_srcCenter;
 out vec2 v_srcScale;
@@ -72,7 +75,7 @@ out vec2 v_half;
 out vec4 v_state;
 out float v_seed;
 void main() {
-  float pad = max(14.0, min(a_rect.z, a_rect.w) * 0.6);
+  float pad = max(16.0, min(a_rect.z, a_rect.w) * 0.8);
   vec2 hs = a_rect.zw * 0.5;
   vec2 center = a_rect.xy + hs;
   vec2 p = (a_corner * 2.0 - 1.0) * (hs + pad);
@@ -88,6 +91,14 @@ void main() {
   v_srcCenter = a_src.xy + a_src.zw * 0.5;
   v_srcScale = a_src.zw / max(a_rect.zw - 2.0 * a_grow, vec2(1.0));
   v_srcHalf = a_src.zw * 0.5;
+  // The whole board leans in 3D about the middle of the view, seen in perspective.
+  vec3 q = vec3(world - u_view * 0.5, 0.0);
+  float cy = cos(u_board.x), sy = sin(u_board.x);
+  q = vec3(q.x * cy, q.y, -q.x * sy);
+  float cx = cos(u_board.y), sx = sin(u_board.y);
+  q = vec3(q.x, q.y * cx - q.z * sx, q.y * sx + q.z * cx);
+  float persp = 1100.0 / (1100.0 - q.z);
+  world = u_view * 0.5 + q.xy * persp;
   vec2 clip = world / u_view * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
 }`
@@ -119,6 +130,17 @@ float vnoise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x),
              mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y);
+}
+
+// The word's coverage, softened over a disc of radius r (px of the atlas), kept inside [lo, hi].
+float soft(vec2 at, float r, vec2 lo, vec2 hi) {
+  float sum = texture(u_text, clamp(at, lo, hi) / u_textSize).a * 2.0;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.785398 + 0.39;
+    vec2 o = vec2(cos(a), sin(a)) * r * (i % 2 == 0 ? 1.0 : 0.55);
+    sum += texture(u_text, clamp(at + o, lo, hi) / u_textSize).a;
+  }
+  return sum / 10.0;
 }
 
 vec2 hash2(vec2 p) {
@@ -182,10 +204,20 @@ void main() {
   float blur = m * 0.35 + 4.0;
   float shadow = 0.26 * (1.0 - smoothstep(-blur * 0.4, blur, sd));
 
+  // The stone is solid: its top face sits above its foot, and a lean of the board shifts the
+  // top against the foot, so a side wall shows on the far side.
+  vec2 shift = tilt * m * 1.3;
+  vec2 tp = v_p - shift;
   int k; float second; vec2 nk;
-  float dist = octagon(v_p, h, c, k, second, nk);
+  float dist = octagon(tp, h, c, k, second, nk);
   float depth = -dist;
   float inside = smoothstep(-0.7, 0.7, depth);
+  float wall = 0.0;
+  for (int i = 0; i < 4; i++) {
+    int kw; float sw; vec2 nw;
+    float dw = octagon(v_p - shift * (float(i) / 4.0), h, c, kw, sw, nw);
+    wall = max(wall, smoothstep(0.7, -0.7, dw));
+  }
 
   // Two rings of bevels, then the table.
   float b1 = m * 0.16;
@@ -201,7 +233,7 @@ void main() {
     ring = 1.0;
   } else {
     // The table: a few inner facets, each leaning a little its own way.
-    vec2 q = v_p / max(m * 0.9, 8.0) + v_seed * 17.0;
+    vec2 q = tp / max(m * 0.9, 8.0) + v_seed * 17.0;
     vec2 cell = floor(q);
     vec2 f = fract(q);
     float d1 = 9.0, d2 = 9.0;
@@ -238,9 +270,9 @@ void main() {
   float fres = pow(1.0 - max(N.z, 0.0), 2.0);
 
   // The stone is a lighter, clearer cousin of the accent: paint seen through glass.
-  vec3 base = mix(u_color, vec3(1.0, 0.64, 0.44), 0.5);
-  vec3 deep = base * vec3(0.9, 0.72, 0.62);
-  vec3 light = mix(base, vec3(1.0, 0.9, 0.8), 0.5);
+  vec3 base = mix(u_color, vec3(1.0, 0.5, 0.18), 0.55);
+  vec3 deep = base * vec3(0.86, 0.5, 0.34);
+  vec3 light = mix(base, vec3(1.0, 0.84, 0.55), 0.5);
   // A glow from inside: lighter in the middle of the table, deeper at the girdle.
   float core = smoothstep(0.0, b2 * 1.6, depth);
   vec3 col = mix(deep, base, 0.35 + 0.65 * diff);
@@ -257,23 +289,23 @@ void main() {
     float a = 1.65 + v_seed * 0.9;
     vec2 dir = vec2(cos(a), sin(a));
     vec2 nrm = vec2(-dir.y, dir.x);
-    float along = dot(v_p, dir) / m;
+    float along = dot(tp, dir) / m;
     float off = (v_seed - 0.5) * m * 0.6;
     float jag = (abs(fract(along * 1.6) - 0.5) - 0.25) * m * 0.18;
-    float cl = abs(dot(v_p, nrm) - off - jag);
+    float cl = abs(dot(tp, nrm) - off - jag);
     float crack = 1.0 - smoothstep(0.4, 1.4, cl);
     col = mix(col, vec3(1.0, 0.97, 0.92), crack * 0.85);
     col = mix(col, deep, (1.0 - smoothstep(1.4, 3.5, cl)) * (1.0 - crack) * 0.35);
   }
 
   // Not chemically clean: clouds inside the stone, a fine grain, a few bright specks.
-  vec2 nq = v_p / max(m, 8.0) * 1.4 + v_seed * 31.0;
+  vec2 nq = tp / max(m, 8.0) * 1.4 + v_seed * 31.0;
   float cloud = vnoise(nq) * 0.65 + vnoise(nq * 2.7 + 5.0) * 0.35;
   col *= 0.92 + 0.16 * cloud;
   col = mix(col, col * vec3(1.04, 0.95, 0.9), smoothstep(0.55, 0.9, cloud) * 0.5);
-  col += (hash1(floor(v_p * 1.5) + v_seed * 97.0) - 0.5) * 0.045;
-  float speck = step(0.996, hash1(floor(v_p * 0.5) + v_seed * 13.0))
-    * smoothstep(0.5, 0.15, length(fract(v_p * 0.5) - 0.5));
+  col += (hash1(floor(tp * 1.5) + v_seed * 97.0) - 0.5) * 0.045;
+  float speck = step(0.996, hash1(floor(tp * 0.5) + v_seed * 13.0))
+    * smoothstep(0.5, 0.15, length(fract(tp * 0.5) - 0.5));
   col += speck * 0.18 * (0.6 + 0.4 * sin(u_time * 3.0 + v_seed * 40.0));
 
   // The word, seen through the stone: bent hard at the bevels, a little by the table's inner
@@ -281,13 +313,16 @@ void main() {
   if (u_hasText > 0.5) {
     // Small stones bend less, or their words would be lost in the bevels.
     float k = (ring > 1.5 ? 0.26 : ring > 0.5 ? 0.12 : 0.06) * mix(0.3, 1.0, detail);
-    vec2 refr = -bend * m * k + tilt * m * 0.35;
+    vec2 refr = -bend * m * k + tilt * m * 0.15;
     // Never past the word's own box: the neighbours' letters are not in this stone.
-    vec2 at = clamp(v_srcCenter + v_p * v_srcScale + refr, v_srcCenter - v_srcHalf, v_srcCenter + v_srcHalf);
+    vec2 lo = v_srcCenter - v_srcHalf, hi = v_srcCenter + v_srcHalf;
+    vec2 at = v_srcCenter + tp * v_srcScale + refr;
     vec2 spread = refr * 0.06 + vec2(0.6, 0.0);
-    float tr = texture(u_text, (at - spread) / u_textSize).a;
-    float tg = texture(u_text, at / u_textSize).a;
-    float tb = texture(u_text, (at + spread) / u_textSize).a;
+    // The stone softens the letters a little, the bevels more.
+    float r = (ring > 1.5 ? 2.6 : ring > 0.5 ? 1.6 : 0.8) * mix(0.45, 1.0, detail);
+    float tr = soft(at - spread, r, lo, hi);
+    float tg = soft(at, r, lo, hi);
+    float tb = soft(at + spread, r, lo, hi);
     // Seen through the bevels the letters scatter: fainter.
     float clear = ring > 1.5 ? 0.32 : ring > 0.5 ? 0.62 : 0.9;
     vec3 ink = vec3(1.0, 0.96, 0.91);
@@ -298,8 +333,11 @@ void main() {
   col += vec3(1.0, 0.9, 0.8) * exp(-hitAge * 12.0) * 0.35;
 
   float fade = brokenAge < 0.0 ? 1.0 : 1.0 - clamp(brokenAge / 0.22, 0.0, 1.0);
-  float a = inside * set * fade;
-  float sh = shadow * set * fade * (1.0 - inside);
+  // The side wall: the stone's own colour in shade, lit along its upper edge.
+  vec3 wallCol = deep * (0.72 + 0.25 * cloud) + vec3(1.0, 0.8, 0.6) * 0.12 * smoothstep(-2.5, 0.0, dist);
+  col = mix(wallCol, col, inside);
+  float a = max(inside, wall) * set * fade;
+  float sh = shadow * set * fade * (1.0 - max(inside, wall));
   // Premultiplied: the stone over its shadow.
   o = vec4(col * a, a) + vec4(vec3(0.45, 0.2, 0.08) * sh, sh) * (1.0 - a);
 }`
@@ -446,6 +484,7 @@ export function createGems(canvas: HTMLCanvasElement): Gems | undefined {
 
   const u = {
     tView: gl.getUniformLocation(tileProgram, "u_view"),
+    tBoard: gl.getUniformLocation(tileProgram, "u_board"),
     tColor: gl.getUniformLocation(tileProgram, "u_color"),
     tTilt: gl.getUniformLocation(tileProgram, "u_tilt"),
     tTime: gl.getUniformLocation(tileProgram, "u_time"),
@@ -548,6 +587,7 @@ export function createGems(canvas: HTMLCanvasElement): Gems | undefined {
     gl!.uniform2f(u.tView, w, h)
     gl!.uniform3f(u.tColor, frame.color[0], frame.color[1], frame.color[2])
     gl!.uniform2f(u.tTilt, frame.tilt.x, frame.tilt.y)
+    gl!.uniform2f(u.tBoard, frame.board.x, frame.board.y)
     gl!.uniform1f(u.tTime, frame.time)
     gl!.activeTexture(gl!.TEXTURE0)
     gl!.bindTexture(gl!.TEXTURE_2D, textTexture)

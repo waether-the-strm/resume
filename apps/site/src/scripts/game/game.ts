@@ -645,7 +645,7 @@ export function play(options: PlayOptions): { leave(): void } {
       const slide = dt > 0 ? (s.paddle.x - lastPaddle) / Math.max(1, width) / (dt / 1000) : 0
       lastPaddle = s.paddle.x
       paddleLean +=
-        (Math.max(-0.07, Math.min(0.07, slide * 0.045)) - paddleLean) * Math.min(1, (dt / 1000) * 6)
+        (Math.max(-0.1, Math.min(0.1, slide * 0.06)) - paddleLean) * Math.min(1, (dt / 1000) * 6)
       const lean = paddleLean + (s.paddle.x / Math.max(1, width) - 0.5) * 0.05
       const goal = {
         x: (off.x / unit) * 22 + vx * 0.25 + lean,
@@ -654,10 +654,9 @@ export function play(options: PlayOptions): { leave(): void } {
       const ease = Math.min(1, (dt / 1000) * 18)
       tilt.x += (goal.x - tilt.x) * ease
       tilt.y += (goal.y - tilt.y) * ease
+      // The ball and the paddle stay flat; the stones' board leans (gems.ts, `u_board`).
       world.style.transform =
-        off.x || off.y
-          ? `translate(${off.x.toFixed(2)}px, ${off.y.toFixed(2)}px) perspective(1100px) rotateY(${(tilt.x * 9).toFixed(3)}deg) rotateX(${(-tilt.y * 9).toFixed(3)}deg)`
-          : ""
+        off.x || off.y ? `translate(${off.x.toFixed(2)}px, ${off.y.toFixed(2)}px)` : ""
       drawGems(dt)
     } else {
       world.style.transform =
@@ -725,7 +724,9 @@ export function play(options: PlayOptions): { leave(): void } {
       t.h = r.height - iy * 2
       t.grow = { x: -ix, y: -iy }
     })
-    gems.draw({ tiles, tilt, color: gemColor, time: now / 1000, dt: s })
+    // The board leans about 5 degrees at most from a slide, a little more in a hard shake.
+    const board = { x: tilt.x * 0.8, y: -tilt.y * 0.8 }
+    gems.draw({ tiles, tilt, board, color: gemColor, time: now / 1000, dt: s })
   }
 
   /** The pill's width shrinks to the paddle's on the way down. */
