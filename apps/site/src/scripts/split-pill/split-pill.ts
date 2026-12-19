@@ -28,6 +28,12 @@
 // it back to the one pill and nothing happens. Touch, the keyboard and reduced motion do not
 // strain.
 //
+// While nobody is there the pill hints by itself (hint.ts, hinter.ts, #394): a twitch, then "pssst…"
+// and "hold me!" in place of its words, round and round. It lives beside the state, not in it: the
+// root says `data-hint` ("twitch", "pssst", "hold", "back") while a round shows something, and
+// `data-state` stays "whole", so a press at any moment of the hint is a press at rest: the hint
+// stops at once, the pill's own words are back, and only then is anything measured.
+//
 // With motion off the pair simply takes the pill's place. Where the pair stands in a column (a
 // narrow screen, or `is-column`), the pill splits along the vertical axis, from the middle of
 // the pair or, with `columnHang`, hanging from the top: then the pill rests where the upper pill
@@ -36,6 +42,8 @@
 // place.
 
 import { startCreak, type Creak } from "./creak.ts"
+import { RISE_PX, type Hint, type Twitch } from "./hint.ts"
+import { createHinter } from "./hinter.ts"
 import { COLUMN, type SplitParams } from "./params.ts"
 import { ploop, unploop, unploopLead } from "./ploop.ts"
 import { bodyPath, joinedPath } from "./shape.ts"
@@ -61,6 +69,8 @@ export interface SplitPillOptions {
   splits?: () => boolean
   /** False: a held press does not strain. For the lab's switches; read at each press. */
   strains?: () => boolean
+  /** False: the pill does not hint by itself. For the lab's switches; read while it waits. */
+  hints?: () => boolean
 }
 
 export interface SplitPill {
@@ -92,6 +102,15 @@ export interface SplitPill {
    *  many milliseconds after letting go on the pill at that moment. Exact: a pure function. For
    *  the lab and for stills. */
   strain(held: number, after?: number): void
+  /** Runs one round of the hint now, with no wait for idleness. For the lab. */
+  hintPlay(): void
+  /** Holds one moment of the hint's round, in milliseconds from the end of the last input. For
+   *  the lab and for stills. */
+  hintSeek(time: number): void
+  /** The moment of the round that runs or is held, in milliseconds. */
+  hintTime(): number | undefined
+  /** The round says "hold me!": the strain can happen here. For the lab. */
+  hintSaysHold(): boolean
 }
 
 const SVG = "http://www.w3.org/2000/svg"
@@ -150,6 +169,7 @@ function enhance(
   options: SplitPillOptions
 ): SplitPill {
   const labels = [whole, left, right]
+  const label = whole.querySelector<HTMLElement>(".ui-split__label")
 
   let params = options.params
   /** The column's own record. A column plays this, never a mix with the row. */
@@ -189,6 +209,12 @@ function enhance(
   /** The split being drawn began as a strain: its label stays until the pull (`labelAt`), and
    *  `heldMs` goes on counting through the tear. */
   let strained = false
+  /** Something of the hint is drawn: a twitch, or the words. */
+  let hinting = false
+  /** A twitch is drawn: the gum is out. */
+  let twitching = false
+  /** How long the twitch drawn last had been pulled, for the squeaks at its jerks. */
+  let twitchHeld = 0
 
   // The gum: one group at the centre of the one pill, and a path for each thing it can be.
   const svg = document.createElementNS(SVG, "svg")
@@ -271,6 +297,8 @@ function enhance(
     state = next
     root.dataset.state = next
     root.dataset.moment = String(Math.round(clock * 1000))
+    if (next === "whole") hinter.arm()
+    else hinter.stop()
     updatePressable()
     options.onChange?.()
   }
@@ -295,6 +323,7 @@ function enhance(
    *  one column. */
   function measure(): void {
     clearLabels()
+    measureHint()
     // The column's gap and hang move the boxes, so they are set before the read. A guess that
     // the read does not confirm is put back and the boxes are read again.
     const guess =
@@ -380,7 +409,12 @@ function enhance(
 
     // The labels ride their bodies: each moves with the middle of its body and is squashed
     // with it, so the words are part of the gum and not a layer over it.
-    const kept = strained && timeline ? labelAt(heldMs, strainLimits(timeline, laid), laid) : 0
+    // A twitch keeps the pill's words whole: they ride the gum.
+    const kept = twitching
+      ? 1
+      : strained && timeline
+        ? labelAt(heldMs, strainLimits(timeline, laid), laid)
+        : 0
     whole.style.opacity = String(Math.max(frame.one, kept))
     left.style.opacity = right.style.opacity = String(frame.two)
     root.style.setProperty("--split-quiet", String(frame.quiet))
@@ -524,14 +558,125 @@ function enhance(
   }
 
   /** The creak follows the gum: started on the first frame it is wanted, stopped when it is not. */
-  function sound(held: number, before: number, tension: number, speed: number): void {
-    if (!options.sound() || laid.creakVolume <= 0) return stopCreak()
+  function sound(held: number, before: number, tension: number, speed: number, share = 1): void {
+    const heard = share === 1 ? laid : { ...laid, creakVolume: laid.creakVolume * share }
+    if (!options.sound() || heard.creakVolume <= 0) return stopCreak()
+    // Only a context that is already running: the hint has no gesture to start one in.
     if (!creak && audio && audio.state === "running") creak = startCreak(audio)
     if (!creak || !timeline) return
-    creak.update(tension, speed, laid)
+    creak.update(tension, speed, heard)
     for (const jerk of jerks(held, strainLimits(timeline, laid), laid, before)) {
-      creak.squeak(jerk.depth, tension, laid)
+      creak.squeak(jerk.depth, tension, heard)
     }
+  }
+
+  // --- the hint --------------------------------------------------------------------------
+
+  // The hint's words stand over the pill's, in a box of their own that takes no room, beside the
+  // link and not in it. The server wrote them on the root; a page that wrote none has no hint. They
+  // are hidden from readers: the link keeps its text and one name, "Read the CV" (ADR 0018).
+  const hintWords = (() => {
+    const pssst = root.dataset.hintPssst
+    const hold = root.dataset.hintHold
+    if (!label || !pssst || !hold) return undefined
+    const overlay = document.createElement("span")
+    overlay.className = "ui-split__hint"
+    overlay.setAttribute("aria-hidden", "true")
+    const words = document.createElement("span")
+    words.className = "ui-split__hint-words"
+    const first = document.createElement("span")
+    first.textContent = pssst
+    const second = document.createElement("span")
+    second.textContent = hold
+    words.append(first, second)
+    overlay.append(words)
+    root.append(overlay)
+    return { words, first, second }
+  })()
+
+  /** "hold me!" comes in beside "pssst…", which slides by half of what is added: how much, in
+   *  pixels, is measured here, where the words are laid out. */
+  function measureHint(): void {
+    if (!hintWords) return
+    const gap = Number.parseFloat(getComputedStyle(hintWords.words).columnGap) || 0
+    root.style.setProperty("--hint-shift", `${(hintWords.second.offsetWidth + gap) / 2}px`)
+  }
+
+  /** How far a set of words is in: its opacity, and the rise of the cover's own words. */
+  function rise(element: HTMLElement, share: number): void {
+    element.style.opacity = share >= 1 ? "" : String(share)
+    element.style.translate = share >= 1 ? "" : `0 ${(1 - share) * RISE_PX}px`
+  }
+
+  function endTwitch(): void {
+    twitching = false
+    twitchHeld = 0
+    stopCreak()
+    clearLabels()
+    clock = 0
+    root.dataset.moment = "0"
+  }
+
+  function twitchSound({ held, phase, tension, speed }: Twitch): void {
+    // On the way back the creak is over, as when a strain is let go.
+    if (phase === "back") return stopCreak()
+    sound(held, held < twitchHeld ? 0 : twitchHeld, tension, speed, laid.hintVolume)
+    twitchHeld = held
+  }
+
+  function showHint(hint: Hint): void {
+    if (!hintWords || !label) return
+    hinting = true
+    if (hint.moment) root.dataset.hint = hint.moment
+    else delete root.dataset.hint
+    if (hint.twitch) {
+      twitching = true
+      show(hint.twitch.playhead)
+      twitchSound(hint.twitch)
+    } else if (twitching) endTwitch()
+    rise(label, hint.pill)
+    rise(hintWords.first, hint.pssst)
+    rise(hintWords.second, hint.hold)
+    root.style.setProperty("--hint-hold", String(hint.hold))
+    options.onChange?.()
+  }
+
+  /** The one pill, with its own words, at once: nothing of the hint is left. */
+  function clearHint(): void {
+    if (!hinting || !hintWords || !label) return
+    hinting = false
+    delete root.dataset.hint
+    if (twitching) endTwitch()
+    for (const element of [label, hintWords.first, hintWords.second]) rise(element, 1)
+    root.style.removeProperty("--hint-hold")
+    options.onChange?.()
+  }
+
+  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)")
+  const hinter = createHinter({
+    params: () => laid,
+    limits: () => (timeline ? strainLimits(timeline, laid) : undefined),
+    ready: () =>
+      state === "whole" &&
+      !pressing &&
+      !manual &&
+      !!timeline &&
+      options.motion() &&
+      document.visibilityState !== "hidden" &&
+      getComputedStyle(root).visibility !== "hidden" &&
+      root.getClientRects().length > 0,
+    enabled: () => !!hintWords && options.hints?.() !== false,
+    // Where the strain cannot happen (no mouse that hovers) the pill does not say to hold it.
+    holdMe: () => finePointer.matches && laid.strainReach > 0 && options.strains?.() !== false,
+    rate: () => options.rate?.() ?? 1,
+    show: showHint,
+    clear: clearHint,
+  })
+
+  /** A press on the pill, by any means: the hint ends at once, and the count starts again. */
+  function pressed(): void {
+    hinter.stop()
+    hinter.arm()
   }
 
   function beginStrain(): void {
@@ -612,8 +757,10 @@ function enhance(
    *  lab's included. */
   function onHidden(): void {
     if (document.visibilityState === "hidden" || document.visibilityState === undefined) away()
+    else hinter.arm()
   }
   function away(): void {
+    hinter.stop()
     if (state === "straining") {
       if (pressing) swallow = true
       letGo()
@@ -696,6 +843,7 @@ function enhance(
   }
 
   function reset(): void {
+    hinter.stop()
     stop()
     stopCreak()
     manual = false
@@ -739,6 +887,7 @@ function enhance(
   configure(params)
 
   whole.addEventListener("pointerdown", (event) => {
+    pressed()
     fromPointer = true
     swallow = false
     endPress()
@@ -773,6 +922,7 @@ function enhance(
     fromPointer = false
   })
   whole.addEventListener("click", (event) => {
+    pressed()
     // The click of a press that let go off the pill, or after Escape: nothing, not the link.
     if (swallow) {
       swallow = false
@@ -797,6 +947,7 @@ function enhance(
   })
   whole.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") {
+      pressed()
       swallow = false
       fromPointer = false
       openedByPointer = false
@@ -811,6 +962,7 @@ function enhance(
 
   // Any input, inside the pair or outside it, starts the idle count again.
   const restart = (): void => {
+    hinter.input()
     if (idle === undefined) return
     disarm()
     if (state === "split") arm()
@@ -865,5 +1017,9 @@ function enhance(
       setState(after > 0 ? "splitting" : "straining")
       show(strain.playhead + Math.max(0, after) / 1000)
     },
+    hintPlay: () => hinter.play(),
+    hintSeek: (time) => hinter.seek(time),
+    hintTime: () => hinter.time(),
+    hintSaysHold: () => finePointer.matches && laid.strainReach > 0,
   }
 }

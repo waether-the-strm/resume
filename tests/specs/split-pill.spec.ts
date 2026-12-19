@@ -477,6 +477,422 @@ test.describe("the idle merge", () => {
   })
 })
 
+test.describe("the hint: the pill plays a round by itself", () => {
+  // #394: while the pill is whole and nobody is there it twitches (the strain's beginning), then
+  // says "pssst…", then "pssst… hold me!", then its own words come back, round and round. The
+  // page's clock is the test's (`page.clock`): a round is seconds long, and the specs read it
+  // without waiting for it. At the defaults: the first twitch at 6 s, the second at 9 s, "pssst…"
+  // at about 11.6 s, "hold me!" two seconds on, the words back at about 18 s.
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  const hint = (page: Page) => split(page).getAttribute("data-hint")
+  const label = (page: Page) => page.locator(".ui-split__label")
+  const words = (page: Page) => page.locator(".ui-split__hint-words > span")
+  const state = (page: Page) => split(page).getAttribute("data-state")
+
+  /** The cover with the page's clock stopped at 1 s: it runs only as the test runs it. */
+  async function still(page: Page, path = PATH) {
+    await page.clock.install({ time: 0 })
+    await page.clock.pauseAt(1000)
+    await page.goto(path)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    // The cover's own entrance runs on the real clock: let it end, so the pill is where it rests.
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((each) => (each as CSSAnimation).animationName === "cover-rise")
+          .map((each) => each.finished)
+      )
+    )
+  }
+
+  /** Runs the clock in small steps until the round says `moment`; null is no moment. */
+  async function until(page: Page, moment: string | null, limit = 40_000) {
+    for (let spent = 0; spent < limit; spent += 100) {
+      if ((await hint(page)) === moment) return
+      await page.clock.runFor(100)
+    }
+    throw new Error(`the round never said ${moment}, it said ${await hint(page)}`)
+  }
+
+  /** Where each set of words is in, as a reader of the page would see it: opacity, 0 to 1. */
+  const shown = (page: Page) =>
+    page.evaluate(() => ({
+      own: Number(getComputedStyle(document.querySelector(".ui-split__label")!).opacity),
+      words: [...document.querySelectorAll(".ui-split__hint-words > span")].map((each) =>
+        Number(getComputedStyle(each).opacity)
+      ),
+      overlay: getComputedStyle(document.querySelector(".ui-split__hint")!).visibility,
+    }))
+
+  const boxes = (page: Page) =>
+    page.evaluate(() => {
+      const box = (selector: string) => {
+        const rect = document.querySelector(selector)!.getBoundingClientRect()
+        return [rect.x, rect.y, rect.width, rect.height].map((n) => Math.round(n * 100) / 100)
+      }
+      return { pill: box(".ui-split__whole"), root: box("[data-split]") }
+    })
+
+  test("an idle pill twitches twice, says pssst…, adds hold me!, and has its words back", async ({
+    page,
+  }) => {
+    await still(page)
+    // The cover's own entrance is over by now; the pill's box at rest is what the round must keep.
+    await page.clock.runFor(4_000)
+    const rest = await boxes(page)
+    expect(await hint(page)).toBeNull()
+    await page.clock.runFor(900)
+    expect(await hint(page)).toBeNull()
+    // The twitch: the gum is out, and the state is still the pill's own.
+    await until(page, "twitch")
+    expect(await state(page)).toBe("whole")
+    await expect(page.locator(".ui-split__gum")).toBeVisible()
+    await until(page, null)
+    await expect(page.locator(".ui-split__gum")).toBeHidden()
+    await until(page, "twitch")
+    await until(page, null)
+    // "pssst…" takes the pill's words by the rise, and "hold me!" is added to it.
+    await until(page, "pssst")
+    await page.clock.runFor(1_000)
+    expect(await shown(page)).toEqual({ own: 0, words: [1, 0], overlay: "visible" })
+    await expect(words(page).first()).toHaveText("pssst…")
+    await until(page, "hold")
+    await page.clock.runFor(1_000)
+    expect(await shown(page)).toEqual({ own: 0, words: [1, 1], overlay: "visible" })
+    await expect(words(page).nth(1)).toHaveText("hold me!")
+    // The box does not move or resize at any moment of it.
+    expect(await boxes(page)).toEqual(rest)
+    // The words stay their time, and the pill's own come back by the rise.
+    await until(page, "back")
+    await until(page, null)
+    expect(await shown(page)).toEqual({ own: 1, words: [1, 1], overlay: "hidden" })
+    expect(await state(page)).toBe("whole")
+    expect(await boxes(page)).toEqual(rest)
+    // Round and round: not before the rest, then again.
+    await page.clock.runFor(5_000)
+    expect(await hint(page)).toBeNull()
+    await until(page, "twitch")
+  })
+
+  test("the link keeps one name all through the round, and the hint's words are hidden", async ({
+    page,
+  }) => {
+    await still(page)
+    const link = page.getByRole("link", { name: "Read the CV" })
+    for (const moment of ["twitch", "pssst", "hold", "back"]) {
+      await until(page, moment)
+      await expect(link).toHaveCount(1)
+      await expect(link).toHaveAttribute("href", "/cv/")
+      const tree = await split(page).ariaSnapshot()
+      expect(tree).toContain('link "Read the CV"')
+      expect(tree).not.toMatch(/pssst|hold me/)
+      await expect(page.getByText(/pssst|hold me/)).toHaveCount(2)
+      await expect(page.locator(".ui-split__hint")).toHaveAttribute("aria-hidden", "true")
+      await expect(page.locator("[aria-live], [role='status'], [role='alert']")).toHaveCount(0)
+      await expect(whole(page)).not.toHaveAttribute("aria-label")
+      // The link's text is its own too: the hint's words are beside it, not in it.
+      await expect(whole(page)).toHaveText("Read the CV")
+      await expect(whole(page)).toHaveRole("link")
+      await page.clock.runFor(100)
+    }
+  })
+
+  for (const moment of ["twitch", "pssst", "hold", "back"]) {
+    test(`a press during ${moment} is a press at rest: the words are back at once, and it splits`, async ({
+      page,
+    }) => {
+      await still(page)
+      await until(page, moment)
+      await page.clock.runFor(moment === "twitch" ? 100 : 300)
+      expect(await hint(page)).toBe(moment)
+      const box = await whole(page).boundingBox()
+      if (!box) throw new Error("the pill has no box")
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      // The press itself ends it, before anything is measured: no animation, nothing left.
+      await page.mouse.down()
+      expect(await hint(page)).toBeNull()
+      expect(await shown(page)).toEqual({ own: 1, words: [1, 1], overlay: "hidden" })
+      expect(await label(page).evaluate((el) => el.getAttribute("style") ?? "")).toBe("")
+      expect(await whole(page).evaluate((el) => el.getAttribute("style") ?? "")).toBe("")
+      await page.mouse.up()
+      // And it splits, as a click at rest does.
+      await expect(split(page)).toHaveAttribute("data-state", "splitting")
+      expect(await hint(page)).toBeNull()
+    })
+  }
+
+  test("a held mouse strains during the words, Space splits, Enter follows the link", async ({
+    page,
+  }) => {
+    await still(page)
+    await until(page, "pssst")
+    await page.clock.runFor(300)
+    const box = await whole(page).boundingBox()
+    if (!box) throw new Error("the pill has no box")
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.clock.runFor(400)
+    await expect(split(page)).toHaveAttribute("data-state", "straining")
+    expect(await hint(page)).toBeNull()
+    await page.mouse.up()
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+    await page.keyboard.press("Escape")
+    for (let step = 0; step < 100 && (await state(page)) !== "whole"; step++) {
+      await page.clock.runFor(100)
+    }
+    // Space, during "hold me!".
+    await until(page, "hold")
+    await whole(page).focus()
+    await page.keyboard.down("Space")
+    expect(await hint(page)).toBeNull()
+    await page.keyboard.up("Space")
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+    await page.keyboard.press("Escape")
+    for (let step = 0; step < 100 && (await state(page)) !== "whole"; step++) {
+      await page.clock.runFor(100)
+    }
+    // Enter, during a twitch.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await until(page, "twitch")
+    await page.keyboard.press("Tab")
+    await page.keyboard.press("Shift+Tab")
+    await page.keyboard.press("Enter")
+    await expect(page).toHaveURL(/\/cv\/$/)
+  })
+
+  test("a press of no length during the words splits too", async ({ page }) => {
+    await still(page)
+    await until(page, "hold")
+    await shortPress(page)
+    await expect(split(page)).toHaveAttribute("data-state", "splitting")
+    expect(await hint(page)).toBeNull()
+  })
+
+  test("an input elsewhere: the words stay their time, leave by the rise, and nothing new starts", async ({
+    page,
+  }) => {
+    await still(page)
+    await until(page, "pssst")
+    await page.clock.runFor(1_000)
+    await page.mouse.move(5, 5)
+    // "hold me!" never comes (it would have, in 600 ms): "pssst…" stays, then goes by the rise.
+    for (let spent = 0; spent < 4_000; spent += 250) {
+      await page.clock.runFor(250)
+      const now = await shown(page)
+      expect(now.words[1]).toBe(0)
+      if ((await hint(page)) === "pssst") expect(now.words[0]).toBe(1)
+    }
+    await until(page, "back")
+    await until(page, null)
+    expect(await shown(page)).toEqual({ own: 1, words: [1, 1], overlay: "hidden" })
+    // The count starts again: 6 s from the input and 6 s from the words being back.
+    await page.clock.runFor(5_000)
+    expect(await hint(page)).toBeNull()
+    await until(page, "twitch")
+  })
+
+  test("an input between the twitches ends the round: no second twitch, no words", async ({
+    page,
+  }) => {
+    await still(page)
+    await until(page, "twitch")
+    await until(page, null)
+    await page.mouse.move(5, 5)
+    for (let spent = 0; spent < 5_500; spent += 250) {
+      await page.clock.runFor(250)
+      expect(await hint(page)).toBeNull()
+    }
+    // A new round, from its first twitch.
+    await until(page, "twitch")
+  })
+
+  test("an input during a twitch lets it finish", async ({ page }) => {
+    await still(page)
+    await until(page, "twitch")
+    await page.mouse.move(5, 5)
+    await until(page, null)
+    expect(await shown(page)).toEqual({ own: 1, words: [1, 1], overlay: "hidden" })
+    expect(await state(page)).toBe("whole")
+  })
+
+  test("not while the pair is open or moving, and again once it is a pill", async ({ page }) => {
+    test.setTimeout(30_000)
+    await still(page)
+    await press(page)
+    let twitched = false
+    for (let spent = 0; spent < 40_000; spent += 100) {
+      await page.clock.runFor(100)
+      const [moment, now] = [await hint(page), await state(page)]
+      if (moment !== null) {
+        expect(now).toBe("whole")
+        twitched = true
+        break
+      }
+    }
+    // The pair merged by itself, the pill is whole, and the hint came back.
+    expect(twitched).toBe(true)
+  })
+
+  test("not while the document is hidden", async ({ page }) => {
+    await still(page)
+    const visibility = (value: "hidden" | "visible") =>
+      page.evaluate((next) => {
+        Object.defineProperty(document, "visibilityState", { value: next, configurable: true })
+        document.dispatchEvent(new Event("visibilitychange"))
+      }, value)
+    await until(page, "pssst")
+    await visibility("hidden")
+    expect(await hint(page)).toBeNull()
+    expect(await shown(page)).toEqual({ own: 1, words: [1, 1], overlay: "hidden" })
+    for (let spent = 0; spent < 20_000; spent += 500) {
+      await page.clock.runFor(500)
+      expect(await hint(page)).toBeNull()
+    }
+    await visibility("visible")
+    await until(page, "twitch")
+  })
+
+  test("not while the game runs", async ({ page }) => {
+    await still(page, PATH + "?play=bot")
+    for (let spent = 0; spent < 25_000; spent += 500) {
+      await page.clock.runFor(500)
+      expect(await hint(page)).toBeNull()
+    }
+  })
+
+  test("with no fine pointer that hovers, the round is the twitches and pssst… only", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      reducedMotion: "no-preference",
+    })
+    const page = await context.newPage()
+    await still(page)
+    const seen = new Set<string | null>()
+    for (let spent = 0; spent < 30_000; spent += 100) {
+      await page.clock.runFor(100)
+      seen.add(await hint(page))
+      const now = await shown(page)
+      if (now.overlay === "visible") expect(now.words[1]).toBe(0)
+    }
+    expect([...seen].sort()).toEqual(["back", "pssst", "twitch", null].sort())
+    await context.close()
+  })
+})
+
+test.describe("the hint with reduced motion", () => {
+  test("it never starts: not a twitch, not a word", async ({ page }) => {
+    await page.clock.install({ time: 0 })
+    await page.goto(PATH)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await page.clock.pauseAt(1000)
+    for (let spent = 0; spent < 40_000; spent += 1000) {
+      await page.clock.runFor(1000)
+      expect(await split(page).getAttribute("data-hint")).toBeNull()
+    }
+    await expect(page.locator(".ui-split__hint")).toHaveCSS("visibility", "hidden")
+  })
+})
+
+test.describe("the hint without JavaScript", () => {
+  test.use({ javaScriptEnabled: false })
+
+  test("the pill is the one link, with only its own words", async ({ page }) => {
+    await page.goto(PATH)
+    await expect(whole(page)).toHaveText("Read the CV")
+    await expect(page.locator(".ui-split__hint")).toHaveCount(0)
+    await expect(page.getByText(/pssst|hold me/)).toHaveCount(0)
+  })
+})
+
+test.describe("the hint's sound", () => {
+  // A browser starts no sound before a gesture, so the hint makes none of its own: it creaks only
+  // through a context that is already running, which a press on the pill leaves behind.
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  /** Counts the contexts made, and the creak's sawtooth oscillators started. */
+  async function listen(page: Page) {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __contexts: number; __creaks: number }
+      w.__contexts = 0
+      w.__creaks = 0
+      const Real = window.AudioContext
+      class Counted extends Real {
+        constructor(...given: ConstructorParameters<typeof Real>) {
+          super(...given)
+          w.__contexts++
+        }
+        override createOscillator() {
+          const oscillator = super.createOscillator()
+          const start = oscillator.start.bind(oscillator)
+          oscillator.start = (...given: Parameters<typeof start>) => {
+            if (oscillator.type === "sawtooth") w.__creaks++
+            return start(...given)
+          }
+          return oscillator
+        }
+      }
+      window.AudioContext = Counted as typeof AudioContext
+    })
+  }
+  const heard = (page: Page) =>
+    page.evaluate(() => {
+      const w = window as unknown as { __contexts: number; __creaks: number }
+      return { contexts: w.__contexts, creaks: w.__creaks }
+    })
+
+  async function roundOf(page: Page) {
+    await page.clock.runFor(1_000)
+    for (let spent = 0; spent < 30_000; spent += 500) await page.clock.runFor(500)
+  }
+
+  test("a fresh load makes no context and no creak: it has had no gesture", async ({ page }) => {
+    await listen(page)
+    await page.clock.install({ time: 0 })
+    await page.goto(PATH)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await page.clock.pauseAt(1000)
+    await roundOf(page)
+    expect(await heard(page)).toEqual({ contexts: 0, creaks: 0 })
+  })
+
+  test("after a press has started a context, the twitch creaks through it; with sound off, not", async ({
+    page,
+  }) => {
+    test.setTimeout(60_000)
+    await listen(page)
+    await page.clock.install({ time: 0 })
+    await page.goto(PATH)
+    await expect(split(page)).toHaveAttribute("data-state", "whole")
+    await page.clock.pauseAt(1000)
+    await press(page)
+    const first = await heard(page)
+    expect(first.contexts).toBe(1)
+    await page.keyboard.press("Escape")
+    for (
+      let step = 0;
+      step < 100 && (await split(page).getAttribute("data-state")) !== "whole";
+      step++
+    ) {
+      await page.clock.runFor(100)
+    }
+    await roundOf(page)
+    const after = await heard(page)
+    expect(after.contexts).toBe(1)
+    expect(after.creaks).toBeGreaterThanOrEqual(2)
+    // Sound off: the same round is silent.
+    await page.evaluate(() => localStorage.setItem("strm-sound", "0"))
+    const quiet = after.creaks
+    await roundOf(page)
+    expect((await heard(page)).creaks).toBe(quiet)
+  })
+})
+
 test.describe("a link for screen readers", () => {
   // ADR 0018, #334: while the pill is whole the accessibility tree has one link, "Read the CV".
   // Enter follows it, and so does a click with no pointer event. Space and every pointer press
@@ -974,6 +1390,116 @@ test.describe("the lab: stages, filter, only what applies", () => {
         // The panel's own controls still play a motion on purpose.
         await page.getByRole("button", { name: "Replay" }).click()
         await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 6_000 })
+      })
+    })
+
+    test.describe("the hint", () => {
+      const toggleOf = (page: Page) =>
+        page.locator(".lab__seg[aria-label='The hint when nobody is there']")
+
+      test("it is the third motion: its own line, its own settings, and the address says so", async ({
+        page,
+      }) => {
+        await fresh(page)
+        await motionSwitch(page).getByText("Hint").click()
+        await expect(page).toHaveURL(/[?&]motion=hint/)
+        expect(await groupNames(page)).toEqual(["Wait", "Twitch", "Words", "Back", "Creak"])
+        for (const name of [/^Wait, /, /^Twitch, /, /^pssst…, /, /^hold me!, /, /^Back, /]) {
+          await expect(page.getByRole("button", { name }).first()).toBeVisible()
+        }
+        await expect(page.getByRole("button", { name: /^Twitch, / })).toHaveCount(2)
+        await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible()
+        await expect(page.getByRole("button", { name: "Replay" })).toBeHidden()
+        expect(
+          await page.locator("[data-lab-panel]").evaluate((el) => el.scrollHeight)
+        ).toBeLessThanOrEqual(900)
+        // Each setting is on a stage, and a stage shows its own.
+        await page
+          .getByRole("button", { name: /^Twitch, / })
+          .first()
+          .click()
+        await expect(page.locator(".lab__filter")).toContainText("Twitch")
+        expect(await knobs(page).count()).toBe(4)
+        await page.locator(".lab__filter").click()
+        await motionSwitch(page).getByText("Split").click()
+        await expect(page).not.toHaveURL(/motion=/)
+        await page.goto(LAB + "?motion=hint")
+        await expect(motionSwitch(page).locator("input:checked")).toHaveValue("2")
+      })
+
+      test("?hint=<ms> holds that moment, and the scrubber holds any other", async ({ page }) => {
+        await fresh(page, "?hint=16000")
+        await expect(split(page)).toHaveAttribute("data-hint", "hold")
+        await expect(split(page)).toHaveAttribute("data-state", "whole")
+        await expect(page.locator(".lab__readout")).toHaveText(/^16000 \/ \d+ ms · hold me!$/)
+        const scrub = page.locator(".lab__scrub")
+        const to = async (ms: number) => {
+          await scrub.evaluate((el, value) => {
+            ;(el as HTMLInputElement).value = String(value)
+            el.dispatchEvent(new Event("input", { bubbles: true }))
+          }, ms)
+        }
+        await to(6300)
+        await expect(split(page)).toHaveAttribute("data-hint", "twitch")
+        await expect(page.locator(".ui-split__gum")).toBeVisible()
+        await to(100)
+        expect(await split(page).getAttribute("data-hint")).toBeNull()
+        // A slider keeps the moment.
+        await to(16000)
+        await expect(split(page)).toHaveAttribute("data-hint", "hold")
+        await page.evaluate(() => {
+          const group = document.querySelector<HTMLDetailsElement>(".lab__group:not([hidden])")
+          if (group) group.open = true
+        })
+        await expect(page.getByLabel("hold me! after")).toBeHidden()
+      })
+
+      test("Play runs one round now, without waiting for idleness", async ({ page }) => {
+        test.setTimeout(30_000)
+        await fresh(page, "?motion=hint&off=hint")
+        await page.getByRole("button", { name: "Play", exact: true }).click()
+        await expect(split(page)).toHaveAttribute("data-hint", "twitch", { timeout: 2_000 })
+        await expect(split(page)).toHaveAttribute("data-state", "whole")
+        await expect(page.locator(".lab__readout")).toContainText("Twitch")
+      })
+
+      test("the stage's third switch: ?off=hint opens it off, and nothing starts by itself", async ({
+        page,
+      }) => {
+        await page.clock.install({ time: 0 })
+        await fresh(page, "?set=hintWait:1000&off=hint")
+        await expect(toggleOf(page).locator("input:checked")).toHaveValue("1")
+        await page.clock.pauseAt(1000)
+        await page.clock.runFor(8_000)
+        expect(await split(page).getAttribute("data-hint")).toBeNull()
+        await toggleOf(page).getByText("On").click()
+        await expect(page).not.toHaveURL(/off=/)
+        for (let spent = 0; spent < 8_000; spent += 100) {
+          if ((await split(page).getAttribute("data-hint")) === "twitch") return
+          await page.clock.runFor(100)
+        }
+        throw new Error("the pill did not twitch with the hint on")
+      })
+
+      test("a set from before the hint loads, and the hint's settings are in the JSON", async ({
+        page,
+      }) => {
+        await page.goto(LAB)
+        await page.evaluate(() =>
+          localStorage.setItem("strm-lab-split-pill", JSON.stringify({ row: { squeeze: 10 } }))
+        )
+        await page.goto(LAB)
+        const json = await page.locator(".lab__json").inputValue()
+        const set = JSON.parse(json) as {
+          row: Record<string, number>
+          column: Record<string, number>
+        }
+        expect(set.row.squeeze).toBe(10)
+        for (const layout of [set.row, set.column]) {
+          expect(layout.hintWait).toBe(6000)
+          expect(layout.hintTwitches).toBe(2)
+          expect(layout.hintStay).toBe(4000)
+        }
       })
     })
   })
