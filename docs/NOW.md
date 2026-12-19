@@ -1,39 +1,56 @@
 # NOW
 
-Updated 19 Dec 2026.
+Updated 20 Dec 2026.
 
 ## Goal
 
-**Milestone 3, First impression and testing**, until 31 Dec:
+**The premiere, `v2.1.0`, on Monday 11 January 2027** (Jan, 16 Dec, #234; `lib/premiere.ts`). That
+day the cover's flag is deleted, the full page is public on strm.dev, `v2.1.0` is tagged from `main`
+after a green CI, and the campaign with the CV mailing starts. Everything that blocks it is due by
+Fri 8 Jan; anything else waits until after it.
 
-- the guide (#207, #212);
-- the new start of the page: #235 keys, rail and tldr; #236 the intro; #237 title 0 and the equation
-  as sentences;
-- the testing layer (#201 to #204, #218);
-- analytics (#49, #152).
+**Blocks the premiere** (the board's `horizon:now` and `horizon:next` with a Target up to 11 Jan):
 
-**Milestone 2, Quiet launch v2.0.0, is live since 17 Dec**: strm.dev serves the cover, without an
-announcement (the runbook on #47, steps 1 to 9). What is left of it: the device check (#46), the
-testers, the rest of the runbook. `v2.0.x` releases run until the premiere; **`v2.0.1` is live since
-19 Dec** (the pill that splits, its game, the site measuring its own use), **and `v2.0.2` since the
-same evening** (a finger strains the pill, the new share image).
+- Jan's decisions: #234 the campaign (platforms, posts), #157 the role line, #441 production's data
+  apart, #249 three of the five copy variants and the welcome line.
+- Jan's checks: #46 the device check (iOS Safari, a wheel, sound, 360×640), #345 VoiceOver, #453 the
+  name on the board (two sentences and the built card), #324 the merge and the vertical split (with
+  #314, #315), #366 the feedback panel, then #260 the test data wiped.
+- The lead and agents: #440 a faster CI (Jan: top priority), #47 the runbook to its last section,
+  #242 a flick and the title card (pull request #342), #341 the flaky sheet test (#447), #151 the
+  still page says what it is, #152 step 2 (what is measured, and the switch), #415 the reading.
+- Open for Jan to place before or after the premiere: Polish (#12, #227, #233; production is English
+  only), #184 the CV variants.
 
-**Milestone 4, Premiere v2.1.0** follows in January (the date is Jan's, #234): the campaign with the
-CV mailing, with #156 the share image, #157 the role, #184 CV variants, #12 Polish copy.
+**Since 17 Dec strm.dev serves the cover** (milestone 2, the quiet launch; the runbook on #47, steps
+1 to 9). `v2.0.x` releases run until the premiere: `v2.0.1` (19 Dec: the pill that splits, its game,
+the site measuring its own use), `v2.0.2` (19 Dec: a finger strains the pill, the new share image)
+and `v2.0.3` (19 Dec: the cracked-stone favicon, #437; the share image's address carries its
+version, #439). `v2.0.4` waits for Jan's word.
 
-Milestone 1, the prototype recreated, was closed on 22 Nov.
+Milestone 3 (First impression and testing, due 31 Dec) holds what is left of the testing window; the
+guide, the new start of the page and the testing layer it was opened for are done. Milestone 1 was
+closed on 22 Nov.
 
 ## The roadmap
 
-| #   | Milestone                    | What                                                                 | Due                  |
-| --- | ---------------------------- | -------------------------------------------------------------------- | -------------------- |
-| 1   | Prototype recreated          | done: the narrative works; a template for project pages              | 22 Nov, done         |
-| 2   | Quiet launch v2.0.0          | strm.dev serves the cover (soft start); tag, device check, runbook   | live since 17 Dec    |
-| 3   | First impression and testing | the guide, the new start of the page, the testing layer, analytics   | 31 Dec; the goal now |
-| 4   | Premiere v2.1.0              | the campaign with the CV mailing; share image, role, CV variants, PL | January, Jan's date  |
-| 5   | Warmth                       | interactions: the pill that splits and its game; case studies (#42)  | Feb                  |
-| 6   | AI and tokens                | the browser's built-in AI restyles the page through design tokens    | Mar                  |
-| 7   | Later                        | Norwegian, experiments, the insight loop                             | Mar                  |
+| #     | Milestone                    | What                                                                  | Due                       |
+| ----- | ---------------------------- | --------------------------------------------------------------------- | ------------------------- |
+| 1     | Prototype recreated          | done: the narrative works; a template for project pages               | 22 Nov, done              |
+| 2     | Quiet launch v2.0.0          | strm.dev serves the cover; left: the device check (#46), the runbook  | live since 17 Dec         |
+| 3     | First impression and testing | testers, the data apart, the reading of the usage, the feedback panel | 31 Dec                    |
+| 4     | Premiere v2.1.0              | the campaign with the CV mailing; the role, CV variants, PL           | **Mon 11 Jan 2027**, goal |
+| 5     | Warmth                       | interactions; case studies (#42); the share cards rotate (#434)       | 12 Feb                    |
+| 6     | AI and tokens                | the browser's built-in AI restyles the page through design tokens     | 5 Mar                     |
+| 7     | Later                        | Norwegian, experiments, the insight loop                              | 31 Mar                    |
+| Infra | Own runner, private repo     | GitHub Pro, the server, e2e on it, the repository private, `/_/`      | after the premiere        |
+
+**Infra** (agreed with Jan on 19 Dec; not a release): CI trimmed (#421, done) and e2e on a server of
+our own (#420) once Jan buys GitHub Pro (#422) and the Netcup server (#423); then the repository
+goes private (#420, step 6). The private panel `/_/` behind Cloudflare Access (#409, pull request
+#410; Jan sets Access up, #424). Later: the shareable packages in public repositories (#425), the
+server hosts more (#426), the Preview workflow's timeout and non-blocking check (#215, #216). Before
+the premiere only #440 counts: CI made faster on GitHub's runners.
 
 Selected Work stays hidden in production. Testers and `v2.0.x` fixes run between the quiet launch
 and the premiere.
@@ -44,18 +61,21 @@ testers get the full page at `/t/`. The pill that splits (ADR 0016, #305) and it
 to milestone 5 and were pulled forward: they are built, their flag is gone since 19 Dec, and they
 are in production since `v2.0.1`. Neither moves a date.
 
-The board: [strm.dev v2](https://github.com/users/waether-the-strm/projects/3). Every issue has a
-milestone, a Status, a Horizon, a Who (Delegate / Lead / Jan) and Start and Target dates. Jan's own
-queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Verify) and a timebox.
+The board: [strm.dev v2](https://github.com/users/waether-the-strm/projects/3). Every open issue is
+on it (except #96, the agents' batch) with a milestone, a Status, a Horizon, a Who (Delegate / Lead
+/ Jan) and Start and Target dates; checked and filled in on 20 Dec. Jan's own queue is the board
+filter `who:Jan`, each with a kind (Decide, Brief, Write, Verify) and a timebox where it is known.
+The board has no priority field: the Horizon and the Target say what comes first. A session that
+opens or closes an issue sets its fields there in the same step.
 
 ## State
 
 - `rebuild` is v2 and the default branch, and it is protected: it changes only through a pull
   request with green checks. **`main` is the released line**: it was moved to `rebuild` at the
-  cutover and carries the tag `v2.0.2` (19 Dec), which is what strm.dev serves. A release is, only
-  on Jan's word (ADR 0023; the runbook on #47): (1) `git push origin origin/rebuild:main`, which
-  runs the full suite on `main`; (2) wait for CI on `main` to be green, since a merge into `rebuild`
-  no longer runs e2e and this is the first e2e of the merges together; (3) only then
+  cutover and carries the tag `v2.0.3` (19 Dec, `325a80d`), which is what strm.dev serves. A release
+  is, only on Jan's word (ADR 0023; the runbook on #47): (1) `git push origin origin/rebuild:main`,
+  which runs the full suite on `main`; (2) wait for CI on `main` to be green, since a merge into
+  `rebuild` no longer runs e2e and this is the first e2e of the merges together; (3) only then
   `git tag -a vX.Y.Z` on `origin/main` and push it, because the tag deploys at once; then watch the
   Deploy run.
 - **The tour runs**, with motion allowed: the first frame holds a seed of the line that glints once;
@@ -118,7 +138,9 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
   diagnostics (#217).
 - Decisions: ADR 0001 to 0015 and 0017 to 0021 accepted (0018, the pill is a link for readers,
   amended on 19 Dec: every pointer press splits; 0021, the game's shared board, on 18 Dec); 0016,
-  the pill that splits, and 0022, the site measures its own use, accepted by Jan on 19 Dec.
+  the pill that splits, and 0022, the site measures its own use, accepted by Jan on 19 Dec (0022
+  amended on 20 Dec: a name is never joined to a visit); 0023, e2e in one job and on a runner of our
+  own, and 0024, a board for narrow screens and one for wide, accepted on 19 Dec.
 
 ## How the work is split
 
@@ -127,9 +149,10 @@ Everything is handed over on GitHub: the current batch is issue #96, a finished 
 the label `ready for review`, the review is a comment on it (`AGENTS.md`, "Handing work over").
 `rebuild` is protected: it changes only through a pull request with green checks.
 
-- **Cursor** does the testing-layer PRs: #205, #209, #213, #214, #218.
-- **Claude agents** do #212 (the guide) and #235 to #237 (the new start of the page). The reference
-  for the intro is the branch `lab/intro` (not for merge).
+- **Cursor**: batch 12 on #96 (the measuring) is done; carried over is #242 (pull request #342). The
+  next batch is picked from the board's `who:Delegate` with a Target before the premiere.
+- **Claude agents** (project threads and subagents) build what the lead hands them; their pull
+  requests open today are #455 (#453), #456 (the game on a resized window), #410 (#409) and #427.
 - **The lead session** reviews on the render and merges.
 - **Jan's queue** is the board filter `who:Jan`.
 
@@ -142,15 +165,17 @@ watcher for new ones. Brief Jan before each batch.
   applies migration 0006 to the remote database
   (`pnpm --filter @strm/site exec wrangler d1 migrations apply strm-telemetry --remote`); it only
   adds columns and puts the times saved so far on the narrow board.
-- **The share image** (#156): "The break" (strm.dev in gems, the dot shattered into the ball,
-  "something is cracking") replaces the screenshot as `en.png`, and without the caption as `pl.png`,
-  until Jan writes a Polish line. Live with `v2.0.2`; the platforms keep the old card until they are
-  asked to scrape again (Facebook's Sharing Debugger, LinkedIn's Post Inspector). Sources in
-  `tests/share-art/`; "The seed" and "The crack at night" wait for the rotation (#434).
-- **CI for a private repository** (ADR 0023). Trimmed and the runner prepared (this pull request).
-  Next, by Jan: a server (an 8-core x86_64, Ubuntu 24.04), then `infra/runner/README.md` step by
-  step, one run by hand with `E2E_RUNNER` set, the performance summary compared with GitHub's. Only
-  after that the repository goes private.
+- **The share image** (#156, closed 19 Dec): "The break" (strm.dev in gems, the dot shattered into
+  the ball, "something is cracking") replaces the screenshot as `en.png`, and without the caption as
+  `pl.png`, until Jan writes a Polish line. Live with `v2.0.2`; since `v2.0.3` its address carries
+  its version (`/share/en.png?v=…`, #439), so a platform fetches the new card for a new address; one
+  already cached keeps the old card until it is asked to scrape again (Facebook's Sharing Debugger,
+  LinkedIn's Post Inspector). Sources in `tests/share-art/`; "The seed" and "The crack at night"
+  wait for the rotation (#434).
+- **CI for a private repository** (ADR 0023). Trimmed and the runner prepared (#421, merged). Next,
+  by Jan (#422, #423, then #420): a server (an 8-core x86_64, Ubuntu 24.04), then
+  `infra/runner/README.md` step by step, one run by hand with `E2E_RUNNER` set, the performance
+  summary compared with GitHub's. Only after that the repository goes private.
 - **#291, the soft start, is built and checked.** Jan saw the cover (#299, closed) and ran an
   invitation end to end on the preview (#300, closed). His one change to the cover, the blob, is in
   (#302).
@@ -240,7 +265,7 @@ watcher for new ones. Brief Jan before each batch.
   shakes, theme). **All three are on `rebuild`** since 19 Dec, as one squash commit (#378, with #381
   and #383 merged into their bases first), each after two rounds of review. The cursor stays while
   the mouse steers and goes only while the keys do (Jan, 19 Dec); a designed, interactive cursor is
-  parked in #389. `v2.0.1` is out; #317 stays open until a game on strm.dev has saved a time. **A
+  parked in #389. #317 is closed (19 Dec); boards for narrow and wide screens followed as #445. **A
   failed read no longer decides** (#388, 19 Dec): only a failed save hands the visit to the
   browser's board; a slow or failed read falls back for that read alone.
 - **The game's stones are in** (#396, by Opus in the cloud, steered by Jan in six rounds; merged on
@@ -278,13 +303,21 @@ watcher for new ones. Brief Jan before each batch.
   from an iPhone shows it), Firefox, a pen, a row with the stage `production`. The reading is #415
   (lead, a wireframe first; Jan, 19 Dec: it comes after `v2.0.1`; its place is a page of the private
   part, #409, so its build waits for #410).
-- Nothing is half-done in the lead session. One pull request is open: #342 (Cursor, #242: a flick
-  settles on a title card it has not seen), `ready for review` since 17 Dec and not reviewed. It
-  changes the tour's settle in `packages/narrative`, which production does not show before the
-  premiere, so it is not part of `v2.0.1`; it needs the lead's review and Jan's thumb on a phone.
+- **Open pull requests** (20 Dec): #342 (Cursor, #242: a flick settles on a title card it has not
+  seen; `ready for review` since 17 Dec, not reviewed; it changes the tour's settle, which the
+  public sees from the premiere, so it needs the lead's review and Jan's thumb on a phone before 8
+  Jan); #447 (#341, the flaky sheet test, `ready for review`); #455 (#453, `ready for review`); #456
+  (the game pauses on a resized window); #410 (#409, `changes requested`; its ADR must be renumbered
+  to 0025, since 0024 is the boards' ADR of #445); #427 (the infra plan in NOW, conflicting, its
+  content is in the roadmap above).
 
 ## Waiting for Jan
 
+- **For the premiere** (board review, 20 Dec; each has a Target on the board): #234 the platforms
+  and the posts; #157 the role line and where it is written; whether Polish (#12, #227, #233) and
+  the CV variants (#184) are part of `v2.1.0` or come after it; #152 step 2 (what is measured, one
+  line in the blob's menu and the switch) as the lead's draft for his words; where the pill lives
+  once the cover is gone.
 - **#441, production's data apart from the other stages'** (Jan, 19 Dec: before any new feature of
   the panel). His choice between a database of their own for the previews (recommended), a `stage`
   column on the three tables that lack one, or both; the answer becomes an ADR.
@@ -307,7 +340,6 @@ watcher for new ones. Brief Jan before each batch.
   live", which is wrong for an English-only production, and #249, three of the five copy variants.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
   done.
-- Writing: #227, #233.
 - **#324, the merge and the vertical split**, by ear and on a phone (25 min): his JSON from the lab,
   and three default decisions of the column (the middle or the top, now a toggle in the lab, with
   the balance; the 760 px breakpoint; equal widths).
@@ -328,13 +360,18 @@ watcher for new ones. Brief Jan before each batch.
 ## Next step
 
 1. `v2.0.4` on Jan's word (the release steps are under "Branches": move `main`, WAIT for CI on
-   `main`, then tag). Then #441: put the three options to Jan on one screen; his answer is the ADR;
-   then one delegable issue builds it.
-2. #415 after #441, starting from Jan's reaction to the local report. **Weekly usage analysis**
+   `main`, then tag; migration 0006 first). Then #441: the three options to Jan on one screen; his
+   answer is the ADR; then one delegable issue builds it, before #260 wipes the test data.
+2. #440: CI faster on GitHub's runners now (shards while the repository is public); the runner
+   (#420) waits until after the premiere.
+3. Reviews: #342 (#242), #447 (#341), #455 (#453). Then a Cursor batch on #96 from the board's
+   `who:Delegate` with a Target before 11 Jan (#151 first).
+4. #415 after #441, starting from Jan's reaction to the local report. **Weekly usage analysis**
    (Jan, 19 Dec: collect to the end of the year, one larger analysis a week): due Sat 26 Dec and Thu
    31 Dec. The thread is a private draft on the project board ("Usage analyses: the weekly thread");
    reports and rows stay local, outside this repository.
-3. The welcome line and #249, as a `v2.0.x`. Then the tester invitations, from the panel on
+5. The welcome line and #249, as a `v2.0.x`. Then the tester invitations, from the panel on
    strm.dev.
-4. After that: #242, the note of #152, the premiere campaign (#234). On 11 Jan 2027 the cover's flag
-   is deleted and `v2.1.0` is tagged (the last section of the runbook).
+6. By Fri 8 Jan: everything on the board with a Target up to then is done or moved after the
+   premiere by Jan. **On Mon 11 Jan 2027** the cover's flag is deleted and `v2.1.0` is tagged (the
+   last section of the runbook, #47), and the campaign starts (#234).
