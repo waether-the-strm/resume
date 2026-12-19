@@ -73,13 +73,20 @@ export function stageOf(url: URL): Stage {
   return "preview"
 }
 
-/** A name as it is kept: one space between words, trimmed, at most `NAME_MAX` characters. */
+/**
+ * A name as it is kept: no control or format characters, one space between words, trimmed, at
+ * most `NAME_MAX` characters, cut between code points so an emoji is never halved.
+ */
 export const cleanName = (name: string): string =>
-  name
-    .replace(/[\p{C}]/gu, "")
-    .replace(/\s+/g, " ")
-    .trim()
+  [
+    ...name
+      .replace(/[\p{C}]/gu, "")
+      .replace(/\s+/g, " ")
+      .trim(),
+  ]
     .slice(0, NAME_MAX)
+    .join("")
+    .trim()
 
 // Stems of words no name on Jan's page should carry, in English and Polish. Matched after the name
 // is folded: lower case, no accents, digits read as the letters they stand in for, only letters

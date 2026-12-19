@@ -199,7 +199,8 @@ export function step(s: State, dt: number, input: Input): GameEvent[] {
     if (s.started) s.clock += h
     if (s.ball.stuck) rest(s)
     else moveBall(s, h, events)
-    moveCrumbs(s, h, events)
+    // Once the last brick breaks the time is taken: a crumb in that substep is not caught.
+    if (!s.done) moveCrumbs(s, h, events)
   }
   return events
 }

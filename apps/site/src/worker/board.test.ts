@@ -76,6 +76,8 @@ test("the score may outrun the wall clock: penalties count, the play clock is wh
 test("a name is cleaned, and the obvious insults are refused, folded or disguised", () => {
   assert.equal(cleanName("  Ada \n  Lovelace  "), "Ada Lovelace")
   assert.equal(cleanName("x".repeat(40)).length, 16)
+  const face = String.fromCodePoint(0x1f600)
+  assert.equal(cleanName(`${"x".repeat(15)}${face}${face}`), `${"x".repeat(15)}${face}`)
   for (const bad of ["FUCK", "f.u.c.k", "Sh1t", "kurwa", "KuRwA", "chuj", "huj123"]) {
     assert.equal(blockedName(bad), true, bad)
   }

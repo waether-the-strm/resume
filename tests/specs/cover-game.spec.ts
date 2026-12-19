@@ -29,6 +29,45 @@ test.describe("with reduced motion", () => {
 test.describe("with motion", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
+  test("a game that does not load leaves the pill a link: the press goes to /play/", async ({
+    page,
+  }) => {
+    await page.route(/\/_astro\/game\.[^/]*\.js$/, (route) => route.abort())
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page).toHaveURL(/\/play\/$/)
+  })
+
+  test("a key let go elsewhere is let go; a second game after Escape starts clean", async ({
+    page,
+  }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    const paddle = page.locator(".game__paddle")
+    const at = () => paddle.evaluate((p) => (p as HTMLElement).style.translate)
+    // Held, then the window loses the keyboard: the key is let go there, and the paddle stops.
+    await page.keyboard.down("ArrowLeft")
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")))
+    const stopped = await at()
+    await page.waitForTimeout(300)
+    expect(await at()).toBe(stopped)
+    await page.keyboard.up("ArrowLeft")
+    // Escape, then a second game from the same pill.
+    await page.keyboard.press("Escape")
+    await expect(game(page)).toHaveCount(0)
+    if ((await split(page).getAttribute("data-state")) !== "split") {
+      await whole(page).click({ delay: 50 })
+    }
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    await expect(page.locator(".game__hint")).toBeVisible()
+    await expect(page.locator(".game__clock")).toHaveText(/^0\.0/)
+  })
+
   test("the cover carries none of the game until the press", async ({ page }) => {
     await page.goto(PATH)
     await expect(page.locator("script[data-game-words]")).toHaveCount(1)
