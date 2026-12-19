@@ -155,8 +155,6 @@ export interface SplitParams {
   hintRest: number
   /** How many times the pill twitches in a round. 0: no twitch, only the words. */
   hintTwitches: number
-  /** How far into the strain a twitch is pulled, in milliseconds of a mouse held. */
-  hintTwitch: number
   /** The time from the start of one twitch to the start of the next, in milliseconds. */
   hintGap: number
   /** "pssst…" takes the pill's words this long after the last twitch ends, in milliseconds. */
@@ -268,7 +266,6 @@ export const DEFAULTS: SplitParams = {
   hintWait: 6000,
   hintRest: 6000,
   hintTwitches: 2,
-  hintTwitch: 300,
   hintGap: 3000,
   hintPssst: 2000,
   hintHold: 2000,
@@ -370,7 +367,6 @@ export const COLUMN: SplitParams = {
   hintWait: 6000,
   hintRest: 6000,
   hintTwitches: 2,
-  hintTwitch: 300,
   hintGap: 3000,
   hintPssst: 2000,
   hintHold: 2000,

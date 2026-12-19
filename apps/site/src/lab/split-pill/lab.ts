@@ -334,7 +334,7 @@ function lab(): void {
   function seekHint(at: number): void {
     const timeline = the.timeline()
     if (!timeline) return
-    roundAt = Math.min(hintLengthOf(timeline, playing(), the.hintSaysHold()), Math.max(0, at))
+    roundAt = Math.min(hintLengthOf(playing(), the.hintSaysHold()), Math.max(0, at))
     if (the.state() !== "whole") the.reset()
     the.hintSeek(roundAt)
   }
@@ -463,14 +463,14 @@ function lab(): void {
       : motion === "split"
         ? stagesOf(timeline, playing())
         : motion === "hint"
-          ? hintStagesOf(timeline, playing(), holdMe)
+          ? hintStagesOf(playing(), holdMe)
           : strainStagesOf(timeline, playing())
     const total = !timeline
       ? 0
       : motion === "split"
         ? Math.round(timeline.duration * 1000)
         : motion === "hint"
-          ? hintLengthOf(timeline, playing(), holdMe)
+          ? hintLengthOf(playing(), holdMe)
           : strainLength(timeline, playing())
     const key = JSON.stringify([motion, showing, marks, total])
     stageBar.hidden = offSlot.hidden = marks.length === 0
@@ -912,8 +912,8 @@ function lab(): void {
   host.append(transport, more, clear, el("div", { className: "lab__groups" }, ...groups), drawer)
 
   /** The stage of the hint's line a moment is in, named as on the line above the readout. */
-  function stageAt(timeline: NonNullable<ReturnType<SplitPill["timeline"]>>, at: number): string {
-    const marks = hintStagesOf(timeline, playing(), the.hintSaysHold())
+  function stageAt(at: number): string {
+    const marks = hintStagesOf(playing(), the.hintSaysHold())
     const inside = marks.filter((mark) => at >= mark.from && at < mark.to)
     return (inside[inside.length - 1] ?? marks[marks.length - 1])?.stage ?? ""
   }
@@ -953,7 +953,7 @@ function lab(): void {
     } else if (motion === "hint") {
       // The hint's line: the time since the visitor's last input. The thumb follows a round while
       // it runs, and holds where the scrubber put it.
-      const length = hintLengthOf(timeline, playing(), the.hintSaysHold())
+      const length = hintLengthOf(playing(), the.hintSaysHold())
       scrub.max = String(length)
       const at = the.hintTime()
       scrub.value = String(Math.round(Math.min(length, at ?? 0)))
@@ -962,7 +962,7 @@ function lab(): void {
           ? `the pair is ${state}: a press ended the hint`
           : at === undefined
             ? `0 / ${length} ms · waiting for the visitor to be idle`
-            : `${Math.round(at)} / ${length} ms · ${stageAt(timeline, at)}` +
+            : `${Math.round(at)} / ${length} ms · ${stageAt(at)}` +
               (the.hintSaysHold() ? "" : ' · no "hold me!" here')
     } else {
       // The strain's line: the time since the press. The thumb follows the time held, and stays

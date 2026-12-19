@@ -17,9 +17,9 @@
 .ui-split {
   /* 0 while the right half is filled, 1 once it has emptied to its line: the script sets it. */
   --split-quiet: 0;
-  /* The hint's "hold me!" is 0 not yet in to 1 in, and "pssst…" slides by this far while it comes
-     in: the script sets both (#394). */
-  --hint-hold: 0;
+  /* How far "pssst…" has moved aside for "hold me!", 0 to 1: the script sets it from the pill's
+     drawn width, and `--hint-shift` is how far it moves in all (#394, #399). */
+  --hint-slide: 0;
   --hint-shift: 0px;
   position: relative;
   isolation: isolate;
@@ -106,11 +106,11 @@
 }
 .ui-split:is([data-state="straining"], [data-state="splitting"], [data-state="merging"])
   .ui-split__gum,
-.ui-split[data-hint="twitch"] .ui-split__gum {
+.ui-split[data-hint] .ui-split__gum {
   display: block;
 }
 .ui-split:is([data-state="straining"], [data-state="splitting"], [data-state="merging"]) .ui-pill,
-.ui-split[data-hint="twitch"] .ui-pill {
+.ui-split[data-hint] .ui-pill {
   background: none;
   box-shadow: none;
   transition: none;
@@ -193,12 +193,12 @@
   visibility: visible;
 }
 /* "hold me!" is added to "pssst…": the words stand centred as they are, and slide by half of what
-   is added as it comes in (`--hint-shift`, measured; `--hint-hold`, 0 to 1). */
+   is added as the pill grows to take it (`--hint-shift`, measured; `--hint-slide`, 0 to 1). */
 .ui-split__hint-words {
   /* The pill's own height, so the words stand where its words do. */
   padding: var(--pill-pad);
   padding-inline: 0;
   display: inline-flex;
   column-gap: 1ch;
-  translate: calc((1 - var(--hint-hold)) * var(--hint-shift)) 0;
+  translate: calc((1 - var(--hint-slide)) * var(--hint-shift)) 0;
 }

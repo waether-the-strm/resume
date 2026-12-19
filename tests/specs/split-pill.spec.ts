@@ -478,8 +478,9 @@ test.describe("the idle merge", () => {
 })
 
 test.describe("the hint: the pill plays a round by itself", () => {
-  // #394: while the pill is whole and nobody is there it twitches (the strain's beginning), then
-  // says "pssst…", then "pssst… hold me!", then its own words come back, round and round. The
+  // #394, #399: while the pill is whole and nobody is there it wobbles like rubber (wider, then
+  // narrower), then says "pssst…", then "pssst… hold me!", then its own words come back, round and
+  // round; the pill stretches or shrinks to fit each set of words. The
   // page's clock is the test's (`page.clock`): a round is seconds long, and the specs read it
   // without waiting for it. At the defaults: the first twitch at 6 s, the second at 9 s, "pssst…"
   // at about 11.6 s, "hold me!" two seconds on, the words back at about 18 s.
@@ -576,6 +577,105 @@ test.describe("the hint: the pill plays a round by itself", () => {
     await until(page, "twitch")
   })
 
+  /** The pill as the hint draws it: the gum's body, in pixels, and the words' boxes. */
+  const drawn = (page: Page) =>
+    page.evaluate(() => {
+      const body = document.querySelector<SVGPathElement>(".ui-split__gum .ui-split__fill")!
+      const rect = body.getBoundingClientRect()
+      const words = [...document.querySelectorAll(".ui-split__hint-words > span")].map((each) => {
+        const box = each.getBoundingClientRect()
+        return { left: box.left, right: box.right, opacity: Number(getComputedStyle(each).opacity) }
+      })
+      const own = document.querySelector(".ui-split__label")!.getBoundingClientRect()
+      return {
+        left: rect.left,
+        right: rect.right,
+        width: rect.width,
+        height: rect.height,
+        shown: getComputedStyle(body.ownerSVGElement!).display !== "none",
+        words,
+        own: { left: own.left, right: own.right },
+      }
+    })
+
+  test("the pill is drawn narrower for pssst… and wider for hold me!, with room at its ends", async ({
+    page,
+  }) => {
+    await still(page)
+    await page.clock.runFor(4_000)
+    const rest = (await boxes(page)).pill
+    const restWidth = rest[2]!
+    // The wobble: the drawn pill goes wider than rest, and under it, and is always a pill.
+    await until(page, "twitch")
+    let wider = 0
+    let narrower = Infinity
+    while ((await hint(page)) === "twitch") {
+      const now = await drawn(page)
+      wider = Math.max(wider, now.width)
+      narrower = Math.min(narrower, now.width)
+      expect(now.height).toBeLessThan(now.width)
+      await page.clock.runFor(10)
+    }
+    expect(wider).toBeGreaterThan(restWidth * 1.05)
+    expect(narrower).toBeLessThan(restWidth - 1)
+    // "pssst…": the pill has shrunk to its words; the words stand inside it with room at both ends.
+    await until(page, "pssst")
+    await page.clock.runFor(1_500)
+    const pssst = await drawn(page)
+    expect(pssst.width).toBeLessThan(restWidth - 20)
+    // Settled, the pill has its own height at any width.
+    expect(Math.abs(pssst.height - rest[3]!)).toBeLessThan(0.6)
+    expect(pssst.words[0]!.left - pssst.left).toBeGreaterThan(10)
+    expect(pssst.right - pssst.words[0]!.right).toBeGreaterThan(10)
+    // "hold me!": wider than at rest, and both words inside it with the same room.
+    await until(page, "hold")
+    await page.clock.runFor(1_500)
+    const hold = await drawn(page)
+    expect(hold.width).toBeGreaterThan(restWidth + 10)
+    expect(Math.abs(hold.height - rest[3]!)).toBeLessThan(0.6)
+    expect(hold.width).toBeGreaterThan(pssst.width)
+    expect(hold.words[0]!.left - hold.left).toBeGreaterThan(10)
+    expect(hold.right - hold.words[1]!.right).toBeGreaterThan(10)
+    // Both ends stay round: the body's box is as tall as the pill's, and the layout has not moved.
+    expect(hold.height).toBeLessThan(rest[3]! + 2)
+    expect((await boxes(page)).pill).toEqual(rest)
+    // Whenever the hint shows, the words are clipped to the pill as it is drawn: the clip is that
+    // pill, so a word that slides in from beside it is never seen outside it.
+    for (let spent = 0; spent < 3_000; spent += 20) {
+      const now = await drawn(page)
+      const clip = await page
+        .locator(".ui-split__hint")
+        .evaluate((el) => (el as HTMLElement).style.clipPath)
+      const numbers = /M ([\d.-]+) [\d.-]+ H ([\d.-]+) A ([\d.-]+)/.exec(clip)
+      if (!numbers) throw new Error(`no clip while the hint shows: "${clip}"`)
+      const clipped = Number(numbers[2]) - Number(numbers[1]) + 2 * Number(numbers[3])
+      expect(Math.abs(clipped - now.width)).toBeLessThan(0.6)
+      await page.clock.runFor(20)
+    }
+  })
+
+  test("a round leaves the pill as it found it: the same pixels before and after", async ({
+    page,
+  }) => {
+    await still(page)
+    await page.clock.runFor(4_000)
+    const box = await whole(page).boundingBox()
+    if (!box) throw new Error("the pill has no box")
+    // Just the pill and a few pixels around it: the page's own specks drift across the rest.
+    const clip = { x: box.x - 2, y: box.y - 2, width: box.width + 4, height: box.height + 4 }
+    // The pointer is away, so nothing hovers.
+    await page.mouse.move(2, 2)
+    await page.clock.runFor(100)
+    const before = await page.screenshot({ clip })
+    await until(page, "twitch")
+    await until(page, "back")
+    await until(page, null)
+    // The pill's own words are back and the gum is gone.
+    await expect(page.locator(".ui-split__gum")).toBeHidden()
+    const after = await page.screenshot({ clip })
+    expect(after.equals(before)).toBe(true)
+  })
+
   test("the link keeps one name all through the round, and the hint's words are hidden", async ({
     page,
   }) => {
@@ -616,6 +716,10 @@ test.describe("the hint: the pill plays a round by itself", () => {
       expect(await shown(page)).toEqual({ own: 1, words: [1, 1], overlay: "hidden" })
       expect(await label(page).evaluate((el) => el.getAttribute("style") ?? "")).toBe("")
       expect(await whole(page).evaluate((el) => el.getAttribute("style") ?? "")).toBe("")
+      await expect(page.locator(".ui-split__gum")).toBeHidden()
+      expect(
+        await page.locator(".ui-split__hint").evaluate((el) => (el as HTMLElement).style.clipPath)
+      ).toBe("")
       await page.mouse.up()
       // And it splits, as a click at rest does.
       await expect(split(page)).toHaveAttribute("data-state", "splitting")
@@ -1419,7 +1523,7 @@ test.describe("the lab: stages, filter, only what applies", () => {
           .first()
           .click()
         await expect(page.locator(".lab__filter")).toContainText("Twitch")
-        expect(await knobs(page).count()).toBe(4)
+        expect(await knobs(page).count()).toBe(3)
         await page.locator(".lab__filter").click()
         await motionSwitch(page).getByText("Split").click()
         await expect(page).not.toHaveURL(/motion=/)
