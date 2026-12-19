@@ -33,6 +33,10 @@ const en = {
     won: "Every letter is free",
     yourTime: "Your time",
     name: "Your name for the board",
+    /** Under the name field: what saving does (#453). Draft words, Jan's to change. */
+    nameNote: "Your name and time will be visible to everyone here.",
+    /** The box under it, off by default: saves the name as its first letter and three bullets. */
+    nameInitial: "Show only my first letter",
     save: "Put me on the board",
     saved: "On the board",
     board: "Fastest",

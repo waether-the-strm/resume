@@ -402,6 +402,9 @@ test.describe("what the game reports", () => {
     expect(end?.freed).toBeGreaterThan(0)
     expect(end?.playMs).toBeGreaterThan(0)
     expect(end?.scoreMs).toBeGreaterThanOrEqual(0)
+    // Whole seconds, in milliseconds: never equal to the time on the board (ADR 0022, 20 Dec).
+    expect(Number(end?.playMs) % 1000).toBe(0)
+    expect(Number(end?.scoreMs) % 1000).toBe(0)
     expect(typeof end?.lost).toBe("number")
     expect(fieldsOf(sent, "game_ball_lost")).toHaveLength(Math.min(12, Number(end?.lost)))
     expect(["under30", "30to50", "over50"]).toContain(end?.fps)
@@ -410,13 +413,73 @@ test.describe("what the game reports", () => {
     expect(end?.control).toBeUndefined()
     expect(fieldsOf(sent, "game_move")).toEqual([])
     const [save] = fieldsOf(sent, "game_save")
-    expect(save).toMatchObject({ game: 1, result: "saved" })
+    expect(save).toMatchObject({ game: 1, result: "saved", initial: false })
     expect(save?.place).toBeGreaterThanOrEqual(1)
     expect(fieldsOf(sent, "game_start")[1]).toMatchObject({ game: 2, from: "again" })
     const order = events(sent).map((event) => event.t)
     expect(order.indexOf("game_end")).toBeLessThan(order.indexOf("game_save"))
     // Nothing typed is ever reported.
     expect(JSON.stringify(sent)).not.toContain("Grace")
+  })
+
+  test("a time saved under its first letter: the save says so, and nothing of the name", async ({
+    page,
+  }) => {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.route("**/api/board", (route) => {
+      if (route.request().method() !== "POST") return route.continue()
+      const { name, ms } = route.request().postDataJSON() as { name: string; ms: number }
+      return route.fulfill({
+        status: 201,
+        json: { entries: [{ name, ms, at: "2026-12-20 10:00:00" }], rank: 0 },
+      })
+    })
+    await handOverClock(page)
+    await page.goto(`${PATH}?play=bot`)
+    await page.mouse.move(200, 200)
+    const card = page.locator(".game__card")
+    await playToTheEnd(page)
+    await expect(card).toBeVisible()
+    await page.locator(".game__input").fill("Marta")
+    await page.getByRole("checkbox", { name: "Show only my first letter" }).check()
+    await page.locator(".game__save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("M\u2022\u2022\u2022")
+    // Leaving sends what is left.
+    await page.locator(".game__again").click()
+    await expect(card).toHaveCount(0)
+    await expect.poll(() => fieldsOf(sent, "game_save"), { timeout: 5_000 }).toHaveLength(1)
+    expect(fieldsOf(sent, "game_save")[0]).toMatchObject({
+      game: 1,
+      result: "saved",
+      initial: true,
+    })
+    const [end] = fieldsOf(sent, "game_end")
+    expect(Number(end?.playMs) % 1000).toBe(0)
+    expect(Number(end?.scoreMs) % 1000).toBe(0)
+    expect(JSON.stringify(sent)).not.toContain("Marta")
+    expect(JSON.stringify(sent)).not.toContain("\u2022")
+  })
+
+  test("a time not saved: the skip says whether the box was ticked", async ({ page }) => {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await handOverClock(page)
+    await page.goto(`${PATH}?play=bot`)
+    await page.mouse.move(200, 200)
+    const card = page.locator(".game__card")
+    await playToTheEnd(page)
+    await expect(card).toBeVisible()
+    await page.getByRole("checkbox", { name: "Show only my first letter" }).check()
+    await page.locator(".game__again").click()
+    await expect(card).toHaveCount(0)
+    await expect.poll(() => fieldsOf(sent, "game_save"), { timeout: 5_000 }).toHaveLength(1)
+    expect(fieldsOf(sent, "game_save")[0]).toEqual({
+      game: 1,
+      result: "skipped",
+      place: 0,
+      initial: true,
+    })
   })
 })
 

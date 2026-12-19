@@ -1,7 +1,16 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { PARAMS } from "./params.ts"
-import { cleanName, insert, localBoard, remoteBoard, type Entry } from "./board.ts"
+import {
+  cleanName,
+  insert,
+  localBoard,
+  MASK,
+  maskName,
+  NAME_MAX,
+  remoteBoard,
+  type Entry,
+} from "./board.ts"
 import {
   aim,
   ballRadius,
@@ -181,6 +190,8 @@ test("no words is a game already won", () => {
   assert.equal(game([]).done, true)
 })
 
+/** A combining acute accent: with the letter before it, one grapheme. */
+const acute = String.fromCodePoint(0x301)
 const entry = (name: string, ms: number): Entry => ({ name, ms, at: "2026-12-18T12:00:00Z" })
 
 test("the board keeps the ten fastest, and a tie goes to the first", () => {
@@ -205,6 +216,41 @@ test("a name loses control and format characters, and is cut between code points
   assert.equal(cleanName(zeroWidth + zeroWidth), "")
   assert.equal(cleanName(`${override}Ada`), "Ada")
   assert.equal(cleanName(`${"x".repeat(15)}${face}${face}`), `${"x".repeat(15)}${face}`)
+})
+
+test("a name saved under its first letter: the first grapheme as typed, then three bullets", () => {
+  const face = String.fromCodePoint(0x1f600)
+  const thumb = String.fromCodePoint(0x1f44d, 0x1f3fd) // a thumb with a skin tone: one grapheme
+  assert.equal(MASK, "\u2022\u2022\u2022")
+  assert.equal(maskName("Marta"), "M\u2022\u2022\u2022")
+  assert.equal(maskName("ada"), "a\u2022\u2022\u2022", "no change of case")
+  assert.equal(maskName("\u0141ucja"), "\u0141\u2022\u2022\u2022")
+  // A letter with a combining accent is one grapheme: kept whole.
+  assert.equal(maskName(`e${acute}mile`), `e${acute}\u2022\u2022\u2022`)
+  assert.equal(maskName(`${face} Ada`), `${face}\u2022\u2022\u2022`)
+  assert.equal(maskName(`${thumb}Ada`), `${thumb}\u2022\u2022\u2022`)
+  assert.equal(maskName("M"), "M\u2022\u2022\u2022", "three bullets, whatever the length")
+  assert.equal(maskName("x".repeat(40)), "x\u2022\u2022\u2022")
+  assert.equal(maskName("   Marta   Ada  "), "M\u2022\u2022\u2022", "spaces first are cleaned")
+  assert.equal(maskName("   "), "", "a name that cleans to nothing is nothing")
+  assert.equal(maskName(String.fromCodePoint(0x200b)), "")
+  // A masked name is kept as it is by the page's own cleaning.
+  assert.equal(cleanName(maskName("Marta")), maskName("Marta"))
+})
+
+test("a masked name never grows past the longest name, so nothing cuts its bullets", () => {
+  // One grapheme of many marks: cut so the bullets still fit.
+  const heavy = `a${acute.repeat(30)}`
+  const masked = maskName(heavy)
+  assert.ok(masked.endsWith(MASK))
+  assert.ok([...masked].length <= NAME_MAX)
+})
+
+test("the local board keeps a masked name as it is", async () => {
+  const board = localBoard(undefined)
+  const { entries, rank } = await board.add(entry(maskName("Marta"), 30_000))
+  assert.equal(rank, 0)
+  assert.equal(entries[0]?.name, "M\u2022\u2022\u2022")
 })
 
 test("the local board keeps a time this visit when the storage will not write", async () => {

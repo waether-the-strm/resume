@@ -19,7 +19,7 @@
 // (sound-plan.ts, sound.ts), and the bricks' pops and cracks, the ball's trail, the combo.
 
 import type { UsageReport } from "../../lib/usage.ts"
-import { cleanName, NAME_MAX, type Board, type Entry } from "./board.ts"
+import { cleanName, maskName, NAME_MAX, type Board, type Entry } from "./board.ts"
 import { JUICE, PARAMS, scaleOf } from "./params.ts"
 import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
 import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
@@ -27,7 +27,15 @@ import { gameSound } from "./sound.ts"
 import { createGems, readColor, type GemTile, type NoGems } from "./gems.ts"
 import { pack, textLayer } from "./text-layer.ts"
 import { gameMenu, type MenuPrefs, type MenuWords } from "./menu.ts"
-import { controlOf, controls, countFrame, fpsClass, noFrames, type Control } from "./report.ts"
+import {
+  controlOf,
+  controls,
+  countFrame,
+  fpsClass,
+  noFrames,
+  wholeSecondsMs,
+  type Control,
+} from "./report.ts"
 import {
   aim,
   ballRadius,
@@ -55,6 +63,8 @@ export interface GameWords extends MenuWords {
   won: string
   yourTime: string
   name: string
+  nameNote: string
+  nameInitial: string
   save: string
   saved: string
   board: string
@@ -912,9 +922,19 @@ export function play(options: PlayOptions): { leave(): void } {
     nameInput.setAttribute("autocomplete", "nickname")
     nameInput.required = true
     label.htmlFor = nameInput.id = "game-name"
+    // What saving does, said before it is done (#453); a reader hears it as the field's description.
+    const nameNote = el("p", "game__name-note", words.nameNote)
+    nameNote.id = "game-name-note"
+    nameInput.setAttribute("aria-describedby", nameNote.id)
+    // Off by default. On, the name is masked here, before anything is sent (`maskName`).
+    const initial = el("label", "game__initial")
+    const initialBox = el("input", "game__initial-box")
+    initialBox.type = "checkbox"
+    initialBox.name = "initial"
+    initial.append(initialBox, el("span", "game__initial-text", words.nameInitial))
     const save = el("button", "ui-pill game__save", words.save)
     save.type = "submit"
-    form.append(label, nameInput, save)
+    form.append(label, nameInput, nameNote, initial, save)
     const list = el("ol", "game__board")
     const boardTitle = el("h3", "game__board-title", words.board)
     const note = el("p", "game__note", words.boardNote)
@@ -947,19 +967,28 @@ export function play(options: PlayOptions): { leave(): void } {
     // The card works at once; the board fills in when it arrives, unless a save answered first.
     let saved = false
     // What became of the time, said once: here, or as skipped when the player plays again or
-    // leaves. The name itself is never said.
-    const keeping = { game: said.game, said: false, refusedName: false }
+    // leaves. The name itself is never said; whether it went as its first letter is.
+    const keeping = { game: said.game, said: false, refusedName: false, initial: false }
     pending = keeping
+    initialBox.addEventListener("change", () => {
+      keeping.initial = initialBox.checked
+    })
     const kept = (result: "saved" | "local" | "refused" | "failed", rank = -1): void => {
       if (keeping.said) return
       keeping.said = true
-      report?.("game_save", { game: keeping.game, result, place: rank >= 0 ? rank + 1 : 0 })
+      report?.("game_save", {
+        game: keeping.game,
+        result,
+        place: rank >= 0 ? rank + 1 : 0,
+        initial: keeping.initial,
+      })
     }
     form.addEventListener("submit", async (event) => {
       event.preventDefault()
-      const name = cleanName(nameInput.value)
+      keeping.initial = initialBox.checked
+      const name = keeping.initial ? maskName(nameInput.value) : cleanName(nameInput.value)
       if (!name) return
-      nameInput.disabled = save.disabled = true
+      nameInput.disabled = save.disabled = initialBox.disabled = true
       const { entries, rank, refused } = await board
         .add({
           name,
@@ -980,7 +1009,7 @@ export function play(options: PlayOptions): { leave(): void } {
       if (refused === "name") {
         // Another name may pass: the time is still the player's to save.
         note.textContent = words.nameRefused
-        nameInput.disabled = save.disabled = false
+        nameInput.disabled = save.disabled = initialBox.disabled = false
         nameInput.select()
         return
       }
@@ -1020,8 +1049,9 @@ export function play(options: PlayOptions): { leave(): void } {
     report?.("game_end", {
       game: said.game,
       outcome,
-      playMs: Math.round(state.clock * 1000),
-      scoreMs: Math.round(timeOf(state) * 1000),
+      // Whole seconds: never equal to a time on the board, so never joined to a name.
+      playMs: wholeSecondsMs(state.clock),
+      scoreMs: wholeSecondsMs(timeOf(state)),
       lost: said.lost,
       bricks: state.bricks.length,
       broken: state.broken,
@@ -1036,7 +1066,7 @@ export function play(options: PlayOptions): { leave(): void } {
   }
 
   /** The time of the game that ended, not yet saved. */
-  let pending: { game: number; said: boolean; refusedName: boolean } | undefined
+  let pending: { game: number; said: boolean; refusedName: boolean; initial: boolean } | undefined
   /** The game is over for the player: unless it was won, it was left; a time not saved, skipped. */
   function done(): void {
     if (phase !== "end") finish("left")
@@ -1046,6 +1076,7 @@ export function play(options: PlayOptions): { leave(): void } {
         game: pending.game,
         result: pending.refusedName ? "refused" : "skipped",
         place: 0,
+        initial: pending.initial,
       })
     }
     pending = undefined

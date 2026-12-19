@@ -87,6 +87,18 @@ test("fields the list does not name are dropped", () => {
   assert.deepEqual(cleanFields("first_input", "touch"), {})
 })
 
+test("a save says whether the box was ticked, yes or no, and nothing about the name", () => {
+  assert.equal(USAGE_EVENTS.game_save.initial, "bool")
+  assert.deepEqual(
+    cleanFields("game_save", { game: 1, result: "saved", place: 3, initial: true, name: "M" }),
+    { game: 1, result: "saved", place: 3, initial: true }
+  )
+  assert.deepEqual(cleanFields("game_save", { game: 1, result: "skipped", initial: "yes" }), {
+    game: 1,
+    result: "skipped",
+  })
+})
+
 test("a batch is parsed: unknown events and fields go, the rest stays", () => {
   const parsed = parseBatch(
     batch([

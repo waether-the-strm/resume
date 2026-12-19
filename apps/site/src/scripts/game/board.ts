@@ -51,6 +51,27 @@ export const cleanName = (name: string): string =>
     .join("")
     .trim()
 
+/** What follows the first letter of a name saved under its first letter: three bullets (U+2022). */
+export const MASK = "\u2022\u2022\u2022"
+
+/**
+ * A name saved under its first letter (#453): the first grapheme of the cleaned name, as typed,
+ * then `MASK`, whatever the name's length. Made in the page, before anything is sent, so the full
+ * name never leaves the browser. A name that cleans to nothing is nothing. A grapheme longer than
+ * the room left before `MASK` is cut, so the server's `cleanName` never cuts the bullets.
+ */
+export function maskName(name: string): string {
+  const clean = cleanName(name)
+  if (!clean) return ""
+  const first =
+    typeof Intl.Segmenter === "function"
+      ? ([...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(clean)][0]
+          ?.segment ?? "")
+      : // Without the segmenter (an old browser): the first code point.
+        ([...clean][0] ?? "")
+  return [...first].slice(0, NAME_MAX - [...MASK].length).join("") + MASK
+}
+
 /** Puts an entry in its place. A tie goes to the time set first. */
 export function insert(
   entries: readonly Entry[],
