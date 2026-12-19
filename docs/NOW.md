@@ -245,9 +245,15 @@ watcher for new ones. Brief Jan before each batch.
   gzip in all (the tracker 2.1, the pill's and the cover's reports 1.1). Known: the pair under a
   started game still merges by itself and says so (`pill_merge` after `pill_choice`), so "merged
   with no choice" is a merge with no choice since the split; the export's sample visits predate
-  `broken`, `pen` and `failed`. Not checked: a phone, touch, Safari, Firefox, the stones on a real
-  GPU, a row with the stage `production`. The reading, a tab in the panel, is #415 (lead, a
-  wireframe first).
+  `broken`, `pen` and `failed`. **Jan's own visit (19 Dec, #416, closed):** a laptop in Safari and
+  an iPhone in Chrome, 26 rows; he read them and they agree with what he did (the stones were drawn
+  on the phone's GPU, at 30 to 50 frames a second). The rows showed three faults of the measuring,
+  fixed in #430: a tap read as a mouse where the pointer came from a `click` (WebKit), a false
+  `webgl-lost` on leaving a game that drew the stones, `pill_strain.heldMs` not being the whole
+  hold. Not checked: the tap's fix in a real WebKit (it was imitated in Chromium; the next visit
+  from an iPhone shows it), Firefox, a pen, a row with the stage `production`. The reading is #415
+  (lead, a wireframe first; Jan, 19 Dec: it comes after `v2.0.1`; its place is a page of the private
+  part, #409, so its build waits for #410).
 - Nothing is half-done in the lead session. One pull request is open: #342 (Cursor, #242: a flick
   settles on a title card it has not seen), `ready for review` since 17 Dec and not reviewed. It
   changes the tour's settle in `packages/narrative`, which production does not show before the
@@ -255,15 +261,14 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Waiting for Jan
 
-- **The signal for `v2.0.1`**, which Jan held for the game's analytics (Jan, 19 Dec: the two go out
-  together). The collecting is merged and the migration applied; what is left before the signal is
-  his own look at it (#416). `rebuild` is ready and green. Then a session moves `main` to `rebuild`,
-  tags, watches the deploy and plays once on strm.dev to see that the board saves and that a row
-  arrives with the stage `production`.
-- **#416, the measuring** (10 min): visit the `rebuild` preview as a stranger would (a private
-  window, the laptop and the phone), then read the rows with the lead session. One decision: whether
-  `v2.0.1` waits for the note of #152 (the lead recommends not). ADR 0022 lists seven points the
-  lead session decided for him.
+- **The signal for `v2.0.1`.** Everything it waited for is on `rebuild`: the collecting is merged,
+  the migration applied, Jan's own visit read (#416) and its three faults fixed (#430). Jan, 19 Dec:
+  the release does not wait for the note of #152, which follows as a `v2.0.x`. On his word a session
+  moves `main` to `rebuild`, tags, watches the deploy and plays once on strm.dev to see that the
+  board saves and that a row arrives with the stage `production`.
+- **#415, the direction of the reading**: the lead proposed a funnel in plain counts split by phone
+  and desktop, then the visits as timelines, then a short list of friction; asked whether to draw
+  the grey wireframe that way. No answer yet.
 - Before the first invitation (step 12): the welcome line "Both English and Polish versions are
   live", which is wrong for an English-only production, and #249, three of the five copy variants.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
@@ -286,9 +291,9 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Next step
 
-1. The measuring: read the rows of Jan's own visit with him (#416; the export is
-   `/_feedback-review/usage.json?stage=preview`). Then #415: a wireframe of the tab on the sample
-   visits of `apps/site/src/worker/usage-fixture.ts`, brought up to the contract first.
+1. #415, once Jan answers on the direction: a grey wireframe of the reading on the sample visits of
+   `apps/site/src/worker/usage-fixture.ts` (brought up to the contract first) and on his two real
+   visits, saved locally for him.
 2. `v2.0.1`, on Jan's signal: `git push origin origin/rebuild:main` (a fast-forward, `rebuild` green
    first), `git tag -a v2.0.1 -m "v2.0.1" origin/main && git push origin v2.0.1`, watch the Deploy
    run, check strm.dev (the cover splits, the game starts, a time is saved on the board), close
