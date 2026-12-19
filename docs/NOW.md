@@ -281,11 +281,16 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Waiting for Jan
 
-- **One game on strm.dev that saves a time** (2 min, whenever he plays): it closes #317 and is the
-  first real row of the production board.
-- **#415, the direction of the reading**: the lead proposed a funnel in plain counts split by phone
-  and desktop, then the visits as timelines, then a short list of friction; asked whether to draw
-  the grey wireframe that way. No answer yet.
+- **#441, production's data apart from the other stages'** (Jan, 19 Dec: before any new feature of
+  the panel). His choice between a database of their own for the previews (recommended), a `stage`
+  column on the three tables that lack one, or both; the answer becomes an ADR.
+- **The pair on a phone closes before a choice** (from the first production rows): in the column
+  layout it merges by itself after 1.5 s (`mergeAfter` in `COLUMN`, his number of 17 Dec), and 7 of
+  18 phone visits saw it close with no choice made, one of them five times. His call whether that
+  number changes; a local report of the first visits is with him.
+- **#415, the reading**: blocked by #441. The direction the lead proposed (a funnel in plain counts
+  split by phone and desktop, then the visits as timelines, then a short list of friction) is now
+  drawn on real rows in that local report; his reaction to it is the answer.
 - Before the first invitation (step 12): the welcome line "Both English and Polish versions are
   live", which is wrong for an English-only production, and #249, three of the five copy variants.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
@@ -310,10 +315,10 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Next step
 
-1. #415, once Jan answers on the direction: a grey wireframe of the reading on the sample visits of
-   `apps/site/src/worker/usage-fixture.ts` (brought up to the contract first) and on his two real
-   visits, saved locally for him.
-2. When a time is on the production board: close #317.
+1. #441: put the three options to Jan on one screen; his answer is the ADR; then one delegable issue
+   builds it. Next to it #442 (delegable): five faults of the measuring found in the first
+   production rows, the first being that a tap on an iPhone is still recorded as a mouse.
+2. #415 after #441, starting from Jan's reaction to the local report.
 3. The welcome line and #249, as a `v2.0.x`. Then the tester invitations, from the panel on
    strm.dev.
 4. After that: #242, the note of #152, the premiere campaign (#234). On 11 Jan 2027 the cover's flag
