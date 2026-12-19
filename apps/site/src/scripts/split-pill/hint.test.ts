@@ -60,7 +60,7 @@ for (const [name, geometry, params] of layouts) {
     const steps = plan(limits, params, mouse)
     const first = steps.twitches[0]!
     const pulled = strainAt(params.hintTwitch, limits, params)
-    for (const held of [1, 100, 230, 450]) {
+    for (const held of [1, 100, 230, 300]) {
       const hint = hintAt(first.from + held, limits, params, mouse)
       const strain = strainAt(held, limits, params)
       assert.equal(hint.moment, "twitch")

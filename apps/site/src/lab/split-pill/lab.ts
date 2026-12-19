@@ -911,6 +911,13 @@ function lab(): void {
 
   host.append(transport, more, clear, el("div", { className: "lab__groups" }, ...groups), drawer)
 
+  /** The stage of the hint's line a moment is in, named as on the line above the readout. */
+  function stageAt(timeline: NonNullable<ReturnType<SplitPill["timeline"]>>, at: number): string {
+    const marks = hintStagesOf(timeline, playing(), the.hintSaysHold())
+    const inside = marks.filter((mark) => at >= mark.from && at < mark.to)
+    return (inside[inside.length - 1] ?? marks[marks.length - 1])?.stage ?? ""
+  }
+
   /** The pill moved or changed state: the transport shows where it is. */
   function sync(): void {
     const timeline = the.timeline()
@@ -955,8 +962,7 @@ function lab(): void {
           ? `the pair is ${state}: a press ended the hint`
           : at === undefined
             ? `0 / ${length} ms · waiting for the visitor to be idle`
-            : `${Math.round(at)} / ${length} ms` +
-              (roundAt !== undefined ? " · frozen" : " · playing") +
+            : `${Math.round(at)} / ${length} ms · ${stageAt(timeline, at)}` +
               (the.hintSaysHold() ? "" : ' · no "hold me!" here')
     } else {
       // The strain's line: the time since the press. The thumb follows the time held, and stays

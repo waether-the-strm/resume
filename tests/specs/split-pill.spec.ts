@@ -1431,8 +1431,7 @@ test.describe("the lab: stages, filter, only what applies", () => {
         await fresh(page, "?hint=16000")
         await expect(split(page)).toHaveAttribute("data-hint", "hold")
         await expect(split(page)).toHaveAttribute("data-state", "whole")
-        await expect(page.locator(".lab__readout")).toContainText("16000")
-        await expect(page.locator(".lab__readout")).toContainText("frozen")
+        await expect(page.locator(".lab__readout")).toHaveText(/^16000 \/ \d+ ms · hold me!$/)
         const scrub = page.locator(".lab__scrub")
         const to = async (ms: number) => {
           await scrub.evaluate((el, value) => {
@@ -1461,7 +1460,7 @@ test.describe("the lab: stages, filter, only what applies", () => {
         await page.getByRole("button", { name: "Play", exact: true }).click()
         await expect(split(page)).toHaveAttribute("data-hint", "twitch", { timeout: 2_000 })
         await expect(split(page)).toHaveAttribute("data-state", "whole")
-        await expect(page.locator(".lab__readout")).toContainText("playing")
+        await expect(page.locator(".lab__readout")).toContainText("Twitch")
       })
 
       test("the stage's third switch: ?off=hint opens it off, and nothing starts by itself", async ({

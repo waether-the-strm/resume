@@ -210,7 +210,7 @@ suggest that something hides under it: it twitches, then its words are replaced 
   of the settings: `hintAt(time, limits, params, { holdMe, cut })` says how far the strain is pulled
   (a twitch is the strain held for `hintTwitch` ms by `strainAt`, then let go by the strain's own
   return: `strainReturn` times as fast) and how far each set of words is in, 0 to 1. Defaults: wait
-  6000 ms, two twitches (`hintTwitches`) 3000 ms apart (`hintGap`), each pulled 450 ms; "pssst…"
+  6000 ms, two twitches (`hintTwitches`) 3000 ms apart (`hintGap`), each pulled 300 ms; "pssst…"
   2000 ms after the last twitch is let go (`hintPssst`); "hold me!" 2000 ms after (`hintHold`); the
   words stay 4000 ms from the last coming in (`hintStay`); each change of words takes 800 ms
   (`hintRise`: the cover's own `cover-rise`, `--motion-scene` and `--ease-out`, as numbers, because
