@@ -1,4 +1,4 @@
-// The HTML of GET /_feedback-review (#174). One reader, Jan. Every tester string goes
+// The HTML of GET /_/feedback/ (#174). One reader, Jan. Every tester string goes
 // through `esc`; the styles read strm-ui tokens only (the built stylesheet is linked, and
 // the few rules below use its roles), so light, dark and the phone follow the site.
 //
@@ -144,7 +144,7 @@ ${renderInvites(report, config, invites, persona)}
 ${options.board === undefined ? "" : renderBoard(options.board)}
 ${renderSilent(report.silent)}
 ${renderLegacy(report.legacy)}
-<p class="fr-meta fr-foot"><a href="/api/feedback-list" download="feedback-raw-${esc(report.generatedAt.slice(0, 10))}.json">All stored data as raw JSON</a></p>
+<p class="fr-meta fr-foot"><a href="/_/api/feedback-list" download="feedback-raw-${esc(report.generatedAt.slice(0, 10))}.json">All stored data as raw JSON</a></p>
 <dialog class="fr-dialog ui-overlay" id="confirm" aria-labelledby="confirm-h">
   <form method="dialog">
     <h2 id="confirm-h" class="fr-h2">Delete this session?</h2>

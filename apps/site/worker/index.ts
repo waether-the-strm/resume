@@ -1,13 +1,16 @@
 // The Worker entry. Pages are files on the asset binding, served before this runs
 // (ADR 0002, no Astro adapter). Three kinds of request reach it: the paths wrangler.jsonc lists
-// in `run_worker_first` (/api/*, /_feedback-review*, and /t and /t/*, the tester path behind
-// its invitation key, ADR 0015), and misses, which get the 404 page.
+// in `run_worker_first` (/api/*; /_ and /_/*, the private part behind its gate, ADR 0022; the
+// old /_feedback-review, which redirects there; and /t and /t/*, the tester path behind its
+// invitation key, ADR 0015), and misses, which get the 404 page.
 
 import { handle, type Env as NotFoundEnv } from "../src/worker/not-found.ts"
 import { handleFeedback, isFeedbackPath, type FeedbackEnv } from "../src/worker/feedback.ts"
 import { handleTesterPath, isTesterPath, type TesterPathEnv } from "../src/worker/tester-path.ts"
+import { authorize } from "../src/worker/feedback-auth.ts"
 import { handleTelemetry, type TelemetryEnv } from "../src/worker/telemetry.ts"
 import { handleBoard, isBoardPath, type BoardEnv } from "../src/worker/board.ts"
+import { handlePrivateIndex, isPrivateIndexPath } from "../src/worker/private.ts"
 
 type Env = TelemetryEnv & NotFoundEnv & FeedbackEnv & TesterPathEnv & BoardEnv
 
@@ -24,6 +27,13 @@ export default {
     // The game's shared board (#317, ADR 0021).
     if (isBoardPath(url.pathname)) return handleBoard(request, env)
     if (isFeedbackPath(url.pathname)) return handleFeedback(request, env)
+    if (isPrivateIndexPath(url.pathname)) return handlePrivateIndex(request, env)
+    // Anything else under /_/ is answered only after the gate: an outsider cannot tell an
+    // address that exists from one that does not.
+    if (url.pathname.startsWith("/_/")) {
+      const denied = await authorize(request, env)
+      if (denied) return denied
+    }
     if (isTesterPath(url.pathname)) {
       return handleTesterPath(request, env, { waitUntil: (promise) => ctx.waitUntil(promise) })
     }

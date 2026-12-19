@@ -1,6 +1,6 @@
 # The Worker's feedback code
 
-The review panel is `/_feedback-review` (`feedback.ts` handler, `feedback-data.ts` reads D1,
+The review panel is `/_/feedback/` (`feedback.ts` handler, `feedback-data.ts` reads D1,
 `feedback-page.ts` renders, `feedback-environment.ts` turns a session's device and place into the
 line under each note). `feedback-fixture.ts` holds fake rows for tests and local screenshots; the
 page is rendered from them with `renderPage(buildReport(fixtureRows(), now, fixtureConfig))`.
@@ -67,3 +67,30 @@ Run the remove file first: applying the samples twice duplicates the rows. To ta
 only the remove file (it deletes every session whose id starts with `sample-`, and their mail rows).
 `feedback-samples.test.ts` parses every payload with `readStored`, so the samples cannot drift from
 the schema.
+
+## The private part, `/_/`, and its gate (ADR 0022)
+
+Everything private is under `/_/`: the index (`private.ts`), the panel at `/_/feedback/`, its API
+under `/_/api/`. The old `/_feedback-review` redirects. Every request under `/_/` goes through
+`authorize` (`feedback-auth.ts`) first:
+
+- with `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ACCESS_EMAIL` set (production), only a valid
+  Cloudflare Access token for that one address opens it (`access.ts`); the password does not;
+- with none of them set (previews, local), it is Basic auth on `FEEDBACK_PASSWORD`, as before;
+- with only some of them set, nobody gets in.
+
+Setting up Access, once (Jan):
+
+1. Zero Trust dashboard, Settings, Authentication, Login methods: add **GitHub**. It asks for a
+   GitHub OAuth app: on GitHub, Settings, Developer settings, OAuth Apps, New OAuth App, with the
+   homepage `https://<team>.cloudflareaccess.com` and the callback
+   `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`. Paste its Client ID and a new
+   client secret into Cloudflare and press Test.
+2. Access, Applications, Add an application, **Self-hosted**: the domain `strm.dev` with the path
+   `_/*`, and a second destination `strm.dev` with the path `_`. Login methods: GitHub only, with
+   instant auth. A policy **Allow** that includes **Emails**: the address GitHub gives Access (the
+   Test in step 1 shows it).
+3. From the application's overview, copy the **Application Audience (AUD) tag**. Then, from
+   `apps/site`: `wrangler secret put ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`),
+   `wrangler secret put ACCESS_AUD`, `wrangler secret put ACCESS_EMAIL`.
+4. Open `https://strm.dev/_/`: GitHub asks once, then the index.

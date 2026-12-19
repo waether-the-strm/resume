@@ -19,7 +19,7 @@ async function serve(page: Page): Promise<void> {
     return null
   })
   expect(href, "the built strm-ui stylesheet").toBeTruthy()
-  await page.route("**/_feedback-review**", async (route: Route) => {
+  await page.route("**/_/feedback/**", async (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
     return route.fulfill({
       status: 200,
@@ -27,7 +27,7 @@ async function serve(page: Page): Promise<void> {
       body: renderPage(report, { stylesheet: href, config: fixtureConfig }),
     })
   })
-  await page.goto("/_feedback-review")
+  await page.goto("/_/feedback/")
 }
 
 const card = (page: Page, session: string) => page.locator(`.fr-card[data-session="${session}"]`)
@@ -191,10 +191,10 @@ test("without JavaScript every fact of a note can be read", async ({ page, brows
   const html = renderPage(report, { config: fixtureConfig })
   const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
   const plain = await bare.newPage()
-  await plain.route("**/_feedback-review", (route) =>
+  await plain.route("**/_/feedback/", (route) =>
     route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
   )
-  await plain.goto("/_feedback-review")
+  await plain.goto("/_/feedback/")
   const ada = plain.locator("#note-sub-ada-0001-body")
   await expect(ada.locator(".fr-friction")).toBeVisible()
   await expect(ada.locator(".fr-facts")).toContainText("Persona")
