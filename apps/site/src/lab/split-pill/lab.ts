@@ -203,10 +203,10 @@ function lab(): void {
   let showing = false
   /** The strain's line while it is frozen at a moment, in milliseconds since the press. */
   let lineAt: number | undefined
-  /** The hint's line while it is frozen at a moment, in milliseconds from the last input. */
+  /** The hint's line while it is frozen at a moment, in milliseconds from the start of its count. */
   let roundAt: number | undefined
   // `?off=split,strain,hint`: which animations the pill on the stage does not answer with: a press
-  // that tears it, a held press that strains it, and its hint when nobody is there.
+  // that tears it, a held press that strains it, and its hint while it is whole.
   const offNamed = (query.get("off") ?? "").split(",")
   const off = {
     split: offNamed.includes("split"),
@@ -249,9 +249,9 @@ function lab(): void {
     window.clearTimeout(replayTimer)
     strainToggle.set(the.hold(index === 1) ? 1 : 0)
   })
-  // The hint's: Play runs one round now, without waiting for the visitor to be idle.
+  // The hint's: Play runs one round now, without its wait.
   const hintPlay = el("button", { type: "button", className: "lab__act is-main" }, "Play")
-  hintPlay.title = "Run one round now, without waiting for idleness"
+  hintPlay.title = "Run one round now, without its wait"
   hintPlay.addEventListener("click", () => {
     roundAt = undefined
     window.clearTimeout(loopTimer)
@@ -751,7 +751,7 @@ function lab(): void {
   // Switches of the bench, like sound and motion, kept in the address (`?off=split,strain,hint`).
   const animation = (name: "split" | "strain" | "hint"): HTMLElement => {
     const choice = segmented(
-      name === "hint" ? "The hint when nobody is there" : `The ${name} on a press`,
+      name === "hint" ? "The hint while the pill is whole" : `The ${name} on a press`,
       ["On", "Off"],
       off[name] ? 1 : 0,
       (index) => {
@@ -806,7 +806,7 @@ function lab(): void {
     hintPlay.hidden = !hint
     scrub.setAttribute(
       "aria-label",
-      hint ? "Time since the last input" : strain ? "Time since the press" : "The moment shown"
+      hint ? "Time since the count began" : strain ? "Time since the press" : "The moment shown"
     )
     stageBar.setAttribute(
       "aria-label",
@@ -951,7 +951,7 @@ function lab(): void {
         ` · snap ${snap} · pressable ${pressable}` +
         (held ? " · held" : "")
     } else if (motion === "hint") {
-      // The hint's line: the time since the visitor's last input. The thumb follows a round while
+      // The hint's line: the time since its count began. The thumb follows a round while
       // it runs, and holds where the scrubber put it.
       const length = hintLengthOf(playing(), the.hintSaysHold())
       scrub.max = String(length)
@@ -961,7 +961,7 @@ function lab(): void {
         state !== "whole"
           ? `the pair is ${state}: a press ended the hint`
           : at === undefined
-            ? `0 / ${length} ms · waiting for the visitor to be idle`
+            ? `0 / ${length} ms · waiting for the round`
             : `${Math.round(at)} / ${length} ms · ${stageAt(at)}` +
               (the.hintSaysHold() ? "" : ' · no "hold me!" here')
     } else {
@@ -1007,7 +1007,7 @@ function lab(): void {
     held = true
     the.strain(Number(strained), Number(query.get("after") ?? 0))
   }
-  // `?hint=3000` holds the hint's round 3000 ms after the last input, for the same tool.
+  // `?hint=3000` holds the hint's round 3000 ms into its count, for the same tool.
   if (hintAsked) seekHint(Number(hinted))
   // The thumb of a round that runs by itself follows it, also through the stretches where nothing
   // moves and the pill reports nothing.

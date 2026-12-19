@@ -216,12 +216,13 @@ twitch and kept the pill's box as it was. Jan saw it and sent it back: the pill 
 little like rubber, one way and the other, which is a new animation and not the strain's beginning;
 and a change in the length of the words should stretch or shrink the pill too, in a jelly, rubber
 way; no settings for that motion in the lab's panel for now. The second build (#401, issue #399) is
-what this section records.
+what this section records, with two changes he asked for the same day after seeing it on the
+preview: the waits 40% shorter (#404), and no waiting for the visitor to be idle (below).
 
 **Decision.**
 
-- **A round is a pure function of the time since the visitor's last input** (`hint.ts`; `hinter.ts`
-  keeps the clock): the wait, the twitches, "pssst…", "hold me!", back.
+- **A round is a pure function of the time since its count began** (`hint.ts`; `hinter.ts` keeps the
+  clock): the wait, the twitches, "pssst…", "hold me!", back.
 - **The pill is rubber** (`rubber.ts`). A twitch is a kick to a damped spring: the pill goes wider,
   back through narrower, and settles (on the cover's 146.5 px pill about +12.5, -6.8, +3.2 px, in
   under a second). A change of the words is a step of the same kind: the pill shrinks to "pssst…"
@@ -237,8 +238,13 @@ what this section records.
   while a round shows something; `data-state` stays `whole`. A press at any moment of the hint is a
   press at rest: the hint stops at once, the pill's own shape and words are back with no animation,
   and only then is anything measured.
-- **Input starts the wait again.** Words that are showing stay their time and leave by the rise;
-  nothing new starts until the visitor is idle again.
+- **It does not wait for the visitor** (Jan, 19 Dec 2026, replacing "after a moment of inactivity"
+  above: the hint matters, so everyone gets it, whatever they are doing). The count to the first
+  twitch starts when the page is rendered, and again when the pair has merged back into the pill. A
+  move of the mouse, a key, a scroll or a touch elsewhere changes neither the count nor a round that
+  is running; only a press on the pill ends one. Rejected with it: the first build's rule, where any
+  input started the wait again and cut a round short, because a visitor who reads with the mouse in
+  hand never saw the hint.
 - **The link keeps its name** (ADR 0018). The hint's words stand over the pill's in a box of their
   own, beside the link and hidden from readers; the link's text stays "Read the CV".
 - **Not at all** with motion off, with no JavaScript, while the pair is open or moving, while the
@@ -247,9 +253,10 @@ what this section records.
 
 **Set by the lead, for Jan to tune or correct.**
 
-- The times, each a setting of the lab's third motion, `Hint`: the first twitch after 6 s without
-  input, two twitches 3 s apart, "pssst…" 2 s after the last, "hold me!" 2 s later, the words stay 4
-  s, the next round 6 s after they are back.
+- The times, each a setting of the lab's third motion, `Hint`: the first twitch 3.6 s after the page
+  is rendered, two twitches 1.8 s apart, "pssst…" 1.2 s after the last, "hold me!" 1.2 s later, the
+  words stay 4 s, the next round 3.6 s after they are back. The waits were 6, 3, 2, 2 and 6 s until
+  Jan asked for them 40% shorter (#404); how long the words stay was left, as the time to read them.
 - The spring's numbers, named constants in `rubber.ts` and not settings, as Jan asked: a twitch of
   about a tenth of the width with a damping of 0.2 (each swing about half the one before); the steps
   with a damping of 0.42; 280 ms a swing; the height answering by a third.
@@ -281,7 +288,7 @@ what this section records.
 **Open.**
 
 1. Everything Jan has not seen in motion: the second build was reviewed on stills and numbers.
-2. The hint runs under a pointer that rests on the pill: a still mouse is not an input.
+2. The hint runs under a pointer that is on the pill, moving or not: only a press ends it.
 3. What a phone should say after "pssst…", where holding does nothing.
 4. Settings for the spring in the lab, when Jan wants them.
 

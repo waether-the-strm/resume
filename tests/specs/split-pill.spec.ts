@@ -478,7 +478,7 @@ test.describe("the idle merge", () => {
 })
 
 test.describe("the hint: the pill plays a round by itself", () => {
-  // #394, #399: while the pill is whole and nobody is there it wobbles like rubber (wider, then
+  // #394, #399: while the pill is whole it wobbles like rubber (wider, then
   // narrower), then says "pssst…", then "pssst… hold me!", then its own words come back, round and
   // round; the pill stretches or shrinks to fit each set of words. The
   // page's clock is the test's (`page.clock`): a round is seconds long, and the specs read it
@@ -536,7 +536,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
       return { pill: box(".ui-split__whole"), root: box("[data-split]") }
     })
 
-  test("an idle pill twitches twice, says pssst…, adds hold me!, and has its words back", async ({
+  test("the pill twitches twice, says pssst…, adds hold me!, and has its words back", async ({
     page,
   }) => {
     await still(page)
@@ -774,50 +774,42 @@ test.describe("the hint: the pill plays a round by itself", () => {
     expect(await hint(page)).toBeNull()
   })
 
-  test("an input elsewhere: the words stay their time, leave by the rise, and nothing new starts", async ({
+  test("it does not wait for the visitor: input elsewhere moves neither the count nor the round", async ({
     page,
   }) => {
     await still(page)
-    await until(page, "pssst")
-    await page.clock.runFor(1_000)
-    await page.mouse.move(5, 5)
-    // "hold me!" never comes (it would have, in 200 ms): "pssst…" stays, then goes by the rise.
-    for (let spent = 0; spent < 4_000; spent += 250) {
-      await page.clock.runFor(250)
-      const now = await shown(page)
-      expect(now.words[1]).toBe(0)
-      if ((await hint(page)) === "pssst") expect(now.words[0]).toBe(1)
+    /** Everything a visitor does that is not a press on the pill. */
+    const busy = async () => {
+      await page.mouse.move(5 + Math.random() * 200, 5 + Math.random() * 200)
+      await page.mouse.wheel(0, 40)
+      await page.keyboard.press("ArrowDown")
+      await page.mouse.click(8, 8)
     }
-    await until(page, "back")
-    await until(page, null)
-    expect(await shown(page)).toEqual({ own: 1, words: [1, 1], overlay: "hidden" })
-    // The count starts again: 3.6 s from the input and 3.6 s from the words being back.
-    await page.clock.runFor(3_000)
-    expect(await hint(page)).toBeNull()
-    await until(page, "twitch")
-  })
-
-  test("an input between the twitches ends the round: no second twitch, no words", async ({
-    page,
-  }) => {
-    await still(page)
-    await until(page, "twitch")
-    await until(page, null)
-    await page.mouse.move(5, 5)
-    for (let spent = 0; spent < 3_250; spent += 250) {
-      await page.clock.runFor(250)
-      expect(await hint(page)).toBeNull()
+    // Busy through the whole wait, in steps far shorter than it: the first twitch still comes on
+    // time, 3.6 s from the page (the clock was stopped at 1 s when it was rendered).
+    let spent = 0
+    while ((await hint(page)) !== "twitch") {
+      await busy()
+      await page.clock.runFor(100)
+      spent += 100
+      expect(spent).toBeLessThanOrEqual(3_700)
     }
-    // A new round, from its first twitch.
-    await until(page, "twitch")
-  })
-
-  test("an input during a twitch lets it finish", async ({ page }) => {
-    await still(page)
-    await until(page, "twitch")
-    await page.mouse.move(5, 5)
-    await until(page, null)
-    expect(await shown(page)).toEqual({ own: 1, words: [1, 1], overlay: "hidden" })
+    expect(spent).toBeGreaterThanOrEqual(3_500)
+    // And busy through the round: every step of it comes, in order.
+    const seen: (string | null)[] = []
+    for (let more = 0; more < 12_000; more += 100) {
+      await busy()
+      await page.clock.runFor(100)
+      const now = await hint(page)
+      if (seen[seen.length - 1] !== now) seen.push(now)
+    }
+    expect(seen.filter((each) => each !== null)).toEqual([
+      "twitch",
+      "twitch",
+      "pssst",
+      "hold",
+      "back",
+    ])
     expect(await state(page)).toBe("whole")
   })
 
@@ -1499,7 +1491,7 @@ test.describe("the lab: stages, filter, only what applies", () => {
 
     test.describe("the hint", () => {
       const toggleOf = (page: Page) =>
-        page.locator(".lab__seg[aria-label='The hint when nobody is there']")
+        page.locator(".lab__seg[aria-label='The hint while the pill is whole']")
 
       test("it is the third motion: its own line, its own settings, and the address says so", async ({
         page,
@@ -1558,7 +1550,7 @@ test.describe("the lab: stages, filter, only what applies", () => {
         await expect(page.getByLabel("hold me! after")).toBeHidden()
       })
 
-      test("Play runs one round now, without waiting for idleness", async ({ page }) => {
+      test("Play runs one round now, without its wait", async ({ page }) => {
         test.setTimeout(30_000)
         await fresh(page, "?motion=hint&off=hint")
         await page.getByRole("button", { name: "Play", exact: true }).click()

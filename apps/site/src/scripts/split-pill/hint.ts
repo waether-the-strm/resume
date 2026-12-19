@@ -1,16 +1,15 @@
-// The hint: what the pill does by itself while nobody is there, to suggest that something hides
-// under it (#394, reworked in #399). One round is a twitch (a small rubber wobble of the pill: wider,
+// The hint: what the pill does by itself while it is whole, to suggest that something hides under
+// it (#394, reworked in #399). One round is a twitch (a small rubber wobble of the pill: wider,
 // then narrower), a second one, then "pssst…" in place of the pill's words, "hold me!" added to
-// it, and the pill's own words back. Round and round, for as long as the visitor stays away.
+// it, and the pill's own words back. Round and round, whatever the visitor is doing elsewhere.
 //
 // Like the strain, it is not a motion of its own and it keeps no clock. Given the time since the
 // round began it says how far each set of words has come in, and what size the pill is drawn at.
 // A test can sample it, the lab's scrubber can hold any moment of it, and a film shows what it
-// will do. The controller (split-pill.ts) draws what this says; hinter.ts keeps the time and the
-// idleness.
+// will do. The controller (split-pill.ts) draws what this says; hinter.ts keeps the time.
 //
-// The time axis runs from the end of the visitor's last input: first the wait, then the twitches,
-// then the words. The pill's size is the rubber's (rubber.ts): a spring, so the answers to every
+// The time axis runs from the moment the count began (the page rendered, or the pair merged back):
+// first the wait, then the twitches, then the words. The pill's size is the rubber's (rubber.ts): a spring, so the answers to every
 // twitch and every change of the words add up, and each is a function of the time since it began.
 // A twitch kicks the width; "pssst…", "hold me!" and the pill's own words coming back each step it
 // to the width of the words that stand there, as soon as those words begin to come in (the old
@@ -18,9 +17,6 @@
 // cover's rise (`cover-rise`: from opacity 0 and 12 px down, over `--motion-scene`, on
 // `--ease-out`): the outgoing words leave first, the incoming ones start before they are quite
 // gone, so two sets of words never stand on each other.
-//
-// An input in the middle of a round cuts it: no step that has not started starts, and what is
-// showing stays its time and leaves by the rise. `cut` is the time of that input.
 
 import type { SplitParams } from "./params.ts"
 import {
@@ -103,8 +99,6 @@ export interface Hint {
 export interface PlanOptions {
   /** The strain can happen here (a mouse hovers): "hold me!" is said. */
   holdMe: boolean
-  /** The time of an input in the middle of the round: no step starts after it. */
-  cut?: number
 }
 
 /** What is not decided by the time alone. */
@@ -126,8 +120,7 @@ export interface Plan {
   pssst?: number
   hold?: number
   leave?: number
-  /** The round is over: the pill's own words are back and the pill is at rest. 0 when nothing
-   *  ever started. */
+  /** The round is over: the pill's own words are back and the pill is at rest. */
   end: number
   rise: number
 }
@@ -155,36 +148,29 @@ export function easeOut(share: number): number {
 /** How long one twitch lasts, in milliseconds: the wobble, until it has settled. */
 export const twitchLength = (): number => TWITCH_MS
 
-/**
- * The steps of a round. Without a `cut` it is the whole round. With one, a step that starts after
- * it is left out, and what has begun goes on to its end, so `end` is when the pill's own words
- * are back and the pill has settled, or when the last twitch has settled if no word was said.
- */
-export function plan(params: HintParams, { holdMe, cut }: PlanOptions): Plan {
+/** The steps of a round. `end` is when the pill's own words are back and the pill has settled. */
+export function plan(params: HintParams, { holdMe }: PlanOptions): Plan {
   const wait = Math.max(0, params.hintWait)
   const rise = Math.max(1, params.hintRise)
   const count = params.hintTwitches >= 1 ? Math.round(params.hintTwitches) : 0
   const step = Math.max(TWITCH_MS, params.hintGap)
-  const all = Array.from({ length: count }, (_, index) => {
+  const twitches = Array.from({ length: count }, (_, index) => {
     const from = wait + index * step
     return { from, to: from + TWITCH_MS }
   })
-  const lastEnd = all.length > 0 ? (all[all.length - 1]?.to ?? wait) : wait
+  const lastEnd = twitches.length > 0 ? (twitches[twitches.length - 1]?.to ?? wait) : wait
   const pssst = lastEnd + Math.max(0, params.hintPssst)
   const hold = holdMe ? pssst + Math.max(0, params.hintHold) : undefined
   const leave = (hold ?? pssst) + Math.max(0, params.hintStay)
-  const begun = (at: number): boolean => cut === undefined || at <= cut
-  const twitches = all.filter((each) => begun(each.from))
-  const spoken = begun(pssst)
-  const plan: Plan = { wait, twitches, rise, end: 0 }
-  if (spoken) {
-    plan.pssst = pssst
-    if (hold !== undefined && begun(hold)) plan.hold = hold
-    plan.leave = leave
-    plan.end = Math.max(leave + rise, leave + ENTERS_AT * rise + STEP_SETTLE_MS)
-  } else {
-    plan.end = twitches.length > 0 ? (twitches[twitches.length - 1]?.to ?? 0) : 0
+  const plan: Plan = {
+    wait,
+    twitches,
+    rise,
+    pssst,
+    leave,
+    end: Math.max(leave + rise, leave + ENTERS_AT * rise + STEP_SETTLE_MS),
   }
+  if (hold !== undefined) plan.hold = hold
   return plan
 }
 
@@ -208,7 +194,7 @@ function springs(steps: Plan): Spring[] {
   return found
 }
 
-/** The round `time` milliseconds after the visitor's last input. A pure function of its input. */
+/** The round `time` milliseconds after its count began. A pure function of its input. */
 export function hintAt(time: number, params: HintParams, options: HintOptions): Hint {
   const steps = plan(params, options)
   const { size } = options

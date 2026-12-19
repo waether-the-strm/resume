@@ -19,7 +19,7 @@ const en = {
     cv: "noo, I really want to see your CV!",
   },
   /**
-   * What the pill says by itself, in place of its own words, while the visitor is idle (#394).
+   * What the pill says by itself, in place of its own words, while it is whole (#394).
    * Jan's words, 19 Dec 2026: "pssst…", and then "hold me!" added to it. For a reader the link
    * keeps its name: these are hidden from assistive technology.
    */
