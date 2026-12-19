@@ -35,6 +35,7 @@ const { whole, left, right, hint } = Astro.props
   import { createPrefs } from "../lib/prefs"
   import { COLUMN, DEFAULTS } from "../scripts/split-pill/params"
   import { splitPill } from "../scripts/split-pill/split-pill"
+  import { track } from "../scripts/usage"
 
   const prefs = createPrefs()
   for (const root of document.querySelectorAll<HTMLElement>("[data-split]")) {
@@ -43,6 +44,8 @@ const { whole, left, right, hint } = Astro.props
       column: COLUMN,
       motion: () => prefs.motionAllowed(),
       sound: () => prefs.sound(),
+      // Does nothing on a page that has not started the measuring (ADR 0022).
+      report: track,
     })
   }
 </script>

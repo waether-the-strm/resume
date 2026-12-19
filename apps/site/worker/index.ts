@@ -8,8 +8,9 @@ import { handleFeedback, isFeedbackPath, type FeedbackEnv } from "../src/worker/
 import { handleTesterPath, isTesterPath, type TesterPathEnv } from "../src/worker/tester-path.ts"
 import { handleTelemetry, type TelemetryEnv } from "../src/worker/telemetry.ts"
 import { handleBoard, isBoardPath, type BoardEnv } from "../src/worker/board.ts"
+import { handleUsage, USAGE_PATH, type UsageEnv } from "../src/worker/usage.ts"
 
-type Env = TelemetryEnv & NotFoundEnv & FeedbackEnv & TesterPathEnv & BoardEnv
+type Env = TelemetryEnv & NotFoundEnv & FeedbackEnv & TesterPathEnv & BoardEnv & UsageEnv
 
 interface WorkerContext {
   waitUntil(promise: Promise<unknown>): void
@@ -20,6 +21,10 @@ export default {
     const url = new URL(request.url)
     if (url.pathname === "/api/telemetry") {
       return handleTelemetry(request, env, { waitUntil: (promise) => ctx.waitUntil(promise) })
+    }
+    // What the cover and the game report about their own use (ADR 0022).
+    if (url.pathname === USAGE_PATH) {
+      return handleUsage(request, env, { waitUntil: (promise) => ctx.waitUntil(promise) })
     }
     // The game's shared board (#317, ADR 0021).
     if (isBoardPath(url.pathname)) return handleBoard(request, env)

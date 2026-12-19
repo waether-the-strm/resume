@@ -43,6 +43,7 @@
 // one row nor one column, say a row that wrapped, there is no gum: the pair takes the pill's
 // place.
 
+import type { UsageReport } from "../../lib/usage.ts"
 import { startCreak, type Creak } from "./creak.ts"
 import { RISE_PX, type Hint, type HintSize, type Twitch } from "./hint.ts"
 import { createHinter } from "./hinter.ts"
@@ -74,6 +75,9 @@ export interface SplitPillOptions {
   strains?: () => boolean
   /** False: the pill does not hint by itself. For the lab's switches; read while it waits. */
   hints?: () => boolean
+  /** Told what happened to the pill, for the site's own measuring (ADR 0022). Absent: nothing
+   *  is measured, as in the labs. The pill never posts by itself. */
+  report?: UsageReport
 }
 
 export interface SplitPill {

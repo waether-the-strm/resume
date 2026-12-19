@@ -18,6 +18,7 @@
 // splat of paint (splat.ts), the rubber paddle and the shakes (jelly.ts), the sounds
 // (sound-plan.ts, sound.ts), and the bricks' pops and cracks, the ball's trail, the combo.
 
+import type { UsageReport } from "../../lib/usage.ts"
 import { cleanName, NAME_MAX, type Board, type Entry } from "./board.ts"
 import { JUICE, PARAMS, scaleOf } from "./params.ts"
 import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
@@ -87,6 +88,9 @@ export interface PlayOptions {
   storage?: Pick<Storage, "getItem" | "setItem"> | undefined
   /** Called once the game has left and the cover is back. */
   onLeave?: () => void
+  /** Told what happened in the game, for the site's own measuring (ADR 0022). Absent: nothing
+   *  is measured. The game never posts by itself. */
+  report?: UsageReport
 }
 
 /** The paddle's flash on a hit, and a brick's wobble, keyframes (the times are in JUICE). */
