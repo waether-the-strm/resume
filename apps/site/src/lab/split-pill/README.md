@@ -217,17 +217,20 @@ stretches or shrinks to fit each set of words, on a spring.
   them); the next round 6000 ms after the words are back (`hintRest`); the wobble's creak 0.6 of the
   strain's (`hintVolume`). The outgoing words leave in the first half of a rise and the incoming
   ones start at its quarter, so two sets of words never stand on each other.
-- _The rubber_ (`rubber.ts`) is one damped linear spring, so each answer has a closed form in the
-  time since it began and the answers add up: no integration, no state. Its constants are at the top
-  of the module and are not in the panel (#399): damping 0.42, one swing 280 ms, a twitch's first
-  peak 9% of the pill's width, the height following the width by 0.3. A twitch is a kick (wider,
-  then narrower, then settled in about 530 ms). "pssst…", "hold me!" and the pill's own words each
-  step the width to that of the words that stand there: the width of the words as laid out
-  (`measureHint`) plus the pill's own room at its ends. The pill overshoots each step by about a
-  fifth, and is at rest, exactly, when the round is over. It is drawn, not laid out: the gum's body
+- _The rubber_ (`rubber.ts`) is damped linear springs, so each answer has a closed form in the time
+  since it began and the answers add up: no integration, no state. Its constants are at the top of
+  the module and are not in the panel (#399): the steps' damping 0.42 (an overshoot of about a
+  fifth), the twitch's own 0.2 (each swing about half the one before: +13, -7, +3.6, -1.9 px at the
+  cover's size, settled in 986 ms), one swing 280 ms, a twitch's first peak 9% of the pill's width.
+  "pssst…", "hold me!" and the pill's own words each step the width to that of the words that stand
+  there: the words as laid out (`measureHint`) plus the pill's own room at its ends. The height
+  answers how far the width is from the width it is going to (thinner while wider, taller while
+  narrower, by 0.3), so a settled pill has its own height at any width. "pssst…" moves aside for
+  "hold me!" as far as the drawn width is between the two widths (`--hint-slide`), and "hold me!" is
+  seen only once the pill has grown to take it. The pill is drawn, not laid out: the gum's body
   (`pillPath`, half-circle ends of half the height, so a pill at every width) about the middle of
   the pill's box, so the box and the root's box never change. The words are clipped to the pill as
-  it is drawn.
+  it is drawn, as a last guard.
 - _An input cuts it_: `cut` is the time of the input. A step that has not started does not start;
   what has begun goes on, and the words that show stay their time and leave by the rise. The count
   to the next round is then 6 s from the input and 6 s from the words being back, whichever is
