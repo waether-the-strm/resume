@@ -54,10 +54,10 @@ not. Bringing it onto the cover is #305.
 - **Filter by stage.** Tap a segment or tick and the panel shows only the settings of that stage and
   opens their groups; the chosen stage stays pressed and the rest dim. Tap it again, or press
   "Settings of: <stage> · Show all", and the groups fold back. Changing the motion clears it.
-  - _Hint_ (#394): Play (runs one round now, without waiting for idleness), speed. Its line is the
-    time since the visitor's last input: the wait (`hintWait`), each twitch, "pssst…", "hold me!"
-    and the words' way back, in milliseconds. Stages, from `hintStagesOf` in `knobs.ts`: **Wait**,
-    **Twitch**, **pssst…**, **hold me!**, **Back**. Scrubbing holds the round frozen at that moment
+  - _Hint_ (#394): Play (runs one round now, without its wait), speed. Its line is the time since
+    the round's count began: the wait (`hintWait`), each twitch, "pssst…", "hold me!" and the words'
+    way back, in milliseconds. Stages, from `hintStagesOf` in `knobs.ts`: **Wait**, **Twitch**,
+    **pssst…**, **hold me!**, **Back**. Scrubbing holds the round frozen at that moment
     (`hintSeek`); while a round runs by itself the thumb follows it. Its groups: Wait, Twitch,
     Words, Back and Creak. Where no mouse can hover the line has no "hold me!".
 - **Show mode.** The Show button, or `?show` in the address (not in storage). The panel is put away
@@ -111,7 +111,7 @@ Only the panel and this README are in the lab's folder.
 | `scripts/split-pill/strain.ts`      | the strain: a playhead on the split's frames, a function of the time held  |
 | `scripts/split-pill/creak.ts`       | the creak: rubber stick and slip, synthesised, and its pure parameters     |
 | `scripts/split-pill/hint.ts`        | the hint: what a moment of a round is, a function of the time since input  |
-| `scripts/split-pill/hinter.ts`      | the hint's clock and idleness: when a round starts, runs, is cut, ends     |
+| `scripts/split-pill/hinter.ts`      | the hint's clock: when a round starts, runs and ends                       |
 | `scripts/split-pill/split-pill.ts`  | the controller: measures, plays, hands over to the real buttons, keyboard  |
 | `scripts/split-pill/sim.test.ts`    | unit tests of `sim`, `shape` and the settings (`pnpm test`)                |
 | `scripts/split-pill/strain.test.ts` | unit tests of the strain, the creak's parameters and the new settings      |
@@ -202,21 +202,21 @@ shape model and the tear that follows has nothing to match.
 - _State._ `data-state="straining"`, with `data-moment` (ms) on the root, which the specs read. The
   idle merge does not run during a strain, and the pair is not open.
 
-**The hint** (#394, #399). While the pill is whole and nobody is there it plays a round by itself,
-to suggest that something hides under it: it wobbles like rubber, then its words are replaced by
-"pssst…", then "hold me!" is added, then its own words come back, round and round. The pill
-stretches or shrinks to fit each set of words, on a spring.
+**The hint** (#394, #399). While the pill is whole it plays a round by itself, whatever the visitor
+is doing, to suggest that something hides under it: it wobbles like rubber, then its words are
+replaced by "pssst…", then "hold me!" is added, then its own words come back, round and round. The
+pill stretches or shrinks to fit each set of words, on a spring.
 
-- _The round_ (`hint.ts`) is a pure function of the milliseconds since the visitor's last input, of
-  the settings and of the pill's measured size: `hintAt(time, params, { holdMe, cut, size })` says
-  how far each set of words is in, 0 to 1, and the width and height the pill is drawn at. Defaults:
-  wait 3600 ms, two twitches (`hintTwitches`) 1800 ms apart (`hintGap`); "pssst…" 1200 ms after the
-  last wobble has settled (`hintPssst`); "hold me!" 1200 ms after (`hintHold`); the words stay 4000
-  ms from the last coming in (`hintStay`); each change of words takes 800 ms (`hintRise`: the
-  cover's own `cover-rise`, `--motion-scene` and `--ease-out`, as numbers, because the lab scrubs
-  them); the next round 3600 ms after the words are back (`hintRest`); the wobble's creak 0.6 of the
-  strain's (`hintVolume`). The outgoing words leave in the first half of a rise and the incoming
-  ones start at its quarter, so two sets of words never stand on each other.
+- _The round_ (`hint.ts`) is a pure function of the milliseconds since its count began, of the
+  settings and of the pill's measured size: `hintAt(time, params, { holdMe, cut, size })` says how
+  far each set of words is in, 0 to 1, and the width and height the pill is drawn at. Defaults: wait
+  3600 ms, two twitches (`hintTwitches`) 1800 ms apart (`hintGap`); "pssst…" 1200 ms after the last
+  wobble has settled (`hintPssst`); "hold me!" 1200 ms after (`hintHold`); the words stay 4000 ms
+  from the last coming in (`hintStay`); each change of words takes 800 ms (`hintRise`: the cover's
+  own `cover-rise`, `--motion-scene` and `--ease-out`, as numbers, because the lab scrubs them); the
+  next round 3600 ms after the words are back (`hintRest`); the wobble's creak 0.6 of the strain's
+  (`hintVolume`). The outgoing words leave in the first half of a rise and the incoming ones start
+  at its quarter, so two sets of words never stand on each other.
 - _The rubber_ (`rubber.ts`) is damped linear springs, so each answer has a closed form in the time
   since it began and the answers add up: no integration, no state. Its constants are at the top of
   the module and are not in the panel (#399): the steps' damping 0.42 (an overshoot of about a
@@ -231,10 +231,11 @@ stretches or shrinks to fit each set of words, on a spring.
   (`pillPath`, half-circle ends of half the height, so a pill at every width) about the middle of
   the pill's box, so the box and the root's box never change. The words are clipped to the pill as
   it is drawn, as a last guard.
-- _An input cuts it_: `cut` is the time of the input. A step that has not started does not start;
-  what has begun goes on, and the words that show stay their time and leave by the rise. The count
-  to the next round is then 3.6 s from the input and 3.6 s from the words being back, whichever is
-  later.
+- _It does not wait for the visitor_ (Jan, 19 Dec 2026: the hint matters, so everyone gets it,
+  whatever they are doing). The count to the first twitch starts when the page is rendered, and
+  again when the pair has merged back into the pill; a move of the mouse, a key, a scroll or a touch
+  elsewhere changes neither the count nor a round that is running. The next round comes 3.6 s after
+  the words are back.
 - _A press on the pill_, however it comes (pointer, Space, Enter, a click), ends it at once and puts
   the pill's own words back with no animation, before the press is measured; then it is a press at
   rest. The same for the pair opening, motion switched off, a hidden document, the game.

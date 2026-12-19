@@ -28,9 +28,10 @@
 // it back to the one pill and nothing happens. Touch, the keyboard and reduced motion do not
 // strain.
 //
-// While nobody is there the pill hints by itself (hint.ts, hinter.ts, #394, #399): a rubber wobble,
-// then "pssst…" and "hold me!" in place of its words, the pill stretching or shrinking to fit
-// them, round and round. It lives beside the state, not in it: the
+// While it is whole the pill hints by itself, whatever the visitor does elsewhere (hint.ts,
+// hinter.ts, #394, #399): a rubber wobble, then "pssst…" and "hold me!" in place of its words,
+// the pill stretching or shrinking to fit them, round and round. It lives beside the state, not in
+// it: the
 // root says `data-hint` ("twitch", "pssst", "hold", "back") while a round shows something, and
 // `data-state` stays "whole", so a press at any moment of the hint is a press at rest: the hint
 // stops at once, the pill's own words are back, and only then is anything measured.
@@ -104,9 +105,9 @@ export interface SplitPill {
    *  many milliseconds after letting go on the pill at that moment. Exact: a pure function. For
    *  the lab and for stills. */
   strain(held: number, after?: number): void
-  /** Runs one round of the hint now, with no wait for idleness. For the lab. */
+  /** Runs one round of the hint now, without its wait. For the lab. */
   hintPlay(): void
-  /** Holds one moment of the hint's round, in milliseconds from the end of the last input. For
+  /** Holds one moment of the hint's round, in milliseconds from the start of its count. For
    *  the lab and for stills. */
   hintSeek(time: number): void
   /** The moment of the round that runs or is held, in milliseconds. */
@@ -976,9 +977,9 @@ function enhance(
     if (event.key === "Escape") merge()
   })
 
-  // Any input, inside the pair or outside it, starts the idle count again.
+  // Any input, inside the pair or outside it, starts the pair's idle count again. The hint does
+  // not listen: it comes whatever the visitor is doing.
   const restart = (): void => {
-    hinter.input()
     if (idle === undefined) return
     disarm()
     if (state === "split") arm()

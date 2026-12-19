@@ -224,37 +224,6 @@ for (const [name, params, size] of layouts) {
     )
   })
 
-  test(`${name}: an input cuts the round: what has begun goes on, nothing new starts`, () => {
-    const full = plan(params, mouse)
-    // In the gap between the twitches: the second never starts, and there are no words.
-    const gap = full.twitches[0]!.to + 500
-    const early = plan(params, { ...mouse, cut: gap })
-    assert.equal(early.twitches.length, 1)
-    assert.equal(early.pssst, undefined)
-    assert.equal(early.end, full.twitches[0]!.to)
-    assert.equal(hintAt(gap, params, { ...given, cut: gap }).pill, 1)
-    assert.deepEqual(hintAt(gap, params, { ...given, cut: gap }).shape, { width: 168, height: 40 })
-    // During "pssst…": "hold me!" never comes, "pssst…" stays its time and leaves by the rise.
-    const cut = full.pssst! + 1000
-    const during = plan(params, { ...mouse, cut })
-    assert.equal(during.hold, undefined)
-    assert.equal(during.leave, full.leave)
-    const still = hintAt(full.hold! + 100, params, { ...given, cut })
-    assert.deepEqual([still.pssst, still.hold], [1, 0])
-    assert.ok(Math.abs(still.shape.width - 104) < EPSILON * 2, "it stays the width of its words")
-    const leaving = hintAt(full.leave! + 100, params, { ...given, cut })
-    assert.ok(leaving.pssst < 1 && leaving.pssst > 0 && leaving.hold === 0)
-    // ... and goes back to its own width from the width of "pssst…", and rests there.
-    const gone = hintAt(during.end, params, { ...given, cut })
-    assert.deepEqual(gone.shape, { width: 168, height: 40 })
-    const mid = hintAt(full.leave! + 300, params, { ...given, cut })
-    assert.ok(mid.shape.width > 104 && mid.shape.width < 190)
-    // During "hold me!": both stay their time.
-    const late = { ...given, cut: full.hold! + 500 }
-    assert.equal(plan(params, late).hold, full.hold)
-    assert.equal(hintAt(full.leave! - 1, params, late).hold, 1)
-  })
-
   test(`${name}: the pulse says when the round next moves, and 0 while it does`, () => {
     const steps = plan(params, mouse)
     assert.equal(pulse(0, params, mouse), steps.twitches[0]!.from)

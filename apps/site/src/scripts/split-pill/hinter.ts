@@ -1,13 +1,13 @@
-// The hinter: the clock and the idleness of the hint (hint.ts says what a moment of a round is;
-// this decides when one starts, keeps its time and ends it). It knows nothing of the DOM. The
-// controller gives it a host: what the settings are, whether a round may run, and how to draw a
-// moment of it.
+// The hinter: the clock of the hint (hint.ts says what a moment of a round is; this decides when
+// one starts, keeps its time and ends it). It knows nothing of the DOM. The controller gives it a
+// host: what the settings are, whether a round may run, and how to draw a moment of it.
 //
-// The count to a round starts at the visitor's last input and runs `hintWait`; after a round it
-// runs `hintRest` from the moment the words are back, and no less than `hintWait` from the last
-// input. A round in the middle of which an input comes is cut (`cut` in hint.ts): what is showing
-// stays its time and leaves by the rise, and nothing new starts. A press on the pill is not an
-// input of that kind: `stop` puts the pill's own words back at once, with no animation.
+// The count to a round starts when the pill is there, whole (the page is rendered, or the pair has
+// merged back), and runs `hintWait`; after a round it runs `hintRest` from the moment the words
+// are back. What the visitor does elsewhere on the page changes nothing (Jan, 19 Dec 2026: the
+// hint matters, so everyone gets it, whatever they are doing). Only a press on the pill ends a
+// round: `stop` puts the pill's own words back at once, with no animation, and the count starts
+// again when the controller arms it.
 //
 // It sleeps through the stretches where nothing moves (the wait, the gaps, the words standing)
 // and draws every frame only while a twitch, a rise or a spring runs.
@@ -43,11 +43,8 @@ export interface HinterHost {
 }
 
 export interface Hinter {
-  /** Starts the count to a round, if none is running. */
+  /** Starts the count to a round, if neither a count nor a round is running. */
   arm(): void
-  /** The visitor did something that is not a press on the pill: the count starts again, and a
-   *  round that is running is cut. */
-  input(): void
   /** Ends it, at once: nothing is drawn and no count is running. */
   stop(): void
   /** Runs one round now, from its first twitch. For the lab. */
@@ -64,9 +61,7 @@ interface Round {
   time: number
   /** The clock's reading at `time`. */
   last: number
-  /** The time of the input that cut it. */
-  cut?: number
-  /** Started by the lab: input does not cut it. */
+  /** Started by the lab: it runs with the hint switched off too. */
   forced: boolean
 }
 
@@ -76,12 +71,8 @@ export function createHinter(host: HinterHost): Hinter {
   let round: Round | undefined
   /** The lab holds a moment: no round starts by itself. */
   let held: number | undefined
-  let lastInput = performance.now()
-  /** The next round does not start before this, by the clock. */
-  let notBefore = 0
 
-  const planOf = (cut?: number): PlanOptions =>
-    cut === undefined ? { holdMe: host.holdMe() } : { holdMe: host.holdMe(), cut }
+  const planOf = (): PlanOptions => ({ holdMe: host.holdMe() })
 
   function cancel(): void {
     clearTimeout(timer)
@@ -97,24 +88,22 @@ export function createHinter(host: HinterHost): Hinter {
     host.clear()
   }
 
-  const dueAt = (): number => Math.max(lastInput + host.params().hintWait, notBefore)
+  /** Counts `wait` milliseconds to the next round. */
+  function count(wait: number): void {
+    clearTimeout(timer)
+    timer = setTimeout(fire, Math.max(0, wait))
+  }
 
   function arm(): void {
-    if (round || held !== undefined) return
-    clearTimeout(timer)
-    timer = setTimeout(fire, Math.max(0, dueAt() - performance.now()))
+    // A count that is running goes on: arming again does not push the round away.
+    if (round || held !== undefined || timer !== undefined) return
+    count(host.params().hintWait)
   }
 
   function fire(): void {
     timer = undefined
-    const now = performance.now()
-    // An input since the count was set moved the moment: the wait goes on.
-    if (now < dueAt() - 1) return arm()
-    if (!host.size() || !host.ready() || !host.enabled()) {
-      // Not now (motion is off, the tab is hidden): look again after another wait.
-      lastInput = now
-      return arm()
-    }
+    // Not now (motion is off, the hint is switched off): look again after another wait.
+    if (!host.size() || !host.ready() || !host.enabled()) return count(host.params().hintWait)
     begin(false)
   }
 
@@ -129,8 +118,7 @@ export function createHinter(host: HinterHost): Hinter {
     cancel()
     round = undefined
     host.clear()
-    notBefore = performance.now() + Math.max(0, host.params().hintRest)
-    arm()
+    count(host.params().hintRest)
   }
 
   function tick(now: number): void {
@@ -141,7 +129,7 @@ export function createHinter(host: HinterHost): Hinter {
     round.time += (now - round.last) * host.rate()
     round.last = now
     const params = host.params()
-    const given = planOf(round.cut)
+    const given = planOf()
     if (round.time >= plan(params, given).end) return finish()
     host.show(hintAt(round.time, params, { ...given, size }))
     const wait = pulse(round.time, params, given)
@@ -157,15 +145,6 @@ export function createHinter(host: HinterHost): Hinter {
 
   return {
     arm,
-    input() {
-      lastInput = performance.now()
-      if (!round || round.forced || round.cut !== undefined) return
-      const now = performance.now()
-      round.time += (now - round.last) * host.rate()
-      round.last = now
-      round.cut = round.time
-      tick(now)
-    },
     stop,
     play() {
       stop()

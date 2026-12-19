@@ -12,7 +12,7 @@
 //                     lab is opened at `<url>?strain=<ms>`. `800+40` is the split 40 ms after
 //                     letting go at that moment (`&after=40`). Needs a lab that reads those.
 //   --hint <list>     instead of scrubbing, hold the hint's round at those moments, in ms from the
-//                     end of the last input: the lab is opened at `<url>?hint=<ms>`. Needs a lab
+//                     start of its count: the lab is opened at `<url>?hint=<ms>`. Needs a lab
 //                     that reads it. The moments of a round are on the lab's line.
 //   --size <WxH>      the window, in CSS pixels (default 1280x800); 390x844 is a phone
 //   --zoom            a close-up of the middle of the object, at three times the density

@@ -35,7 +35,7 @@ export type SplitStage =
 export type StrainStage = "Wait" | "Wind-up" | "Pull in" | "Hold" | "Letting go"
 
 /**
- * The hint's stages, as steps of one round by itself (#394): the wait for the visitor to be idle,
+ * The hint's stages, as steps of one round by itself (#394): the wait before the first twitch,
  * each twitch, the two sets of words, and the pill's own words coming back.
  */
 export type Stage = SplitStage | StrainStage | HintStage
@@ -142,8 +142,8 @@ export function strainStagesOf(timeline: Timeline, params: SplitParams): StageMa
 }
 
 /**
- * The stages of one round of the hint, on its own clock, in milliseconds from the end of the
- * visitor's last input: spans for the wait, each twitch, "pssst…", "hold me!" and the way back.
+ * The stages of one round of the hint, on its own clock, in milliseconds from the start of
+ * its count: spans for the wait, each twitch, "pssst…", "hold me!" and the way back.
  * `holdMe` is whether the strain can happen on this device; without it the round says "pssst…"
  * only. A round with no twitches (`hintTwitches` 0) has none on its line.
  */
@@ -1031,13 +1031,13 @@ export const GROUPS: KnobGroup[] = [
     knobs: [
       {
         key: "hintWait",
-        label: "idle for",
+        label: "wait",
         min: 1000,
         max: 20000,
         step: 100,
         unit: "ms",
         stage: "Wait",
-        hint: "How long the visitor must do nothing before the pill first twitches. Any input (a move of the mouse, a key, a scroll, a touch) starts the count again. Short: it hints soon. Long: only for someone who has really stopped.",
+        hint: "How long after the page is rendered, or after the pair has merged back into the pill, the pill first twitches. What the visitor does on the page does not delay it; only a press on the pill starts the count again. Short: it hints soon. Long: only for someone who stays.",
       },
     ],
   },
@@ -1131,7 +1131,7 @@ export const GROUPS: KnobGroup[] = [
         step: 100,
         unit: "ms",
         stage: "Back",
-        hint: "How long after the pill's own words are back the next round begins, if the visitor has stayed away. The next round never starts before the idle time above has passed since the last input. Short: it nags. Long: it is a rare treat.",
+        hint: "How long after the pill's own words are back the next round begins. Short: it nags. Long: it is a rare treat.",
       },
     ],
   },

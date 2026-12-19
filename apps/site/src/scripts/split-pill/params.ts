@@ -148,7 +148,7 @@ export interface SplitParams {
   /** How rough the creak is, from a smooth squeal (0) to a coarse stick and slip (1). */
   creakRough: number
 
-  /** The pill hints by itself while the visitor is idle (hint.ts): how long, in milliseconds,
+  /** The pill hints by itself while it is whole (hint.ts): how long, in milliseconds,
    *  with no input before the first twitch of a round. */
   hintWait: number
   /** After the words are back, the next round starts this long after, in milliseconds. */
