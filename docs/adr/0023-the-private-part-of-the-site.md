@@ -25,20 +25,22 @@ zone, and the Worker lived on workers.dev. Since `v2.0.0` (17 Dec) strm.dev is t
   runs first for `/_` and `/_/*` (`run_worker_first`).
 - **One gate in front of all of it** (`authorize` in `src/worker/feedback-auth.ts`). Anything under
   `/_/` passes it before the Worker looks at the address, so an outsider cannot tell a page that
-  exists from one that does not. Every answer is `no-store`, `noindex` and cannot be framed.
-- **The gate on strm.dev is Cloudflare Access with GitHub** (recommended, Jan to confirm): a
-  self-hosted Access application on `strm.dev/_/*` (and `strm.dev/_`) with GitHub as the identity
-  provider and a policy that admits one address. The Worker checks Access's signed token again
-  (`src/worker/access.ts`: RS256 against the team's keys, issuer, audience, expiry, the one
-  address), so a request that bypasses Access is refused. When the three values
-  `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_EMAIL` are set, the password is no longer accepted;
-  with only some of them set, nobody gets in. They are secrets, so they stay out of this public
-  repository.
+  exists from one that does not. Every answer, refusals and misses included, is `no-store`,
+  `noindex` and cannot be framed.
+- **The gate on strm.dev is Cloudflare Access with GitHub**: a self-hosted Access application on
+  `strm.dev/_/*` (and `strm.dev/_`) with GitHub as the identity provider and a policy that admits
+  one address. The Worker checks Access's signed token again (`src/worker/access.ts`: RS256 against
+  the team's keys, issuer, audience, expiry, the one address), so a request that bypasses Access is
+  refused. When the three values `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_EMAIL` are set, the
+  password is no longer accepted; with only some of them set, nobody gets in. They are secrets, so
+  they stay out of this public repository.
 - **Previews keep the password.** Access on the path does not cover `*.workers.dev`, and Access on
   the whole Worker would close the previews testers use. Previews have no `ACCESS_*` values, so the
   gate there is the Basic auth it always was.
 - **Next: the pages that are not public yet.** Production builds the lab, `/ui` and the work under
-  `/_/` and serves them only through the gate (a later pull request).
+  `/_/` and serves them only through the gate (a later pull request). Astro does not build pages
+  from a folder whose name starts with an underscore, so they cannot simply live in `src/pages/_/`:
+  the build or the Worker maps them there (#409).
 
 ## Options rejected
 
