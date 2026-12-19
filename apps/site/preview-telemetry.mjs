@@ -7,7 +7,8 @@ import { handleBoard, isBoardPath, memoryBoard } from "./src/worker/board.ts"
 import { memoryInvites } from "./src/worker/invites.ts"
 import { checkTesterPath, isTesterPath } from "./src/worker/tester-path.ts"
 import { handleTelemetry } from "./src/worker/telemetry.ts"
-import { handleUsage, memoryUsage, USAGE_PATH } from "./src/worker/usage.ts"
+import { handleFeedback } from "./src/worker/feedback.ts"
+import { handleUsage, memoryUsage, USAGE_EXPORT_PATH, USAGE_PATH } from "./src/worker/usage.ts"
 
 // The tester path's gate (#291) with two fixture invitations, so the Playwright suite meets the
 // same refusals the Worker gives. Documented in tests/README.md.
@@ -35,6 +36,7 @@ export function telemetryPreview() {
         if (await respondTelemetry(req, res)) return
         if (await respondBoard(req, res)) return
         if (await respondUsage(req, res)) return
+        if (await respondUsageExport(req, res)) return
         if (await respondTesterPath(req, res)) return
         next()
       })
@@ -74,6 +76,23 @@ export async function respondUsage(req, res) {
     res.statusCode = response.status
     const type = response.headers.get("content-type")
     if (type) res.setHeader("content-type", type)
+    res.end(Buffer.from(await response.arrayBuffer()))
+  } catch {
+    res.statusCode = 500
+    res.end()
+  }
+  return true
+}
+
+// The usage export (#414), behind the same handler the Worker uses. Localhost is open
+// (`FEEDBACK_DEV`), as `astro dev` is for the panel.
+export async function respondUsageExport(req, res) {
+  const path = (req.url ?? "").split("?")[0]
+  if (path !== USAGE_EXPORT_PATH) return false
+  try {
+    const response = await handleFeedback(await toRequest(req), { FEEDBACK_DEV: "1" }, { usage })
+    res.statusCode = response.status
+    response.headers.forEach((value, name) => res.setHeader(name, value))
     res.end(Buffer.from(await response.arrayBuffer()))
   } catch {
     res.statusCode = 500
