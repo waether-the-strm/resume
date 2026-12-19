@@ -159,6 +159,16 @@ void edges(vec2 h, float c, out vec2 n[8], out float d[8]) {
   n[5] = vec2(-R2, R2);  d[5] = dd;
   n[6] = vec2(R2, -R2);  d[6] = dd;
   n[7] = vec2(-R2, -R2); d[7] = dd;
+  // Cut by hand, not by a machine: each edge turned a few degrees and pulled in a little.
+  for (int i = 0; i < 8; i++) {
+    // A long edge turns less, so its far end moves about as much as a short one's.
+    float along = i < 2 ? h.y : (i < 4 ? h.x : max(c, 1.0));
+    float a = (fract(sin(v_seed * 91.7 + float(i) * 12.9) * 43758.5) - 0.5) * 0.16
+      * min(1.0, min(h.x, h.y) / along);
+    float ca = cos(a), sa = sin(a);
+    n[i] = vec2(n[i].x * ca - n[i].y * sa, n[i].x * sa + n[i].y * ca);
+    d[i] *= 1.0 - fract(sin(v_seed * 53.3 + float(i) * 7.1) * 24634.6) * 0.035;
+  }
 }
 
 // Signed distance to the octagon (negative inside), and the facet nearest the edge.
@@ -219,21 +229,30 @@ void main() {
     wall = max(wall, smoothstep(0.7, -0.7, dw));
   }
 
-  // Two rings of bevels, then the table.
-  float b1 = m * 0.16;
-  float b2 = m * 0.36;
+  // Two rings of bevels, then the table. Each facet of a ring has its own width, and its inner
+  // line runs a little askew to the edge: the angles are irregular, like the mockup's.
+  float hk = hash1(vec2(float(k), v_seed * 7.0));
+  float hk2 = hash1(vec2(float(k) + 3.7, v_seed * 5.0));
+  float askew = dot(tp, vec2(-nk.y, nk.x)) * (hk2 - 0.5) * 0.22;
+  float dk = depth + askew;
+  float b1 = m * (0.09 + 0.1 * hk);
+  float b2 = m * (0.24 + 0.16 * hk2);
   vec3 N;
   float facetLine = 0.0;
   float ring = 0.0;
-  if (depth < b1) {
-    N = normalize(vec3(nk * 1.15, 1.0));
+  // A number per facet: how clear it is, how bright.
+  float fid = 0.5;
+  if (dk < b1) {
+    N = normalize(vec3(nk * 1.1, 1.0));
     ring = 2.0;
-  } else if (depth < b2) {
-    N = normalize(vec3(nk * 0.5, 1.0));
+    fid = hash1(vec2(float(k) + 16.0, v_seed * 11.0));
+  } else if (dk < b2) {
+    N = normalize(vec3(nk * 0.45, 1.0));
     ring = 1.0;
+    fid = hash1(vec2(float(k) + 8.0, v_seed * 11.0));
   } else {
-    // The table: a few inner facets, each leaning a little its own way.
-    vec2 q = tp / max(m * 0.9, 8.0) + v_seed * 17.0;
+    // The table: a few large inner facets, each leaning a little its own way.
+    vec2 q = tp / max(m * 1.5, 10.0) + v_seed * 17.0;
     vec2 cell = floor(q);
     vec2 f = fract(q);
     float d1 = 9.0, d2 = 9.0;
@@ -243,17 +262,19 @@ void main() {
         vec2 g = vec2(float(i), float(j));
         vec2 o2 = hash2(cell + g);
         float dd = length(g + o2 - f);
-        if (dd < d1) { d2 = d1; d1 = dd; lean = o2 - 0.5; }
+        if (dd < d1) { d2 = d1; d1 = dd; lean = o2 - 0.5; fid = hash1(cell + g + 0.31); }
         else if (dd < d2) { d2 = dd; }
       }
     N = normalize(vec3(lean * 0.22, 1.0));
-    facetLine = (1.0 - smoothstep(0.0, 0.05, d2 - d1)) * 0.35;
+    facetLine = (1.0 - smoothstep(0.0, 0.035, d2 - d1)) * 0.6;
   }
   // The edges between facets: where two bevels meet, and where a ring ends.
-  float px = 1.0;
+  float px = 0.8;
   if (ring > 0.0) facetLine = max(facetLine, 1.0 - smoothstep(0.0, px * 1.2, second - depth));
-  facetLine = max(facetLine, 1.0 - smoothstep(0.0, px, abs(depth - b1)));
-  facetLine = max(facetLine, (1.0 - smoothstep(0.0, px, abs(depth - b2))) * 0.8);
+  facetLine = max(facetLine, 1.0 - smoothstep(0.0, px, abs(dk - b1)));
+  facetLine = max(facetLine, (1.0 - smoothstep(0.0, px, abs(dk - b2))) * 0.85);
+  // The outline itself, a thin light edge.
+  facetLine = max(facetLine, (1.0 - smoothstep(0.0, px * 1.4, depth)) * 0.7);
 
   // The facet before the tilt: what bends the light coming through the stone.
   vec2 bend = N.xy / max(N.z, 0.3);
@@ -282,7 +303,9 @@ void main() {
   col += vec3(1.0, 0.85, 0.7) * fres * 0.25;
   // Fine lines on small stones would be noise: they fade below a size.
   float detail = smoothstep(6.0, 22.0, m);
-  col = mix(col, vec3(1.0, 0.96, 0.9), facetLine * mix(0.18, 0.4, detail));
+  // Each facet a shade of its own.
+  col *= 0.93 + 0.14 * fid;
+  col = mix(col, vec3(1.0, 0.97, 0.93), facetLine * mix(0.25, 0.55, detail));
 
   // The crack: a jagged line across the stone, its way and place from the seed.
   if (cracked > 0.5) {
@@ -312,7 +335,7 @@ void main() {
   // facets, shifted by the tilt as if it sat deeper than the surface, and cut at the edge.
   if (u_hasText > 0.5) {
     // Small stones bend less, or their words would be lost in the bevels.
-    float k = (ring > 1.5 ? 0.26 : ring > 0.5 ? 0.12 : 0.06) * mix(0.3, 1.0, detail);
+    float k = (ring > 1.5 ? 0.18 : ring > 0.5 ? 0.09 : 0.05) * mix(0.3, 1.0, detail);
     vec2 refr = -bend * m * k + tilt * m * 0.15;
     // Never past the word's own box: the neighbours' letters are not in this stone.
     vec2 lo = v_srcCenter - v_srcHalf, hi = v_srcCenter + v_srcHalf;
@@ -324,7 +347,9 @@ void main() {
     float tg = soft(at, r, lo, hi);
     float tb = soft(at + spread, r, lo, hi);
     // Seen through the bevels the letters scatter: fainter.
-    float clear = ring > 1.5 ? 0.32 : ring > 0.5 ? 0.62 : 0.9;
+    // Each facet is clear in its own measure: a letter reads strong through one, faint through
+    // the next.
+    float clear = (ring > 1.5 ? 0.5 : ring > 0.5 ? 0.75 : 0.95) * mix(mix(0.8, 0.45, detail), 1.0, fid);
     vec3 ink = vec3(1.0, 0.96, 0.91);
     col = mix(col, ink, vec3(tr, tg, tb) * clear * (0.82 + 0.1 * cloud));
   }
