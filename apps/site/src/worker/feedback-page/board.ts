@@ -18,7 +18,7 @@ const screenOf = (e: BoardEntry): string => {
 export function renderBoard(entries: BoardEntry[] | null): string {
   if (entries === null) {
     return `<section class="fr-silent fr-board" aria-labelledby="board-h">
-  <p class="fr-meta" id="board-h">The game's board could not be read (is migration 0004 applied?).</p>
+  <p class="fr-meta" id="board-h">The game's board could not be read (are migrations 0004 and 0006 applied?).</p>
 </section>`
   }
   if (entries.length === 0) return ""

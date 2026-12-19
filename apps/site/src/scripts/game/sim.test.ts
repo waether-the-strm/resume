@@ -266,6 +266,26 @@ test("this browser keeps a board for narrow screens and one for wide", async () 
   assert.deepEqual([...items.keys()].sort(), ["strm-play-board-narrow", "strm-play-board-wide"])
 })
 
+test("this browser's times from before the split are on its narrow board", async () => {
+  const before = [{ name: "Old", ms: 9_000, at: "2026-12-19T10:00:00Z" }]
+  const items = new Map<string, string>([["strm-play-board", JSON.stringify(before)]])
+  const store = {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => void items.set(k, v),
+  }
+  const board = localBoard(store)
+  assert.deepEqual(
+    (await board.top("narrow")).map((e) => e.name),
+    ["Old"]
+  )
+  assert.deepEqual(await board.top("wide"), [])
+  await board.add(entry("New", 12_000, 390))
+  assert.deepEqual(
+    (await localBoard(store).top("narrow")).map((e) => e.name),
+    ["Old", "New"]
+  )
+})
+
 // The shared board's client (board.ts, remoteBoard): it talks to the Worker and falls back to
 // this browser's board.
 const shared = (routes: Record<string, (init?: RequestInit) => Response>) => {

@@ -14,8 +14,9 @@ were racing on different games.
 ## Decision
 
 - Two boards, **narrow** and **wide**, split at **760 px of the board's width**, the cover's own
-  line (`Cover.astro`). The board is the game's view, so a tablet held upright plays on the narrow
-  board. The line lives in `apps/site/src/lib/board-screen.ts`, shared by the game and the Worker.
+  line (`Cover.astro` turns narrow at `@media (max-width: 759px)`). The board is the game's view, so
+  a tablet held upright plays on the narrow board. The line lives in
+  `apps/site/src/lib/board-screen.ts`, shared by the game and the Worker.
 - Every time keeps the board's **exact size** (`w`, `h`) next to its board (migration 0006), so a
   third board or a fair conversion can come later, from real rows.
 - If the window is resized during a game, the **narrowest** size it was played at counts: a time
@@ -23,7 +24,8 @@ were racing on different games.
 - The times saved before the split (since `v2.0.1`) went on the **narrow** board, size unknown
   (Jan).
 - The browser's own board, used when the shared one fails, is split the same way
-  (`strm-play-board-narrow`, `strm-play-board-wide`).
+  (`strm-play-board-narrow`, `strm-play-board-wide`); the times it kept before, under
+  `strm-play-board`, are read as the narrow board's.
 - The end card names its board ("Fastest on narrow screens", "Fastest on wide screens"); the in-game
   menu shows the board of the game being played.
 

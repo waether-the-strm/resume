@@ -102,7 +102,9 @@ type Store = Pick<Storage, "getItem" | "setItem">
 
 /**
  * The board in the browser's storage, one key for each screen size (`<prefix>-narrow`,
- * `<prefix>-wide`). Without storage (a private window) it lasts the visit.
+ * `<prefix>-wide`). Without storage (a private window) it lasts the visit. The times kept before
+ * the split, under `<prefix>` alone, are read as the narrow board's until it is first written,
+ * as the shared board's were (ADR 0024).
  */
 export function localBoard(storage: Store | undefined, prefix = "strm-play-board"): Board {
   const memory: Record<Screen, Entry[]> = { narrow: [], wide: [] }
@@ -111,7 +113,8 @@ export function localBoard(storage: Store | undefined, prefix = "strm-play-board
   const read = (screen: Screen): Entry[] => {
     if (refused) return memory[screen]
     try {
-      return parse(storage?.getItem(`${prefix}-${screen}`) ?? null)
+      const kept = storage?.getItem(`${prefix}-${screen}`) ?? null
+      return parse(kept ?? (screen === "narrow" ? (storage?.getItem(prefix) ?? null) : null))
     } catch {
       return memory[screen]
     }

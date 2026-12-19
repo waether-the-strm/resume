@@ -112,7 +112,7 @@ test("without the table the section says so; with no times there is no section",
   page,
 }) => {
   await serve(page, null)
-  await expect(page.locator(".fr-board")).toContainText("migration 0004")
+  await expect(page.locator(".fr-board")).toContainText("migrations 0004 and 0006")
   await page.unrouteAll()
   await serve(page, [])
   await expect(page.locator(".fr-board")).toHaveCount(0)

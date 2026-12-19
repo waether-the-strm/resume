@@ -36,7 +36,8 @@ const en = {
     save: "Put me on the board",
     saved: "On the board",
     board: "Fastest",
-    /** Narrow and wide screens race on boards of their own (#317, Jan, 19 Dec 2026). */
+    /** Narrow and wide screens race on boards of their own (ADR 0024, 19 Dec 2026). These two
+     * titles and the note are the lead session's draft, for Jan to word. */
     boardNarrow: "Fastest on narrow screens",
     boardWide: "Fastest on wide screens",
     boardNote: "Everyone who played on a screen like yours: the ten fastest.",
