@@ -460,21 +460,38 @@ export function readColor(css: string): [number, number, number] {
  *  play its smoothness, so the game keeps its CSS blocks there. */
 export const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i
 
+/** Why there are no stones: no WebGL2, a GPU in software only, or shaders that did not build. */
+export type NoGems = "no-webgl2" | "software" | "failed"
+
 export function createGems(
   canvas: HTMLCanvasElement,
-  { force = false }: { force?: boolean } = {}
+  {
+    force = false,
+    without,
+  }: {
+    force?: boolean
+    /** Told why, when there are no stones (for the site's measuring, ADR 0022). */
+    without?: (why: NoGems) => void
+  } = {}
 ): Gems | undefined {
   const gl = canvas.getContext("webgl2", { premultipliedAlpha: true, antialias: true, alpha: true })
-  if (!gl) return undefined
+  if (!gl) {
+    without?.("no-webgl2")
+    return undefined
+  }
   const info = gl.getExtension("WEBGL_debug_renderer_info")
   const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "")
   if (!force && SOFTWARE.test(renderer)) {
     gl.getExtension("WEBGL_lose_context")?.loseContext()
+    without?.("software")
     return undefined
   }
   const tileProgram = compile(gl, TILE_VS, TILE_FS)
   const sparkProgram = compile(gl, SPARK_VS, SPARK_FS)
-  if (!tileProgram || !sparkProgram) return undefined
+  if (!tileProgram || !sparkProgram) {
+    without?.("failed")
+    return undefined
+  }
 
   const quad = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, quad)
