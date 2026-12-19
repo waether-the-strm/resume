@@ -30,9 +30,12 @@ on the same code.
    suite runs at 03:17 UTC when `rebuild` moved in the last day, and on a push to `main` (a release)
    and by hand. A red nightly run, or a red `verify` after a merge, opens the `ci-broken` issue, as
    a red push did before. What it costs:
-   - **a release waits for CI on `main`**: after `main` is moved to `rebuild`, the push run on
-     `main` (which runs e2e) must be green before the tag, because the tag deploys at once. Or the
-     workflow is run by hand on `rebuild` first;
+   - **a release waits for CI on `main`**, because the tag deploys at once. The steps: (1)
+     `git push origin origin/rebuild:main`, which runs the full suite on `main`; (2) wait for CI on
+     `main` to be green; (3) only then `git tag -a vX.Y.Z` on `origin/main` and push it. A release
+     is still made whenever Jan wants; the night's run is the net, not the moment;
+   - two pull requests that break only together are found by the night's run or by the wait before
+     the tag;
    - a red night names a day's merges, not one pull request;
    - one flaky test re-runs the whole suite, not one shard.
 3. **Where e2e runs is a switch.** The repository variable `E2E_RUNNER`, a JSON array of labels,
