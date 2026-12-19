@@ -76,3 +76,21 @@ than the margin, and say so in the log. The byte and layout shift budgets do not
 - Two runners on the 8-core machine, three cores each, two left for the system and services.
 - `E2E_WORKERS` sets Playwright's workers on the runner; unset on GitHub, it keeps Playwright's
   default.
+
+## Amended, 19 Dec 2026: CI is too slow (#440)
+
+The day this was merged, a pull request waited 16 to 18 minutes for e2e, and `v2.0.2` waited 35 for
+its tag: the first run on `main` failed on one flaky test of 870 (#341) and the whole suite ran
+again. Jan made the speed of CI the top priority. Measured on that run: 888 tests, 2 workers (half
+of a GitHub machine's 4 cores), 32.5 minutes of test time. The time is in how little runs side by
+side, not in the setup.
+
+**A failed test is run once more, in CI only** (Jan, 19 Dec). The cost named above, "one flaky test
+re-runs the whole suite", is paid in the test's own seconds instead. A test that passed only on its
+retry is named in the job summary (`tests/flaky-reporter.ts`), so it stays in sight; the timed cold
+load is not retried, because a second try measures a warm machine. Rejected: no retries, with every
+flaky test fixed on the spot. Right as a rule, but until the fix lands each failure holds a pull
+request or a release for a whole run.
+
+**The number of workers is a setting on GitHub's machines too**: a manual run takes it as an input,
+and the repository variable `E2E_WORKERS` sets it for every run; unset, Playwright's default stays.

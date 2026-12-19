@@ -13,11 +13,16 @@ export default defineConfig({
   globalTeardown: "./global-teardown.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: 0,
+  // In CI a failed test is run once more, alone: a test that fails now and then costs its own
+  // seconds again and not the whole suite (ADR 0023, amended). `flaky-reporter.ts` names every
+  // test that needed it in the job summary. Locally a failure is a failure at once.
+  retries: process.env.CI ? 1 : 0,
   // Unset, Playwright takes half the cores. The self-hosted runner sets it to fit its CPU share.
   ...(process.env.E2E_WORKERS ? { workers: Number(process.env.E2E_WORKERS) } : {}),
   // CI runs the suite in one job (ADR 0023), so it writes the HTML report directly.
-  reporter: process.env.CI ? [["github"], ["list"], ["html", { open: "never" }]] : [["list"]],
+  reporter: process.env.CI
+    ? [["github"], ["list"], ["html", { open: "never" }], ["./flaky-reporter.ts"]]
+    : [["list"]],
   use: {
     baseURL: `http://${host}:${port}`,
     trace: "retain-on-failure",
@@ -43,6 +48,8 @@ export default defineConfig({
       // A timed cold load. It starts after the other projects so those browsers are gone.
       name: "performance",
       testMatch: "**/perf-budget.spec.ts",
+      // A measurement: a second try would report a warm machine.
+      retries: 0,
       dependencies: ["chromium", "scenarios-g"],
       use: {
         viewport: phoneProfile.viewport,
