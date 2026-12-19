@@ -111,7 +111,7 @@ queue is the board filter `who:Jan`, each with a kind (Decide, Brief, Write, Ver
   diagnostics (#217).
 - Decisions: ADR 0001 to 0015 and 0017 to 0021 accepted (0018, the pill is a link for readers,
   amended on 19 Dec: every pointer press splits; 0021, the game's shared board, on 18 Dec); 0016,
-  the pill that splits, proposed and brought up to date on 19 Dec for Jan's acceptance.
+  the pill that splits, accepted by Jan on 19 Dec.
 
 ## How the work is split
 
@@ -172,7 +172,10 @@ watcher for new ones. Brief Jan before each batch.
   hold me!" in place of its words, then its words back, round and round; the first twitch after 6 s.
   It lives beside the state (`data-hint`), a press at any moment is a press at rest, the link keeps
   its name, and with no fine pointer that hovers it stops at "pssst…". The twitch creaks only after
-  the visitor's first press: no audio context is made without a gesture. Nobody has seen it play.
+  the visitor's first press: no audio context is made without a gesture. **Jan saw it and sent it
+  back** (19 Dec, #399, being built): the twitch becomes a rubber wobble of the pill, not the
+  strain's beginning, and the pill shrinks and grows with the length of its words, with a spring; no
+  settings in the panel for it yet.
 - **The feedback panel has one code for each kind of information** (ADR 0020 on the structure of ADR
   0019; #338, built in #356 to #365 on 18 Dec): five status tiles, the variants as one row of cards
   beside a rail of labels (three open, the rest strips), quotes as bubbles with "this person", the
@@ -203,14 +206,15 @@ watcher for new ones. Brief Jan before each batch.
   parked in #389. #317 stays open until `v2.0.1` is out and a game on strm.dev has saved a time. **A
   failed read no longer decides** (#388, 19 Dec): only a failed save hands the visit to the
   browser's board; a slow or failed read falls back for that read alone.
-- Nothing is half-done in the lead session.
+- **The game's gem look** (#396, a draft by Opus in the cloud, steered by Jan in six rounds): the
+  bricks as faceted stones in WebGL2, the words inside them, a board that leans. A prototype, not
+  for merge as it stands; the lead's review for what production would need is under way (19 Dec).
+- In the lead session: #399 with a subagent, the review of #396 with another.
 
 ## Waiting for Jan
 
-- **The signal for `v2.0.1`.** Then a session moves `main` to `rebuild`, tags, watches the deploy
-  and plays once on strm.dev to see that the board saves.
-- **ADR 0016** to accept or correct: brought up to date on 19 Dec (the strain accepted, the release,
-  what was not checked).
+- **The signal for `v2.0.1`**, after the hint's rework (#399). Then a session moves `main` to
+  `rebuild`, tags, watches the deploy and plays once on strm.dev to see that the board saves.
 - Before the first invitation (step 12): the welcome line "Both English and Polish versions are
   live", which is wrong for an English-only production, and #249, three of the five copy variants.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are

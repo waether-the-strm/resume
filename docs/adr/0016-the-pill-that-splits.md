@@ -1,12 +1,12 @@
 # 0016. The pill that splits: a motion worked out ahead of time, with no animation library
 
-Status: proposed, 16 Dec 2026; brought up to date on 19 Dec 2026 for Jan's acceptance. Jan asked for
-the interaction, saw it run in the lab and said it is going into the site; the same evening he
-answered the open questions (below, "Jan's answers"). The points marked _default_ were settled by
-the lead session while building the lab and are open to his review; he will accept or correct this
-record. What changed since is in "The strain (18 Dec 2026)", "The release (19 Dec 2026)" and "The
-hint (19 Dec 2026)". Code and how to run it: `apps/site/src/lab/split-pill/README.md`. Bringing it
-in: #305.
+Status: accepted by Jan, 19 Dec 2026 (proposed on 16 Dec). Jan asked for the interaction, saw it run
+in the lab and said it is going into the site; the same evening he answered the open questions
+(below, "Jan's answers"). The points marked _default_ were settled by the lead session while
+building the lab; he accepted the record with them. With the acceptance he sent the hint back for
+more work (#399): its section below says what is built, not what is final. What changed since 16 Dec
+is in "The strain (18 Dec 2026)", "The release (19 Dec 2026)" and "The hint (19 Dec 2026)". Code and
+how to run it: `apps/site/src/lab/split-pill/README.md`. Bringing it in: #305.
 
 ## Context
 
@@ -210,6 +210,12 @@ beginning of the strain by itself, to suggest that something hides under it; not
 only its first snatches, with the sound. After a while it says "pssst…", after another "hold me!" is
 added to it; the words come onto the pill by the cover's rise, in place of the words about the CV; a
 few seconds later those come back, and so on, round and round. Built in #397 (issue #394).
+
+**Sent back by Jan the same day**, after seeing it: the pill should stretch a little like rubber,
+one way and the other, which is a new animation and not the strain's beginning; and a change in the
+length of the words should stretch or shrink the pill too, in a jelly, rubber way. Being built in
+#399, without settings in the lab's panel for now. Of what follows, the twitch as the strain's first
+300 ms and the box that does not follow the words are what changes.
 
 **Decision.**
 
