@@ -71,6 +71,8 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
       bot,
       audio: context,
       sound: () => prefs.sound(),
+      prefs,
+      storage,
       words: JSON.parse(source.textContent ?? "{}"),
       // Everyone's board; this browser's when it cannot be reached (ADR 0021). A bot's time
       // never goes on the shared board, except on a local server, where the tests run.
