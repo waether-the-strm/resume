@@ -329,9 +329,12 @@ test.describe("the gems", () => {
     })
     expect(size.w).toBe(size.ww)
     expect(size.h).toBe(size.hh)
-    // A resize keeps playing without an error.
+    // A resize during the play draws the board whole between bars, without an error, and waits
+    // on the notice (ADR 0025).
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
     await page.setViewportSize({ width: 700, height: 700 })
     await page.setViewportSize({ width: 1100, height: 720 })
+    await expect(page.locator(".game__resized")).toBeVisible()
     // The context is lost: the board falls back to the CSS blocks and the DOM's words.
     await page.locator(".game__gems").evaluate((c) => {
       const gl = (c as HTMLCanvasElement).getContext("webgl2")
@@ -349,6 +352,9 @@ test.describe("the gems", () => {
     await expect
       .poll(() => page.locator(".game__paddle").evaluate((p) => p.getBoundingClientRect().height))
       .toBeGreaterThan(30)
+    // Escape plays on first, then leaves.
+    await page.keyboard.press("Escape")
+    await expect(page.locator(".game__resized")).toBeHidden()
     await page.keyboard.press("Escape")
     await expect(stage).toHaveCount(0)
     expect(errors).toEqual([])
