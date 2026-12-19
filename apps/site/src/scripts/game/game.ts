@@ -70,6 +70,8 @@ export interface GameWords extends MenuWords {
   again: string
   back: string
   wide: string
+  /** The notice when the window changes shape during a game (ADR 0025). */
+  resized: { title: string; text: string; restart: string; resume: string }
 }
 
 export interface PlayOptions {
@@ -313,7 +315,7 @@ export function play(options: PlayOptions): { leave(): void } {
     report,
     onToggle: (open) => {
       if (open) said.menus += 1
-      stage.classList.toggle("is-paused", open)
+      stage.classList.toggle("is-paused", open || asking)
       // Folding leaves the focus where it is (the burger); again and leave move it themselves.
       if (open) {
         keys.left = keys.right = false
@@ -326,6 +328,26 @@ export function play(options: PlayOptions): { leave(): void } {
   const gemsAsked = new URLSearchParams(location.search).get("gems")
   const gemCanvas = el("canvas", "game__gems") as HTMLCanvasElement
   stage.append(flood, gemCanvas, world, hud, hint, live, menu.root)
+  // The window changed shape during a game (ADR 0025): the board keeps its own and is drawn
+  // whole, scaled to fit, on a quiet backdrop that shows as bars; the play waits on a notice.
+  const bars = el("div", "game__bars")
+  bars.hidden = true
+  const notice = el("section", "game__resized")
+  notice.hidden = true
+  notice.setAttribute("role", "alertdialog")
+  notice.setAttribute("aria-labelledby", "game-resized-title")
+  notice.setAttribute("aria-describedby", "game-resized-text")
+  const noticeTitle = el("h2", "game__resized-title", words.resized.title)
+  noticeTitle.id = "game-resized-title"
+  const noticeText = el("p", "game__resized-text", words.resized.text)
+  noticeText.id = "game-resized-text"
+  const noticeActions = el("div", "game__actions")
+  const restartButton = el("button", "ui-pill game__resized-restart", words.resized.restart)
+  restartButton.type = "button"
+  const resumeButton = el("button", "ui-pill is-quiet game__resized-resume", words.resized.resume)
+  resumeButton.type = "button"
+  noticeActions.append(restartButton, resumeButton)
+  notice.append(noticeTitle, noticeText, noticeActions)
   /** The game let the stones' context go itself (leaving): that is not a loss. */
   let released = false
   let gems =
@@ -368,9 +390,13 @@ export function play(options: PlayOptions): { leave(): void } {
 
   let width = window.innerWidth
   let height = window.innerHeight
-  /** The board's size this game, for the board of times: its narrowest, since a narrow board is
-   * the easier one and a time is not moved to the wide board by widening the window. */
+  /** The board's size this game, for the board of times. It follows the window until the play
+   * starts; after that the board keeps it, and a resized window only scales it (ADR 0025). */
   let played = { w: width, h: height }
+  /** How the board is drawn in a window of another shape: scaled by `s`, moved by `x`, `y`. */
+  let fit = { on: false, s: 1, x: 0, y: 0 }
+  /** The resize notice is open: the play waits for the player's answer. */
+  let asking = false
   let state: State
   let bricks: HTMLElement[] = []
   let crumbs: (HTMLElement | undefined)[] = []
@@ -842,7 +868,7 @@ export function play(options: PlayOptions): { leave(): void } {
       t.hitAge += s
       t.set = t.setAt < 0 ? 0 : Math.min(1, Math.max(0, (now - t.setAt) / 160))
       if (!node || !node.isConnected || t.set <= 0) return
-      const r = node.getBoundingClientRect()
+      const r = toBoard(node.getBoundingClientRect())
       // The stone sits a little proud of the word: taller than the CSS block, a touch wider.
       const iy = Math.min(4, Math.max(0.5, r.height * 0.03))
       // Small words stand close together, so their stones keep inside their boxes.
@@ -871,7 +897,7 @@ export function play(options: PlayOptions): { leave(): void } {
 
   function tick(now: number): void {
     // Counted beside the loop: one class per game, never a report per frame.
-    if (phase === "play" && !menu.isOpen()) countFrame(said.frames, now - (last || now))
+    if (phase === "play" && !held()) countFrame(said.frames, now - (last || now))
     if (!said.shown) {
       said.shown = true
       report?.("game_start", {
@@ -886,7 +912,7 @@ export function play(options: PlayOptions): { leave(): void } {
     const dt = Math.min(100, now - (last || now))
     last = now
     if (phase === "intro") intro(now, dt)
-    else if (phase === "play" && now >= stopUntil && !menu.isOpen()) {
+    else if (phase === "play" && now >= stopUntil && !held()) {
       for (const e of step(state, dt / 1000, input())) onEvent(e)
     }
     moveParticles(dt)
@@ -1083,6 +1109,8 @@ export function play(options: PlayOptions): { leave(): void } {
 
   function restart(): void {
     done()
+    closeNotice()
+    unfit()
     card?.remove()
     card = undefined
     width = window.innerWidth
@@ -1095,8 +1123,8 @@ export function play(options: PlayOptions): { leave(): void } {
   const onPointer = (event: PointerEvent): void => {
     // The mouse steers again: its cursor is shown (the keys hide it, see `onKey`).
     if (event.pointerType === "mouse") stage.classList.remove("is-keyed")
-    if (phase !== "play" || menu.isOpen()) return
-    target = event.clientX
+    if (phase !== "play" || held()) return
+    target = toBoardX(event.clientX)
     use(controlOf(event.pointerType), true)
   }
   const onDown = (event: PointerEvent): void => {
@@ -1107,8 +1135,8 @@ export function play(options: PlayOptions): { leave(): void } {
       menu.close()
       return
     }
-    if (phase !== "play" || (event.target as HTMLElement).closest(".game__card")) return
-    target = event.clientX
+    if (phase !== "play" || asking || (event.target as HTMLElement).closest(".game__card")) return
+    target = toBoardX(event.clientX)
     launch = true
     said.launchBy = controlOf(event.pointerType)
     use(said.launchBy, true)
@@ -1117,8 +1145,9 @@ export function play(options: PlayOptions): { leave(): void } {
     if (down) sound.wake()
     if (event.key === "Escape" && down) {
       event.preventDefault()
-      // Escape folds the menu first, then leaves.
-      if (menu.isOpen()) menu.close()
+      // Escape answers the resize notice first (play on), folds the menu next, then leaves.
+      if (asking) resume()
+      else if (menu.isOpen()) menu.close()
       else leave("escape")
       return
     }
@@ -1130,7 +1159,7 @@ export function play(options: PlayOptions): { leave(): void } {
     }
     // Keys on the menu's buttons are the menu's: Space and Enter press them, never launch.
     if (menu.contains(event.target)) return
-    if (phase !== "play" || menu.isOpen()) return
+    if (phase !== "play" || held()) return
     if (LEFT.has(event.key)) {
       keys.left = down
       target = undefined
@@ -1166,21 +1195,88 @@ export function play(options: PlayOptions): { leave(): void } {
   const onResize = (): void => {
     const w = window.innerWidth
     const h = window.innerHeight
-    if (w === width && h === height) return
-    rescale(state, w, h)
-    width = w
-    height = h
-    // Before the play the board is simply the window; once it starts, the narrowest counts.
-    if (phase === "intro") played = { w: Math.round(w), h: Math.round(h) }
-    else if (phase === "play" && w < played.w) played = { w: Math.round(w), h: Math.round(h) }
-    state.bricks.forEach((b, i) => {
-      const node = bricks[i]
-      if (!node) return
-      node.style.width = `${b.rect.w}px`
-      node.style.height = `${b.rect.h}px`
-      place(node, b.rect.x, b.rect.y)
-    })
-    if (phase === "intro") fall.y = Math.min(fall.y, state.paddle.y)
+    // Before the play the board is simply the window: it follows it.
+    if (phase === "intro" && !fit.on) {
+      if (w === width && h === height) return
+      rescale(state, w, h)
+      width = w
+      height = h
+      played = { w: Math.round(w), h: Math.round(h) }
+      state.bricks.forEach((b, i) => {
+        const node = bricks[i]
+        if (!node) return
+        node.style.width = `${b.rect.w}px`
+        node.style.height = `${b.rect.h}px`
+        place(node, b.rect.x, b.rect.y)
+      })
+      fall.y = Math.min(fall.y, state.paddle.y)
+      return
+    }
+    // Once it is played, the board keeps its size and shape, so a time stays a time of that
+    // board (ADR 0024): it is drawn whole in the new window, and the play waits for the player.
+    if (w === width && h === height) {
+      unfit()
+      closeNotice()
+      return
+    }
+    fitTo(w, h)
+    if (phase === "play") ask()
+  }
+
+  /** Draws the board whole and centred in a window of `w` by `h`. */
+  function fitTo(w: number, h: number): void {
+    const s = Math.min(w / width, h / height)
+    fit = { on: true, s, x: (w - width * s) / 2, y: (h - height * s) / 2 }
+    stage.classList.add("is-fitted")
+    stage.style.width = `${width}px`
+    stage.style.height = `${height}px`
+    stage.style.transform = `translate(${fit.x}px, ${fit.y}px) scale(${s})`
+    bars.hidden = false
+  }
+
+  function unfit(): void {
+    if (!fit.on) return
+    fit = { on: false, s: 1, x: 0, y: 0 }
+    stage.classList.remove("is-fitted")
+    stage.style.width = stage.style.height = stage.style.transform = ""
+    bars.hidden = true
+  }
+
+  /** A point of the window on the board. */
+  const toBoardX = (x: number): number => (x - fit.x) / fit.s
+  function toBoard(r: DOMRect): { left: number; top: number; width: number; height: number } {
+    return {
+      left: (r.left - fit.x) / fit.s,
+      top: (r.top - fit.y) / fit.s,
+      width: r.width / fit.s,
+      height: r.height / fit.s,
+    }
+  }
+
+  /** The play waits: the menu is open, or the resize notice is. */
+  const held = (): boolean => menu.isOpen() || asking
+
+  function ask(): void {
+    if (asking) return
+    asking = true
+    release()
+    menu.close()
+    stage.classList.add("is-paused")
+    notice.hidden = false
+    resumeButton.focus({ preventScroll: true })
+  }
+
+  function closeNotice(): void {
+    if (!asking) return
+    asking = false
+    notice.hidden = true
+    stage.classList.toggle("is-paused", menu.isOpen())
+  }
+
+  /** Play on, between the bars. */
+  function resume(): void {
+    closeNotice()
+    stage.focus({ preventScroll: true })
   }
 
   function leave(via: Via = "other"): void {
@@ -1200,6 +1296,8 @@ export function play(options: PlayOptions): { leave(): void } {
     window.removeEventListener("blur", release)
     document.removeEventListener("visibilitychange", onHidden)
     stage.remove()
+    bars.remove()
+    notice.remove()
     root.classList.remove("is-gaming")
     for (const node of hide) node.style.visibility = ""
     if (from.isConnected && from.checkVisibility?.()) from.focus({ preventScroll: true })
@@ -1208,6 +1306,11 @@ export function play(options: PlayOptions): { leave(): void } {
 
   stage.addEventListener("pointermove", onPointer)
   stage.addEventListener("pointerdown", onDown)
+  // Between the bars the pointer still steers.
+  bars.addEventListener("pointermove", onPointer)
+  bars.addEventListener("pointerdown", onDown)
+  restartButton.addEventListener("click", restart)
+  resumeButton.addEventListener("click", resume)
   document.addEventListener("keydown", keydown)
   document.addEventListener("keyup", keyup)
   window.addEventListener("resize", onResize)
@@ -1220,7 +1323,7 @@ export function play(options: PlayOptions): { leave(): void } {
     style.textContent = gameCss
     document.head.append(style)
   }
-  document.body.append(stage)
+  document.body.append(bars, stage, notice)
   build()
   root.classList.add("is-gaming")
   for (const node of hide) node.style.visibility = "hidden"
