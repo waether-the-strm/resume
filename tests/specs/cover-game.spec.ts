@@ -340,6 +340,11 @@ test.describe("the gems", () => {
       "color",
       "rgba(0, 0, 0, 0)"
     )
+    // The paddle is the pill again, with its words.
+    await expect(page.locator(".game__paddle-label")).not.toHaveCSS("opacity", "0")
+    await expect
+      .poll(() => page.locator(".game__paddle").evaluate((p) => p.getBoundingClientRect().height))
+      .toBeGreaterThan(30)
     await page.keyboard.press("Escape")
     await expect(stage).toHaveCount(0)
     expect(errors).toEqual([])

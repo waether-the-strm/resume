@@ -286,6 +286,11 @@ export function play(options: PlayOptions): { leave(): void } {
     stage.classList.remove("has-gems", "has-gem-text")
     world.style.transform = ""
     gemCanvas.remove()
+    // Without the stones the paddle is the pill again, words and all, on the same line.
+    if (state) {
+      state.paddle.h = start.height
+      state.params = { ...state.params, paddleLift: PARAMS.paddleLift }
+    }
   })
   let gemColor: [number, number, number] = [0.95, 0.45, 0.25]
   let tiles: (GemTile & { setAt: number })[] = []
