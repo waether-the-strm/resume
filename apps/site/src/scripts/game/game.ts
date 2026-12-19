@@ -23,6 +23,7 @@ import { JUICE, scaleOf } from "./params.ts"
 import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
 import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
 import { gameSound } from "./sound.ts"
+import { createGems, readColor, type GemTile } from "./gems.ts"
 import { gameMenu, type MenuPrefs, type MenuWords } from "./menu.ts"
 import {
   aim,
@@ -266,7 +267,18 @@ export function play(options: PlayOptions): { leave(): void } {
       }
     },
   })
-  stage.append(flood, world, hud, hint, live, menu.root)
+  // The gem look (gems.ts), a prototype: on unless `?gems=0`, and only with WebGL2.
+  const gemCanvas = el("canvas", "game__gems") as HTMLCanvasElement
+  stage.append(flood, gemCanvas, world, hud, hint, live, menu.root)
+  const gems =
+    new URLSearchParams(location.search).get("gems") === "0" ? undefined : createGems(gemCanvas)
+  if (gems) stage.classList.add("has-gems")
+  else gemCanvas.remove()
+  let gemColor: [number, number, number] = [0.95, 0.45, 0.25]
+  let tiles: (GemTile & { setAt: number })[] = []
+  /** The shake's last offset, for the tilt's speed. */
+  let lastOff = { x: 0, y: 0 }
+  const tilt = { x: 0, y: 0 }
 
   let width = window.innerWidth
   let height = window.innerHeight
@@ -334,6 +346,19 @@ export function play(options: PlayOptions): { leave(): void } {
       field.append(brick)
       return brick
     })
+    tiles = measured.map(() => ({
+      x: 0,
+      y: 0,
+      w: 0,
+      h: 0,
+      set: 0,
+      setAt: -1,
+      cracked: false,
+      hitAge: 99,
+      brokenAge: -1,
+      seed: Math.random(),
+    }))
+    gemColor = readColor(getComputedStyle(flood).backgroundColor)
     const size = crumbSize(state)
     stage.style.setProperty("--crumb", `${size}px`)
     stage.style.setProperty("--ball", `${ballRadius(state) * 2}px`)
@@ -369,6 +394,8 @@ export function play(options: PlayOptions): { leave(): void } {
     const brick = bricks[i]
     if (!brick || brick.classList.contains("is-set")) return
     brick.classList.add("is-set")
+    const tile = tiles[i]
+    if (tile) tile.setAt = performance.now() + Math.random() * juice.setJitterMs
     brick.animate(SET_POP, {
       duration: juice.setPopMs,
       delay: Math.random() * juice.setJitterMs,
@@ -450,6 +477,12 @@ export function play(options: PlayOptions): { leave(): void } {
       case "hit": {
         const brick = bricks[e.brick]
         brick?.classList.add("is-cracked")
+        const tile = tiles[e.brick]
+        if (tile) {
+          tile.cracked = true
+          tile.hitAge = 0
+          gems?.burst(tile.x + tile.w / 2, tile.y + tile.h / 2, Math.min(tile.w, tile.h) * 0.4, 4)
+        }
         brick?.animate(WOBBLE, { duration: juice.wobbleMs, easing: "ease-out" })
         if (menu.shakes()) shake(rumble, juice.shakeBreak * unit * 0.5, juice.shakeMax * unit)
         sound.play({ type: "hit" })
@@ -501,6 +534,11 @@ export function play(options: PlayOptions): { leave(): void } {
     const m = measured[i]
     if (!brick || !m) return
     brick.classList.add("is-broken")
+    const tile = tiles[i]
+    if (tile) {
+      tile.brokenAge = 0
+      gems?.burst(tile.x + tile.w / 2, tile.y + tile.h / 2, Math.min(tile.w, tile.h) * 0.5, 10)
+    }
     window.setTimeout(() => brick.remove(), 200)
     for (const letter of m.letters) {
       const node = el("span", "game__letter", letter.ch)
@@ -589,8 +627,30 @@ export function play(options: PlayOptions): { leave(): void } {
     // The label keeps its shape while the rubber stretches round it.
     paddleLabel.style.transform = `scale(${(1 / pose.sx).toFixed(4)}, ${(1 / pose.sy).toFixed(4)})`
     const off = stepShake(rumble, dt / 1000, juice.shakeDecay)
-    world.style.transform =
-      off.x || off.y ? `translate(${off.x.toFixed(2)}px, ${off.y.toFixed(2)}px)` : ""
+    const unit = scaleOf(width, height)
+    if (gems) {
+      // The tilt: the shake rocks the board in 3D, and the paddle leans the light a little.
+      const k = dt > 0 ? 1000 / dt : 0
+      const vx = ((off.x - lastOff.x) * k) / unit
+      const vy = ((off.y - lastOff.y) * k) / unit
+      lastOff = { x: off.x, y: off.y }
+      const lean = (s.paddle.x / Math.max(1, width) - 0.5) * 0.14
+      const goal = {
+        x: (off.x / unit) * 22 + vx * 0.25 + lean,
+        y: (off.y / unit) * 22 + vy * 0.25,
+      }
+      const ease = Math.min(1, (dt / 1000) * 18)
+      tilt.x += (goal.x - tilt.x) * ease
+      tilt.y += (goal.y - tilt.y) * ease
+      world.style.transform =
+        off.x || off.y
+          ? `perspective(1100px) translate(${off.x.toFixed(2)}px, ${off.y.toFixed(2)}px) rotateY(${(tilt.x * 9).toFixed(3)}deg) rotateX(${(-tilt.y * 9).toFixed(3)}deg)`
+          : ""
+      drawGems(dt)
+    } else {
+      world.style.transform =
+        off.x || off.y ? `translate(${off.x.toFixed(2)}px, ${off.y.toFixed(2)}px)` : ""
+    }
     const size = crumbSize(s)
     s.crumbs.forEach((c, i) => {
       const node = crumbs[i]
@@ -604,6 +664,30 @@ export function play(options: PlayOptions): { leave(): void } {
     })
     clock.textContent = `${formatTime(timeOf(s))} ${words.seconds}`
     freed.textContent = `${s.freed} / ${s.letters} ${words.freed}`
+  }
+
+  /** The stones where their words stand now: a pop, a wobble and the shake included. */
+  function drawGems(dt: number): void {
+    if (!gems) return
+    const now = performance.now()
+    const s = dt / 1000
+    tiles.forEach((t, i) => {
+      const node = bricks[i]
+      if (t.brokenAge >= 0) t.brokenAge += s
+      t.hitAge += s
+      t.set = t.setAt < 0 ? 0 : Math.min(1, Math.max(0, (now - t.setAt) / 160))
+      if (!node || !node.isConnected || t.set <= 0) return
+      const r = node.getBoundingClientRect()
+      // The stone sits a little proud of the word: taller than the CSS block, a touch wider.
+      const iy = Math.min(4, Math.max(0.5, r.height * 0.03))
+      // Small words stand close together, so their stones keep inside their boxes.
+      const ix = r.height > 40 ? -Math.min(8, r.height * 0.1) : 1.5
+      t.x = r.left + ix
+      t.y = r.top + iy
+      t.w = r.width - ix * 2
+      t.h = r.height - iy * 2
+    })
+    gems.draw({ tiles, tilt, color: gemColor, time: now / 1000, dt: s })
   }
 
   /** The pill's width shrinks to the paddle's on the way down. */
@@ -822,6 +906,7 @@ export function play(options: PlayOptions): { leave(): void } {
   function leave(): void {
     cancelAnimationFrame(frame)
     sound.close()
+    gems?.destroy()
     stage.removeEventListener("pointermove", onPointer)
     stage.removeEventListener("pointerdown", onDown)
     document.removeEventListener("keydown", keydown)

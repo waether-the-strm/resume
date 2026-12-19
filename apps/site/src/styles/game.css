@@ -514,3 +514,23 @@
 .game__menu .game__note {
   font-size: var(--type-body-size);
 }
+
+/* The gem look, a prototype (gems.ts): the stones are drawn on a canvas under the words, so the
+   CSS block and its crack step aside, and a set word is a pale, half-clear light in its stone. */
+.game__gems {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.game.has-gems .game__brick::before,
+.game.has-gems .game__brick::after {
+  display: none;
+}
+.game.has-gems .game__brick.is-set {
+  color: rgb(255 247 238 / 0.8);
+  text-shadow:
+    0 1px 0 rgb(120 40 0 / 0.18),
+    0 0 0.35em rgb(255 240 225 / 0.45);
+}
