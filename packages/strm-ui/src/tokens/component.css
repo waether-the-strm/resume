@@ -162,6 +162,11 @@
   --blob-note-quiet: 0.3;
   --blob-note-quiet-scale: 0.8;
   --blob-dots: 13px;
+  /* Draft (#317): the compact blob's hamburger, and the folded button it sits in. */
+  --blob-burger: 16px;
+  --blob-burger-line: 1.5px;
+  --blob-burger-gap: 5px;
+  --blob-compact: 44px;
   --blob-strip-fill: var(--paper);
   --blob-strip-size: var(--type-micro-size);
   --blob-strip-row: 34px;

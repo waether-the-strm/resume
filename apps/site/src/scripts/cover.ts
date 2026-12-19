@@ -55,7 +55,7 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
     }
   }
   const launch = async (from: HTMLElement, bot: boolean, context?: AudioContext): Promise<void> => {
-    const [{ play }, { localBoard }] = await Promise.all([
+    const [{ play }, { localBoard, remoteBoard }] = await Promise.all([
       import("./game/game"),
       import("./game/board"),
     ])
@@ -71,8 +71,15 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
       bot,
       audio: context,
       sound: () => prefs.sound(),
+      prefs,
+      storage,
       words: JSON.parse(source.textContent ?? "{}"),
-      board: localBoard(storage),
+      // Everyone's board; this browser's when it cannot be reached (ADR 0021). A bot's time
+      // never goes on the shared board, except on a local server, where the tests run.
+      board:
+        bot && !["localhost", "127.0.0.1"].includes(location.hostname)
+          ? localBoard(storage)
+          : remoteBoard((url, init) => fetch(url, init), localBoard(storage)),
       targets: hidden(".cover__title, .cover__line, .cover__when"),
       hide: hidden(".cover__words, .blob"),
       // Leaving puts the cover back; the next press plays again.

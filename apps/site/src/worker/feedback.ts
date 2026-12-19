@@ -17,6 +17,7 @@ import {
   type InviteStore,
 } from "./invites.ts"
 import type { Assets } from "./not-found.ts"
+import { d1Board, type BoardDb, type BoardStore } from "./board.ts"
 import { feedbackConfig } from "../testing/config.ts"
 
 export interface FeedbackEnv extends FeedbackAuthEnv {
@@ -51,6 +52,8 @@ export interface FeedbackOptions extends AuthOptions {
   config?: FeedbackConfig
   /** The invitations. Defaults to D1 (`TELEMETRY_DB`); tests pass `memoryInvites()`. */
   invites?: InviteStore
+  /** The game's board. Defaults to D1; tests pass `memoryBoard()`. */
+  board?: BoardStore
 }
 
 export async function handleFeedback(
@@ -86,6 +89,7 @@ async function route(
       focus: url.searchParams.get("note"),
       config,
       invites: await loadInviteViews(store, report),
+      board: await (options.board ?? d1Board(db as unknown as BoardDb)).all(50).catch(() => null),
       stylesheet: await findStylesheet(request, env),
     })
     return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })

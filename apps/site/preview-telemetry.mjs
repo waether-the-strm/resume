@@ -3,6 +3,7 @@
 // command instead (preview-with-telemetry.mjs). The handler is the Worker's;
 // without a D1 binding it logs the event and answers 200.
 
+import { handleBoard, isBoardPath, memoryBoard } from "./src/worker/board.ts"
 import { memoryInvites } from "./src/worker/invites.ts"
 import { checkTesterPath, isTesterPath } from "./src/worker/tester-path.ts"
 import { handleTelemetry } from "./src/worker/telemetry.ts"
@@ -31,11 +32,32 @@ export function telemetryPreview() {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (await respondTelemetry(req, res)) return
+        if (await respondBoard(req, res)) return
         if (await respondTesterPath(req, res)) return
         next()
       })
     },
   }
+}
+
+// The game's shared board (#317) in memory, one per server: the Worker's handler. A restart
+// empties it.
+const board = memoryBoard()
+
+export async function respondBoard(req, res) {
+  const path = (req.url ?? "").split("?")[0]
+  if (!isBoardPath(path)) return false
+  try {
+    const response = await handleBoard(await toRequest(req), {}, { store: board })
+    res.statusCode = response.status
+    const type = response.headers.get("content-type")
+    if (type) res.setHeader("content-type", type)
+    res.end(Buffer.from(await response.arrayBuffer()))
+  } catch {
+    res.statusCode = 500
+    res.end()
+  }
+  return true
 }
 
 export async function respondTelemetry(req, res) {

@@ -35,6 +35,7 @@ script. The rest is in `feedback-page/`, one file for each section of the page:
 | `variants.ts`    | `renderMatrix`: the rail, the cards (folded to strips by the script), the quotes, the key popover; the empty line; its style and script                              |
 | `notes.ts`       | the view toggle, the pager, `renderNote` (a one-line row and the open note), `deviceCell`; the reader's script                                                       |
 | `invites.ts`     | `renderInvites`, `inviteHref`; the cards, the filter and the create dialog (a footer that stays in view); create/copy/revoke                                         |
+| `board.ts`       | `renderBoard`: the game's shared board (#317, ADR 0021), every time by stage, folded; Hide after the confirm dialog                                                  |
 | `quiet-lists.ts` | `renderSilent` (sessions without a note), `renderLegacy` (the first form's notes): rows of the notes' grid (`fr-quiet-row`)                                          |
 | `codes.ts`       | the shared codes, below                                                                                                                                              |
 | `shared.ts`      | `esc`, `formatDate`, `formatDuration`, the persona filter, `noteId`, `isoAt`; the base style, buttons, folds, confirm dialog, delete, motion, fold and theme scripts |
