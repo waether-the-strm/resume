@@ -210,11 +210,11 @@ stretches or shrinks to fit each set of words, on a spring.
 - _The round_ (`hint.ts`) is a pure function of the milliseconds since the visitor's last input, of
   the settings and of the pill's measured size: `hintAt(time, params, { holdMe, cut, size })` says
   how far each set of words is in, 0 to 1, and the width and height the pill is drawn at. Defaults:
-  wait 6000 ms, two twitches (`hintTwitches`) 3000 ms apart (`hintGap`); "pssst…" 2000 ms after the
-  last wobble has settled (`hintPssst`); "hold me!" 2000 ms after (`hintHold`); the words stay 4000
+  wait 3600 ms, two twitches (`hintTwitches`) 1800 ms apart (`hintGap`); "pssst…" 1200 ms after the
+  last wobble has settled (`hintPssst`); "hold me!" 1200 ms after (`hintHold`); the words stay 4000
   ms from the last coming in (`hintStay`); each change of words takes 800 ms (`hintRise`: the
   cover's own `cover-rise`, `--motion-scene` and `--ease-out`, as numbers, because the lab scrubs
-  them); the next round 6000 ms after the words are back (`hintRest`); the wobble's creak 0.6 of the
+  them); the next round 3600 ms after the words are back (`hintRest`); the wobble's creak 0.6 of the
   strain's (`hintVolume`). The outgoing words leave in the first half of a rise and the incoming
   ones start at its quarter, so two sets of words never stand on each other.
 - _The rubber_ (`rubber.ts`) is damped linear springs, so each answer has a closed form in the time
@@ -233,7 +233,7 @@ stretches or shrinks to fit each set of words, on a spring.
   it is drawn, as a last guard.
 - _An input cuts it_: `cut` is the time of the input. A step that has not started does not start;
   what has begun goes on, and the words that show stay their time and leave by the rise. The count
-  to the next round is then 6 s from the input and 6 s from the words being back, whichever is
+  to the next round is then 3.6 s from the input and 3.6 s from the words being back, whichever is
   later.
 - _A press on the pill_, however it comes (pointer, Space, Enter, a click), ends it at once and puts
   the pill's own words back with no animation, before the press is measured; then it is a press at
