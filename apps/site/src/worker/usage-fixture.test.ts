@@ -9,7 +9,9 @@ test("every sample batch parses unchanged", () => {
   for (const visit of visits) {
     assert.ok(visit.batches.length > 0)
     for (const batch of visit.batches) {
-      assert.deepEqual(parseBatch(batch), batch)
+      const parsed = parseBatch(batch)
+      assert.ok(parsed, "a sample batch must parse")
+      assert.deepEqual(parsed, batch)
     }
   }
   // Same seed, same visits.
@@ -26,4 +28,36 @@ test("every event type of the contract appears in the sample visits", () => {
   for (const type of Object.keys(USAGE_EVENTS)) {
     assert.ok(seen.has(type), type)
   }
+})
+
+test("the sample games end in more than one way", () => {
+  const ends = new Set<string>()
+  const exits = new Set<string>()
+  const saves = new Set<string>()
+  const merges = new Set<string>()
+  const from = new Set<string>()
+  let hiddenWithoutExit = 0
+  let secondGames = 0
+  for (const visit of usageFixture()) {
+    const events = visit.batches.flatMap((batch) => batch.events)
+    for (const event of events) {
+      if (event.t === "game_end") ends.add(String(event.f.outcome))
+      if (event.t === "game_exit") exits.add(String(event.f.after))
+      if (event.t === "game_save") saves.add(String(event.f.result))
+      if (event.t === "pill_merge") merges.add(String(event.f.via))
+      if (event.t === "game_start") {
+        from.add(String(event.f.from))
+        if (event.f.game === 2) secondGames += 1
+      }
+    }
+    const hidden = events.some((event) => event.t === "game_end" && event.f.outcome === "hidden")
+    const exited = events.some((event) => event.t === "game_exit")
+    if (hidden && !exited) hiddenWithoutExit += 1
+  }
+  assert.deepEqual([...ends].sort(), ["hidden", "left", "won"])
+  assert.ok(exits.has("play") && exits.has("end"))
+  assert.ok(saves.has("refused") && saves.has("failed") && saves.has("saved"))
+  assert.ok(merges.has("idle") && merges.size > 1)
+  assert.ok(from.has("again") && secondGames > 0)
+  assert.ok(hiddenWithoutExit > 0)
 })

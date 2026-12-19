@@ -4,7 +4,6 @@
 
 import {
   BATCH_MAX,
-  parseBatch,
   type UsageBatch,
   type UsageEvent,
   type UsagePage,
@@ -50,13 +49,11 @@ function event(type: UsageType, at: number, fields: Record<string, UsageValue> =
   return { t: type, at, f: fields }
 }
 
+/** Splits a visit into batches. Does not parse: the test does, and fails if a field is dropped. */
 function batchesOf(visit: string, page: UsagePage, events: UsageEvent[]): UsageBatch[] {
   const batches: UsageBatch[] = []
   for (let i = 0; i < events.length; i += BATCH_MAX) {
-    const slice = events.slice(i, i + BATCH_MAX)
-    const batch = parseBatch({ v: 1, visit, page, events: slice })
-    if (!batch) throw new Error(`sample visit ${visit} did not parse`)
-    batches.push(batch)
+    batches.push({ v: 1, visit, page, events: events.slice(i, i + BATCH_MAX) })
   }
   return batches
 }
@@ -114,16 +111,22 @@ function playGame(
   events: UsageEvent[],
   random: () => number,
   startAt: number,
-  control: "mouse" | "touch" | "keys",
-  render: "gems" | "css",
-  why: "chosen" | "no-webgl2" | "software" | "off" | "lost",
-  outcome: "won" | "left" | "hidden"
+  spec: {
+    game: number
+    from: "pair" | "query" | "again"
+    control: "mouse" | "touch" | "keys"
+    render: "gems" | "css"
+    why: "chosen" | "no-webgl2" | "software" | "off" | "lost"
+    outcome: "won" | "left" | "hidden"
+    save?: "saved" | "local" | "refused" | "failed" | "skipped"
+  }
 ): number {
+  const { game, from, control, render, why, outcome } = spec
   let at = startAt
   events.push(
     event("game_start", at, {
-      game: 1,
-      from: "pair",
+      game,
+      from,
       loadMs: between(random, 200, 1800),
       render,
       why,
@@ -132,23 +135,35 @@ function playGame(
   )
   if (outcome !== "left" || chance(random, 0.6)) {
     at += between(random, 400, 4000)
-    events.push(event("game_launch", at, { game: 1, control, waitMs: at - startAt }))
+    events.push(event("game_launch", at, { game, control, waitMs: at - startAt }))
     at += between(random, 200, 1500)
-    events.push(event("game_move", at, { game: 1, control, waitMs: at - startAt }))
+    events.push(event("game_move", at, { game, control, waitMs: at - startAt }))
   }
   if (control !== "keys" && chance(random, 0.4)) {
     at += between(random, 500, 2000)
-    events.push(event("game_control", at, { game: 1, to: "keys", n: 1 }))
+    events.push(event("game_control", at, { game, to: "keys", n: 1 }))
   }
   const lost = outcome === "won" ? between(random, 0, 2) : between(random, 1, 4)
   for (let n = 1; n <= lost; n++) {
     at += between(random, 800, 4000)
-    events.push(event("game_ball_lost", at, { game: 1, n, atMs: at - startAt, freed: n * 3 }))
+    events.push(event("game_ball_lost", at, { game, n, atMs: at - startAt, freed: n * 3 }))
+  }
+  // Left mid-play: the player walks out; there is no end card and no save.
+  if (outcome === "left" && chance(random, 0.45)) {
+    at += between(random, 400, 2000)
+    events.push(
+      event("game_exit", at, {
+        game,
+        via: pick(random, ["back", "cv", "escape", "menu"] as const),
+        after: "play",
+      })
+    )
+    return at
   }
   at += between(random, 1000, 8000)
   events.push(
     event("game_end", at, {
-      game: 1,
+      game,
       outcome,
       playMs: at - startAt,
       scoreMs: Math.max(0, at - startAt - lost * 500),
@@ -163,18 +178,22 @@ function playGame(
       render,
     })
   )
+  // Hidden: the page went away under the game. No exit; a later visit may end it for real.
+  if (outcome === "hidden") return at
   at += 200
+  const result =
+    spec.save ?? (outcome === "won" ? pick(random, ["saved", "local"] as const) : "skipped")
   events.push(
     event("game_save", at, {
-      game: 1,
-      result: outcome === "won" ? pick(random, ["saved", "local"] as const) : "skipped",
-      place: outcome === "won" ? between(random, 1, 10) : 0,
+      game,
+      result,
+      place: result === "saved" ? between(random, 1, 10) : 0,
     })
   )
   at += 400
   events.push(
     event("game_exit", at, {
-      game: 1,
+      game,
       via: pick(random, ["back", "cv", "escape", "menu"] as const),
       after: "end",
     })
@@ -261,7 +280,12 @@ function eventsOf(kind: Kind, random: () => number): { page: UsagePage; events: 
     at += 800
     events.push(event("pill_split", at, { via: "press", layout: phone ? "column" : "row", n: 1 }))
     at += between(random, 1500, 4000)
-    events.push(event("pill_merge", at, { via: "idle", openMs: 3500 }))
+    events.push(
+      event("pill_merge", at, {
+        via: pick(random, ["idle", "press", "key", "escape"] as const),
+        openMs: between(random, 800, 3500),
+      })
+    )
     at += 1000
     events.push(event("leave", at, { activeMs: at, acted: true }))
     return { page: "cover", events }
@@ -338,7 +362,12 @@ function eventsOf(kind: Kind, random: () => number): { page: UsagePage; events: 
 
   if (kind === "hint-merge") {
     at += 3500
-    events.push(event("pill_merge", at, { via: "idle", openMs: 3500 }))
+    events.push(
+      event("pill_merge", at, {
+        via: pick(random, ["idle", "press", "key", "escape"] as const),
+        openMs: between(random, 800, 3500),
+      })
+    )
     at += 1200
     events.push(event("leave", at, { activeMs: at, acted: true }))
     return { page: "cover", events }
@@ -378,15 +407,40 @@ function eventsOf(kind: Kind, random: () => number): { page: UsagePage; events: 
     )
   }
 
-  at = playGame(events, random, at + 300, control, render, why, outcome)
+  at = playGame(events, random, at + 300, {
+    game: 1,
+    from: "pair",
+    control,
+    render,
+    why,
+    outcome,
+    ...(outcome === "won" && forcedSave ? { save: forcedSave } : {}),
+  })
+  if (outcome === "won") forcedSave = undefined
+  if (outcome === "won" && chance(random, 0.35)) {
+    at += 800
+    at = playGame(events, random, at, {
+      game: 2,
+      from: "again",
+      control,
+      render,
+      why,
+      outcome: chance(random, 0.5) ? "won" : "left",
+    })
+  }
   at += 600
   events.push(event("leave", at, { activeMs: at, acted: true }))
   return { page: "cover", events }
 }
 
+/** The next won game takes this save result, so refused and failed each appear once. */
+let forcedSave: "refused" | "failed" | undefined
+
 /** About 200 visits over 14 days. Same seed, same visits. */
 export function usageFixture(): SampleVisit[] {
   const random = rng(SEED)
+  forcedSave = "refused"
+  let failedPending = true
   const kinds: Kind[] = []
   for (const { kind, count } of KINDS) {
     for (let i = 0; i < count; i++) kinds.push(kind)
@@ -398,6 +452,10 @@ export function usageFixture(): SampleVisit[] {
     const age = Math.floor((i / VISITS) * DAYS * 86_400_000) + between(random, 0, 3_600_000)
     const receivedAt = stamp(END - (DAYS * 86_400_000 - age))
     const { page, events } = eventsOf(kind, random)
+    if (failedPending && forcedSave === undefined) {
+      forcedSave = "failed"
+      failedPending = false
+    }
     visits.push({ receivedAt, batches: batchesOf(visitId(i + 1), page, events) })
   }
   return visits

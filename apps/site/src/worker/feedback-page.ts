@@ -145,7 +145,7 @@ ${options.board === undefined ? "" : renderBoard(options.board)}
 ${renderSilent(report.silent)}
 ${renderLegacy(report.legacy)}
 <p class="fr-meta fr-foot"><a href="/api/feedback-list" download="feedback-raw-${esc(report.generatedAt.slice(0, 10))}.json">All stored data as raw JSON</a> · <a href="/_feedback-review/usage.json">Usage rows as JSON</a></p>
-<p class="fr-meta">Opening this page turns measuring off in this browser.</p>
+<p class="fr-meta fr-measure-off">Opening this page turns measuring off in this browser.</p>
 <dialog class="fr-dialog ui-overlay" id="confirm" aria-labelledby="confirm-h">
   <form method="dialog">
     <h2 id="confirm-h" class="fr-h2">Delete this session?</h2>
