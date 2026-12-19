@@ -12,9 +12,10 @@
 //     </span>
 //   </span>
 //
-// For assistive technology the pill stays that link (ADR 0018): Enter follows it. A pointer
-// press that lasts, and Space, split. A synthesized reader press (pointerdown, pointerup and
-// click in the same task) and a click with no preceding pointer event follow the link. The
+// For assistive technology the pill stays that link (ADR 0018): Enter follows it, and so does a
+// click with no preceding pointer event. Every pointer press splits, however short, and so does
+// Space: a tap on a touchpad can be as short as a reader's synthesized press, and the split must
+// not be lost to it (ADR 0018, amended 19 Dec 2026). The
 // buttons at both ends are real elements, styled by strm-ui; the gum between them is one SVG
 // that exists only while it moves. Where it starts and where it lands is measured from those
 // elements, so the copy, the language, the font and the tokens can change without touching
@@ -105,10 +106,6 @@ const SAME_COLUMN_PX = 4
 const SQUASH = [0.75, 1.25] as const
 /** A strand's pop is the ploop this many times higher. */
 const STRAND_PITCH = 1.8
-/** A press shorter than this, in milliseconds, follows the link. A reader's synthesized
- *  pointerdown and pointerup land in the same task (about 0 ms). A finger or a mouse holds
- *  for tens of milliseconds. Decided on pointerup. */
-const SHORT_PRESS_MS = 10
 
 /** Input that shows the reader is still there: it starts the idle count again. */
 const ACTIVITY = [
@@ -161,10 +158,6 @@ function enhance(
   let laid = params
   /** A pointer is down on the pill, or its click has not been handled yet. */
   let fromPointer = false
-  /** When that pointer went down, from the event's timestamp. */
-  let pressedAt = 0
-  /** The last pointerup was shorter than `SHORT_PRESS_MS`: a synthesized reader press. */
-  let shortPress = false
   /** The open came from a real pointer press. Enter and Space clear it, so a keyboard reader
    *  keeps focus. Kept after the click so a phone tap still drops focus at `ready` (#329). */
   let openedByPointer = false
@@ -657,7 +650,6 @@ function enhance(
         // click with no pointer event, which follows the link (ADR 0018).
         setTimeout(() => {
           fromPointer = false
-          shortPress = false
         }, 0)
       } else {
         swallow = true
@@ -748,8 +740,6 @@ function enhance(
 
   whole.addEventListener("pointerdown", (event) => {
     fromPointer = true
-    shortPress = false
-    pressedAt = event.timeStamp
     swallow = false
     endPress()
     const plain = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -779,38 +769,28 @@ function enhance(
   whole.addEventListener("dragstart", (event) => {
     if (pressing) event.preventDefault()
   })
-  whole.addEventListener("pointerup", (event) => {
-    if (!fromPointer) return
-    // Decide here, as Jan asked: a press shorter than the threshold is a reader's.
-    const held = event.timeStamp - pressedAt
-    shortPress = Number.isFinite(held) && held >= 0 && held < SHORT_PRESS_MS
-  })
   whole.addEventListener("pointercancel", () => {
     fromPointer = false
-    shortPress = false
   })
   whole.addEventListener("click", (event) => {
     // The click of a press that let go off the pill, or after Escape: nothing, not the link.
     if (swallow) {
       swallow = false
       fromPointer = false
-      shortPress = false
       event.preventDefault()
       return
     }
     // A modified click still opens the link: a new tab, a download.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
       return
-    const synthesized = shortPress
     const pointer = fromPointer
     // Clear once the click is handled, so a later click with no pointer event navigates.
     fromPointer = false
-    shortPress = false
-    // Enter, a click with no preceding pointer event, and a synthesized reader press follow
-    // the link. A press that lasted splits.
+    // Enter and a click with no preceding pointer event follow the link. A pointer press
+    // splits, however short it was: a touchpad's tap lasts no longer than a reader's
+    // synthesized press, and it must not lose the split (ADR 0018, amended).
     if (!pointer) return
     if (options.splits?.() === false) return event.preventDefault()
-    if (synthesized) return
     openedByPointer = true
     event.preventDefault()
     split()
@@ -819,7 +799,6 @@ function enhance(
     if (event.key === "Enter" || event.key === " ") {
       swallow = false
       fromPointer = false
-      shortPress = false
       openedByPointer = false
     }
     if (event.key !== " ") return

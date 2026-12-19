@@ -256,15 +256,15 @@ still 2550 ms. The panel's readout says it and the stage bar has a tick there.
 
 **Accessibility.** The pill stays the link the server rendered, "Read the CV", to the CV (ADR 0018).
 The script does not turn it into a button and does not set `aria-expanded`. Enter follows the link.
-A pointer press that lasts (tap, mouse) and Space split. A press shorter than 10 ms, decided on
-`pointerup`, follows the link: a reader's synthesized `pointerdown`, `pointerup` and `click` arrive
-in the same task. A click with no preceding pointer event follows the link. The pair and the SVG are
-hidden from readers while the pill is whole (`visibility: hidden`, `inert`, `aria-hidden` on the
-gum). Once the pair is open its two controls are real, focusable and named. The side that is not
-there is `visibility: hidden` or `inert`. Focus follows the object: the pair's first control from
-`ready`, the pill when it is one. A pointer open on a narrow screen or a coarse pointer drops that
-focus at `ready` instead, so a tap does not leave `:focus-visible` holding the idle merge. Escape
-merges, also in mid-flight. A modified click still opens the link.
+Every pointer press (tap, mouse, touchpad) and Space split, however short the press: until 19 Dec
+2026 a press shorter than 10 ms followed the link, as a reader's synthesized press, and a touchpad's
+tap was lost to that rule (ADR 0018, amended). A click with no preceding pointer event follows the
+link. The pair and the SVG are hidden from readers while the pill is whole (`visibility: hidden`,
+`inert`, `aria-hidden` on the gum). Once the pair is open its two controls are real, focusable and
+named. The side that is not there is `visibility: hidden` or `inert`. Focus follows the object: the
+pair's first control from `ready`, the pill when it is one. A pointer open on a narrow screen or a
+coarse pointer drops that focus at `ready` instead, so a tap does not leave `:focus-visible` holding
+the idle merge. Escape merges, also in mid-flight. A modified click still opens the link.
 
 ## Checked
 
