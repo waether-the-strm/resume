@@ -2,8 +2,10 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { BODY_MAX } from "../lib/usage.ts"
 import {
+  countryOf,
   d1Usage,
   handleUsage,
+  handleUsageExport,
   memoryUsage,
   READ_CAP,
   RETENTION_DAYS,
@@ -38,21 +40,20 @@ function rig(origin = PREVIEW) {
     log: (line: string) => void logs.push(line),
     random: () => 0.99,
   }
-  const call = (body: unknown, init: RequestInit = {}, more: UsageOptions = {}) => {
+  /** `cf` is Cloudflare's reading of the request, as the Worker is given it. */
+  const call = (body: unknown, init: RequestInit = {}, more: UsageOptions = {}, cf?: unknown) => {
     const headers = new Headers(init.headers)
     if (!headers.has("origin")) headers.set("origin", origin)
     headers.set("cf-connecting-ip", "1.2.3.4")
     if (!headers.has("user-agent")) headers.set("user-agent", SAFARI)
-    return handleUsage(
-      new Request(`${origin}/api/usage`, {
-        method: "POST",
-        body: typeof body === "string" ? body : JSON.stringify(body),
-        ...init,
-        headers,
-      }),
-      {},
-      { ...options, ...more }
-    )
+    const request = new Request(`${origin}/api/usage`, {
+      method: "POST",
+      body: typeof body === "string" ? body : JSON.stringify(body),
+      ...init,
+      headers,
+    })
+    if (cf !== undefined) Object.defineProperty(request, "cf", { value: cf })
+    return handleUsage(request, {}, { ...options, ...more })
   }
   return { store, logs, call, options, swept: () => swept }
 }
@@ -95,6 +96,84 @@ test("the visit gets the browser's and the system's family from the request, not
     )[0]?.payload,
     {}
   )
+})
+
+test("a link opened inside an app is a visit from an in-app browser, not from no browser", async () => {
+  const { store, call } = rig()
+  const app =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148"
+  await call(batch([{ t: "visit", at: 1, f: { width: "360" } }]), {
+    headers: { "user-agent": app },
+  })
+  assert.deepEqual(store.rows[0]?.payload, { width: "360", browser: "in-app", os: "iOS" })
+  const named = `${app} Instagram 357.0.0.25.101 (iPhone15,2; iOS 18_1; en_US; en; scale=3.00)`
+  await call(batch([{ t: "visit", at: 1, f: {} }]), { headers: { "user-agent": named } })
+  assert.deepEqual(store.rows[1]?.payload, { browser: "Instagram", os: "iOS" })
+  // The agent itself is never kept.
+  const kept = JSON.stringify(store.rows.map((row) => row.payload))
+  for (const part of ["Mozilla", "iPhone", "357", "Mobile"]) assert.ok(!kept.includes(part), part)
+})
+
+test("the visit gets its country from the request: two letters, nothing finer", async () => {
+  const { store, call } = rig()
+  const visit = (f: Record<string, unknown> = { width: "360" }) => batch([{ t: "visit", at: 1, f }])
+  await call(visit(), {}, {}, { country: "NO", region: "Oslo", city: "Oslo" })
+  assert.deepEqual(store.rows[0]?.payload, {
+    width: "360",
+    browser: "Safari",
+    os: "iOS",
+    country: "NO",
+  })
+  // Only the visit carries it.
+  await call(batch([{ t: "first_input", at: 4, f: { kind: "touch" } }]), {}, {}, { country: "NO" })
+  assert.deepEqual(store.rows[1]?.payload, { kind: "touch" })
+  // Nothing finer than the country is kept.
+  assert.ok(!JSON.stringify(store.rows).includes("Oslo"))
+})
+
+test("a country the page claims is not believed", async () => {
+  const { store, call } = rig()
+  await call(batch([{ t: "visit", at: 1, f: { country: "PL" } }]), {}, {}, { country: "NO" })
+  assert.equal(store.rows[0]?.payload.country, "NO")
+  // Without Cloudflare's reading (a local server, a test) there is none, whatever the page says.
+  await call(batch([{ t: "visit", at: 1, f: { country: "PL" } }]))
+  assert.equal(store.rows[1]?.payload.country, undefined)
+})
+
+test("an unknown, special or malformed country is stored as none", async () => {
+  for (const country of ["XX", "T1", "no", "NOR", "N", "", " NO", 47, null, undefined]) {
+    const { store, call } = rig()
+    await call(batch([{ t: "visit", at: 1, f: {} }]), {}, {}, { country })
+    assert.equal(store.rows[0]?.payload.country, undefined, String(country))
+  }
+  assert.equal(countryOf("SE"), "SE")
+  assert.equal(countryOf("XX"), undefined)
+  assert.equal(countryOf("T1"), undefined)
+  // A local server's rows get none even where a reading is given (wrangler's own `cf`).
+  const local = rowsOf(
+    { v: 1, visit: VISIT, page: "cover", events: [{ t: "visit", at: 1, f: {} }] },
+    "local",
+    "",
+    "NO"
+  )
+  assert.equal(local[0]?.payload.country, undefined)
+})
+
+test("the export carries the visit's country", async () => {
+  const { store, call } = rig(PRODUCTION)
+  await call(batch([{ t: "visit", at: 1, f: { width: "360" } }]), {}, {}, { country: "NO" })
+  const response = await handleUsageExport(
+    new Request(`${PRODUCTION}/_feedback-review/usage.json?stage=production&days=1`),
+    {},
+    { store }
+  )
+  const body = (await response.json()) as { rows: { type: string; fields: object }[] }
+  assert.deepEqual(body.rows[0]?.fields, {
+    width: "360",
+    browser: "Safari",
+    os: "iOS",
+    country: "NO",
+  })
 })
 
 test("a visitor who asks not to be tracked is not stored", async () => {

@@ -38,8 +38,20 @@ test("what pressed is a pointer's type, or the keyboard for a click no pointer m
   // No press before it: a key's. A click with a detail of 0 is a key's whatever press came before.
   assert.equal(pointerOf({ detail: 1 }), "key")
   assert.equal(pointerOf({ detail: 0 }, "touch"), "key")
-  // The click's own type wins.
-  assert.equal(pointerOf({ pointerType: "mouse", detail: 1 }, "touch"), "mouse")
+  // iOS: a tap's click says "mouse" after a `pointerdown` that said "touch". The press wins (#442).
+  assert.equal(pointerOf({ pointerType: "mouse", detail: 1 }, "touch"), "touch")
+  assert.equal(pointerOf({ pointerType: "mouse", detail: 1 }, "pen"), "pen")
+  // With no press before it, the click's own type is all there is.
+  assert.equal(pointerOf({ pointerType: "mouse", detail: 1 }), "mouse")
+  assert.equal(pointerOf({ pointerType: "touch", detail: 0 }), "touch")
+})
+
+test("iOS: a tap whose click says mouse is a touch, for the pair and for a dead click", () => {
+  const press = pressMemory()
+  press.note({ pointerType: "touch" })
+  assert.equal(press.of({ pointerType: "mouse", detail: 1 }), "touch")
+  // The press is spent: the next click, with no press before it, is what it says it is.
+  assert.equal(press.of({ pointerType: "mouse", detail: 1 }), "mouse")
 })
 
 test("where the pill's link leads is a word of the list, never an address", () => {

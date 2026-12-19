@@ -256,11 +256,29 @@ function enhance(
   let closeVia: "idle" | "escape" | undefined
   /** When the pair landed, while it stands or merges. */
   let landedAt: number | undefined
+  /** When the last press on the whole pill was, until an opening takes it. */
+  let lastPressAt: number | undefined
+  /** When the press that opened the pair was, from the opening until it is one pill again. */
+  let openPressAt: number | undefined
+  /** The choices already told in this opening: pressing the same one again is not another. */
+  const chosen = new Set<string>()
 
   /** How long the pair has stood, in whole milliseconds; 0 before it has landed. */
   const standing = (): number => Math.round(performance.now() - (landedAt ?? performance.now()))
 
+  /** An opening begins as the gum starts to tear, and ends as it starts to close. */
+  function opening(next: SplitState): void {
+    if (next === "splitting" || next === "split") {
+      openPressAt ??= lastPressAt
+      lastPressAt = undefined
+    } else if (next !== "straining") {
+      lastPressAt = openPressAt = undefined
+      chosen.clear()
+    }
+  }
+
   function tellPress(pointer: Pointer, moment = root.dataset.hint): void {
+    lastPressAt = performance.now()
     presses += 1
     // `data-hint` is only ever one of the list's words: the hint writes it (`showHint`).
     report?.("pill_press", { pointer, hint: (moment as HintOnScreen) ?? "none", seen, n: presses })
@@ -359,6 +377,7 @@ function enhance(
   }
 
   function setState(next: SplitState): void {
+    opening(next)
     state = next
     root.dataset.state = next
     root.dataset.moment = String(Math.round(clock * 1000))
@@ -1099,11 +1118,20 @@ function enhance(
   ] as const) {
     pill.addEventListener("pointerdown", pairPress.note, { passive: true })
     pill.addEventListener("click", (event) => {
+      const pointer = pairPress.of(event)
+      // A second press on the same pill of one opening (the game still loading under it, #442)
+      // is not a second choice.
+      if (chosen.has(choice)) return
+      chosen.add(choice)
       choices += 1
       report?.("pill_choice", {
         choice,
-        pointer: pairPress.of(event),
+        pointer,
         openMs: standing(),
+        // A choice made while the pair still tears has stood 0 ms; this is from the press.
+        ...(openPressAt === undefined
+          ? {}
+          : { pressMs: Math.round(performance.now() - openPressAt) }),
         n: choices,
       })
     })

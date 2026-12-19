@@ -5,7 +5,8 @@
 // The rules of the list, so that it stays what the note to visitors says it is:
 //   - a field is one of a fixed set of words, a whole number within bounds, or yes/no;
 //   - no free text, except the two fields of `error`, which are cut short and name our own code;
-//   - nothing that names a person, a device or a place, and nothing that joins two visits.
+//   - nothing that names a person, a device or a place, and nothing that joins two visits. The one
+//     place is the visit's country, two letters the Worker writes (ADR 0022, amended).
 // A visit is one load of a page. Its id is random, made in the page, kept nowhere.
 
 /** The version of the batch the browser sends. */
@@ -60,7 +61,9 @@ export const USAGE_CAPS: { readonly [type: string]: number } = {
  */
 export const USAGE_EVENTS = {
   // The page: sent by the tracker itself.
-  /** Once, first. `browser` and `os` are families without versions, written by the Worker. */
+  /** Once, first. `browser` and `os` are families without versions, and `country` the two
+   *  capital letters Cloudflare gives the request: all three written by the Worker, never the
+   *  page. `browser` is "in-app" for a web view inside an app that does not name itself. */
   visit: {
     width: WIDTH_WORDS,
     tall: "bool",
@@ -75,10 +78,13 @@ export const USAGE_EVENTS = {
     ref: ["direct", "search", "social", "internal", "other"],
     browser: { text: 24 },
     os: { text: 16 },
+    country: { text: 2 },
   },
   /** The first sign of a person: anything before it may be a machine. */
   first_input: { kind: ["pointer", "touch", "key", "wheel", "scroll"] },
-  /** The page was hidden or closed. The last one of a visit is its end. */
+  /** The page was hidden or closed; a tab hidden and shown again leaves more than once. `activeMs`
+   *  is cumulative, the time in view since the page started, so the leave with the largest `at`
+   *  (and `activeMs`) is the visit's end. Past the cap of `leave` the later ones are not sent. */
   leave: { activeMs: MS, acted: "bool" },
   /** A script failed. `source` is the file's name, `message` the first words of the error. */
   error: {
@@ -108,8 +114,10 @@ export const USAGE_EVENTS = {
   pill_split: { via: ["press", "strain", "key", "other"], layout: ["row", "column"], n: COUNT },
   /** The pair became the pill again. `openMs` is how long the pair stood. */
   pill_merge: { via: ["idle", "press", "key", "escape", "other"], openMs: MS },
-  /** One of the pair was chosen. */
-  pill_choice: { choice: ["fun", "cv"], pointer: POINTER, openMs: MS, n: COUNT },
+  /** One of the pair was chosen, once per pill in one opening: pressing it again while the game
+   *  loads is not another choice. `openMs` is how long the pair had stood (0 when it was chosen
+   *  while still tearing); `pressMs` runs from the press that opened the pair. */
+  pill_choice: { choice: ["fun", "cv"], pointer: POINTER, openMs: MS, pressMs: MS, n: COUNT },
   /** A link was followed. */
   nav: {
     to: ["cv", "pdf", "play", "cover", "home", "tldr", "external"],

@@ -75,16 +75,24 @@ the schema.
 fields is `../lib/usage.ts`; the handler keeps what the list allows and drops the rest. The
 browser's side is `../scripts/usage.ts`.
 
-Nothing of the request is stored but the browser's and the system's family on the `visit` event.
-`Sec-GPC: 1` and `DNT: 1` are answered 204 and not stored. The answer is 204 whether or not the
-batch was kept; a failed write (the table is missing until the migration is applied) is logged as
-`store_failed`. Rows older than 180 days are swept by one request in fifty.
+Nothing of the request is stored but three things on the `visit` event: the browser's and the
+system's family, without versions (an app's own web view is its app, "Facebook", "Instagram", or
+`in-app` when it does not name itself), and the country, the two capital letters of
+`request.cf.country` (none for an unknown country, Cloudflare's `XX` and `T1`, and on a local
+server). Whatever the page sends for these three is dropped. `Sec-GPC: 1` and `DNT: 1` are answered
+204 and not stored. The answer is 204 whether or not the batch was kept; a failed write (the table
+is missing until the migration is applied) is logged as `store_failed`. Rows older than 180 days are
+swept by one request in fifty.
 
 The rows are read as an export, not yet as a tab in the panel:
 `GET /_feedback-review/usage.json?stage=production&days=30`, behind the panel's password. `stage` is
 `production` (the default), `preview` or `local`; `days` is 1 to 180, 30 by default. The answer is
 `{ stage, days, rows }` oldest first, at most 20 000. When migration 0005 is not applied the export
 answers 503 in JSON. The panel's footer links to it.
+
+Reading the rows: a visit may have several `leave` rows (a tab hidden and shown again). `activeMs`
+is cumulative, so the last one (the largest `atMs`) is the visit's end; its `atMs` counts the time
+away too, which is why it can be hours. Past eight `leave` rows a visit sends no more.
 
 Opening the panel sets `localStorage` `strm-measure` to `off`, so Jan's own browser is not counted.
 The tracker already honours that key.

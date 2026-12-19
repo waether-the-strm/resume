@@ -61,3 +61,10 @@ test("the sample games end in more than one way", () => {
   assert.ok(from.has("again") && secondGames > 0)
   assert.ok(hiddenWithoutExit > 0)
 })
+
+test("the sample visits carry a country, and some none", () => {
+  const countries = usageFixture().map((visit) => visit.batches[0]?.events[0]?.f.country)
+  const known = countries.filter((country) => country !== undefined)
+  assert.ok(known.length > 0 && known.length < countries.length)
+  for (const country of known) assert.match(String(country), /^[A-Z]{2}$/)
+})
