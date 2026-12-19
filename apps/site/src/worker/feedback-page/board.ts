@@ -7,11 +7,18 @@ import { esc } from "./shared.ts"
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`
 
+/** Which board a time is on and the size it was set at. The times saved before the split went
+ * on the narrow board with no size (Jan, 19 Dec 2026). */
+const screenOf = (e: BoardEntry): string => {
+  const size = e.w && e.h ? `${e.w}×${e.h}` : "size unknown"
+  return `${e.screen ?? "no board"} ${size}`
+}
+
 /** `null` when the board could not be read (the table is missing): the section says so. */
 export function renderBoard(entries: BoardEntry[] | null): string {
   if (entries === null) {
     return `<section class="fr-silent fr-board" aria-labelledby="board-h">
-  <p class="fr-meta" id="board-h">The game's board could not be read (is migration 0004 applied?).</p>
+  <p class="fr-meta" id="board-h">The game's board could not be read (are migrations 0004 and 0006 applied?).</p>
 </section>`
   }
   if (entries.length === 0) return ""
@@ -23,7 +30,7 @@ export function renderBoard(entries: BoardEntry[] | null): string {
       ) => `<li class="fr-board-row fr-quiet-row" data-board="${e.id}"${e.hidden ? " data-hidden" : ""}>
     <span class="fr-name">${esc(e.name)}</span>
     <span class="fr-board-time">${seconds(e.ms)}</span>
-    <span class="fr-quiet-fav">${esc(e.stage)}</span>
+    <span class="fr-quiet-fav">${esc(e.stage)} · ${esc(screenOf(e))}</span>
     <span class="fr-quiet-date">${shortDate(e.at.replace(" ", "T") + "Z")}</span>
     ${e.hidden ? `<span class="fr-quiet-fav fr-board-off">hidden</span>` : `<button type="button" class="fr-button fr-quiet fr-danger-quiet fr-quiet-del" data-board-hide="${e.id}" data-label="${esc(e.name)}">Hide</button>`}
   </li>`
@@ -33,7 +40,7 @@ export function renderBoard(entries: BoardEntry[] | null): string {
   <details class="ui-expand">
     <summary class="ui-expand__trigger" id="board-h">The game's board: ${shown} ${shown === 1 ? "time" : "times"} shown</summary>
     <div class="ui-expand__panel"><div class="ui-expand__content">
-    <p class="fr-meta">Every saved time, fastest first, by stage. Hide takes one off the board and keeps it on record.</p>
+    <p class="fr-meta">Every saved time, fastest first, by stage and by board (narrow or wide screens, with the size it was played at). Hide takes one off the board and keeps it on record.</p>
     <ul class="fr-silent-list">${rows}</ul>
     </div></div>
   </details>

@@ -281,9 +281,10 @@ by itself: an idle timer starts when the open has landed (state `split`) and mer
 column alike. The return never starts mid-flight. Any pointer, key, focus, wheel or touch input,
 inside the pair or outside it, starts the count again. A frame held by the lab's scrubber is not
 merged. Escape merges at once. On a row `mergeAfter` is 3500 ms and `mergeVolume` is 0.6. On a
-column both come from `COLUMN`: 1500 ms of stillness (Jan's 2000 ms, then half a second off the
-return) and 0.14. A phone tap drops focus once the pair can be pressed, so `:focus-visible` does not
-hold that return off. A keyboard open keeps the focus.
+column both come from `COLUMN`: 3500 ms of stillness, the row's (it was 1500 ms until 19 Dec, when
+the first production rows showed the pair closing before a choice on phones) and 0.14. A phone tap
+drops focus once the pair can be pressed, so `:focus-visible` does not hold that return off. A
+keyboard open keeps the focus.
 
 **The column** (#315). On a phone the pair stands one above the other, so the pill splits along the
 vertical axis. Not the row turned round: the bodies are still horizontal capsules, and the neck

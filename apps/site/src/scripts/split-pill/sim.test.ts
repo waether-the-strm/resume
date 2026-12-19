@@ -269,7 +269,7 @@ test("the row record simulates as DEFAULTS, the column record is the set the ove
     holeSpan: 0.76,
     holeRound: 0.46,
     gap: 13,
-    mergeAfter: 1500,
+    mergeAfter: 3500,
     mergeVolume: 0.14,
   }
   assert.deepEqual(COLUMN, played)
@@ -279,9 +279,9 @@ test("the row record simulates as DEFAULTS, the column record is the set the ove
   assert.equal(COLUMN.columnHang, 1)
   assert.equal(COLUMN.columnBalance, -0.15)
   assert.equal(COLUMN.mergeRate, 3.6)
-  // 2000 ms in the pasted set, then the half-second off the return. The row stays at 3.5 s.
-  assert.equal(COLUMN.mergeAfter, 1500)
-  assert.equal(DEFAULTS.mergeAfter - COLUMN.mergeAfter, 2000)
+  // 19 Dec: the row's 3.5 s (it was 1500 ms, from his 2000 ms of 17 Dec).
+  assert.equal(COLUMN.mergeAfter, 3500)
+  assert.equal(COLUMN.mergeAfter, DEFAULTS.mergeAfter)
   assert.equal(COLUMN.windup, DEFAULTS.windup)
   assert.deepEqual(simulate(column, COLUMN), simulate(column, played))
 })

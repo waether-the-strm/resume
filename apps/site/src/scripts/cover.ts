@@ -145,7 +145,8 @@ function deadClicks(): void {
   // A press that began with the blob open folds it (the blob's own press outside): it did
   // something. Read before the blob hears the press.
   let folds = false
-  // A click in WebKit has no pointer type of its own: it is the one of the press before it.
+  // A click's own pointer type is not believed when a press came before it: on iOS a tap's click
+  // says "mouse" (or nothing), its press "touch".
   const press = pressMemory()
   document.addEventListener(
     "pointerdown",

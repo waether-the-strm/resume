@@ -227,7 +227,8 @@ export function startUsage(page: UsagePage): UsageReport {
     addEventListener(name, first, { capture: true, passive: true })
   }
 
-  // The time the page was in view, counted while it is.
+  // The time the page was in view, counted while it is. It adds up across every hiding, so each
+  // `leave` carries the whole of it so far and the last one is the visit's.
   let active = 0
   let since: number | undefined =
     document.visibilityState === "visible" ? performance.now() : undefined

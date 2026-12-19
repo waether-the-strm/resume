@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { handOverClock, playToTheEnd } from "../bot-clock.ts"
 
 // The game behind "Boring, gimme some fun!" (#317), the MVP, on the cover of a local build; production ships it too
 // (seo.spec.ts checks its markup). The play itself is unit-tested (scripts/game/sim.test.ts); these check the
@@ -247,7 +248,7 @@ test.describe("with motion", () => {
     await expect(card).toBeVisible({ timeout: 150_000 })
     await expect(page.locator(".game__won")).toHaveText("Every letter is free")
     await expect(page.locator(".game__card .game__note")).toHaveText(
-      "Everyone who played: the ten fastest."
+      "Everyone who played on a screen like yours: the ten fastest."
     )
     const time = (await page.locator(".game__result-time").innerText()).trim()
     expect(time).toMatch(/^\d+\.\d s$/)
@@ -259,10 +260,13 @@ test.describe("with motion", () => {
     await expect(mine).toContainText(time)
     await expect(page.locator(".game__again")).toBeFocused()
     // Kept on the shared board, not in this browser: another visitor sees it.
-    const stored = await page.evaluate(() => localStorage.getItem("strm-play-board"))
+    await expect(page.locator(".game__board-title")).toHaveText("Fastest on wide screens")
+    const stored = await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))
     expect(stored).toBeNull()
     const other = await browser.newPage()
-    const board = await (await other.request.get(new URL("/api/board", page.url()).href)).json()
+    const board = await (
+      await other.request.get(new URL("/api/board?screen=wide", page.url()).href)
+    ).json()
     expect(board.entries.map((e: { name: string }) => e.name)).toContain("Ada Lovelace")
     await other.close()
     await page.locator(".game__again").click()
@@ -419,20 +423,54 @@ test.describe("sound", () => {
   }
 })
 
+test.describe("the shared board, narrow screens", () => {
+  test.use({
+    contextOptions: { reducedMotion: "no-preference" },
+    viewport: { width: 390, height: 844 },
+  })
+
+  test("a narrow board's time goes on the narrow board, not the wide one", async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(180_000)
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await expect(page.locator(".game__board-title")).toHaveText("Fastest on narrow screens")
+    await page.locator(".game__input").fill("Narrow Nell")
+    await page.locator(".game__save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Narrow Nell")
+    const other = await browser.newPage()
+    const names = async (screen: string) =>
+      (
+        (await (
+          await other.request.get(new URL(`/api/board?screen=${screen}`, page.url()).href)
+        ).json()) as { entries: { name: string }[] }
+      ).entries.map((e) => e.name)
+    expect(await names("narrow")).toContain("Narrow Nell")
+    expect(await names("wide")).not.toContain("Narrow Nell")
+    await other.close()
+  })
+})
+
+/** The board itself, read with its screen or saved to; not a run's start. */
+const isBoard = (url: URL): boolean => url.pathname === "/api/board"
+
 test.describe("the shared board, slow", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
   test("the end card works before the board arrives: a name saved at once stays on the page", async ({
     page,
   }) => {
-    test.setTimeout(180_000)
     // Reading the board hangs for a while; starting a run and saving answer at once.
-    await page.route("**/api/board", async (route) => {
+    await page.route(isBoard, async (route) => {
       if (route.request().method() === "GET") await new Promise((r) => setTimeout(r, 4_000))
       await route.continue()
     })
+    await handOverClock(page)
     await page.goto(`${PATH}?play=bot`)
-    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await playToTheEnd(page)
+    await expect(page.locator(".game__card")).toBeVisible()
     await expect(page.locator(".game__input")).toBeFocused()
     await page.locator(".game__input").fill("Quick")
     await page.keyboard.press("Enter")
@@ -448,41 +486,48 @@ test.describe("the shared board, unreachable", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
   test("the game still ends on a board: this browser's, and it says so", async ({ page }) => {
-    test.setTimeout(180_000)
     await page.route("**/api/board**", (route) => route.abort())
+    await handOverClock(page)
     await page.goto(`${PATH}?play=bot`)
-    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await playToTheEnd(page)
+    await expect(page.locator(".game__card")).toBeVisible()
     await expect(page.locator(".game__card .game__note")).toHaveText(
       "The shared board could not be reached, so this one lives in this browser."
     )
     await page.locator(".game__input").fill("Offline")
     await page.locator(".game__save").click()
     await expect(page.locator(".game__entry.is-mine")).toContainText("Offline")
-    const stored = await page.evaluate(() => localStorage.getItem("strm-play-board"))
+    const stored = await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))
     expect(JSON.parse(stored ?? "[]")).toHaveLength(1)
   })
 
   test("a read that fails is that read alone: the save still goes to the shared board", async ({
     page,
   }) => {
-    test.setTimeout(180_000)
     // The read fails; the save is answered as the server would take it, since a bot's time can
     // fall under the board's floor (MIN_MS) and be refused for that alone.
-    await page.route("**/api/board", (route) => {
+    await page.route(isBoard, (route) => {
       if (route.request().method() === "GET") return route.abort()
-      const { run, name, ms } = route.request().postDataJSON() as {
+      const { run, name, ms, w, h } = route.request().postDataJSON() as {
         run?: string
         name: string
         ms: number
+        w: number
+        h: number
       }
       expect(run).toMatch(/^[a-z0-9]{16,40}$/)
+      // The board's size goes with the time: it picks the board.
+      const size = page.viewportSize()
+      expect([w, h]).toEqual([size?.width, size?.height])
       return route.fulfill({
         status: 201,
         json: { entries: [{ name, ms, at: "2026-12-19 10:00:00" }], rank: 0 },
       })
     })
+    await handOverClock(page)
     await page.goto(`${PATH}?play=bot`)
-    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await playToTheEnd(page)
+    await expect(page.locator(".game__card")).toBeVisible()
     await expect(page.locator(".game__card .game__note")).toHaveText(
       "The shared board could not be reached, so this one lives in this browser."
     )
@@ -494,8 +539,8 @@ test.describe("the shared board, unreachable", () => {
     await saved
     await expect(page.locator(".game__entry.is-mine")).toContainText("Read Lost")
     await expect(page.locator(".game__card .game__note")).toHaveText(
-      "Everyone who played: the ten fastest."
+      "Everyone who played on a screen like yours: the ten fastest."
     )
-    expect(await page.evaluate(() => localStorage.getItem("strm-play-board"))).toBeNull()
+    expect(await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))).toBeNull()
   })
 })

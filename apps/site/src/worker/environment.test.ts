@@ -69,6 +69,57 @@ test("the user agents a tester is likely to bring are named", () => {
   })
 })
 
+// The published shapes of the common in-app agents (#442): a link opened inside an app on iOS.
+// Each was read as no browser at all before.
+const IOS =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+const IN_APP: [string, string, string][] = [
+  [
+    "Facebook",
+    `${IOS} Mobile/15E148 [FBAN/FBIOS;FBAV/490.0.0.40.107;FBBV/6501;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS;FBSV/18.1;FBSS/3;FBID/phone;FBLC/en_US;FBOP/5;FBRV/0]`,
+    "490.0.0.40.107",
+  ],
+  ["Facebook", `${IOS} Mobile/15E148 [FBAN/FBIOS;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS]`, ""],
+  [
+    "Messenger",
+    `${IOS} Mobile/15E148 [FBAN/MessengerForiOS;FBAV/480.0.0.38.109;FBBV/6400;FBDV/iPhone15,2;FBMD/iPhone;FBSN/iOS]`,
+    "480.0.0.38.109",
+  ],
+  [
+    "Instagram",
+    `${IOS} Mobile/15E148 Instagram 357.0.0.25.101 (iPhone15,2; iOS 18_1; en_US; en; scale=3.00; 1179x2556; 0)`,
+    "357.0.0.25.101",
+  ],
+  ["LinkedIn", `${IOS} Mobile/15E148 [LinkedInApp]/9.30.1234`, "9.30.1234"],
+  ["Google", `${IOS} GSA/345.0.689290178 Mobile/15E148 Safari/604.1`, "345.0.689290178"],
+  // A web view that does not name its app: no Safari token, so not Safari.
+  ["in-app", `${IOS} Mobile/15E148`, ""],
+  ["in-app", `${IOS} Mobile/15E148 SomeApp/1.2`, ""],
+]
+
+test("an app's own web view is named by its app, or in-app; never by its raw agent", () => {
+  for (const [browser, ua, version] of IN_APP) {
+    const agent = readAgent(ua)
+    assert.equal(agent.browser, browser, ua)
+    assert.equal(agent.browserVersion, version, ua)
+    assert.equal(agent.os, "iOS", ua)
+    assert.equal(agent.osVersion, "18.1", ua)
+  }
+  // Instagram on Android carries Chrome's token too: the app is the family.
+  assert.equal(
+    readAgent(
+      "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.39 Mobile Safari/537.36 Instagram 357.0.0.25.101 Android"
+    ).browser,
+    "Instagram"
+  )
+  // The browsers of iOS keep their names: each carries Safari's token.
+  assert.equal(readAgent(UA.iphone).browser, "Safari")
+  assert.equal(readAgent(UA.chromeIos).browser, "Chrome")
+  // A Mac's or a desktop's agent without Safari's token is not guessed at.
+  assert.equal(readAgent(UA.firefoxMac).browser, "Firefox")
+  assert.equal(readAgent("Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15").browser, "")
+})
+
 test("client hints and the pointer sharpen the user agent", () => {
   const windows = withDevice(readAgent(UA.edge), device({ platformVersion: "15.0.0" }))
   assert.equal(windows.osVersion, "11")
