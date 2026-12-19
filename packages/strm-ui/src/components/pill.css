@@ -2,10 +2,14 @@
  * Pill: the one filled control on a page. Use once per view, for the action that matters.
  *   <a class="ui-pill" href="…">write to me.</a>
  * A second action stands beside it as a quiet pill (below); a quiet pill never stands alone.
+ * A <button> is a pill too: it takes the page's face and no border of its own.
  */
 .ui-pill {
   display: inline-block;
   padding: var(--pill-pad);
+  border: 0;
+  font: inherit;
+  cursor: pointer;
   border-radius: var(--radius-pill);
   background: var(--pill-fill);
   color: var(--pill-ink);

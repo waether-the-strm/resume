@@ -1,0 +1,313 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { PARAMS } from "./params.ts"
+import { cleanName, insert, localBoard, remoteBoard, type Entry } from "./board.ts"
+import {
+  aim,
+  ballRadius,
+  create,
+  rescale,
+  seeded,
+  speedOf,
+  step,
+  timeOf,
+  type BrickSpec,
+  type GameEvent,
+  type Input,
+  type State,
+} from "./sim.ts"
+
+const W = 1280
+const H = 800
+const idle: Input = { dir: 0, launch: false }
+
+// A row of words across the top, like the cover's line.
+const row = (n: number, y = 200, h = 30): BrickSpec[] =>
+  Array.from({ length: n }, (_, i) => ({
+    rect: { x: 100 + i * 110, y, w: 100, h },
+    letters: 4,
+  }))
+
+const game = (bricks: BrickSpec[], seed = 1): State =>
+  create({ width: W, height: H, bricks, paddle: { w: 220, h: 44 }, random: seeded(seed) })
+
+/** Plays with a paddle that never misses, for at most `seconds`. */
+function autoplay(s: State, seconds: number): GameEvent[] {
+  const events: GameEvent[] = []
+  const dt = 1 / 60
+  for (let t = 0; t < seconds && !s.done; t += dt) {
+    events.push(...step(s, dt, { dir: 0, launch: true, target: aim(s) }))
+  }
+  return events
+}
+
+test("the ball waits on the paddle and the clock waits with it", () => {
+  const s = game(row(3))
+  for (let i = 0; i < 120; i++) step(s, 1 / 60, idle)
+  assert.equal(s.ball.stuck, true)
+  assert.equal(s.clock, 0)
+  assert.ok(Math.abs(s.ball.x - s.paddle.x) < 1e-9)
+  assert.ok(s.ball.y < s.paddle.y - s.paddle.h / 2)
+})
+
+test("a launch starts the clock and sends the ball up at its speed", () => {
+  const s = game(row(3))
+  const events = step(s, 1 / 60, { dir: 0, launch: true })
+  assert.deepEqual(events[0], { type: "launch" })
+  assert.ok(s.ball.vy < 0)
+  assert.ok(Math.abs(Math.hypot(s.ball.vx, s.ball.vy) - speedOf(s)) < 1e-6)
+  assert.ok(s.clock > 0)
+})
+
+test("the same seed plays the same game", () => {
+  const a = game(row(8), 7)
+  const b = game(row(8), 7)
+  autoplay(a, 30)
+  autoplay(b, 30)
+  assert.equal(a.clock, b.clock)
+  assert.deepEqual(a.bricks, b.bricks)
+})
+
+test("a perfect player frees every letter and the win names the time", () => {
+  const s = game(row(10))
+  const events = autoplay(s, 300)
+  assert.equal(s.done, true)
+  assert.equal(s.freed, s.letters)
+  assert.equal(s.freed, 40)
+  const win = events.find((e) => e.type === "win")
+  assert.ok(win && win.type === "win")
+  assert.equal(win.time, timeOf(s))
+  assert.equal(events.filter((e) => e.type === "break").length, 10)
+  assert.equal(events.filter((e) => e.type === "miss").length, 0)
+})
+
+test("the time on the card is the score that stays: nothing is caught after the win", () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = game(row(10), seed)
+    const events = autoplay(s, 300)
+    const win = events.find((e) => e.type === "win")
+    assert.ok(win && win.type === "win")
+    assert.equal(win.time, timeOf(s), `seed ${seed}`)
+  }
+})
+
+test("each bounce off the paddle says where it was struck, for the rubber and the boing", () => {
+  const s = game(row(10))
+  const events = autoplay(s, 300)
+  const bounces = events.filter((e) => e.type === "paddle")
+  assert.ok(bounces.length > 0)
+  for (const e of bounces) {
+    assert.ok(e.type === "paddle" && e.off >= -1 && e.off <= 1)
+  }
+})
+
+test("a tall word takes two hits, a short one one", () => {
+  const s = game([
+    { rect: { x: 600, y: 100, w: 100, h: PARAMS.bigHeight }, letters: 3 },
+    { rect: { x: 100, y: 300, w: 100, h: 20 }, letters: 2 },
+  ])
+  assert.deepEqual(
+    s.bricks.map((b) => b.hits),
+    [2, 1]
+  )
+})
+
+test("a lost ball costs the penalty and comes back to the paddle", () => {
+  const s = game(row(3))
+  step(s, 1 / 60, { dir: 0, launch: true })
+  // Move the paddle away from wherever the ball will come down, and wait.
+  let missed = false
+  for (let i = 0; i < 60 * 20 && !missed; i++) {
+    const far = s.ball.x < W / 2 ? W : 0
+    missed = step(s, 1 / 60, { dir: 0, launch: false, target: far }).some((e) => e.type === "miss")
+  }
+  assert.ok(missed)
+  assert.equal(s.penalty, PARAMS.missPenalty)
+  assert.equal(s.ball.stuck, true)
+  assert.ok(timeOf(s) >= PARAMS.missPenalty)
+})
+
+test("the ball never leaves the board and never goes flat", () => {
+  const s = game(row(10), 3)
+  const r = ballRadius(s)
+  step(s, 1 / 60, { dir: 0, launch: true })
+  for (let i = 0; i < 60 * 60 && !s.done; i++) {
+    step(s, 1 / 60, { dir: 0, launch: true, target: aim(s) })
+    assert.ok(s.ball.x >= r - 1e-6 && s.ball.x <= W - r + 1e-6)
+    assert.ok(s.ball.y >= r - 1e-6)
+    if (!s.ball.stuck) {
+      assert.ok(Math.abs(s.ball.vy) >= PARAMS.minRise * speedOf(s) - 1e-6)
+    }
+  }
+})
+
+test("crumbs: a caught time crumb takes seconds off, a wide one widens the paddle", () => {
+  const s = game(row(1))
+  s.started = true
+  s.clock = 10
+  s.crumbs.push({ x: s.paddle.x, y: s.paddle.y - 30, kind: "time", alive: true })
+  s.crumbs.push({ x: s.paddle.x, y: s.paddle.y - 30, kind: "wide", alive: true })
+  const events = step(s, 0.1, idle)
+  assert.deepEqual(
+    events.filter((e) => e.type === "catch"),
+    [
+      { type: "catch", kind: "time" },
+      { type: "catch", kind: "wide" },
+    ]
+  )
+  assert.equal(s.bonus, PARAMS.timeBonus)
+  assert.ok(s.wideUntil > s.clock)
+})
+
+test("the paddle stays on the board", () => {
+  const s = game(row(1))
+  step(s, 1 / 60, { dir: 0, launch: false, target: -500 })
+  assert.equal(s.paddle.x, s.paddle.w / 2)
+  for (let i = 0; i < 300; i++) step(s, 1 / 60, { dir: 1, launch: false })
+  assert.equal(s.paddle.x, W - s.paddle.w / 2)
+})
+
+test("a resize moves the bricks and keeps the paddle at the bottom", () => {
+  const s = game(row(2))
+  rescale(s, 390, 844)
+  const first = s.bricks[0]
+  assert.ok(first)
+  assert.ok(Math.abs(first.rect.x - (100 * 390) / W) < 1e-9)
+  assert.ok(Math.abs(first.rect.y - (200 * 844) / H) < 1e-9)
+  assert.ok(s.paddle.y > 844 * 0.8)
+})
+
+test("no words is a game already won", () => {
+  assert.equal(game([]).done, true)
+})
+
+const entry = (name: string, ms: number): Entry => ({ name, ms, at: "2026-12-18T12:00:00Z" })
+
+test("the board keeps the ten fastest, and a tie goes to the first", () => {
+  let entries: Entry[] = []
+  for (let i = 0; i < 12; i++) entries = insert(entries, entry(`p${i}`, 1000 * (12 - i))).entries
+  assert.equal(entries.length, 10)
+  assert.equal(entries[0]?.ms, 1000)
+  const tie = insert(entries, entry("late", 1000))
+  assert.equal(tie.rank, 1)
+  assert.equal(insert(entries, entry("slow", 99_000)).rank, -1)
+})
+
+test("a name is trimmed and cut", () => {
+  assert.equal(cleanName("  Ada   Lovelace  "), "Ada Lovelace")
+  assert.equal(cleanName("x".repeat(40)).length, 16)
+})
+
+test("a name loses control and format characters, and is cut between code points", () => {
+  const zeroWidth = String.fromCodePoint(0x200b)
+  const override = String.fromCodePoint(0x202e)
+  const face = String.fromCodePoint(0x1f600)
+  assert.equal(cleanName(zeroWidth + zeroWidth), "")
+  assert.equal(cleanName(`${override}Ada`), "Ada")
+  assert.equal(cleanName(`${"x".repeat(15)}${face}${face}`), `${"x".repeat(15)}${face}`)
+})
+
+test("the local board keeps a time this visit when the storage will not write", async () => {
+  const store = {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error("full")
+    },
+  }
+  const board = localBoard(store)
+  await board.add(entry("Ada", 30_000))
+  assert.equal((await board.top()).length, 1)
+  const { entries } = await board.add(entry("Jan", 20_000))
+  assert.deepEqual(
+    entries.map((e) => e.name),
+    ["Jan", "Ada"]
+  )
+})
+
+test("the local board survives bad storage", async () => {
+  const items = new Map<string, string>([["strm-play-board", "{not json"]])
+  const store = {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => void items.set(k, v),
+  }
+  const board = localBoard(store)
+  assert.deepEqual(await board.top(), [])
+  const { rank } = await board.add(entry("Jan", 4200))
+  assert.equal(rank, 0)
+  assert.equal((await localBoard(store).top())[0]?.name, "Jan")
+  const none = localBoard(undefined)
+  await none.add(entry("Ada", 1))
+  assert.equal((await none.top()).length, 1)
+})
+
+// The shared board's client (board.ts, remoteBoard): it talks to the Worker and falls back to
+// this browser's board.
+const shared = (routes: Record<string, (init?: RequestInit) => Response>) => {
+  const calls: string[] = []
+  const fetcher = async (url: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? "GET"} ${url}`)
+    const route = routes[`${init?.method ?? "GET"} ${url}`]
+    if (!route) throw new Error("offline")
+    return route(init)
+  }
+  return { calls, fetcher }
+}
+const reply = (status: number, body: unknown) => () =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
+const scored = (name: string, ms: number): Entry => ({ name, ms, at: "2026-12-18 10:00:00" })
+
+test("the shared board: a started game is saved with its run and comes back with its place", async () => {
+  const { calls, fetcher } = shared({
+    "POST /api/board/runs": reply(201, { run: "r".repeat(32) }),
+    "GET /api/board": reply(200, { entries: [] }),
+    "POST /api/board": (init) => {
+      assert.equal(JSON.parse(String(init?.body)).run, "r".repeat(32))
+      return reply(201, { entries: [scored("Ada", 30_000)], rank: 0 })()
+    },
+  })
+  const board = remoteBoard(fetcher, localBoard(undefined))
+  board.start?.()
+  assert.deepEqual(await board.top(), [])
+  const added = await board.add(scored("Ada", 30_000))
+  assert.equal(added.rank, 0)
+  assert.equal(board.shared?.(), true)
+  assert.deepEqual(calls, ["POST /api/board/runs", "GET /api/board", "POST /api/board"])
+})
+
+test("the shared board: offline, this browser keeps the time", async () => {
+  const { fetcher } = shared({})
+  const board = remoteBoard(fetcher, localBoard(undefined))
+  board.start?.()
+  assert.deepEqual(await board.top(), [])
+  assert.equal(board.shared?.(), false)
+  const added = await board.add(scored("Ada", 30_000))
+  assert.deepEqual(
+    added.entries.map((e) => e.name),
+    ["Ada"]
+  )
+})
+
+test("the shared board: a refused name asks for another; a refused time is kept here", async () => {
+  const names = shared({
+    "POST /api/board/runs": reply(201, { run: "r".repeat(32) }),
+    "GET /api/board": reply(200, { entries: [] }),
+    "POST /api/board": reply(422, { error: "name" }),
+  })
+  const a = remoteBoard(names.fetcher, localBoard(undefined))
+  a.start?.()
+  assert.equal((await a.add(scored("x", 30_000))).refused, "name")
+  assert.equal(a.shared?.(), true)
+  const times = shared({
+    "POST /api/board/runs": reply(201, { run: "r".repeat(32) }),
+    "POST /api/board": reply(422, { error: "time" }),
+  })
+  const b = remoteBoard(times.fetcher, localBoard(undefined))
+  b.start?.()
+  const kept = await b.add(scored("Ada", 30_000))
+  assert.equal(kept.refused, "time")
+  assert.deepEqual(
+    kept.entries.map((e) => e.name),
+    ["Ada"]
+  )
+  assert.equal(b.shared?.(), false)
+})

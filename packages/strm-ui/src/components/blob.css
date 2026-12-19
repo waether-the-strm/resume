@@ -51,6 +51,11 @@
  * strip stands in the menu, open with it. A title that is one fixed label takes `is-centred`.
  * The current stop is `is-current`. A value shows the option marked `is-on`.
  * `data-sound="off"` quiets the note.
+ *
+ * Draft (#317, the cover's game): `is-compact` folds the blob to one round button holding a
+ * hamburger (`ui-blob__burger`, three `<i>` lines in the title, before the stops); unfolded it is
+ * the blob as anywhere else, the lines crossed. `is-down` opens it downwards, the title on top and first in the markup,
+ * for a blob that sits at the top of the screen.
  */
 .ui-blob {
   display: grid;
@@ -432,4 +437,76 @@
 .ui-blob.is-slim .ui-blob__id-clip {
   padding-block: 0;
   border-top-color: transparent;
+}
+
+/* Draft (#317): the compact blob. Folded, a round button with a hamburger; unfolded, the blob. */
+.ui-blob__burger {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--blob-burger);
+  height: var(--blob-burger);
+  color: var(--ink);
+}
+.ui-blob__burger > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - var(--blob-burger-line) / 2);
+  height: var(--blob-burger-line);
+  border-radius: var(--blob-burger-line);
+  background: currentColor;
+  transition:
+    translate var(--motion-enter) var(--ease-spring),
+    rotate var(--motion-enter) var(--ease-spring),
+    opacity var(--motion-micro) var(--ease-out);
+}
+.ui-blob__burger > i:nth-child(1) {
+  translate: 0 calc(-1 * var(--blob-burger-gap));
+}
+.ui-blob__burger > i:nth-child(3) {
+  translate: 0 var(--blob-burger-gap);
+}
+.ui-blob.is-open .ui-blob__burger > i:nth-child(1) {
+  translate: 0;
+  rotate: 45deg;
+}
+.ui-blob.is-open .ui-blob__burger > i:nth-child(2) {
+  opacity: 0;
+}
+.ui-blob.is-open .ui-blob__burger > i:nth-child(3) {
+  translate: 0;
+  rotate: -45deg;
+}
+/* Folded, the hidden menu still has its width: one column of the button's size, clipped. */
+.ui-blob.is-compact:not(.is-open) {
+  grid-template-columns: var(--blob-compact);
+  overflow: hidden;
+  padding-inline: 0;
+  border-radius: 50%;
+}
+.ui-blob.is-compact:not(.is-open) .ui-blob__title {
+  justify-content: center;
+  width: var(--blob-compact);
+  height: var(--blob-compact);
+  padding: 0;
+}
+.ui-blob.is-compact:not(.is-open) .ui-blob__stops {
+  display: none;
+}
+.ui-blob.is-compact.is-open .ui-blob__title {
+  justify-content: flex-start;
+}
+/* Compact, the grid is two rows of two: settings shares the last row, not across it. */
+.ui-blob.is-compact .ui-blob__grid > .ui-blob__more {
+  grid-column: auto;
+}
+/* Opens downwards: the title on top, its rule under it. The markup puts the title first, so the
+   order on screen is the order of focus. */
+.ui-blob.is-down.is-open .ui-blob__title {
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+}
+.ui-blob.is-down .ui-blob__menu-clip > :first-child {
+  margin-top: var(--blob-pad);
 }

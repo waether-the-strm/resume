@@ -78,6 +78,8 @@ const splits = splitsPill(buildStage())
           // In an element of the cover's own: its scoped styles (the room above, the rise) do not
           // reach into another component.
           <div class="cover__cv">
+            {/* The game's words (#317), for the script that loads on "Boring, gimme some fun!". */}
+            <script type="application/json" data-game-words set:html={JSON.stringify(copy.game)} />
             <SplitPill
               whole={{ text: say(copy.cv), href: cv }}
               left={{ text: say(copy.split.fun), href: localePath(locale, "/play/") }}

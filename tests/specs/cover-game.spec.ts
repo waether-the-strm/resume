@@ -1,0 +1,394 @@
+import { expect, test, type Page } from "@playwright/test"
+
+// The game behind "Boring, gimme some fun!" (#317), the MVP, on the cover of a local build, where
+// `splitsPill` is on. The play itself is unit-tested (scripts/game/sim.test.ts); these check the
+// page: what starts it, what it hides and gives back, the end and the board.
+
+const PATH = "/cover/"
+
+const split = (page: Page) => page.locator("[data-split]")
+const whole = (page: Page) => page.locator(".ui-split__whole")
+const fun = (page: Page) => page.locator(".ui-split__parts .ui-pill:not(.is-quiet)")
+const game = (page: Page) => page.locator(".game")
+
+async function openPair(page: Page, path = PATH) {
+  await page.goto(path)
+  await expect(split(page)).toHaveAttribute("data-state", "whole")
+  await whole(page).click({ delay: 50 })
+  await expect(split(page)).toHaveAttribute("data-state", "split")
+}
+
+test.describe("with reduced motion", () => {
+  test("the filled pill stays the link to /play/", async ({ page }) => {
+    await openPair(page)
+    await fun(page).click()
+    await expect(page).toHaveURL(/\/play\/$/)
+  })
+})
+
+test.describe("with motion", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("a game that does not load leaves the pill a link: the press goes to /play/", async ({
+    page,
+  }) => {
+    await page.route(/\/_astro\/game\.[^/]*\.js$/, (route) => route.abort())
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page).toHaveURL(/\/play\/$/)
+  })
+
+  test("a key let go elsewhere is let go; a second game after Escape starts clean", async ({
+    page,
+  }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    const paddle = page.locator(".game__paddle")
+    const at = () => paddle.evaluate((p) => Number.parseFloat((p as HTMLElement).style.translate))
+    // Held, then the window loses the keyboard: the key is let go there, and the paddle stops.
+    await page.keyboard.down("ArrowLeft")
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")))
+    // The drawn paddle eases into place by fractions of a pixel; a held key would carry it
+    // hundreds of pixels in this time.
+    await page.waitForTimeout(150)
+    const stopped = await at()
+    await page.waitForTimeout(300)
+    expect(Math.abs((await at()) - stopped)).toBeLessThan(1)
+    await page.keyboard.up("ArrowLeft")
+    // Escape, then a second game from the same pill.
+    await page.keyboard.press("Escape")
+    await expect(game(page)).toHaveCount(0)
+    if ((await split(page).getAttribute("data-state")) !== "split") {
+      await whole(page).click({ delay: 50 })
+    }
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    await expect(page.locator(".game__hint")).toBeVisible()
+    await expect(page.locator(".game__clock")).toHaveText(/^0\.0/)
+  })
+
+  test("the cover carries none of the game until the press", async ({ page }) => {
+    await page.goto(PATH)
+    await expect(page.locator("script[data-game-words]")).toHaveCount(1)
+    await expect(page.locator("style[data-game]")).toHaveCount(0)
+    await expect(game(page)).toHaveCount(0)
+  })
+
+  test("a press turns every word into a brick, the pill into the paddle; Escape gives the cover back", async ({
+    page,
+  }) => {
+    await openPair(page)
+    // Wait until the pair can be pressed: the split's motion lands first.
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    const words = await page
+      .locator(".cover__title, .cover__line, .cover__when")
+      .evaluateAll((elements) =>
+        elements
+          .map((e) =>
+            [...e.querySelectorAll("*"), e]
+              .filter((n) => !n.closest("[hidden]"))
+              .flatMap((n) =>
+                [...n.childNodes]
+                  .filter((c) => c.nodeType === Node.TEXT_NODE)
+                  .flatMap((c) => c.textContent?.match(/\S+/g) ?? [])
+              )
+          )
+          .flat()
+      )
+    await fun(page).click()
+    await expect(page).toHaveURL(new RegExp(`${PATH}$`))
+    await expect(game(page)).toBeVisible()
+    await expect(page.locator(".game__brick")).toHaveCount(words.length)
+    await expect(page.locator(".cover__words")).toHaveCSS("visibility", "hidden")
+    // The flood sets the words and the pill lands: then the ball can be launched.
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    await expect(page.locator(".game__brick.is-set")).toHaveCount(words.length)
+    await expect(page.locator(".game__paddle")).toHaveText("Boring, gimme some fun!")
+    await expect(page.locator(".game__hint")).toBeVisible()
+    await page.keyboard.press("Space")
+    await expect(page.locator(".game__hint")).toBeHidden()
+    await expect(page.locator(".game__clock")).not.toHaveText(/^0\.0/)
+    await page.keyboard.press("Escape")
+    await expect(game(page)).toHaveCount(0)
+    await expect(page.locator(".cover__words")).toHaveCSS("visibility", "visible")
+    await expect(page.locator("html")).not.toHaveClass(/is-gaming/)
+  })
+
+  test("the menu in the corner: the burger opens it and pauses the play, it shows the board and the settings, Escape folds it first", async ({
+    page,
+  }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    const menu = page.locator(".game__menu .ui-blob")
+    const burger = page.getByRole("button", { name: "Game menu" })
+    await expect(menu).toHaveClass(/is-compact/)
+    await expect(burger).toHaveAttribute("aria-expanded", "false")
+    const box = await burger.boundingBox()
+    expect(box?.width).toBeGreaterThanOrEqual(44)
+    expect(box?.height).toBeGreaterThanOrEqual(44)
+    await page.keyboard.press("Space")
+    await expect(page.locator(".game__clock")).not.toHaveText(/^0\.0/)
+
+    // Open: the play stops, the board shows first.
+    await burger.click()
+    await expect(burger).toHaveAttribute("aria-expanded", "true")
+    await expect(page.locator(".game.is-paused")).toBeVisible()
+    await expect(menu).toHaveClass(/is-board/)
+    await expect(page.locator(".game__menu .game__board")).toBeVisible()
+    const paused = await page.locator(".game__clock").textContent()
+    await page.waitForTimeout(400)
+    await expect(page.locator(".game__clock")).toHaveText(paused ?? "")
+
+    // The settings: sound and shakes are kept where the rest of the site keeps them.
+    await page.getByRole("button", { name: "settings" }).click()
+    await expect(menu).toHaveClass(/is-settings/)
+    const sound = page.locator(".game__menu .ui-blob__strip > button").first()
+    const before = await page.evaluate(() => localStorage.getItem("strm-sound"))
+    await sound.click()
+    expect(await page.evaluate(() => localStorage.getItem("strm-sound"))).not.toBe(before)
+    await page.locator(".game__menu .ui-blob__strip > button", { hasText: "shakes" }).click()
+    expect(await page.evaluate(() => localStorage.getItem("strm-play-shakes"))).toBe("0")
+
+    // Escape folds the menu and the play goes on (a smoke check: the clock moves again); a second
+    // Escape leaves.
+    await page.keyboard.press("Escape")
+    await expect(burger).toHaveAttribute("aria-expanded", "false")
+    await expect(game(page)).toBeVisible()
+    await expect(page.locator(".game.is-paused")).toHaveCount(0)
+    await expect(page.locator(".game__clock")).not.toHaveText(paused ?? "")
+    await page.keyboard.press("Escape")
+    await expect(game(page)).toHaveCount(0)
+  })
+
+  test("the menu by keyboard: Space and Enter open it without launching, Tab goes into it, folding keeps the focus", async ({
+    page,
+  }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    const burger = page.getByRole("button", { name: "Game menu" })
+    await burger.focus()
+    await page.keyboard.press("Space")
+    await expect(burger).toHaveAttribute("aria-expanded", "true")
+    // Nothing launched: the hint is still there and the clock has not started.
+    await expect(page.locator(".game__hint")).toBeVisible()
+    await expect(page.locator(".game__clock")).toHaveText(/^0\.0/)
+    // The items follow the burger in the order of focus.
+    await page.keyboard.press("Tab")
+    await expect(page.getByRole("button", { name: "fastest" })).toBeFocused()
+    // Escape on an item folds the menu and gives the focus back to the burger.
+    await page.keyboard.press("Escape")
+    await expect(burger).toHaveAttribute("aria-expanded", "false")
+    await expect(burger).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(burger).toHaveAttribute("aria-expanded", "true")
+    // Folded by the burger itself, the focus stays on it.
+    await page.keyboard.press("Enter")
+    await expect(burger).toHaveAttribute("aria-expanded", "false")
+    await expect(burger).toBeFocused()
+    await expect(page.locator(".game__hint")).toBeVisible()
+  })
+
+  test("a press outside the open menu folds it and launches nothing", async ({ page }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    const burger = page.getByRole("button", { name: "Game menu" })
+    await burger.click()
+    await expect(burger).toHaveAttribute("aria-expanded", "true")
+    await page.mouse.click(40, 600)
+    await expect(burger).toHaveAttribute("aria-expanded", "false")
+    await expect(page.locator(".game__hint")).toBeVisible()
+  })
+
+  test("the menu's leave gives the cover back", async ({ page }) => {
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    await page.getByRole("button", { name: "Game menu" }).click()
+    await page.getByRole("button", { name: "leave" }).click()
+    await expect(game(page)).toHaveCount(0)
+    await expect(page.locator(".cover__words")).toHaveCSS("visibility", "visible")
+  })
+
+  test("a bot plays to the end; the time goes on the shared board, and Again plays again", async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(180_000)
+    await page.goto(`${PATH}?play=bot`)
+    const card = page.locator(".game__card")
+    await expect(card).toBeVisible({ timeout: 150_000 })
+    await expect(page.locator(".game__won")).toHaveText("Every letter is free")
+    await expect(page.locator(".game__card .game__note")).toHaveText(
+      "Everyone who played: the ten fastest."
+    )
+    const time = (await page.locator(".game__result-time").innerText()).trim()
+    expect(time).toMatch(/^\d+\.\d s$/)
+    await expect(page.locator(".game__input")).toBeFocused()
+    await page.locator(".game__input").fill("  Ada   Lovelace ")
+    await page.locator(".game__save").click()
+    const mine = page.locator(".game__entry.is-mine")
+    await expect(mine).toContainText("Ada Lovelace")
+    await expect(mine).toContainText(time)
+    await expect(page.locator(".game__again")).toBeFocused()
+    // Kept on the shared board, not in this browser: another visitor sees it.
+    const stored = await page.evaluate(() => localStorage.getItem("strm-play-board"))
+    expect(stored).toBeNull()
+    const other = await browser.newPage()
+    const board = await (await other.request.get(new URL("/api/board", page.url()).href)).json()
+    expect(board.entries.map((e: { name: string }) => e.name)).toContain("Ada Lovelace")
+    await other.close()
+    await page.locator(".game__again").click()
+    await expect(card).toHaveCount(0)
+    await expect(page.locator(".game__brick").first()).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(game(page)).toHaveCount(0)
+  })
+
+  test("the shake moves the stage, never the bricks' own boxes", async ({ page }) => {
+    test.setTimeout(90_000)
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    const boxes = () =>
+      page
+        .locator(".game__brick")
+        .evaluateAll((bricks) =>
+          bricks.map((b) => [(b as HTMLElement).style.translate, (b as HTMLElement).style.width])
+        )
+    const before = await boxes()
+    // A break shakes the world the bricks sit in.
+    await expect
+      .poll(
+        () => page.locator(".game__world").evaluate((w) => (w as HTMLElement).style.transform),
+        { timeout: 60_000, intervals: [10] }
+      )
+      .toMatch(/^translate\(/)
+    // Broken bricks leave; every brick still there stands where it stood.
+    const stood = new Set(before.map((b) => b.join("|")))
+    const after = await boxes()
+    expect(after.length).toBeGreaterThan(0)
+    for (const b of after) expect(stood.has(b.join("|"))).toBe(true)
+  })
+})
+
+// Sound: counted on a stand-in for the browser's audio, so a test can tell whether anything
+// would have played. The preference is the reader's (`strm-sound`).
+const fakeAudio = () => {
+  const w = window as unknown as { sounds: number; AudioContext: unknown }
+  w.sounds = 0
+  const param = () => ({
+    value: 0,
+    setValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+  })
+  const node = () => ({
+    connect: (next: unknown) => next,
+    gain: param(),
+    frequency: param(),
+    Q: param(),
+    start() {},
+    stop() {},
+    type: "",
+    buffer: null,
+    loop: false,
+  })
+  w.AudioContext = class {
+    state = "running"
+    currentTime = 0
+    sampleRate = 8000
+    destination = {}
+    createOscillator() {
+      w.sounds += 1
+      return node()
+    }
+    createBufferSource() {
+      w.sounds += 1
+      return node()
+    }
+    createGain = node
+    createBiquadFilter = node
+    createBuffer = () => ({ getChannelData: () => new Float32Array(8) })
+    resume = async () => undefined
+    close = async () => undefined
+  }
+}
+
+test.describe("sound", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  for (const [label, stored, heard] of [
+    ["on, the press is heard", null, true],
+    ["off, nothing plays", "0", false],
+  ] as const) {
+    test(`with sound ${label}`, async ({ page }) => {
+      await page.addInitScript(fakeAudio)
+      if (stored !== null) {
+        await page.addInitScript((v) => localStorage.setItem("strm-sound", v), stored)
+      }
+      await openPair(page)
+      await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+      await fun(page).click()
+      await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+      await page.keyboard.press("Space")
+      await page.waitForTimeout(300)
+      const sounds = await page.evaluate(() => (window as unknown as { sounds: number }).sounds)
+      if (heard) expect(sounds).toBeGreaterThan(0)
+      else expect(sounds).toBe(0)
+      await page.keyboard.press("Escape")
+    })
+  }
+})
+
+test.describe("the shared board, slow", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("the end card works before the board arrives: a name saved at once stays on the page", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000)
+    // Reading the board hangs for a while; starting a run and saving answer at once.
+    await page.route("**/api/board", async (route) => {
+      if (route.request().method() === "GET") await new Promise((r) => setTimeout(r, 4_000))
+      await route.continue()
+    })
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await expect(page.locator(".game__input")).toBeFocused()
+    await page.locator(".game__input").fill("Quick")
+    await page.keyboard.press("Enter")
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Quick")
+    expect(new URL(page.url()).search).toBe("?play=bot")
+    // The late board does not paint over the saved one.
+    await page.waitForTimeout(4_500)
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Quick")
+  })
+})
+
+test.describe("the shared board, unreachable", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  test("the game still ends on a board: this browser's, and it says so", async ({ page }) => {
+    test.setTimeout(180_000)
+    await page.route("**/api/board**", (route) => route.abort())
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
+    await expect(page.locator(".game__card .game__note")).toHaveText(
+      "The shared board could not be reached, so this one lives in this browser."
+    )
+    await page.locator(".game__input").fill("Offline")
+    await page.locator(".game__save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Offline")
+    const stored = await page.evaluate(() => localStorage.getItem("strm-play-board"))
+    expect(JSON.parse(stored ?? "[]")).toHaveLength(1)
+  })
+})

@@ -17,5 +17,91 @@ function countdown(): void {
   days.hidden = false
 }
 
-blobMenu(createPrefs())
+/**
+ * The game (#317): "Boring, gimme some fun!" plays it on the cover instead of going to /play/.
+ * Only where the pill splits: the game's words are in the page only there. Without JavaScript,
+ * with motion off, or with a modified click, the pill stays the link to /play/. The game's code
+ * is loaded on the press. `?play` starts it at once from the whole pill, for testing, and
+ * `?play=bot` lets a bot play.
+ */
+function game(prefs: ReturnType<typeof createPrefs>): void {
+  const source = document.querySelector<HTMLScriptElement>("script[data-game-words]")
+  const fun = document.querySelector<HTMLElement>(
+    ".cover__cv .ui-split__parts .ui-pill:not(.is-quiet)"
+  )
+  const whole = document.querySelector<HTMLElement>(".cover__cv .ui-split__whole")
+  if (!source || !fun || !whole) return
+  let running = false
+  /** Made inside the press, while the browser still counts it as a gesture; only with sound on. */
+  const audio = (): AudioContext | undefined => {
+    if (!prefs.sound()) return undefined
+    try {
+      return new AudioContext()
+    } catch {
+      return undefined
+    }
+  }
+  const start = async (from: HTMLElement, bot: boolean, context?: AudioContext): Promise<void> => {
+    if (running) return
+    running = true
+    try {
+      await launch(from, bot, context)
+    } catch {
+      // The game did not load (the connection dropped, or a deploy renamed its files under an open
+      // tab), or it failed to start: the pill is a link again, and a press follows it.
+      running = false
+      void context?.close().catch(() => undefined)
+      if (from instanceof HTMLAnchorElement && from === fun) location.assign(from.href)
+    }
+  }
+  const launch = async (from: HTMLElement, bot: boolean, context?: AudioContext): Promise<void> => {
+    const [{ play }, { localBoard, remoteBoard }] = await Promise.all([
+      import("./game/game"),
+      import("./game/board"),
+    ])
+    let storage: Storage | undefined
+    try {
+      storage = window.localStorage
+    } catch {
+      storage = undefined
+    }
+    const hidden = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
+    play({
+      from,
+      bot,
+      audio: context,
+      sound: () => prefs.sound(),
+      prefs,
+      storage,
+      words: JSON.parse(source.textContent ?? "{}"),
+      // Everyone's board; this browser's when it cannot be reached (ADR 0021). A bot's time
+      // never goes on the shared board, except on a local server, where the tests run.
+      board:
+        bot && !["localhost", "127.0.0.1"].includes(location.hostname)
+          ? localBoard(storage)
+          : remoteBoard((url, init) => fetch(url, init), localBoard(storage)),
+      targets: hidden(".cover__title, .cover__line, .cover__when"),
+      hide: hidden(".cover__words, .blob"),
+      // Leaving puts the cover back; the next press plays again.
+      onLeave: () => {
+        running = false
+      },
+    })
+  }
+  fun.addEventListener("click", (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (!prefs.motionAllowed()) return
+    event.preventDefault()
+    if (running) return
+    void start(fun, false, audio())
+  })
+  const asked = new URLSearchParams(location.search).get("play")
+  if (asked !== null && prefs.motionAllowed()) {
+    void document.fonts.ready.then(() => start(whole, asked === "bot"))
+  }
+}
+
+const prefs = createPrefs()
+blobMenu(prefs)
 countdown()
+game(prefs)

@@ -7,8 +7,9 @@ import { handle, type Env as NotFoundEnv } from "../src/worker/not-found.ts"
 import { handleFeedback, isFeedbackPath, type FeedbackEnv } from "../src/worker/feedback.ts"
 import { handleTesterPath, isTesterPath, type TesterPathEnv } from "../src/worker/tester-path.ts"
 import { handleTelemetry, type TelemetryEnv } from "../src/worker/telemetry.ts"
+import { handleBoard, isBoardPath, type BoardEnv } from "../src/worker/board.ts"
 
-type Env = TelemetryEnv & NotFoundEnv & FeedbackEnv & TesterPathEnv
+type Env = TelemetryEnv & NotFoundEnv & FeedbackEnv & TesterPathEnv & BoardEnv
 
 interface WorkerContext {
   waitUntil(promise: Promise<unknown>): void
@@ -20,6 +21,8 @@ export default {
     if (url.pathname === "/api/telemetry") {
       return handleTelemetry(request, env, { waitUntil: (promise) => ctx.waitUntil(promise) })
     }
+    // The game's shared board (#317, ADR 0021).
+    if (isBoardPath(url.pathname)) return handleBoard(request, env)
     if (isFeedbackPath(url.pathname)) return handleFeedback(request, env)
     if (isTesterPath(url.pathname)) {
       return handleTesterPath(request, env, { waitUntil: (promise) => ctx.waitUntil(promise) })

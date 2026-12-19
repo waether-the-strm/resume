@@ -1,0 +1,856 @@
+// The game behind "Boring, gimme some fun!" (#317), the MVP's controller: the only module of
+// the game that touches the page. Loaded on the press, never with the cover.
+//
+// 1. The flood: the accent spreads from the pressed pill over the view. Each word of the cover
+//    turns into a brick when the flood reaches it: the same word, in the same face, frozen in a
+//    block of the accent.
+// 2. The pill falls to the bottom, bounces once and is the paddle.
+// 3. Play (sim.ts): the ball breaks the bricks, a broken brick lets its letters go, a crumb may
+//    fall and be caught. The score is the time.
+// 4. The end: the time, a name, the board (board.ts).
+//
+// Everything is drawn as elements over the cover, moved by `translate`: the words keep the
+// page's own font (a canvas cannot set the variable axes the title uses). The cover underneath
+// is hidden while the game runs and comes back as it was on leaving. Escape leaves at any time;
+// with the menu open (menu.ts), it folds the menu first.
+//
+// The warmth (round 2) is drawn here too, from pure helpers, and never touches the play: the
+// splat of paint (splat.ts), the rubber paddle and the shakes (jelly.ts), the sounds
+// (sound-plan.ts, sound.ts), and the bricks' pops and cracks, the ball's trail, the combo.
+
+import { cleanName, NAME_MAX, type Board, type Entry } from "./board.ts"
+import { JUICE, scaleOf } from "./params.ts"
+import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
+import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
+import { gameSound } from "./sound.ts"
+import { gameMenu, type MenuPrefs, type MenuWords } from "./menu.ts"
+import {
+  aim,
+  ballRadius,
+  create,
+  crumbSize,
+  paddleWidth,
+  rescale,
+  step,
+  timeOf,
+  type BrickSpec,
+  type GameEvent,
+  type Input,
+  type State,
+} from "./sim.ts"
+// The look comes with the game: imported as text and laid in on the press, so the cover's
+// own stylesheet holds none of it (a plain import would be hoisted into the page).
+import gameCss from "../../styles/game.css?inline"
+
+/** The game's words, from the page (`[data-game-words]` on the cover). */
+export interface GameWords extends MenuWords {
+  launch: string
+  controls: string
+  seconds: string
+  freed: string
+  won: string
+  yourTime: string
+  name: string
+  save: string
+  saved: string
+  board: string
+  boardNote: string
+  boardLocal: string
+  nameRefused: string
+  timeRefused: string
+  empty: string
+  again: string
+  back: string
+  wide: string
+}
+
+export interface PlayOptions {
+  /** The pill that was pressed: the flood starts there, and it becomes the paddle. */
+  from: HTMLElement
+  words: GameWords
+  board: Board
+  /** The page's words that become bricks. */
+  targets: readonly HTMLElement[]
+  /** What to hide while playing (the cover's words, the pill, the blob). */
+  hide: readonly HTMLElement[]
+  /** A bot plays: for tests, and to look at the end without playing. */
+  bot?: boolean
+  /** The audio context, made inside the press so the browser lets it play. */
+  audio?: AudioContext | undefined
+  /** Whether sound is on: the reader's preference, asked before every sound. */
+  sound?: () => boolean
+  /** The reader's preferences, for the menu's settings (sound, theme). */
+  prefs?: MenuPrefs | undefined
+  /** Where the menu keeps the shakes setting. */
+  storage?: Pick<Storage, "getItem" | "setItem"> | undefined
+  /** Called once the game has left and the cover is back. */
+  onLeave?: () => void
+}
+
+/** The paddle's flash on a hit, and a brick's wobble, keyframes (the times are in JUICE). */
+const WOBBLE: Keyframe[] = [
+  { rotate: "0deg", scale: "1" },
+  { rotate: "-2.5deg", scale: "1.04" },
+  { rotate: "1.8deg", scale: "0.98" },
+  { rotate: "-0.8deg", scale: "1.01" },
+  { rotate: "0deg", scale: "1" },
+]
+const SET_POP: Keyframe[] = [
+  { scale: "0.9", offset: 0 },
+  { scale: "1.07", offset: 0.45 },
+  { scale: "0.98", offset: 0.75 },
+  { scale: "1", offset: 1 },
+]
+/** The keys that move the paddle. */
+const LEFT = new Set(["ArrowLeft", "a", "A"])
+const RIGHT = new Set(["ArrowRight", "d", "D"])
+const SPRING_EASE = "cubic-bezier(0.2, 0.7, 0.3, 1)"
+
+interface Letter {
+  ch: string
+  x: number
+  y: number
+}
+
+interface Measured {
+  spec: BrickSpec
+  text: string
+  font: string
+  color: string
+  letters: Letter[]
+}
+
+interface Particle {
+  el: HTMLElement
+  x: number
+  y: number
+  vx: number
+  vy: number
+  turn: number
+  spin: number
+  age: number
+  life: number
+}
+
+/** Each word of the targets, with its box, its face and where each of its letters stands. */
+export function measureWords(targets: readonly HTMLElement[]): Measured[] {
+  const out: Measured[] = []
+  for (const target of targets) {
+    const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const text = node.textContent ?? ""
+      const parent = node.parentElement
+      if (!parent || parent.closest("[hidden]")) continue
+      const style = getComputedStyle(parent)
+      const font = [
+        `font-family:${style.fontFamily}`,
+        `font-size:${style.fontSize}`,
+        `font-weight:${style.fontWeight}`,
+        `font-style:${style.fontStyle}`,
+        `font-variation-settings:${style.fontVariationSettings}`,
+        `letter-spacing:${style.letterSpacing}`,
+        `font-variant-numeric:${style.fontVariantNumeric}`,
+      ].join(";")
+      for (const match of text.matchAll(/\S+/g)) {
+        const start = match.index
+        const word = match[0]
+        const range = document.createRange()
+        range.setStart(node, start)
+        range.setEnd(node, start + word.length)
+        const box = range.getBoundingClientRect()
+        if (box.width < 1 || box.height < 1) continue
+        const letters: Letter[] = []
+        for (let i = 0; i < word.length; i++) {
+          range.setStart(node, start + i)
+          range.setEnd(node, start + i + 1)
+          const r = range.getBoundingClientRect()
+          letters.push({ ch: word[i] ?? "", x: r.left, y: r.top })
+        }
+        // A little room around the word, so the block holds it, and still a gap between two.
+        const padX = Math.min(2, box.height * 0.06)
+        out.push({
+          spec: {
+            rect: { x: box.left - padX, y: box.top, w: box.width + padX * 2, h: box.height },
+            letters: [...word].length,
+          },
+          text: word,
+          font,
+          color: style.color,
+          letters,
+        })
+      }
+    }
+  }
+  return out
+}
+
+const el = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string
+): HTMLElementTagNameMap[K] => {
+  const node = document.createElement(tag)
+  node.className = className
+  if (text !== undefined) node.textContent = text
+  return node
+}
+
+/**
+ * Puts an element at a place on the board. The place is the `translate` property, and anything
+ * extra (a turn, a stretch) the `transform`: then a `scale` or `rotate` that an animation adds
+ * turns the element about its own middle where it stands, not about the board's corner.
+ */
+const place = (node: HTMLElement, x: number, y: number, extra = ""): void => {
+  node.style.translate = `${x}px ${y}px`
+  node.style.transform = extra.trim()
+}
+
+const formatTime = (seconds: number): string => seconds.toFixed(1)
+
+export function play(options: PlayOptions): { leave(): void } {
+  const { from, words, board, hide } = options
+  const root = document.documentElement
+  const start = from.getBoundingClientRect()
+  const measured = measureWords(options.targets)
+  const pillText = from.textContent?.trim() ?? ""
+
+  // The stage, laid over the whole view.
+  const stage = el("div", "game")
+  const juice = JUICE
+  const sound = gameSound({
+    context: options.audio,
+    enabled: options.sound ?? (() => false),
+    volume: juice.volume,
+  })
+  stage.setAttribute("role", "application")
+  stage.setAttribute("aria-label", words.controls)
+  stage.tabIndex = -1
+  const flood = el("div", "game__flood")
+  // The world: everything a shake moves. The words on screen (the clock, the hint) stay still.
+  const world = el("div", "game__world")
+  const field = el("div", "game__field")
+  const ball = el("div", "game__ball")
+  const trail = Array.from({ length: juice.trail }, (_, i) => {
+    const ghost = el("div", "game__trail")
+    ghost.style.setProperty("--ghost", String(1 - (i + 1) / (juice.trail + 1)))
+    return ghost
+  })
+  const paddle = el("div", "ui-pill game__paddle")
+  const paddleLabel = el("span", "game__paddle-label", pillText)
+  const paddleFlash = el("span", "game__paddle-flash")
+  paddle.append(paddleLabel, paddleFlash)
+  world.append(field, ...trail, ball, paddle)
+  const hud = el("div", "game__hud")
+  const clock = el("span", "game__clock")
+  const freed = el("span", "game__freed")
+  hud.append(clock, freed)
+  const hint = el("p", "game__hint")
+  hint.append(el("span", "game__hint-launch", words.launch), el("span", "", words.controls))
+  const live = el("p", "game__live")
+  live.setAttribute("aria-live", "polite")
+  // The menu (menu.ts): the board and the settings, in the corner. Open, it pauses the play.
+  const menu = gameMenu({
+    words,
+    board,
+    prefs: options.prefs,
+    storage: options.storage,
+    format: formatTime,
+    again: () => restart(),
+    leave: () => leave(),
+    onToggle: (open) => {
+      stage.classList.toggle("is-paused", open)
+      // Folding leaves the focus where it is (the burger); again and leave move it themselves.
+      if (open) {
+        keys.left = keys.right = false
+        launch = false
+      }
+    },
+  })
+  stage.append(flood, world, hud, hint, live, menu.root)
+
+  let width = window.innerWidth
+  let height = window.innerHeight
+  let state: State
+  let bricks: HTMLElement[] = []
+  let crumbs: (HTMLElement | undefined)[] = []
+  const particles: Particle[] = []
+  let phase: "intro" | "play" | "end" = "intro"
+  let began = 0
+  let last = 0
+  let frame = 0
+  let card: HTMLElement | undefined
+  // The paddle's fall: from the pill to the bottom, with a bounce that the jelly rings out.
+  const fall = { y: 0, v: 0, landed: false }
+  let splat: Splat
+  let jelly = createJelly()
+  let rumble = createShake()
+  /** The play is frozen until then (a hit-stop on a break). */
+  let stopUntil = 0
+  /** Breaks since the ball last touched the paddle. */
+  let combo = 0
+  /** The board has been told this game started (on its first launch). */
+  let told = false
+  /** The ball's last positions, newest first, for its trail. */
+  const past: { x: number; y: number }[] = []
+  // Input.
+  let target: number | undefined
+  const keys = { left: false, right: false }
+  let launch = false
+
+  function build(): void {
+    // A key held at the end of the last game is not held in this one.
+    release()
+    field.replaceChildren()
+    crumbs = []
+    for (const p of particles.splice(0)) p.el.remove()
+    state = create({
+      width,
+      height,
+      bricks: measured.map((m) => m.spec),
+      paddle: {
+        w: Math.max(120, Math.min(start.width, width * 0.32)),
+        h: start.height,
+      },
+    })
+    state.paddle.x = Math.min(
+      width - state.paddle.w / 2,
+      Math.max(state.paddle.w / 2, start.left + start.width / 2)
+    )
+    const scatter = Math.random
+    bricks = measured.map((m, i) => {
+      const brick = el("div", "game__brick")
+      // Each crack runs its own way.
+      brick.style.setProperty("--crack", `${Math.round(95 + scatter() * 50)}deg`)
+      brick.style.setProperty("--crack-at", `${Math.round(30 + scatter() * 40)}%`)
+      const word = el("span", "game__word", m.text)
+      word.setAttribute("style", m.font)
+      brick.style.setProperty("--word-color", m.color)
+      brick.append(word)
+      const r = state.bricks[i]?.rect ?? m.spec.rect
+      brick.style.width = `${r.w}px`
+      brick.style.height = `${r.h}px`
+      word.style.lineHeight = `${r.h}px`
+      place(brick, r.x, r.y)
+      field.append(brick)
+      return brick
+    })
+    const size = crumbSize(state)
+    stage.style.setProperty("--crumb", `${size}px`)
+    stage.style.setProperty("--ball", `${ballRadius(state) * 2}px`)
+    paddle.style.height = `${state.paddle.h}px`
+    fall.y = start.top + start.height / 2
+    fall.v = 0
+    fall.landed = false
+    const cx = start.left + start.width / 2
+    const cy = start.top + start.height / 2
+    splat = makeSplat(cx, cy, width, height, Math.floor(Math.random() * 2 ** 31), juice)
+    flood.style.clipPath = `path("${splatPath(splat, 0, 0)}")`
+    jelly = createJelly()
+    rumble = createShake()
+    stopUntil = 0
+    combo = 0
+    told = false
+    past.length = 0
+    world.style.transform = ""
+    phase = "intro"
+    began = performance.now()
+    sound.play({ type: "flood", length: juice.floodMs / 1000 })
+    stage.classList.remove("is-playing", "is-ended")
+    for (const node of [ball, paddle, hud, hint]) node.hidden = false
+    ball.hidden = true
+    flood.style.opacity = "1"
+    hud.hidden = true
+    hint.hidden = true
+    render()
+  }
+
+  /** A word sets into its brick: it pops, a little late or early, so a row does not tick. */
+  function setBrick(i: number): void {
+    const brick = bricks[i]
+    if (!brick || brick.classList.contains("is-set")) return
+    brick.classList.add("is-set")
+    brick.animate(SET_POP, {
+      duration: juice.setPopMs,
+      delay: Math.random() * juice.setJitterMs,
+      easing: SPRING_EASE,
+      fill: "backwards",
+    })
+  }
+
+  function intro(now: number, dt: number): void {
+    const t = now - began
+    const k = Math.min(1, t / juice.floodMs)
+    const seconds = t / 1000
+    flood.style.clipPath = k >= 1 ? "none" : `path("${splatPath(splat, k, seconds)}")`
+    if (t > juice.floodMs) {
+      flood.style.opacity = String(Math.max(0, 1 - (t - juice.floodMs) / juice.floodFadeMs))
+    }
+    // A word sets into its brick when the paint reaches its middle: the front or a droplet.
+    state.bricks.forEach((b, i) => {
+      if (k >= 1 || covers(splat, b.rect.x + b.rect.w / 2, b.rect.y + b.rect.h / 2, k, seconds)) {
+        setBrick(i)
+      }
+    })
+    // The fall.
+    if (t > juice.fallAfterMs && !fall.landed) {
+      const floor = state.paddle.y
+      fall.v += 2.4 * height * (dt / 1000)
+      fall.y += fall.v * (dt / 1000)
+      if (fall.y >= floor) {
+        fall.y = floor
+        // The landing kicks the jelly: harder the faster it fell.
+        kick(jelly, Math.min(0.5, (juice.landDip * fall.v) / height), juice)
+        fall.v = -fall.v * 0.32
+        if (Math.abs(fall.v) < height * 0.12) {
+          fall.v = 0
+          fall.landed = true
+        }
+      }
+    }
+    if (fall.landed && t > juice.floodMs + juice.floodFadeMs) begin()
+  }
+
+  function begin(): void {
+    phase = "play"
+    flood.style.opacity = "0"
+    bricks.forEach((_, i) => setBrick(i))
+    stage.classList.add("is-playing")
+    ball.hidden = false
+    hud.hidden = false
+    hint.hidden = false
+  }
+
+  function input(): Input {
+    if (options.bot) return { dir: 0, launch: true, target: aim(state) }
+    const dir = keys.left === keys.right ? 0 : keys.left ? -1 : 1
+    const result: Input = { dir, launch, target }
+    launch = false
+    return result
+  }
+
+  function onEvent(e: GameEvent): void {
+    const unit = scaleOf(width, height)
+    switch (e.type) {
+      case "launch":
+        hint.hidden = true
+        if (!told) {
+          told = true
+          board.start?.()
+        }
+        break
+      case "paddle":
+        combo = 0
+        kick(jelly, juice.hitDip, juice)
+        paddleFlash.animate([{ opacity: 0.6 }, { opacity: 0 }], {
+          duration: 220,
+          easing: "ease-out",
+        })
+        sound.play({ type: "paddle", off: e.off })
+        break
+      case "hit": {
+        const brick = bricks[e.brick]
+        brick?.classList.add("is-cracked")
+        brick?.animate(WOBBLE, { duration: juice.wobbleMs, easing: "ease-out" })
+        if (menu.shakes()) shake(rumble, juice.shakeBreak * unit * 0.5, juice.shakeMax * unit)
+        sound.play({ type: "hit" })
+        break
+      }
+      case "break":
+        combo += 1
+        shatter(e.brick)
+        if (menu.shakes()) shake(rumble, juice.shakeBreak * unit, juice.shakeMax * unit)
+        stopUntil = performance.now() + juice.hitStopMs
+        sound.play({ type: "break", combo })
+        break
+      case "crumb": {
+        const crumb = state.crumbs[e.crumb]
+        const node = el("div", `game__crumb is-${crumb?.kind ?? "time"}`)
+        field.append(node)
+        crumbs[e.crumb] = node
+        break
+      }
+      case "catch":
+        sound.play({ type: "catch" })
+        paddleFlash.animate([{ opacity: 0.8 }, { opacity: 0 }], {
+          duration: 360,
+          easing: "ease-out",
+        })
+        float(
+          e.kind === "time" ? `–${state.params.timeBonus} ${words.seconds}` : words.wide,
+          state.paddle.x,
+          state.paddle.y - state.paddle.h
+        )
+        break
+      case "miss":
+        combo = 0
+        if (menu.shakes()) shake(rumble, juice.shakeMiss * unit, juice.shakeMax * unit)
+        sound.play({ type: "miss" })
+        float(`+${state.params.missPenalty} ${words.seconds}`, state.paddle.x, height - 40)
+        hint.hidden = false
+        break
+      case "win":
+        sound.play({ type: "win" })
+        end(e.time)
+        break
+    }
+  }
+
+  /** The brick goes; its letters are free and float away. */
+  function shatter(i: number): void {
+    const brick = bricks[i]
+    const m = measured[i]
+    if (!brick || !m) return
+    brick.classList.add("is-broken")
+    window.setTimeout(() => brick.remove(), 200)
+    for (const letter of m.letters) {
+      const node = el("span", "game__letter", letter.ch)
+      node.setAttribute("style", m.font)
+      node.style.setProperty("--word-color", m.color)
+      field.append(node)
+      // Where the letter stands now (the board may have been resized since it was measured).
+      const r = state.bricks[i]?.rect
+      const sx = r ? r.w / m.spec.rect.w : 1
+      const sy = r ? r.h / m.spec.rect.h : 1
+      const x = r ? r.x + (letter.x - m.spec.rect.x) * sx : letter.x
+      const y = r ? r.y + (letter.y - m.spec.rect.y) * sy : letter.y
+      // A combo throws them harder.
+      const burst = 1 + Math.min(combo, juice.comboCap) * juice.comboBurst
+      particles.push({
+        el: node,
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 220 * burst,
+        vy: -(140 + Math.random() * 200) * burst,
+        turn: 0,
+        spin: (Math.random() - 0.5) * 540 * burst,
+        age: 0,
+        life: 1.4 + Math.random() * 0.6,
+      })
+    }
+    live.textContent = `${state.freed} / ${state.letters} ${words.freed}`
+  }
+
+  /** A short word that rises from a place and fades: a bonus, a penalty. */
+  function float(text: string, x: number, y: number): void {
+    const node = el("span", "game__float", text)
+    // Its own `translate` is its rise (game.css), so the place goes in the transform.
+    node.style.transform = `translate(${x}px, ${y}px)`
+    field.append(node)
+    window.setTimeout(() => node.remove(), 1200)
+  }
+
+  function moveParticles(dt: number): void {
+    const s = dt / 1000
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i]
+      if (!p) continue
+      p.age += s
+      if (p.age > p.life) {
+        p.el.remove()
+        particles.splice(i, 1)
+        continue
+      }
+      // Freed: they rise, slow down and fade.
+      p.vy += -60 * s
+      p.vx *= 1 - 0.8 * s
+      p.x += p.vx * s
+      p.y += p.vy * s
+      p.turn += p.spin * s
+      place(p.el, p.x, p.y, ` rotate(${p.turn}deg)`)
+      p.el.style.opacity = String(1 - p.age / p.life)
+    }
+  }
+
+  function render(dt = 0): void {
+    const s = state
+    const r = ballRadius(s)
+    place(ball, s.ball.x - r, s.ball.y - r)
+    // The trail: ghosts of where the ball was, only while it flies.
+    if (s.ball.stuck || ball.hidden) past.length = 0
+    else {
+      past.unshift({ x: s.ball.x, y: s.ball.y })
+      past.length = Math.min(past.length, juice.trail * juice.trailGap + 1)
+    }
+    trail.forEach((ghost, i) => {
+      const at = past[(i + 1) * juice.trailGap]
+      ghost.hidden = !at
+      if (at) place(ghost, at.x - r, at.y - r)
+    })
+    const w = phase === "intro" ? lerpWidth() : paddleWidth(s)
+    const y = phase === "intro" ? fall.y : s.paddle.y
+    paddle.style.width = `${w}px`
+    const pose = stepJelly(jelly, s.paddle.x, dt / 1000, { w, h: s.paddle.h, width }, juice)
+    place(
+      paddle,
+      s.paddle.x - w / 2 + pose.dx,
+      y - s.paddle.h / 2 + pose.dy,
+      ` scale(${pose.sx.toFixed(4)}, ${pose.sy.toFixed(4)})`
+    )
+    // The label keeps its shape while the rubber stretches round it.
+    paddleLabel.style.transform = `scale(${(1 / pose.sx).toFixed(4)}, ${(1 / pose.sy).toFixed(4)})`
+    const off = stepShake(rumble, dt / 1000, juice.shakeDecay)
+    world.style.transform =
+      off.x || off.y ? `translate(${off.x.toFixed(2)}px, ${off.y.toFixed(2)}px)` : ""
+    const size = crumbSize(s)
+    s.crumbs.forEach((c, i) => {
+      const node = crumbs[i]
+      if (!node) return
+      if (!c.alive) {
+        node.remove()
+        crumbs[i] = undefined
+        return
+      }
+      place(node, c.x - size / 2, c.y - size / 2)
+    })
+    clock.textContent = `${formatTime(timeOf(s))} ${words.seconds}`
+    freed.textContent = `${s.freed} / ${s.letters} ${words.freed}`
+  }
+
+  /** The pill's width shrinks to the paddle's on the way down. */
+  function lerpWidth(): number {
+    const from = start.top + start.height / 2
+    const k = Math.min(1, Math.max(0, (fall.y - from) / Math.max(1, state.paddle.y - from)))
+    return start.width + (state.paddle.w - start.width) * k
+  }
+
+  function tick(now: number): void {
+    const dt = Math.min(100, now - (last || now))
+    last = now
+    if (phase === "intro") intro(now, dt)
+    else if (phase === "play" && now >= stopUntil && !menu.isOpen()) {
+      for (const e of step(state, dt / 1000, input())) onEvent(e)
+    }
+    moveParticles(dt)
+    render(dt)
+    frame = requestAnimationFrame(tick)
+  }
+
+  async function end(time: number): Promise<void> {
+    phase = "end"
+    ball.hidden = true
+    hint.hidden = true
+    const ms = Math.round(time * 1000)
+    // The clock alone, without the penalties and bonuses: what the shared board checks.
+    const play = Math.round(state.clock * 1000)
+    live.textContent = `${words.won}. ${words.yourTime}: ${formatTime(time)} ${words.seconds}`
+    await new Promise((done) => window.setTimeout(done, 700))
+    stage.classList.add("is-ended")
+    card = el("section", "game__card")
+    card.setAttribute("aria-labelledby", "game-won")
+    const title = el("h2", "game__won", words.won)
+    title.id = "game-won"
+    const result = el("p", "game__result")
+    result.append(
+      el("span", "game__result-label", words.yourTime),
+      el("span", "game__result-time", `${formatTime(time)} ${words.seconds}`)
+    )
+    const form = el("form", "game__form")
+    const label = el("label", "game__label", words.name)
+    const nameInput = el("input", "game__input")
+    nameInput.name = "name"
+    nameInput.maxLength = NAME_MAX
+    nameInput.setAttribute("autocomplete", "nickname")
+    nameInput.required = true
+    label.htmlFor = nameInput.id = "game-name"
+    const save = el("button", "ui-pill game__save", words.save)
+    save.type = "submit"
+    form.append(label, nameInput, save)
+    const list = el("ol", "game__board")
+    const boardTitle = el("h3", "game__board-title", words.board)
+    const note = el("p", "game__note", words.boardNote)
+    const tell = (): void => {
+      note.textContent = board.shared?.() === false ? words.boardLocal : words.boardNote
+    }
+    const actions = el("div", "game__actions")
+    const again = el("button", "ui-pill is-quiet game__again", words.again)
+    again.type = "button"
+    const back = el("button", "game__back", words.back)
+    back.type = "button"
+    actions.append(again, back)
+    card.append(title, result, form, boardTitle, list, note, actions)
+    stage.append(card)
+
+    const show = (entries: Entry[], mine = -1): void => {
+      list.replaceChildren(
+        ...(entries.length
+          ? entries.map((e, i) => {
+              const row = el("li", i === mine ? "game__entry is-mine" : "game__entry")
+              row.append(
+                el("span", "game__entry-name", e.name),
+                el("span", "game__entry-time", `${formatTime(e.ms / 1000)} ${words.seconds}`)
+              )
+              return row
+            })
+          : [el("li", "game__entry is-empty", words.empty)])
+      )
+    }
+    // The card works at once; the board fills in when it arrives, unless a save answered first.
+    let saved = false
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault()
+      const name = cleanName(nameInput.value)
+      if (!name) return
+      nameInput.disabled = save.disabled = true
+      const { entries, rank, refused } = await board.add({
+        name,
+        ms,
+        play,
+        at: new Date().toISOString(),
+      })
+      saved = true
+      show(entries, rank)
+      tell()
+      if (refused === "name") {
+        // Another name may pass: the time is still the player's to save.
+        note.textContent = words.nameRefused
+        nameInput.disabled = save.disabled = false
+        nameInput.select()
+        return
+      }
+      if (refused === "time") note.textContent = words.timeRefused
+      save.textContent = words.saved
+      again.focus()
+    })
+    again.addEventListener("click", restart)
+    back.addEventListener("click", leave)
+    if (options.bot) {
+      nameInput.value = "Bot"
+    }
+    // A key still held from the play repeats into the field it lands in: its repeats are dropped
+    // until a key is pressed afresh.
+    let fresh = false
+    nameInput.addEventListener("keydown", (event) => {
+      if (!event.repeat) fresh = true
+      else if (!fresh) event.preventDefault()
+    })
+    nameInput.focus({ preventScroll: true })
+    void board.top().then((entries) => {
+      if (saved) return
+      show(entries)
+      tell()
+    })
+  }
+
+  function restart(): void {
+    card?.remove()
+    card = undefined
+    width = window.innerWidth
+    height = window.innerHeight
+    build()
+    stage.focus({ preventScroll: true })
+  }
+
+  // Input.
+  const onPointer = (event: PointerEvent): void => {
+    if (phase !== "play" || menu.isOpen()) return
+    target = event.clientX
+  }
+  const onDown = (event: PointerEvent): void => {
+    sound.wake()
+    if (menu.contains(event.target)) return
+    // A press outside the open menu folds it, and launches nothing.
+    if (menu.isOpen()) {
+      menu.close()
+      return
+    }
+    if (phase !== "play" || (event.target as HTMLElement).closest(".game__card")) return
+    target = event.clientX
+    launch = true
+  }
+  const onKey = (event: KeyboardEvent, down: boolean): void => {
+    if (down) sound.wake()
+    if (event.key === "Escape" && down) {
+      event.preventDefault()
+      // Escape folds the menu first, then leaves.
+      if (menu.isOpen()) menu.close()
+      else leave()
+      return
+    }
+    // A key let go always lets go, whatever the phase: else a key held across the end stays held.
+    if (!down) {
+      if (LEFT.has(event.key)) keys.left = false
+      else if (RIGHT.has(event.key)) keys.right = false
+      return
+    }
+    // Keys on the menu's buttons are the menu's: Space and Enter press them, never launch.
+    if (menu.contains(event.target)) return
+    if (phase !== "play" || menu.isOpen()) return
+    if (LEFT.has(event.key)) {
+      keys.left = down
+      target = undefined
+      event.preventDefault()
+    } else if (RIGHT.has(event.key)) {
+      keys.right = down
+      target = undefined
+      event.preventDefault()
+    } else if (down && (event.key === " " || event.key === "ArrowUp")) {
+      launch = true
+      event.preventDefault()
+    }
+  }
+  /** Nothing held: a new game, or the page lost the keyboard (another window, a hidden tab). */
+  function release(): void {
+    keys.left = keys.right = false
+    launch = false
+  }
+  const onHidden = (): void => {
+    if (document.hidden) release()
+  }
+  const keydown = (event: KeyboardEvent): void => onKey(event, true)
+  const keyup = (event: KeyboardEvent): void => onKey(event, false)
+  const onResize = (): void => {
+    const w = window.innerWidth
+    const h = window.innerHeight
+    if (w === width && h === height) return
+    rescale(state, w, h)
+    width = w
+    height = h
+    state.bricks.forEach((b, i) => {
+      const node = bricks[i]
+      if (!node) return
+      node.style.width = `${b.rect.w}px`
+      node.style.height = `${b.rect.h}px`
+      place(node, b.rect.x, b.rect.y)
+    })
+    if (phase === "intro") fall.y = Math.min(fall.y, state.paddle.y)
+  }
+
+  function leave(): void {
+    cancelAnimationFrame(frame)
+    sound.close()
+    stage.removeEventListener("pointermove", onPointer)
+    stage.removeEventListener("pointerdown", onDown)
+    document.removeEventListener("keydown", keydown)
+    document.removeEventListener("keyup", keyup)
+    window.removeEventListener("resize", onResize)
+    window.removeEventListener("blur", release)
+    document.removeEventListener("visibilitychange", onHidden)
+    stage.remove()
+    root.classList.remove("is-gaming")
+    for (const node of hide) node.style.visibility = ""
+    if (from.isConnected && from.checkVisibility?.()) from.focus({ preventScroll: true })
+    options.onLeave?.()
+  }
+
+  stage.addEventListener("pointermove", onPointer)
+  stage.addEventListener("pointerdown", onDown)
+  document.addEventListener("keydown", keydown)
+  document.addEventListener("keyup", keyup)
+  window.addEventListener("resize", onResize)
+  window.addEventListener("blur", release)
+  document.addEventListener("visibilitychange", onHidden)
+
+  if (!document.querySelector("style[data-game]")) {
+    const style = document.createElement("style")
+    style.dataset.game = ""
+    style.textContent = gameCss
+    document.head.append(style)
+  }
+  document.body.append(stage)
+  build()
+  root.classList.add("is-gaming")
+  for (const node of hide) node.style.visibility = "hidden"
+  stage.focus({ preventScroll: true })
+  frame = requestAnimationFrame(tick)
+  return { leave }
+}
