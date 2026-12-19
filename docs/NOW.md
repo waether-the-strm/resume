@@ -226,8 +226,10 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Waiting for Jan
 
-- **The signal for `v2.0.1`.** Then a session moves `main` to `rebuild`, tags, watches the deploy
-  and plays once on strm.dev to see that the board saves.
+- **The signal for `v2.0.1`**, which Jan holds until the game's analytics are in (Jan, 19 Dec: a
+  parallel session is building them, and the two go out together; no pull request for it was open
+  when this was written). `rebuild` is otherwise ready and green. Then a session moves `main` to
+  `rebuild`, tags, watches the deploy and plays once on strm.dev to see that the board saves.
 - Before the first invitation (step 12): the welcome line "Both English and Polish versions are
   live", which is wrong for an English-only production, and #249, three of the five copy variants.
 - #46: iOS Safari, a real wheel, the sound by ear, 360×640. Desktop Firefox, Chrome and Safari are
