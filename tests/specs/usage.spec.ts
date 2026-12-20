@@ -245,9 +245,10 @@ test.describe("what the game reports", () => {
     // Without the stones, a reason why not; with them, chosen.
     expect(start?.why === "chosen").toBe(start?.render === "gems")
     // From the press to the first frame. A frame's time is where the frame began, which can be
-    // before the moment the page took as the press, so the value may be 0 (the Worker clamps a
-    // negative one to 0); it is whole milliseconds and within the wait.
+    // before the moment the page took as the press, so the page says 0 then, never less; it is
+    // whole milliseconds and within the wait.
     expect(Number.isInteger(start?.loadMs)).toBe(true)
+    expect(Number(start?.loadMs)).toBeGreaterThanOrEqual(0)
     expect(Number(start?.loadMs)).toBeLessThan(GAME_STARTS_MS)
     expect(start?.bricks).toBe(await page.locator(".game__brick").count())
   })

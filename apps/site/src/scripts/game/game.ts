@@ -932,7 +932,8 @@ export function play(options: PlayOptions): { leave(): void } {
       report?.("game_start", {
         game: said.game,
         from: said.from,
-        loadMs: Math.round(now - said.pressedAt),
+        // A frame's time is where the frame began, which can be before the press it follows.
+        loadMs: Math.max(0, Math.round(now - said.pressedAt)),
         render: gems ? "gems" : "css",
         why,
         bricks: measured.length,
