@@ -158,6 +158,9 @@ export const USAGE_EVENTS = {
   game_end: {
     game: COUNT,
     outcome: ["won", "left", "hidden"],
+    /** `playMs` and `scoreMs` are whole seconds, in milliseconds (43000, not 43012): a time on the
+     *  board never equals a visit's row to the millisecond, so a name is never joined to a visit
+     *  (ADR 0022, amended 20 Dec). */
     playMs: MS,
     scoreMs: MS,
     lost: COUNT,
@@ -180,6 +183,8 @@ export const USAGE_EVENTS = {
     game: COUNT,
     result: ["saved", "local", "refused", "failed", "skipped"],
     place: { int: [0, 10] },
+    /** The box "Show only my first letter" was ticked. Nothing about the name itself. */
+    initial: "bool",
   },
   /** The player left the game. */
   game_exit: {

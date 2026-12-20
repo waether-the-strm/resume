@@ -374,6 +374,40 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+/* What saving does, and the box that saves only the first letter (#453): quiet, small, between
+   the field and the button. A native checkbox with its label; the whole line is the target. */
+.game__name-note,
+.game__initial {
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+}
+.game__name-note {
+  margin: 0;
+}
+.game__initial {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-height: 44px;
+  cursor: pointer;
+}
+.game__initial-box {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+.game__initial-box:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.game__initial:has(:disabled) {
+  cursor: default;
+}
 /* The card's actions, by the design system: one filled pill (save), the quiet one beside the way
    on (again), and leaving as a plain word. Each as wide as its words; the arrow only on the pill
    that matters. */

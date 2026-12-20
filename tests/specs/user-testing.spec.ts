@@ -932,6 +932,21 @@ test.describe("with motion", () => {
   })
 
   test("the sheet stays opaque while the page changes", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __openTransitions: number }
+      w.__openTransitions = 0
+      const start = document.startViewTransition?.bind(document)
+      if (!start) return
+      document.startViewTransition = (...args: Parameters<typeof start>) => {
+        w.__openTransitions += 1
+        const transition = start(...args)
+        const close = () => {
+          w.__openTransitions -= 1
+        }
+        transition.finished.then(close, close)
+        return transition
+      }
+    })
     await rememberVisit(page)
     await page.setViewportSize({ width: 1280, height: 820 })
     await page.goto(withoutIntro("/?test"))
@@ -949,30 +964,20 @@ test.describe("with motion", () => {
     // hairline sits one pixel under its box, and a 3×3 shot centred a pixel off
     // the padding lands on that line whenever the panel rests on a half pixel.
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 200)
-    // A scene change is a view transition. Sampling during it reads the page through
-    // the crossfade (a dark word is hundreds away from the fill). The sheet is checked
-    // once the scroll has stopped and that transition has finished. One pixel, in the
-    // padding: a 3×3 centred a pixel off the point lands on the titlebar hairline.
+    // A scene change is a view transition. While one runs, the page is drawn from its
+    // snapshots and the hit test lands on the root, not the sheet. The animations of a
+    // transition only exist after its update callback and its first frame, which a loaded
+    // machine can put well after the scroll, so "no animation is running" is true both
+    // before a transition starts and after it ends. The wrapper installed above counts
+    // each transition from the moment it is requested to the moment it finishes. The sheet
+    // is read once none is open and the scroll has stopped. One pixel, in the padding: a
+    // 3×3 centred a pixel off the point lands on the titlebar hairline.
     const read = await page.evaluate(async () => {
-      const viewTransition = () =>
-        document.getAnimations().filter((animation) => {
-          const effect = animation.effect
-          if (!effect || !("pseudoElement" in effect)) return false
-          const pseudo = effect.pseudoElement
-          return typeof pseudo === "string" && pseudo.includes("view-transition")
-        })
+      const open = () => (window as unknown as { __openTransitions: number }).__openTransitions
       const deadline = performance.now() + 4000
-      while (performance.now() < deadline) {
-        const running = viewTransition().filter((animation) => animation.playState === "running")
-        if (running.length === 0) break
-        await Promise.race([
-          ...running.map((animation) => animation.finished.catch(() => undefined)),
-          new Promise((resolve) => setTimeout(resolve, 50)),
-        ])
-      }
       let last = -1
       let same = 0
-      while (same < 4) {
+      while (performance.now() < deadline && (same < 4 || open() > 0)) {
         await new Promise((resolve) => setTimeout(resolve, 50))
         const y = Math.round(window.scrollY)
         same = y === last ? same + 1 : 0

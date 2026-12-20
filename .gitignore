@@ -38,3 +38,5 @@ blob-report/
 
 # worktrees of subagents of a lead session
 .claude/worktrees/
+blob-report-performance/
+all-blob-reports/

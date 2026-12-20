@@ -660,3 +660,120 @@ test.describe("a resized window", () => {
     await expect(page.locator(".game__brick").first()).toBeVisible()
   })
 })
+
+// The name on the board (#453, ADR 0022 amended 20 Dec): the card says what saving does, and a
+// visitor may save under a first letter. The mask is made in the page: with the box ticked the
+// full name never leaves the browser.
+test.describe("the name on the board", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  const BULLETS = "•••"
+
+  /** Plays a bot's game to the end card, answering a save as the server would take it, and keeps
+   *  every body sent to the shared board. */
+  async function toTheCard(page: Page): Promise<string[]> {
+    const posted: string[] = []
+    await page.route("**/api/board", (route) => {
+      if (route.request().method() !== "POST") return route.continue()
+      posted.push(route.request().postData() ?? "")
+      const { name, ms } = route.request().postDataJSON() as { name: string; ms: number }
+      return route.fulfill({
+        status: 201,
+        json: { entries: [{ name, ms, at: "2026-12-20 10:00:00" }], rank: 0 },
+      })
+    })
+    await handOverClock(page)
+    await page.goto(`${PATH}?play=bot`)
+    await playToTheEnd(page)
+    await expect(page.locator(".game__card")).toBeVisible()
+    return posted
+  }
+
+  test("the card says what saving does, between the field and the button; the box is off, and the keyboard reaches it", async ({
+    page,
+  }) => {
+    await toTheCard(page)
+    const field = page.locator(".game__input")
+    const note = page.locator(".game__name-note")
+    await expect(note).toHaveText("Your name and time will be visible to everyone here.")
+    // A reader hears the line as the field's description.
+    await expect(field).toHaveAccessibleDescription(
+      "Your name and time will be visible to everyone here."
+    )
+    const box = page.getByRole("checkbox", { name: "Show only my first letter" })
+    await expect(box).toBeVisible()
+    await expect(box).not.toBeChecked()
+    // In this order in the form: the field, the line, the box, the button.
+    const order = await page
+      .locator(".game__form > *")
+      .evaluateAll((nodes) => nodes.map((node) => node.className))
+    expect(order).toEqual([
+      "game__label",
+      "game__input",
+      "game__name-note",
+      "game__initial",
+      "ui-pill game__save",
+    ])
+    // The whole line is the target: at least 44 px tall. Its own height, not its box on screen:
+    // the card is still scaling in (from 0.96) while this is read.
+    const target = await page
+      .locator(".game__initial")
+      .evaluate((node) => (node as HTMLElement).offsetHeight)
+    expect(target).toBeGreaterThanOrEqual(44)
+    // Tab from the field reaches the box, Space ticks it, Tab goes on to the button.
+    await expect(field).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(box).toBeFocused()
+    await page.keyboard.press("Space")
+    await expect(box).toBeChecked()
+    await page.keyboard.press("Tab")
+    await expect(page.locator(".game__save")).toBeFocused()
+  })
+
+  test("ticked: only the first letter and three bullets are sent, and the board shows them", async ({
+    page,
+  }) => {
+    const posted = await toTheCard(page)
+    await page.locator(".game__input").fill("  Marta  ")
+    await page.getByRole("checkbox", { name: "Show only my first letter" }).check()
+    // Enter in the field still saves.
+    await page.locator(".game__input").press("Enter")
+    const mine = page.locator(".game__entry.is-mine")
+    await expect(mine).toContainText(`M${BULLETS}`)
+    expect(posted).toHaveLength(1)
+    expect(JSON.parse(posted[0] ?? "{}").name).toBe(`M${BULLETS}`)
+    expect(posted.join("")).not.toContain("Marta")
+    expect(posted.join("")).not.toContain("arta")
+    // Saved is saved: the box cannot be unticked to save again.
+    await expect(page.getByRole("checkbox", { name: "Show only my first letter" })).toBeDisabled()
+    await expect(page.locator(".game__save")).toBeDisabled()
+  })
+
+  test("unticked: the name is sent as typed, as before", async ({ page }) => {
+    const posted = await toTheCard(page)
+    await page.locator(".game__input").fill("Marta")
+    await page.locator(".game__save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Marta")
+    expect(posted).toHaveLength(1)
+    expect(JSON.parse(posted[0] ?? "{}").name).toBe("Marta")
+    expect(posted.join("")).not.toContain(BULLETS)
+  })
+
+  test("ticked, without the shared board: this browser keeps only the first letter too", async ({
+    page,
+  }) => {
+    await page.route("**/api/board**", (route) => route.abort())
+    await handOverClock(page)
+    await page.goto(`${PATH}?play=bot`)
+    await playToTheEnd(page)
+    await expect(page.locator(".game__card")).toBeVisible()
+    await page.locator(".game__input").fill("Marta")
+    await page.getByRole("checkbox", { name: "Show only my first letter" }).check()
+    await page.locator(".game__save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText(`M${BULLETS}`)
+    // The browser's board is kept per screen size since #445; this test's window is wide.
+    const stored = await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))
+    expect(JSON.parse(stored ?? "[]").map((e: { name: string }) => e.name)).toEqual([`M${BULLETS}`])
+    expect(stored).not.toContain("Marta")
+  })
+})

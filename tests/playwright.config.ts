@@ -19,9 +19,14 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   // Unset, Playwright takes half the cores. The self-hosted runner sets it to fit its CPU share.
   ...(process.env.E2E_WORKERS ? { workers: Number(process.env.E2E_WORKERS) } : {}),
-  // CI runs the suite in one job (ADR 0023), so it writes the HTML report directly.
   reporter: process.env.CI
-    ? [["github"], ["list"], ["html", { open: "never" }], ["./flaky-reporter.ts"]]
+    ? [
+        ["github"],
+        ["list"],
+        // One job writes the HTML report itself; several write blobs that CI merges into one.
+        process.env.E2E_SHARDED ? ["blob"] : ["html", { open: "never" }],
+        ["./flaky-reporter.ts"],
+      ]
     : [["list"]],
   use: {
     baseURL: `http://${host}:${port}`,
