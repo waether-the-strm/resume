@@ -5,13 +5,16 @@ import {
   cleanName,
   handleBoard,
   judge,
+  MAX_MS,
   memoryBoard,
   MIN_MS,
   RUN_LIFE_MS,
   SLACK_MS,
   stageOf,
   type BoardStore,
+  type Stage,
 } from "./board.ts"
+import type { Screen } from "../lib/board-screen.ts"
 // What the page sends with the box ticked (#453): the mask is made there, never here.
 import { maskName } from "../scripts/game/board.ts"
 
@@ -351,4 +354,184 @@ test("the times saved before the split are on the narrow board, without a size",
     (await store.all(10)).map((e) => [e.name, e.screen, e.w, e.h]),
     [["Before", "narrow", null, null]]
   )
+})
+
+// Removing (#466): the page that saved a time takes it off again, with the run's id as the key.
+const take = (r: ReturnType<typeof rig>, body: unknown, headers: HeadersInit = {}) =>
+  r.call("/api/board", { method: "DELETE", headers, body: JSON.stringify(body) })
+
+test("removing: the run that saved a time takes off its row and only its row", async () => {
+  const r = rig()
+  const mine = await r.start()
+  const theirs = await r.start()
+  r.wait(40_000)
+  await r.save({ run: theirs, name: "Ada", ms: 31_000 })
+  await r.save({ run: mine, name: "Marta", ms: 30_000 })
+  const removed = await take(r, { run: mine })
+  assert.equal(removed.status, 200)
+  assert.equal(removed.body.screen, "wide")
+  assert.deepEqual(removed.body.entries, [
+    { name: "Ada", ms: 31_000, at: (removed.body.entries as { at: string }[])[0]?.at },
+  ])
+  // The run's id is never part of an answer.
+  assert.ok(!JSON.stringify(removed.body).includes(mine))
+  assert.deepEqual(
+    ((await r.call("/api/board")).body.entries as { name: string }[]).map((e) => e.name),
+    ["Ada"]
+  )
+})
+
+test("removing: a wrong run, another stage's run, a foreign origin and a second time are refused", async () => {
+  const r = rig()
+  const run = await r.start()
+  r.wait(40_000)
+  await r.save({ run, name: "Marta", ms: 30_000 })
+  assert.equal((await take(r, { run: "x".repeat(32) })).status, 404)
+  assert.equal((await take(r, { run: "BAD" })).status, 400)
+  assert.equal((await take(r, {})).status, 400)
+  // The same store seen from production: the preview's run is not production's.
+  const production = rig(PRODUCTION, r.store)
+  assert.equal((await take(production, { run })).status, 404)
+  assert.equal((await take(r, { run }, { origin: "https://elsewhere.example" })).status, 403)
+  assert.equal((await take(r, { run })).status, 200)
+  assert.equal((await take(r, { run })).status, 404)
+})
+
+test("removing: the panel's hide stays its own, behind the password", async () => {
+  const r = rig()
+  const run = await r.start()
+  r.wait(40_000)
+  await r.save({ run, name: "Marta", ms: 30_000 })
+  const hide = await handleBoard(
+    new Request(`${PREVIEW}/api/board/1`, { method: "DELETE", body: JSON.stringify({ run }) }),
+    {},
+    { store: r.store }
+  )
+  assert.equal(hide.status, 401)
+  assert.equal(((await r.call("/api/board")).body.entries as []).length, 1)
+})
+
+test("removing frees the run: the same time can be saved again, under another name", async () => {
+  const r = rig()
+  const run = await r.start()
+  r.wait(40_000)
+  assert.equal((await r.save({ run, name: "Marta", ms: 30_000 })).status, 201)
+  assert.equal((await take(r, { run })).status, 200)
+  const again = await r.save({ run, name: "M•••", ms: 30_000 })
+  assert.equal(again.status, 201)
+  assert.deepEqual(
+    ((await r.call("/api/board")).body.entries as { name: string }[]).map((e) => e.name),
+    ["M•••"]
+  )
+  // Used again: it cannot save a third row.
+  assert.equal((await r.save({ run, name: "Ola", ms: 30_000 })).status, 409)
+})
+
+test("removing is limited as saving is, and a long body is refused", async () => {
+  const r = rig()
+  let last = 0
+  for (let i = 0; i < 40; i++) {
+    last = (
+      await r.call(
+        "/api/board",
+        { method: "DELETE", body: JSON.stringify({ run: "x".repeat(32) }) },
+        "8.8.8.8"
+      )
+    ).status
+  }
+  assert.equal(last, 429)
+  const long = await take(r, { run: "x".repeat(32), pad: "y".repeat(2_000) })
+  assert.equal(long.status, 413)
+})
+
+// The place over every time on a board (#466): a time outside the ten shows where it stands.
+const seeded = (times: { ms: number; stage?: Stage; screen?: Screen; hidden?: boolean }[]) =>
+  memoryBoard(
+    times.map(({ ms, stage = "preview", screen = "wide", hidden = false }, i) => ({
+      name: `P${i}`,
+      ms,
+      at: "2026-12-20 10:00:00",
+      stage,
+      screen,
+      hidden,
+    }))
+  )
+
+test("the place a time would take: first, in the middle, a tie goes to the first, outside the ten", async () => {
+  const store = seeded(Array.from({ length: 14 }, (_, i) => ({ ms: 20_000 + i * 1_000 })))
+  const r = rig(PREVIEW, store)
+  const place = async (ms: number) => (await r.call(`/api/board?screen=wide&ms=${ms}`)).body.place
+  assert.equal(await place(10_000), 1)
+  assert.equal(await place(22_500), 4)
+  // 22 s is on the board already: the one saved first keeps its place.
+  assert.equal(await place(22_000), 4)
+  assert.equal(await place(40_000), 15)
+  // The ten are the ten, whatever the time.
+  assert.equal(((await r.call("/api/board?screen=wide&ms=40000")).body.entries as []).length, 10)
+})
+
+test("the place counts only the visible times of its own stage and screen", async () => {
+  const store = seeded([
+    { ms: 20_000 },
+    { ms: 21_000, hidden: true },
+    { ms: 22_000, stage: "production" },
+    { ms: 23_000, screen: "narrow" },
+  ])
+  const r = rig(PREVIEW, store)
+  assert.equal((await r.call("/api/board?screen=wide&ms=30000")).body.place, 2)
+  assert.equal((await r.call("/api/board?screen=narrow&ms=30000")).body.place, 2)
+})
+
+test("a time the board could not hold is not asked about: the answer is as without it", async () => {
+  const r = rig(PREVIEW, seeded([{ ms: 20_000 }]))
+  const plain = (await r.call("/api/board?screen=wide")).body
+  assert.equal("place" in plain, false)
+  for (const bad of ["abc", "12.5", String(MIN_MS - 1), String(MAX_MS + 1), "", "-30000"]) {
+    assert.deepEqual((await r.call(`/api/board?screen=wide&ms=${bad}`)).body, plain, bad)
+  }
+})
+
+test("a save answers with its place over every time; a removal with the place it would take again", async () => {
+  const store = seeded(Array.from({ length: 12 }, (_, i) => ({ ms: 20_000 + i * 1_000 })))
+  const r = rig(PREVIEW, store)
+  const run = await r.start()
+  r.wait(60_000)
+  // A tie with the 12th: saved after it, so 13th.
+  const saved = await r.save({ run, name: "Ola", ms: 31_000 })
+  assert.equal(saved.body.rank, -1)
+  assert.equal(saved.body.place, 13)
+  const removed = await take(r, { run })
+  assert.equal(removed.body.place, 13)
+})
+
+test("the edge keeps the ten alone, whatever the time asked; a removal drops that board's copy", async () => {
+  const kept = new Map<string, Response>()
+  const deleted: string[] = []
+  const cache = {
+    match: async (key: Request) => kept.get(key.url)?.clone(),
+    put: async (key: Request, response: Response) => void kept.set(key.url, response),
+    delete: async (key: Request) => {
+      deleted.push(key.url)
+      return kept.delete(key.url)
+    },
+  }
+  const g = globalThis as unknown as { caches?: unknown }
+  g.caches = { default: cache }
+  try {
+    const r = rig(PREVIEW, seeded([{ ms: 20_000 }]))
+    const a = await r.call("/api/board?screen=wide&ms=30000")
+    const b = await r.call("/api/board?screen=wide&ms=10000")
+    assert.deepEqual([a.body.place, b.body.place], [2, 1])
+    assert.deepEqual([...kept.keys()], [`${PREVIEW}/api/board?screen=wide`])
+    const cached = (await kept.get(`${PREVIEW}/api/board?screen=wide`)?.clone().json()) as object
+    assert.equal("place" in cached, false)
+    assert.deepEqual(cached, (await r.call("/api/board?screen=wide")).body)
+    const run = await r.start()
+    r.wait(40_000)
+    await r.save({ run, name: "Marta", ms: 30_000 })
+    await take(r, { run })
+    assert.deepEqual(deleted, [`${PREVIEW}/api/board?screen=wide`])
+  } finally {
+    delete g.caches
+  }
 })

@@ -8,6 +8,7 @@ import {
   MASK,
   maskName,
   NAME_MAX,
+  placeOf,
   remoteBoard,
   type Entry,
   type NewEntry,
@@ -478,4 +479,106 @@ test("the shared board: the size goes with the time, and a narrow board is read 
     "POST /api/board",
     "GET /api/board?screen=narrow",
   ])
+})
+
+test("the place a time would take: by the rule of insert, a tie to the first, -1 after the ten", () => {
+  const board = (n: number): Entry[] =>
+    Array.from({ length: n }, (_, i) => entry(`p${i}`, 20_000 + i * 1_000))
+  assert.equal(placeOf([], 30_000), 0)
+  assert.equal(placeOf(board(2), 10_000), 0)
+  assert.equal(placeOf(board(2), 20_500), 1)
+  assert.equal(placeOf(board(2), 21_000), 2, "a tie goes to the time set first")
+  assert.equal(placeOf(board(2), 90_000), 2)
+  assert.equal(placeOf(board(10), 28_500), 9)
+  assert.equal(placeOf(board(10), 29_000), -1)
+})
+
+// Removing (#466): the page takes off the time it saved last in this game.
+test("this browser's board takes off the entry it added last, and only that one", async () => {
+  const board = localBoard(undefined)
+  await board.add(entry("Ada", 30_000))
+  await board.add(entry("Marta", 30_000))
+  const after = await board.remove?.()
+  assert.deepEqual(
+    after?.entries.map((e) => e.name),
+    ["Ada"]
+  )
+  assert.equal(after?.place, undefined, "this browser keeps only the ten: no place")
+  assert.deepEqual(
+    (await board.top("wide")).map((e) => e.name),
+    ["Ada"]
+  )
+  // Nothing more of this page's to take off.
+  assert.equal(await board.remove?.(), null)
+})
+
+test("the shared board: the card's read carries the time and its place; without the server, no place", async () => {
+  const { calls, fetcher } = shared({
+    "GET /api/board?screen=wide&ms=42400": reply(200, { entries: [], place: 127 }),
+  })
+  const board = remoteBoard(fetcher, localBoard(undefined))
+  assert.deepEqual(await board.around?.("wide", 42_400), { entries: [], place: 127 })
+  assert.deepEqual(calls, ["GET /api/board?screen=wide&ms=42400"])
+  const offline = remoteBoard(shared({}).fetcher, localBoard(undefined))
+  assert.deepEqual(await offline.around?.("wide", 42_400), { entries: [] })
+})
+
+test("the shared board: a save carries its place; removing sends the run alone and answers the board", async () => {
+  const run = "r".repeat(32)
+  const bodies: string[] = []
+  const { calls, fetcher } = shared({
+    "POST /api/board/runs": reply(201, { run }),
+    "POST /api/board": reply(201, { entries: [scored("Ada", 20_000)], rank: -1, place: 12 }),
+    "DELETE /api/board": (init) => {
+      bodies.push(String(init?.body))
+      return reply(200, { entries: [scored("Ada", 20_000)], place: 12 })()
+    },
+  })
+  const board = remoteBoard(fetcher, localBoard(undefined))
+  board.start?.()
+  const added = await board.add(scored("Marta", 30_000))
+  assert.equal(added.place, 12)
+  const after = await board.remove?.()
+  assert.deepEqual(after?.place, 12)
+  assert.deepEqual(bodies, [JSON.stringify({ run })])
+  // Taken off: nothing left to remove until the next save.
+  assert.equal(await board.remove?.(), null)
+  await board.add(scored("Marta", 30_000))
+  assert.ok(await board.remove?.())
+  // A new game forgets the last save.
+  await board.add(scored("Marta", 30_000))
+  board.start?.()
+  assert.equal(await board.remove?.(), null)
+  assert.equal(calls.filter((c) => c === "DELETE /api/board").length, 2)
+})
+
+test("the shared board: a failed removal answers null and keeps the time to try again", async () => {
+  let fail = true
+  const { fetcher } = shared({
+    "POST /api/board/runs": reply(201, { run: "r".repeat(32) }),
+    "POST /api/board": reply(201, { entries: [scored("Marta", 30_000)], rank: 0 }),
+    "DELETE /api/board": () => {
+      if (fail) throw new Error("offline")
+      return reply(200, { entries: [] })()
+    },
+  })
+  const board = remoteBoard(fetcher, localBoard(undefined))
+  board.start?.()
+  await board.add(scored("Marta", 30_000))
+  assert.equal(await board.remove?.(), null)
+  fail = false
+  assert.deepEqual(await board.remove?.(), { entries: [] })
+})
+
+test("the shared board: a time kept in this browser is removed from this browser", async () => {
+  const { calls, fetcher } = shared({
+    "POST /api/board/runs": reply(201, { run: "r".repeat(32) }),
+    "POST /api/board": reply(422, { error: "time" }),
+  })
+  const board = remoteBoard(fetcher, localBoard(undefined))
+  board.start?.()
+  const kept = await board.add(scored("Marta", 30_000))
+  assert.equal(kept.refused, "time")
+  assert.deepEqual(await board.remove?.(), { entries: [] })
+  assert.ok(!calls.some((c) => c.startsWith("DELETE")))
 })

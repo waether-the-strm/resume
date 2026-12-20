@@ -303,7 +303,9 @@
   white-space: nowrap;
 }
 
-/* The end: one column, the time first, then a name, then the board. */
+/* The end card (#466): three groups with one gap between them. The result; the board, with the
+   player's row standing in it where the time would go and what belongs to saving under it; the
+   ways out. An action on a thing sits with the thing; the card's foot holds only the ways out. */
 .game__card {
   position: absolute;
   top: 50%;
@@ -314,8 +316,8 @@
   max-height: calc(100% - 32px);
   overflow: auto;
   display: grid;
-  gap: var(--space-base);
-  padding: var(--space-block) var(--space-loose);
+  gap: var(--space-loose);
+  padding: var(--space-loose);
   border-radius: var(--radius-panel);
   background: var(--paper-raised);
   box-shadow: var(--shadow-raised);
@@ -329,122 +331,72 @@
     scale: 0.96;
   }
 }
+/* A change of state on the card (the board arriving, saved, removed) fades in what it adds. The
+   tokens make it instant under reduced motion. */
+@keyframes game-fade {
+  from {
+    opacity: 0;
+  }
+}
+.game__card .game__entry,
+.game__under > * {
+  animation: game-fade var(--motion-enter) var(--ease-out) backwards;
+}
 .game__won,
 .game__board-title,
 .game__result,
 .game__note {
   margin: 0;
 }
+
+/* 1. The result: the title, then the time with "Your time" beside it (the time first to the eye). */
+.game__head {
+  display: grid;
+  gap: var(--space-hair);
+}
 .game__won {
-  font-size: var(--type-title-size);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  font-size: var(--type-lead-size);
+  line-height: var(--type-lead-leading);
+  letter-spacing: -0.01em;
 }
 .game__result {
-  display: grid;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-tight);
 }
 .game__result-label {
   color: var(--ink-mute);
+  font-size: var(--type-label-size);
 }
 .game__result-time {
+  order: -1;
   color: var(--accent);
   font-size: var(--type-title-size);
   font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.game__form {
+
+/* 2. The board. */
+.game__standings {
   display: grid;
   gap: var(--space-tight);
 }
-.game__label {
-  color: var(--ink-mute);
-}
-.game__input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: var(--space-tight) var(--space-base);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-}
-.game__input:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-/* What saving does, and the box that saves only the first letter (#453): quiet, small, between
-   the field and the button. A native checkbox with its label; the whole line is the target. */
-.game__name-note,
-.game__initial {
-  color: var(--ink-mute);
-  font-size: var(--type-label-size);
-  line-height: var(--type-label-leading);
-}
-.game__name-note {
-  margin: 0;
-}
-.game__initial {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-tight);
-  min-height: 44px;
-  cursor: pointer;
-}
-.game__initial-box {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: inherit;
-}
-.game__initial-box:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.game__initial:has(:disabled) {
-  cursor: default;
-}
-/* The card's actions, by the design system: one filled pill (save), the quiet one beside the way
-   on (again), and leaving as a plain word. Each as wide as its words; the arrow only on the pill
-   that matters. */
-.game__save {
-  justify-self: start;
-  font-size: var(--type-body-size);
-}
-.game__again {
-  font-size: var(--type-body-size);
-}
-.game__again::before {
-  content: none;
-}
-.game__back {
-  min-height: 44px;
-  padding: 0 var(--space-hair);
-  border: 0;
-  background: none;
-  color: var(--ink-mute);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
-  transition: color var(--motion-micro) var(--ease-out);
-}
-.game__back:hover {
-  color: var(--ink);
-}
-.game__back:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-  border-radius: var(--radius-control);
+.game__standings-head {
+  display: grid;
 }
 .game__board-title {
-  font-size: var(--type-body-size);
+  color: var(--ink);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  font-weight: 700;
+}
+.game__note {
   color: var(--ink-mute);
-  font-weight: 400;
+}
+.game__card .game__note {
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-leading);
 }
 .game__board {
   margin: 0;
@@ -482,14 +434,193 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.game__note {
+/* On the card the list is one grid and each row its subgrid, so a place of three or four digits
+   (a time far outside the ten) widens the first column for every row, and the names line up. */
+.game__card .game__board {
+  grid-template-columns: minmax(2ch, auto) minmax(0, 1fr) auto;
+  column-gap: var(--space-tight);
+}
+.game__card .game__entry {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 36px;
+  padding-block: 0;
+}
+.game__entry.is-open {
+  padding-block: var(--space-tight);
+  font-weight: 400;
+}
+/* After the ten: its place over every time on the board when the board knows it, else a dash. */
+.game__entry.is-out::before {
+  content: "\2013";
+}
+.game__entry.is-out[data-place]::before {
+  content: attr(data-place);
+}
+/* The name and its action, one control: the field, a line, the word that saves. The control is
+   the 44px target; the button inside it is 42px between its borders. */
+.game__name {
+  display: flex;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+.game__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 var(--space-snug);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+.game__input::placeholder {
   color: var(--ink-mute);
 }
+.game__input:focus-visible {
+  outline: 0;
+}
+.game__name:has(.game__input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.game__name-save {
+  flex: none;
+  min-height: 42px;
+  padding: 0 var(--space-snug);
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0 calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--motion-micro) var(--ease-out);
+}
+.game__name-save:not(:disabled):hover {
+  background: var(--paper-raised);
+}
+.game__name-save:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.game__name-save:disabled {
+  color: var(--ink-mute);
+  font-weight: 400;
+  cursor: default;
+}
+/* Under the list: what saving does and the box, or what was done. Its last line is a 44px target
+   around a smaller mark, so the group gives that slack back to the gap below it. */
+.game__under {
+  display: grid;
+  margin-bottom: calc(-1 * var(--space-snug));
+}
+.game__name-note,
+.game__initial {
+  color: var(--ink-mute);
+}
+.game__name-note {
+  margin: 0;
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-leading);
+}
+/* The box that saves only the first letter (#453): a native checkbox with its label; the whole
+   line is the target. */
+.game__initial {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-height: 44px;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  cursor: pointer;
+}
+.game__initial-box {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+.game__initial-box:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.game__initial:has(:disabled) {
+  cursor: default;
+}
+.game__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-snug);
+  min-height: 44px;
+  margin: 0;
+}
+/* The tick is drawn, not typed: the site's font carries no check mark. */
+.game__status-text::before {
+  content: "";
+  display: inline-block;
+  width: 0.3em;
+  height: 0.6em;
+  margin: 0 calc(var(--space-tight) + 0.1em) 0.15em 0.1em;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+/* 3. The ways out, under a line: Again (the quiet pill) at the left, back to the cover at the
+   right edge, one row. */
 .game__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-base);
+}
+.game__card .game__actions {
+  padding-top: var(--space-base);
+  border-top: 1px solid var(--line);
+}
+.game__again {
+  font-size: var(--type-body-size);
+}
+.game__again::before {
+  content: none;
+}
+/* Plain words: leaving, and taking a saved time off. */
+.game__back,
+.game__remove {
+  min-height: 44px;
+  padding: 0 var(--space-hair);
+  border: 0;
+  background: none;
+  color: var(--ink-mute);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  transition: color var(--motion-micro) var(--ease-out);
+}
+.game__back:hover,
+.game__remove:not(:disabled):hover {
+  color: var(--ink);
+}
+.game__back:focus-visible,
+.game__remove:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+.game__remove:disabled {
+  cursor: default;
 }
 
 /* The menu (menu.ts): the site's blob, compact, in the top corner, clear of the paddle. Folded,
