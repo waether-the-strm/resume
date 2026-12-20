@@ -16,7 +16,7 @@ campaign with the CV mailing starts. What blocks it is due by Fri 8 Jan; the res
 - **Jan checks:** #46 devices (iOS Safari, a wheel, sound, 360×640), #345 VoiceOver, #324 the merge
   and the vertical split, #366 the feedback panel; then #260 wipes the test data.
 - **The lead and agents:** #440 a faster CI, #47 the runbook to its last section, #242 (pull request
-  #342), #151, #152 step 2, #415 the reading, #466 the end card.
+  #342), #151, #152 step 2, #415 the reading.
 
 ## The roadmap
 
@@ -49,7 +49,8 @@ same step.
   (ADR 0021); the site measuring its own use, anonymously (ADR 0022); the share image (#156).
 - **On `rebuild`, for `v2.0.4`:** two boards, narrow and wide (ADR 0024, #445), the pair staying 3.5
   s on a phone (#446), the measuring's corrections and a country code (#450), a first letter on the
-  board (#455), a resized window pausing the game (ADR 0025, #456), the faster CI.
+  board (#455), the end card with the name in the board's row, Remove and the real place outside the
+  ten (ADR 0021 amended, #471), a resized window pausing the game (ADR 0025, #456), the faster CI.
 - **The full page**, public from the premiere, at `/t/` for testers with an invitation until then
   (ADR 0013, 0015): the tour (`packages/narrative`, ADR 0009), the blob with the settings (ADR
   0012), the notation (ADR 0011), `/cv`. English only in production. The panel `/_feedback-review`
@@ -68,8 +69,8 @@ same step.
 - **#440, a faster CI** (the plan and the numbers are on the issue). Left: #462 the four tests the
   retry named and #463 the fixed waits. A pull request keeps the whole suite (Jan, 20 Dec; ADR
   0023).
-- **#466, the end card rebuilt** (Jan, 20 Dec; branch `board/name-in-the-row`): the name in the
-  board's row, a saved time can be removed; ADR 0021 is amended after the build. Parked: #467.
+- **`v2.0.4`**: Jan gave the word (20 Dec): #471 was its last change; the board session releases
+  once the CI session says its test pull requests are in. Parked: #467, where a card's actions go.
 - **#441 then #415:** production's data apart, then the reading of the usage in the private part.
 - **The weekly usage analysis** (Jan, 19 Dec): due 26 and 31 Dec; reports and rows stay local.
 - **Open pull requests:** #342 (#242; needs the lead's review and Jan's thumb on a phone, before 8
@@ -78,9 +79,9 @@ same step.
 ## Waiting for Jan
 
 - **#464** first: it holds the decisions listed under the goal.
-- **`v2.0.4`, when he says.** Before the tag he applies migration 0006 (the command is in ADR 0024).
 - **#441:** a database of their own for the previews (recommended), a `stage` column, or both.
-- **#466:** the card's words, which are drafts, and a look at the built card.
+- **The end card's words** (#471), which are drafts: "Your name", "Save", "Saved to the board.",
+  "Remove", and the two lines of #455.
 - **The pair stays pressable while the game loads** (#450): whether it shows it was pressed.
 - **Before the first invitation:** the welcome line (wrong for an English-only production), #249.
 - **His checks:** the pill under a finger on his phone (2 min, strm.dev); #324 and #366 (25 min
@@ -90,7 +91,7 @@ same step.
 
 ## Next step
 
-1. `v2.0.4` on Jan's word, by the release steps above. Then #441: the three options on one screen.
+1. `v2.0.4`, by the release steps above (migration 0006 is applied). Then #441: the three options.
 2. #440: review and merge #462 and #463; then close it with the week's numbers.
 3. Reviews: #342, then #410 when it comes back. A Cursor batch on #96 (#151 first). #415 after #441.
 4. The welcome line and #249 as a `v2.0.x`; then the tester invitations, from the panel on strm.dev.

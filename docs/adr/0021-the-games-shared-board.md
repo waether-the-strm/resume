@@ -47,9 +47,10 @@ entry back while the session lasts (#466).
 - **The key is the run.** The page already holds the run's id in memory and the board's row already
   keeps it (`board.run_id`), so nothing new is stored and nothing is kept in the browser.
   `DELETE /api/board` with `{ run }`, same origin, under the save's rate limit, deletes the row of
-  that run and stage. It is a real delete, not the panel's Hide: the visitor asked for it to be gone.
-- **The run is freed**, so the same time can be saved again, under the same name or another. Removing
-  is how a misspelt name is put right.
+  that run and stage. It is a real delete, not the panel's Hide: the visitor asked for it to be
+  gone.
+- **The run is freed**, so the same time can be saved again, under the same name or another.
+  Removing is how a misspelt name is put right.
 - **Only while the page is open.** The id lives in the page's memory; a reload, another game or
   another device cannot remove the time. After that, Hide in the panel is the way, on request.
 - The run's id is never in an answer, in the panel or in the export.
