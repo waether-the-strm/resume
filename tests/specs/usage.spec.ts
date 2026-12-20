@@ -33,6 +33,13 @@ function batches(page: Page): Sent[] {
   return sent
 }
 
+/**
+ * The game's opening runs a fixed number of frames, each counted as at most 100 ms, so its length
+ * in real time is the cost of a frame. On a loaded machine drawing the stones in software it was
+ * measured at 3 to 14 s (about 16 frames); this is a ceiling for a condition, not a pause.
+ */
+const GAME_STARTS_MS = 30_000
+
 const types = (sent: Sent[]) => sent.flatMap((batch) => batch.events.map((event) => event.t))
 
 test.describe("what the cover reports about its own use", () => {
@@ -219,6 +226,7 @@ const hide = (page: Page) =>
   })
 
 test.describe("what the game reports", () => {
+  test.describe.configure({ timeout: 90_000 })
   test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
   test("`?play`: the start, from the query, with its render and the reason for it", async ({
@@ -227,7 +235,7 @@ test.describe("what the game reports", () => {
     await asVisitor(page)
     const sent = await everyBatch(page)
     await page.goto(`${PATH}?play`)
-    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: GAME_STARTS_MS })
     await page.mouse.move(200, 200)
     await expect.poll(() => fieldsOf(sent, "game_start"), { timeout: 5_000 }).toHaveLength(1)
     const [start] = fieldsOf(sent, "game_start")
@@ -236,7 +244,12 @@ test.describe("what the game reports", () => {
     expect(["chosen", "no-webgl2", "software", "failed", "off", "lost"]).toContain(start?.why)
     // Without the stones, a reason why not; with them, chosen.
     expect(start?.why === "chosen").toBe(start?.render === "gems")
-    expect(start?.loadMs).toBeGreaterThan(0)
+    // From the press to the first frame. A frame's time is where the frame began, which can be
+    // before the moment the page took as the press, so the page says 0 then, never less; it is
+    // whole milliseconds and within the wait.
+    expect(Number.isInteger(start?.loadMs)).toBe(true)
+    expect(Number(start?.loadMs)).toBeGreaterThanOrEqual(0)
+    expect(Number(start?.loadMs)).toBeLessThan(GAME_STARTS_MS)
     expect(start?.bricks).toBe(await page.locator(".game__brick").count())
   })
 
@@ -246,7 +259,7 @@ test.describe("what the game reports", () => {
     await asVisitor(page)
     const sent = await everyBatch(page)
     await page.goto(`${PATH}?play`)
-    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: GAME_STARTS_MS })
     await page.mouse.move(500, 400)
     await page.mouse.move(540, 400)
     await page.mouse.down()
@@ -293,7 +306,7 @@ test.describe("what the game reports", () => {
     await asVisitor(page)
     const sent = await everyBatch(page)
     await page.goto(`${PATH}?play&gems=1`)
-    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: GAME_STARTS_MS })
     await expect(page.locator(".game__gems")).toHaveCount(1)
     await page.mouse.move(200, 200)
     await page.keyboard.press("Escape")
@@ -308,7 +321,7 @@ test.describe("what the game reports", () => {
     await asVisitor(page)
     const sent = await everyBatch(page)
     await page.goto(`${PATH}?play&gems=1`)
-    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: GAME_STARTS_MS })
     await expect(page.locator(".game__gems")).toHaveCount(1)
     await page.mouse.move(200, 200)
     await page.evaluate(() => {
@@ -327,7 +340,7 @@ test.describe("what the game reports", () => {
     await asVisitor(page)
     const sent = await everyBatch(page)
     await page.goto(`${PATH}?play`)
-    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: GAME_STARTS_MS })
     const burger = page.getByRole("button", { name: "Game menu" })
     await burger.click()
     await page.getByRole("button", { name: "settings" }).click()
@@ -348,7 +361,7 @@ test.describe("what the game reports", () => {
     await asVisitor(page)
     const sent = await everyBatch(page)
     await page.goto(`${PATH}?play`)
-    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: GAME_STARTS_MS })
     await page.keyboard.press("Space")
     await hide(page)
     await expect.poll(() => fieldsOf(sent, "leave"), { timeout: 5_000 }).toHaveLength(1)
@@ -391,7 +404,7 @@ test.describe("what the game reports", () => {
     await expect(page.locator(".game__entry.is-mine")).toContainText("Grace Hopper")
     await page.locator(".game__again").click()
     await expect(card).toHaveCount(0)
-    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: GAME_STARTS_MS })
     await expect.poll(() => fieldsOf(sent, "game_start"), { timeout: 5_000 }).toHaveLength(2)
 
     const [end] = fieldsOf(sent, "game_end")
@@ -628,6 +641,7 @@ test.describe("a tap on iOS, whose click says mouse (#442)", () => {
 })
 
 test.describe("one opening, one choice; a game not yet drawn has not ended (#442)", () => {
+  test.describe.configure({ timeout: 90_000 })
   test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
   const split = (page: Page) => page.locator(".cover__cv [data-split]")
@@ -661,7 +675,7 @@ test.describe("one opening, one choice; a game not yet drawn has not ended (#442
     await expect(fun(page)).toBeVisible()
     await fun(page).click()
     release()
-    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: GAME_STARTS_MS })
     await expect.poll(() => fieldsOf(sent, "game_start"), { timeout: 5_000 }).toHaveLength(1)
     expect(fieldsOf(sent, "pill_choice")).toEqual([
       expect.objectContaining({ choice: "fun", pointer: "mouse", n: 1 }),
@@ -705,7 +719,7 @@ test.describe("one opening, one choice; a game not yet drawn has not ended (#442
       window.requestAnimationFrame = view.ownFrame
       for (const callback of view.framesWaiting.splice(0)) view.ownFrame(callback)
     })
-    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: GAME_STARTS_MS })
     await expect.poll(() => fieldsOf(sent, "game_start"), { timeout: 5_000 }).toHaveLength(1)
     // Hidden now, under a game on screen: that end is said.
     await hide(page)
