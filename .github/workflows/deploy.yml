@@ -1,11 +1,18 @@
 name: Deploy
 
 # Production deploys only from a version tag (ADR 0002). Work in progress cannot reach the site.
+# A tag pushed by hand starts this; a tag made by release.yml calls it with that tag.
 
 on:
   push:
     tags:
       - "v*.*.*"
+  workflow_call:
+    inputs:
+      ref:
+        description: "The version tag to deploy."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -23,6 +30,8 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -36,4 +45,6 @@ jobs:
           STRM_STAGE: production
       - name: Deploy to Cloudflare
         working-directory: apps/site
-        run: pnpm exec wrangler deploy --message "${GITHUB_REF_NAME}"
+        env:
+          RELEASE: ${{ inputs.ref || github.ref_name }}
+        run: pnpm exec wrangler deploy --message "${RELEASE}"
