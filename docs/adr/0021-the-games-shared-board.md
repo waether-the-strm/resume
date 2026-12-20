@@ -5,6 +5,8 @@ his phone and laptop he asked for the scores in the cloud now, and picked the re
 each of three questions: cheap thresholds against cheating, names shown at once with a Hide in the
 panel, and its own pull request on top of #378.
 
+Amended 20 Dec 2026, by Jan: the page that saved a time can remove it (below).
+
 ## Context
 
 The MVP kept its board in the player's browser (`localBoard`), behind a `Board` interface made for a
@@ -36,6 +38,30 @@ browser measured from its own screen and font, and is several times the work.
   (`DELETE /api/board/<id>`, behind the panel's password); a hidden row stays on record.
 - **The browser's board is the fallback.** When the shared board cannot be reached, or refuses a
   time, the game ends on this browser's board and says so.
+
+## Amended 20 Dec 2026: the page that saved a time can remove it
+
+Jan, on the end card of #453: a clear word that the time was saved, and a way to take one's own
+entry back while the session lasts (#466).
+
+- **The key is the run.** The page already holds the run's id in memory and the board's row already
+  keeps it (`board.run_id`), so nothing new is stored and nothing is kept in the browser.
+  `DELETE /api/board` with `{ run }`, same origin, under the save's rate limit, deletes the row of
+  that run and stage. It is a real delete, not the panel's Hide: the visitor asked for it to be
+  gone.
+- **The run is freed**, so the same time can be saved again, under the same name or another.
+  Removing is how a misspelt name is put right.
+- **Only while the page is open.** The id lives in the page's memory; a reload, another game or
+  another device cannot remove the time. After that, Hide in the panel is the way, on request.
+- The run's id is never in an answer, in the panel or in the export.
+- **A time outside the ten shows its real place** (Jan, the same day), counted over every time on
+  that board: the read for the end card carries the player's time and the answer its place. The ten
+  stay cached at the edge; the place is counted apart. This browser's board knows no such place and
+  shows a dash.
+
+Rejected: a key kept in the browser's storage (it would outlive the visit and mark the browser); a
+new column with a removal token (the run is already that); Hide instead of a delete (the name would
+stay on record after its owner took it back).
 
 ## Options rejected
 
