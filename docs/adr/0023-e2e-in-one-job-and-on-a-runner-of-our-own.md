@@ -138,3 +138,13 @@ the suite runs. `v2.0.2` would have gone out 35 minutes sooner: the tree of `mai
 had passed twenty minutes before, and the run on `main` failed on a flaky test and ran again.
 Rejected: trusting the pull request's green check by its commit. The check says the pull request's
 head passed, not the tree that results from the merge; only the tree is the thing tested.
+
+**A pull request runs the whole suite** (Jan, 20 Dec, on the numbers of the first five pull request
+runs in six jobs; they are on #440). The option was the walks (`scenarios-g`) at one screen size on
+pull requests instead of three, the other two nightly and on `main`: about 320 s of test time less.
+In six jobs the walks have two jobs of their own, and both end about a minute before the slowest
+functional job (3.2 to 3.7 minutes against 4.2 to 4.5). Cutting them would shorten no pull request's
+wait; it would save machine minutes, which cost nothing while the repository is public, and it would
+let a change that breaks a walk at 390 or 1440 wide reach `rebuild` and be found a night later. The
+question comes back with the runner (#420): one job runs everything in a row, and there the walks
+are a quarter of the time.
