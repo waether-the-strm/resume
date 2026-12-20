@@ -133,7 +133,7 @@ export function noteBody(note: NoteView, reviewUrl: string): string {
  * no id and links to the review.
  */
 export function reviewLink(request: Request, submissionId?: string): string {
-  const url = new URL("/_feedback-review", request.url)
+  const url = new URL("/_/feedback/", request.url)
   if (submissionId === undefined) return url.href
   url.searchParams.set("note", submissionId)
   url.hash = `note-${submissionId}`

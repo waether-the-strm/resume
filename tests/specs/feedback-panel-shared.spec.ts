@@ -38,7 +38,7 @@ async function href(page: Page): Promise<string> {
 
 async function serve(page: Page): Promise<void> {
   const stylesheet = await href(page)
-  await page.route("**/_feedback-review**", (route: Route) => {
+  await page.route("**/_/feedback/**", (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
     return route.fulfill({
       status: 200,
@@ -46,7 +46,7 @@ async function serve(page: Page): Promise<void> {
       body: renderPage(report, { stylesheet, config: fixtureConfig, invites }),
     })
   })
-  await page.goto("/_feedback-review")
+  await page.goto("/_/feedback/")
 }
 
 const colors = (page: Page, selector: string) =>
@@ -169,14 +169,14 @@ test.describe("the panel's shared codes", () => {
     const origin = new URL(page.url()).origin
     const context = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
     const bare = await context.newPage()
-    await bare.route("**/_feedback-review", (route) =>
+    await bare.route("**/_/feedback/", (route) =>
       route.fulfill({
         status: 200,
         contentType: "text/html; charset=utf-8",
         body: renderPage(report, { config: fixtureConfig }),
       })
     )
-    await bare.goto("/_feedback-review")
+    await bare.goto("/_/feedback/")
     await expect(bare.locator("#fr-theme")).toBeHidden()
     await context.close()
   })

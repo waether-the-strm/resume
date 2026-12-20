@@ -74,7 +74,9 @@ same step.
 - **#441 then #415:** production's data apart, then the reading of the usage in the private part.
 - **The weekly usage analysis** (Jan, 19 Dec): due 26 and 31 Dec; reports and rows stay local.
 - **Open pull requests:** #342 (#242; needs the lead's review and Jan's thumb on a phone, before 8
-  Jan); #410 (#409, `changes requested`); #427 (conflicting; its content is in the roadmap).
+  Jan); #410 (#409, back for review on 20 Dec: the private pages under `/_/` on production; #409
+  stays open for #424, Jan's Access setup, and #486, private documents outside the repository); #427
+  (conflicting; its content is in the roadmap).
 
 ## Waiting for Jan
 

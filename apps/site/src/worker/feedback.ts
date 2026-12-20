@@ -1,6 +1,6 @@
-// The private review of testing notes (#174): GET /_feedback-review, GET /api/feedback-list,
-// DELETE /api/feedback/<sessionId>. The invitations for testers (#291): GET and POST
-// /api/invites, DELETE /api/invites/<key>. The usage rows (#414): GET /_feedback-review/usage.json.
+// The private review of testing notes (#174): GET /_/feedback/, GET /_/api/feedback-list,
+// DELETE /_/api/feedback/<sessionId>. The invitations for testers (#291): GET and POST
+// /_/api/invites, DELETE /_/api/invites/<key>. The usage rows (#414): GET /_/api/usage.json.
 // Everything goes through `authorize` first, and every answer, errors included, carries the
 // private headers.
 
@@ -33,11 +33,11 @@ export interface FeedbackEnv extends FeedbackAuthEnv {
   ASSETS?: Assets
 }
 
-export const PAGE_PATH = "/_feedback-review"
-export const LIST_PATH = "/api/feedback-list"
-const DELETE_PREFIX = "/api/feedback/"
-export const INVITES_PATH = "/api/invites"
-const INVITES_PREFIX = "/api/invites/"
+export const PAGE_PATH = "/_/feedback/"
+export const LIST_PATH = "/_/api/feedback-list"
+const DELETE_PREFIX = "/_/api/feedback/"
+export const INVITES_PATH = "/_/api/invites"
+const INVITES_PREFIX = "/_/api/invites/"
 const MAX_INVITE_NOTE = 200
 const MAX_BODY = 4_000
 

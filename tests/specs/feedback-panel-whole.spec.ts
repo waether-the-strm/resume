@@ -52,7 +52,7 @@ async function serve(page: Page, theme?: "light" | "dark"): Promise<void> {
     return null
   })
   expect(href, "the built strm-ui stylesheet").toBeTruthy()
-  await page.route("**/_feedback-review**", (route: Route) => {
+  await page.route("**/_/feedback/**", (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
     return route.fulfill({
       status: 200,
@@ -61,7 +61,7 @@ async function serve(page: Page, theme?: "light" | "dark"): Promise<void> {
     })
   })
   if (theme) await page.addInitScript((value) => localStorage.setItem("fr-theme", value), theme)
-  await page.goto("/_feedback-review")
+  await page.goto("/_/feedback/")
 }
 
 test.describe("the panel as one page", () => {
@@ -93,7 +93,7 @@ test.describe("the panel as one page", () => {
 
   test("with no note at all the variants are one calm line", async ({ page }) => {
     await page.goto("/")
-    await page.route("**/_feedback-review", (route) =>
+    await page.route("**/_/feedback/", (route) =>
       route.fulfill({
         status: 200,
         contentType: "text/html; charset=utf-8",
@@ -103,7 +103,7 @@ test.describe("the panel as one page", () => {
         }),
       })
     )
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     await expect(page.locator("#variants .fr-empty")).toHaveText("Nobody rated a variant yet.")
     await expect(page.locator("#variants .fr-vcard")).toHaveCount(0)
     await expect(page.locator("#variants button, #variants .fr-vrow")).toHaveCount(0)
@@ -229,11 +229,11 @@ test.describe("a return visit, with the script as the Worker's bundler leaves it
       'const add = /* @__PURE__ */ __name($1, "add")'
     )
     expect(bundled, "the nested function is wrapped as the bundler wraps it").toContain("__name((")
-    await page.route("**/_feedback-review**", async (route: Route) => {
+    await page.route("**/_/feedback/**", async (route: Route) => {
       if (route.request().resourceType() !== "document") return route.continue()
       return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: bundled })
     })
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     await expect(page.locator("#fr-status-new")).toContainText("since 1 Dec")
     const row = page.locator(".fr-notes .fr-card .fr-row").first()
     await row.click()

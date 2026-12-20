@@ -1,6 +1,6 @@
 # The Worker's feedback code
 
-The review panel is `/_feedback-review` (`feedback.ts` handler, `feedback-data.ts` reads D1,
+The review panel is `/_/feedback/` (`feedback.ts` handler, `feedback-data.ts` reads D1,
 `feedback-page.ts` renders, `feedback-environment.ts` turns a session's device and place into the
 line under each note). `feedback-fixture.ts` holds fake rows for tests and local screenshots; the
 page is rendered from them with `renderPage(buildReport(fixtureRows(), now, fixtureConfig))`.
@@ -85,7 +85,7 @@ is missing until the migration is applied) is logged as `store_failed`. Rows old
 swept by one request in fifty.
 
 The rows are read as an export, not yet as a tab in the panel:
-`GET /_feedback-review/usage.json?stage=production&days=30`, behind the panel's password. `stage` is
+`GET /_/api/usage.json?stage=production&days=30`, behind the panel's password. `stage` is
 `production` (the default), `preview` or `local`; `days` is 1 to 180, 30 by default. The answer is
 `{ stage, days, rows }` oldest first, at most 20 000. When migration 0005 is not applied the export
 answers 503 in JSON. The panel's footer links to it.
@@ -103,3 +103,45 @@ tests. Nothing serves it in production.
 Locally (`pnpm dev`, the Playwright server) the rows are held in memory by `preview-telemetry.mjs`.
 A browser driven by a program is not measured, so a test that wants to see a batch takes the mark
 off first (`tests/specs/usage.spec.ts`).
+
+## The private part, `/_/`, and its gate (ADR 0025)
+
+Everything private is under `/_/`: the index, the panel at `/_/feedback/`, its API under `/_/api/`.
+The old `/_feedback-review` redirects. `handlePrivate` (`private.ts`) is the one way in: every
+request under `/_` asks `authorize` (`feedback-auth.ts`) before its address is looked at, and every
+answer, refusals and misses included, carries `private, no-store`, `noindex, nofollow`,
+`x-frame-options: DENY` and `no-referrer`. The gate:
+
+- with `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ACCESS_EMAIL` set (production), only a valid
+  Cloudflare Access token for that one address opens it (`access.ts`); the password does not;
+- with none of them set (previews, local), it is Basic auth on `FEEDBACK_PASSWORD`, as before;
+- with only some of them set, nobody gets in.
+
+The private pages (ADR 0025): a production build moves `lab/`, `ui/` and `work/` to `_/lab/`,
+`_/ui/` and `_/work/` (`movedUnderPrivate`), so nothing is left at their public paths, and the
+Worker serves them from the assets binding only after the gate. `/_/work/` is a private 404 until a
+project page is built. Previews and local builds keep them at `/lab/`, `/ui/`, `/work/`, open.
+
+Setting up Access, once (Jan; #424):
+
+1. Zero Trust dashboard, Settings, Authentication, Login methods: add **GitHub**. It asks for a
+   GitHub OAuth app: on GitHub, Settings, Developer settings, OAuth Apps, New OAuth App, with the
+   homepage `https://<team>.cloudflareaccess.com` and the callback
+   `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`. Paste its Client ID and a new
+   client secret into Cloudflare and press Test.
+2. Access, Applications, Add an application, **Self-hosted**: the domain `strm.dev` with the path
+   `_/*`, and a second destination `strm.dev` with the path `_`. Login methods: GitHub only, with
+   instant auth. A policy **Allow** that includes **Emails**: the address GitHub gives Access (the
+   Test in step 1 shows it).
+3. From the application's overview, copy the **Application Audience (AUD) tag**. Then, from
+   `apps/site`: `wrangler secret put ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`),
+   `wrangler secret put ACCESS_AUD`, `wrangler secret put ACCESS_EMAIL`. In the application's
+   settings, check that its cookie is `HttpOnly` and `SameSite=Lax` (or `Strict`): the panel refuses
+   a write whose `Origin` is another site, but lets through one with no `Origin`, so the cookie must
+   not travel with a cross-site request.
+4. Open `https://strm.dev/_/`: GitHub asks once, then the index.
+
+The way back. If the three secrets are set and something in Access is wrong, every request under
+`/_/` gets 403, Jan's too. Deleting **all three** (`wrangler secret delete ACCESS_TEAM_DOMAIN`, then
+`ACCESS_AUD`, then `ACCESS_EMAIL`) brings the password back. With one or two of them left, nobody
+gets in. The team's domain is compared in lower case, with or without `https://`.

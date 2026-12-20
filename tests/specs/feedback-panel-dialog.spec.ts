@@ -55,7 +55,7 @@ async function serve(page: Page): Promise<void> {
     return null
   })
   expect(href, "the built strm-ui stylesheet").toBeTruthy()
-  await page.route("**/_feedback-review**", (route: Route) => {
+  await page.route("**/_/feedback/**", (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
     return route.fulfill({
       status: 200,
@@ -63,7 +63,7 @@ async function serve(page: Page): Promise<void> {
       body: renderPage(report, { stylesheet: href, config: fixtureConfig, invites }),
     })
   })
-  await page.goto("/_feedback-review")
+  await page.goto("/_/feedback/")
   const details = page.locator("#fr-invites > details")
   if (!(await details.evaluate((node: HTMLDetailsElement) => node.open))) {
     await details.locator("> summary").click()
@@ -79,7 +79,7 @@ async function stub(
   answer: (body: Body, index: number) => { status: number; body: unknown }
 ): Promise<Body[]> {
   const bodies: Body[] = []
-  await page.route("**/api/invites", async (route) => {
+  await page.route("**/_/api/invites", async (route) => {
     if (route.request().method() !== "POST") return route.continue()
     const body = route.request().postDataJSON() as Body
     const reply = answer(body, bodies.length)
@@ -300,7 +300,7 @@ test.describe("the creation dialog at 1440", () => {
     await serve(page)
     let release: () => void = () => {}
     const gate = new Promise<void>((resolve) => (release = resolve))
-    await page.route("**/api/invites", async (route) => {
+    await page.route("**/_/api/invites", async (route) => {
       if (route.request().method() !== "POST") return route.continue()
       await gate
       return route.fulfill({
@@ -323,7 +323,7 @@ test.describe("the creation dialog at 1440", () => {
 
   test("a failed request says it, and the row stays", async ({ page }) => {
     await serve(page)
-    await page.route("**/api/invites", (route) =>
+    await page.route("**/_/api/invites", (route) =>
       route.request().method() === "POST" ? route.abort() : route.continue()
     )
     await opener(page).click()

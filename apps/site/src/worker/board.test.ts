@@ -251,7 +251,7 @@ test("hiding needs the panel's password", async () => {
   r.wait(31_000)
   await r.save({ run, name: "Ada", ms: 30_000 })
   const anonymous = await handleBoard(
-    new Request(`${PREVIEW}/api/board/1`, { method: "DELETE" }),
+    new Request(`${PREVIEW}/_/api/board/1`, { method: "DELETE" }),
     {},
     {
       store: r.store,
@@ -260,7 +260,7 @@ test("hiding needs the panel's password", async () => {
   assert.equal(anonymous.status, 401)
   const auth = `Basic ${btoa("jan:secret")}`
   const hidden = await handleBoard(
-    new Request(`${PREVIEW}/api/board/1`, { method: "DELETE", headers: { authorization: auth } }),
+    new Request(`${PREVIEW}/_/api/board/1`, { method: "DELETE", headers: { authorization: auth } }),
     { FEEDBACK_PASSWORD: "secret" },
     { store: r.store }
   )
@@ -402,12 +402,20 @@ test("removing: the panel's hide stays its own, behind the password", async () =
   const run = await r.start()
   r.wait(40_000)
   await r.save({ run, name: "Marta", ms: 30_000 })
+  // The Hide lives under the private prefix (ADR 0025); a run's id does not open it.
   const hide = await handleBoard(
-    new Request(`${PREVIEW}/api/board/1`, { method: "DELETE", body: JSON.stringify({ run }) }),
+    new Request(`${PREVIEW}/_/api/board/1`, { method: "DELETE", body: JSON.stringify({ run }) }),
     {},
     { store: r.store }
   )
   assert.equal(hide.status, 401)
+  // The old public address hides nothing.
+  const old = await handleBoard(
+    new Request(`${PREVIEW}/api/board/1`, { method: "DELETE", body: JSON.stringify({ run }) }),
+    {},
+    { store: r.store }
+  )
+  assert.ok(old.status >= 400)
   assert.equal(((await r.call("/api/board")).body.entries as []).length, 1)
 })
 
