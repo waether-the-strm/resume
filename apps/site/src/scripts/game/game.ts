@@ -975,6 +975,11 @@ export function play(options: PlayOptions): { leave(): void } {
     // Nothing moves behind a card or the open menu: the frame is not drawn, so the card's entrance
     // and the menu's unfolding have the phone to themselves (Jan, 20 Dec 2026). The loop goes on.
     if (still()) {
+      // The trail is the ball's motion; still, it would stand beside the ball like a second one.
+      if (past.length) {
+        past.length = 0
+        for (const ghost of trail) ghost.hidden = true
+      }
       frame = requestAnimationFrame(tick)
       return
     }
