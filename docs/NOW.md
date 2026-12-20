@@ -15,8 +15,8 @@ campaign with the CV mailing starts. What blocks it is due by Fri 8 Jan; the res
   line, whether Polish (#12, #227, #233) and the CV variants (#184) are part of `v2.1.0`.
 - **Jan checks:** #46 devices (iOS Safari, a wheel, sound, 360×640), #345 VoiceOver, #324 the merge
   and the vertical split, #366 the feedback panel; then #260 wipes the test data.
-- **The lead and agents:** #440 a faster CI, #47 the runbook to its last section, #242 (pull request
-  #342), #151, #152 step 2, #415 the reading.
+- **The lead and agents:** #47 the runbook to its last section, #242 (pull request #342), #151, #152
+  step 2, #415 the reading.
 
 ## The roadmap
 
@@ -66,9 +66,9 @@ same step.
 
 ## In progress
 
-- **#440, a faster CI** (the plan and the numbers are on the issue). Left: #462 the four tests the
-  retry named and #463 the fixed waits. A pull request keeps the whole suite (Jan, 20 Dec; ADR
-  0023).
+- **#462, two tests the retry named** (#440 is closed: e2e in 4 minutes, a pull request keeps the
+  whole suite, ADR 0023). Open: a first sign of a person the test did not make (`usage.spec.ts:47`)
+  and A13's lost spark, which may be the page's; the first step of each is on the issue.
 - **Parked:** #467, where a card's actions go (strm-ui), until Jan has used the end card.
 - **#441 then #415:** production's data apart, then the reading of the usage in the private part.
 - **The weekly usage analysis** (Jan, 19 Dec): due 26 and 31 Dec; reports and rows stay local.
@@ -91,7 +91,7 @@ same step.
 ## Next step
 
 1. #441: the three options to Jan on one screen. The first usage rows with a country: read them.
-2. #440: review and merge #462 and #463; then close it with the week's numbers.
+2. #462, when a CI run names one of its two tests again; the runner (#420) after the premiere.
 3. Reviews: #342, then #410 when it comes back. A Cursor batch on #96 (#151 first). #415 after #441.
 4. The welcome line and #249 as a `v2.0.x`; then the tester invitations, from the panel on strm.dev.
 5. **On Mon 11 Jan 2027** the cover's flag is deleted and `v2.1.0` is tagged (the last section of
