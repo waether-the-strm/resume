@@ -965,6 +965,12 @@ export function play(options: PlayOptions): { leave(): void } {
     }
     const dt = Math.min(100, now - (last || now))
     last = now
+    // Nothing moves behind a card or the open menu: the frame is not drawn, so the card's entrance
+    // and the menu's unfolding have the phone to themselves (Jan, 20 Dec 2026). The loop goes on.
+    if (still()) {
+      frame = requestAnimationFrame(tick)
+      return
+    }
     if (phase === "intro") intro(now, dt)
     else if (phase === "play" && now >= stopUntil && !held()) {
       for (const e of step(state, dt / 1000, input())) onEvent(e)
@@ -1489,6 +1495,10 @@ export function play(options: PlayOptions): { leave(): void } {
   const keydown = (event: KeyboardEvent): void => onKey(event, true)
   const keyup = (event: KeyboardEvent): void => onKey(event, false)
   const onResize = (): void => {
+    // Still, the loop draws nothing: the resized view is drawn once here, after the change below.
+    queueMicrotask(() => {
+      if (still()) render()
+    })
     const w = window.innerWidth
     const h = window.innerHeight
     // Before the play the board is simply the window: it follows it.
@@ -1552,6 +1562,15 @@ export function play(options: PlayOptions): { leave(): void } {
       height: r.height / fit.s,
     }
   }
+
+  /** The view does not change: the play waits behind the menu or the board it opened, or the game
+   *  has ended under its card and the last freed letters have flown. Before the play (the flood,
+   *  the fall) the frames are drawn whatever is open. */
+  const still = (): boolean =>
+    phase !== "intro" &&
+    (menu.isOpen() ||
+      viewCard !== undefined ||
+      (phase === "end" && card !== undefined && particles.length === 0))
 
   /** The play waits: the menu is open, the board it opened, or the resize notice. */
   const held = (): boolean => menu.isOpen() || asking || viewCard !== undefined

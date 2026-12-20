@@ -288,6 +288,20 @@ test.describe("with motion", () => {
     )
     expect(asked).toEqual(["wide", "narrow"])
     await expect(page.locator(".game__clock")).toHaveText(paused ?? "")
+    // Behind the card nothing is drawn: the clock, written every drawn frame, is not touched.
+    const writes = await page.locator(".game__clock").evaluate(
+      (clock) =>
+        new Promise<number>((done) => {
+          let n = 0
+          const watch = new MutationObserver((records) => (n += records.length))
+          watch.observe(clock, { childList: true, characterData: true, subtree: true })
+          window.setTimeout(() => {
+            watch.disconnect()
+            done(n)
+          }, 500)
+        })
+    )
+    expect(writes).toBe(0)
     // Escape closes the board and the play goes on; a second leaves.
     await page.keyboard.press("Escape")
     await expect(card).toHaveCount(0)
