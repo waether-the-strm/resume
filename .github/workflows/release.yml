@@ -1,0 +1,75 @@
+name: Release
+
+# Tags a release on main and deploys it, for a session that cannot push a tag itself (ADR 0023).
+# Run it only on Jan's word, after main has been moved and its CI is green. By hand: Actions,
+# Release, "Run workflow". From a session:
+#   gh api -X POST repos/{owner}/{repo}/actions/workflows/release.yml/dispatches \
+#     -f ref=rebuild -f 'inputs[version]=v2.0.5'
+# It refuses when CI on the head of main is not green, or when the tag exists. A tag made with
+# GITHUB_TOKEN starts no workflow, so deploy.yml does not run twice: this run calls it.
+# If the tag was made and the deploy failed, use "Re-run failed jobs": "Re-run all jobs" stops at
+# "exists already".
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The tag, vX.Y.Z. It goes on the head of main."
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - name: Check the version, the tag and CI on main
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a version: $VERSION"; exit 1; }
+          if out=$(gh api "repos/$REPO/git/ref/tags/$VERSION" 2>&1); then
+            echo "::error::$VERSION exists already"; exit 1
+          elif ! grep -q "HTTP 404" <<<"$out"; then
+            echo "::error::Could not check whether $VERSION exists: $out"; exit 1
+          fi
+          sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$sha&per_page=1" \
+            --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"')
+          echo "main is $sha; CI: ${run:-none}"
+          [[ "$run" == "completed success "* ]] || { echo "::error::CI on main ($sha) is not green: ${run:-no run}"; exit 1; }
+          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.check.outputs.sha }}
+      - name: Tag main
+        env:
+          VERSION: ${{ steps.check.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" -m "$VERSION"
+          git push origin "refs/tags/$VERSION"
+
+  deploy:
+    needs: tag
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ref: ${{ needs.tag.outputs.tag }}
+    secrets: inherit

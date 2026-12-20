@@ -148,3 +148,12 @@ wait; it would save machine minutes, which cost nothing while the repository is 
 let a change that breaks a walk at 390 or 1440 wide reach `rebuild` and be found a night later. The
 question comes back with the runner (#420): one job runs everything in a row, and there the walks
 are a quarter of the time.
+
+**Step 3 can run in Actions** (20 Dec, after #480; Jan's decision is the merge of #482). Agents may
+tag a v2 release on Jan's word, but a cloud session's tag write is refused (403 on git, 403 at the
+proxy for the REST call). The Release workflow (`release.yml`) is started by hand or by a session
+through `workflow_dispatch`, with the version. It checks that the version is new and that the CI run
+on the head of `main` is green, tags that commit and calls `deploy.yml` with the tag. A tag pushed
+with `GITHUB_TOKEN` starts no workflow, so the deploy runs once. Steps 1 and 2 stay as they are.
+Rejected: a personal access token stored for the session, which would give it more than this one
+write.
