@@ -124,3 +124,17 @@ In minutes. In brackets: from the first job's start to the last one's end, where
 eight jobs wait for machines. **Set: 6 jobs, Playwright's own 2 workers.** Four workers on four
 cores buy 40 seconds and bring retries in the tests that watch motion; eight jobs queue. From 16
 minutes to about 4.
+
+**A release does not run e2e a second time on the same files** (Jan, 19 Dec, with the plan for
+#440). Point 2 above stands: the tag waits for CI on `main` to be green. What changes is what that
+run does. A run that passed the whole suite leaves an artifact named after the tree it tested
+(`e2e-passed-<tree>`; for a pull request, the tree of the merge), kept 14 days. On a push to `main`,
+and in the nightly run, the `changes` job looks for the artifact of the commit's tree; found, from a
+run of this repository and not of a fork, e2e is skipped and the summary links the run that tested
+these files; not found, or the lookup fails, the suite runs as before. So when `main` is moved to a
+`rebuild` whose last pull request was up to date with it, the wait before the tag is `verify`'s
+minute. When the last pull request was behind `rebuild`, the merged tree is one nobody tested, and
+the suite runs. `v2.0.2` would have gone out 35 minutes sooner: the tree of `main` was the tree #435
+had passed twenty minutes before, and the run on `main` failed on a flaky test and ran again.
+Rejected: trusting the pull request's green check by its commit. The check says the pull request's
+head passed, not the tree that results from the merge; only the tree is the thing tested.
