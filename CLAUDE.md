@@ -40,8 +40,9 @@ session reviews and merges (see the `session` skill, "Delegated work").
 
 ## Rules
 
-- **Branches.** `main` is v1, the live site. `rebuild` is v2 and the default branch. Production
-  deploys only from a `v*.*.*` tag; the swap is `v2.0.0`. Never tag from `rebuild` before parity.
+- **Branches.** `main` is the released line. `rebuild` is v2 and the default branch. Production
+  deploys only from a `v*.*.*` tag on `main`. Tag a v2 release when Jan explicitly asks; never tag
+  from `rebuild`.
 - **HTML is the product.** The server renders the finished page in every language. No JS and
   `prefers-reduced-motion` get that page. Motion is a layer on top.
 - **Facts only.** No invented claims, no metrics. The only numbers: 15 years designing, 11 building.

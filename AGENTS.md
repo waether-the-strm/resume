@@ -11,8 +11,8 @@ This repository is public. Only public facts go in.
 1. **Work from an issue labelled `delegable`.** One issue, one branch, one pull request. If the
    issue says "Blocked by #n" and #n is open, stop and say so on the issue.
 2. **Base branch is `rebuild`.** It is the default branch. Branch from it and open the pull request
-   into it, with `Closes #<issue>` in the body. `main` is the live v1 site: never target it, never
-   tag.
+   into it, with `Closes #<issue>` in the body. `main` is the released line: never target it. Tag a
+   v2 release only when Jan explicitly asks.
 3. **Stay inside the issue.** Do what "Do" says and respect "Do not". If the task needs something
    outside its scope, write that in the pull request instead of doing it.
 4. **Before you push:** `pnpm format`, `pnpm check`, `pnpm test`, `pnpm build`. Node 24, pnpm.
@@ -102,7 +102,8 @@ the live preview where they point. Rules:
 Screenshots speed review up; they do not replace it. The reviewer still opens the preview.
 
 **Never**, in addition to "Not yours to change": push to `rebuild` or `main` (the branch refuses
-it), merge, tag, run `wrangler deploy`, or edit `docs/NOW.md` or `docs/log`.
+it), merge, run `wrangler deploy`, or edit `docs/NOW.md` or `docs/log`. Tag a v2 release only when
+Jan explicitly asks.
 
 ## The spec
 
