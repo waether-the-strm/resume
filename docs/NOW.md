@@ -36,7 +36,7 @@ repository private (#420, after #422 and #423), and `/_/` behind Cloudflare Acce
 
 The board: [strm.dev v2](https://github.com/users/waether-the-strm/projects/3) holds every open
 issue (except #96); Jan's queue is `who:Jan`. Opening or closing an issue, set its fields in the
-same step.
+same step. A session reads and sets it with `scripts/board.sh` (needs the secret `PROJECTS_TOKEN`).
 
 ## State
 

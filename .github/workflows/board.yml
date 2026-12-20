@@ -1,0 +1,51 @@
+name: Board
+
+# Reads and writes the project board "strm.dev v2" (user project 3) for a session that cannot reach
+# GitHub's GraphQL API. Use it through `scripts/board.sh`, which starts a run, waits for it and
+# prints the result. The run prints the board's state between markers in its log; it fetches no
+# issue bodies (`scripts/board.sh show` reads those over REST, without a run).
+# Needs the repository secret PROJECTS_TOKEN: a classic token of Jan's with the `project` scope
+# (fine-grained tokens cannot reach a user's Projects).
+run-name: "Board ${{ inputs.command }} ${{ inputs.args }} [${{ inputs.request }}]"
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "list, set or fields"
+        required: true
+        type: choice
+        options: [list, set, fields]
+      args:
+        description: "list: filters (days:14 horizon:now who:Jan milestone:4 closed). set: 441 Horizon=now Target=2027-01-08"
+        required: false
+        type: string
+      request:
+        description: "Any id; scripts/board.sh uses it to find its run"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # Writes one after another; reads in parallel.
+  group: board-${{ inputs.command == 'set' && 'set' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/board
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Board
+        env:
+          PROJECTS_TOKEN: ${{ secrets.PROJECTS_TOKEN }}
+          BOARD_COMMAND: ${{ inputs.command }}
+          BOARD_ARGS: ${{ inputs.args }}
+        run: node .github/board/board.mjs

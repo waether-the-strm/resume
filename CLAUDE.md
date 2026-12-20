@@ -66,6 +66,7 @@ pnpm check    # type check every package
 pnpm test     # unit tests
 pnpm build    # static build to apps/site/dist
 pnpm format   # prettier
+scripts/board.sh list days:14   # the board: what is current; then `show <n>`, `set` (session skill)
 ```
 
 ## The spec
