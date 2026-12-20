@@ -12,7 +12,7 @@ This repository is public. Only public facts go in.
    issue says "Blocked by #n" and #n is open, stop and say so on the issue.
 2. **Base branch is `rebuild`.** It is the default branch. Branch from it and open the pull request
    into it, with `Closes #<issue>` in the body. `main` is the released line: never target it. Tag a
-   v2 release only when Jan explicitly asks.
+   v2 release only when Jan explicitly asks, on `origin/main` once its CI is green (ADR 0023).
 3. **Stay inside the issue.** Do what "Do" says and respect "Do not". If the task needs something
    outside its scope, write that in the pull request instead of doing it.
 4. **Before you push:** `pnpm format`, `pnpm check`, `pnpm test`, `pnpm build`. Node 24, pnpm.
@@ -102,8 +102,7 @@ the live preview where they point. Rules:
 Screenshots speed review up; they do not replace it. The reviewer still opens the preview.
 
 **Never**, in addition to "Not yours to change": push to `rebuild` or `main` (the branch refuses
-it), merge, run `wrangler deploy`, or edit `docs/NOW.md` or `docs/log`. Tag a v2 release only when
-Jan explicitly asks.
+it), merge, run `wrangler deploy`, or edit `docs/NOW.md` or `docs/log`. Tag only as item 2 says.
 
 ## The spec
 
