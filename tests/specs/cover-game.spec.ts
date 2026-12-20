@@ -680,6 +680,12 @@ test.describe("a resized window", () => {
     const box = await game(page).boundingBox()
     expect([box?.width, box?.height]).toEqual([390, 844])
     await expect(page.locator(".game__brick").first()).toBeVisible()
+    // The new game's stones are the page's words as it is laid out now, not where they stood in
+    // the wider window: every one inside the new one.
+    const right = await page
+      .locator(".game__brick")
+      .evaluateAll((nodes) => Math.max(...nodes.map((n) => n.getBoundingClientRect().right)))
+    expect(right).toBeLessThanOrEqual(390)
   })
 })
 
