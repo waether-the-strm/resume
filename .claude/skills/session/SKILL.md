@@ -36,8 +36,9 @@ lost when the session ends. Everything here is public: no private notes, no empl
   rejected and why.
 - A time given to Jan (in a briefing, a plan, a timebox) is written into the table in
   `docs/estimates.md` when it is given, in minutes, with who gave it.
-- Tag a v2 release only when Jan explicitly asks, on `origin/main`. Never tag from `rebuild`. A
-  `v*.*.*` tag deploys to production.
+- A release only on Jan's word, in the order of ADR 0023: (1) `git push origin origin/rebuild:main`;
+  (2) wait for CI on `main` to be green; (3) only then tag `origin/main`. Never tag from `rebuild`.
+  A `v*.*.*` tag deploys to production at once.
 - **Stacked pull requests:** retarget the upper one to `rebuild` _before_ merging the one under it
   with `--delete-branch`. Deleting a base closes the pull requests on it, and one whose branch has
   been rebased since cannot be reopened (#309, 16 Dec).

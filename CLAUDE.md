@@ -41,8 +41,9 @@ session reviews and merges (see the `session` skill, "Delegated work").
 ## Rules
 
 - **Branches.** `main` is the released line. `rebuild` is v2 and the default branch. Production
-  deploys only from a `v*.*.*` tag on `main`. Tag a v2 release when Jan explicitly asks; never tag
-  from `rebuild`.
+  deploys only from a `v*.*.*` tag on `main`. A release happens only on Jan's word, in the order of
+  ADR 0023: move `main` to `rebuild`, wait for CI on `main` to be green, then tag `origin/main`.
+  Never tag from `rebuild`.
 - **HTML is the product.** The server renders the finished page in every language. No JS and
   `prefers-reduced-motion` get that page. Motion is a layer on top.
 - **Facts only.** No invented claims, no metrics. The only numbers: 15 years designing, 11 building.
