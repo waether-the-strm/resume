@@ -846,6 +846,11 @@ test.describe("the player's row", () => {
   async function toTheCard(page: Page, answers: Answers = {}) {
     const sent: { method: string; body: string }[] = []
     const read = answers.read ?? { entries: [] }
+    // The run too: the local server's rate limit is shared by every worker, and the tests that
+    // play against it need their share.
+    await page.route("**/api/board/runs", (route) =>
+      route.fulfill({ status: 201, json: { run: "r".repeat(32) } })
+    )
     await page.route(isBoard, async (route) => {
       const request = route.request()
       if (request.method() === "GET") {
@@ -1092,9 +1097,9 @@ test.describe("the player's row", () => {
     // Wait for the card's entrance to land.
     await page.waitForTimeout(400)
     const [actions, again, back] = [
-      await box(".game__actions"),
-      await box(".game__again"),
-      await box(".game__back"),
+      await box(".game__card .game__actions"),
+      await box(".game__card .game__again"),
+      await box(".game__card .game__back"),
     ]
     expect(Math.abs(again.x - actions.x)).toBeLessThan(1)
     expect(Math.abs(back.x + back.width - (actions.x + actions.width))).toBeLessThan(1)
