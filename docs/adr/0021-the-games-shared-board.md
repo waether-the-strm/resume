@@ -53,6 +53,10 @@ entry back while the session lasts (#466).
 - **Only while the page is open.** The id lives in the page's memory; a reload, another game or
   another device cannot remove the time. After that, Hide in the panel is the way, on request.
 - The run's id is never in an answer, in the panel or in the export.
+- **A time outside the ten shows its real place** (Jan, the same day), counted over every time on
+  that board: the read for the end card carries the player's time and the answer its place. The ten
+  stay cached at the edge; the place is counted apart. This browser's board knows no such place and
+  shows a dash.
 
 Rejected: a key kept in the browser's storage (it would outlive the visit and mark the browser); a
 new column with a removal token (the run is already that); Hide instead of a delete (the name would
