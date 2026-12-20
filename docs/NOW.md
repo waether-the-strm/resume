@@ -319,11 +319,12 @@ watcher for new ones. Brief Jan before each batch.
 
 ## Waiting for Jan
 
-- **For the premiere** (board review, 20 Dec; each has a Target on the board): #234 the platforms
-  and the posts; #157 the role line and where it is written; whether Polish (#12, #227, #233) and
-  the CV variants (#184) are part of `v2.1.0` or come after it; #152 step 2 (what is measured, one
-  line in the blob's menu and the switch) as the lead's draft for his words; where the pill lives
-  once the cover is gone.
+- **#464, ten questions before the premiere** (20 Dec, 20 min, due 22 Dec): all of the list below in
+  one issue, each with a recommendation. **For the premiere** (board review, 20 Dec; each has a
+  Target on the board): #234 the platforms and the posts; #157 the role line and where it is
+  written; whether Polish (#12, #227, #233) and the CV variants (#184) are part of `v2.1.0` or come
+  after it; #152 step 2 (what is measured, one line in the blob's menu and the switch) as the lead's
+  draft for his words; where the pill lives once the cover is gone.
 - **#441, production's data apart from the other stages'** (Jan, 19 Dec: before any new feature of
   the panel). His choice between a database of their own for the previews (recommended), a `stage`
   column on the three tables that lack one, or both; the answer becomes an ADR.
