@@ -580,9 +580,12 @@
    right edge, one row. */
 .game__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-base);
+}
+.game__card .game__actions {
   padding-top: var(--space-base);
   border-top: 1px solid var(--line);
 }
@@ -810,4 +813,56 @@
   to {
     rotate: 360deg;
   }
+}
+
+/* The window changed shape during a game (ADR 0025): the board keeps its own, drawn whole and
+   centred on its paper; what is left of the window is a quiet backdrop, a bar on two sides. */
+.game__bars {
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+  background: color-mix(in oklab, var(--ink) 8%, var(--paper));
+  touch-action: none;
+}
+.game.is-fitted {
+  inset: auto;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--ink) 14%, transparent);
+}
+.game__resized {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 51;
+  translate: -50% -50%;
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 32px));
+  display: grid;
+  gap: var(--space-base);
+  padding: var(--space-block) var(--space-loose);
+  border-radius: var(--radius-panel);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-raised);
+  color: var(--ink);
+  font-size: var(--type-body-size);
+  text-align: center;
+  animation: game-card var(--motion-enter) var(--ease-out) backwards;
+}
+.game__resized[hidden] {
+  display: none;
+}
+.game__resized-title {
+  margin: 0;
+  font-size: var(--type-title-size);
+  line-height: 1.1;
+}
+.game__resized-text {
+  margin: 0;
+  color: var(--ink-mute);
+}
+.game__resized .game__actions {
+  justify-content: center;
 }
