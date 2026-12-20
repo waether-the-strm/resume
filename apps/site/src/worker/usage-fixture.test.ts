@@ -57,6 +57,7 @@ test("the sample games end in more than one way", () => {
   assert.deepEqual([...ends].sort(), ["hidden", "left", "won"])
   assert.ok(exits.has("play") && exits.has("end"))
   assert.ok(saves.has("refused") && saves.has("failed") && saves.has("saved"))
+  assert.ok(saves.has("removed"))
   assert.ok(merges.has("idle") && merges.size > 1)
   assert.ok(from.has("again") && secondGames > 0)
   assert.ok(hiddenWithoutExit > 0)
@@ -77,6 +78,23 @@ test("the sample games say their times in whole seconds, and saves both with the
   }
   assert.ok(ends > 0)
   assert.deepEqual([...initial].sort(), [false, true])
+})
+
+test("a removal is said beside the saves: saved, removed, saved again, in one game", () => {
+  let found = 0
+  for (const visit of usageFixture()) {
+    const events = visit.batches.flatMap((batch) => batch.events)
+    const removal = events.find((e) => e.t === "game_save" && e.f.result === "removed")
+    if (!removal) continue
+    found += 1
+    const results = events
+      .filter((e) => e.t === "game_save" && e.f.game === removal.f.game)
+      .map((e) => String(e.f.result))
+    assert.deepEqual(results, ["saved", "removed", "saved"])
+    // Never with a skip: something was said for that game.
+    assert.ok(!results.includes("skipped"))
+  }
+  assert.equal(found, 1)
 })
 
 test("the sample visits carry a country, and some none", () => {

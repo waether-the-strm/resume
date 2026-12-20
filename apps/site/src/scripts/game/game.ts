@@ -19,7 +19,17 @@
 // (sound-plan.ts, sound.ts), and the bricks' pops and cracks, the ball's trail, the combo.
 
 import type { UsageReport } from "../../lib/usage.ts"
-import { cleanName, maskName, NAME_MAX, type Board, type Entry } from "./board.ts"
+import {
+  BOARD_SIZE,
+  cleanName,
+  maskName,
+  NAME_MAX,
+  placeOf,
+  type Added,
+  type Board,
+  type Entry,
+  type Standing,
+} from "./board.ts"
 import { asksOnResize, screenOf } from "../../lib/board-screen.ts"
 import { JUICE, PARAMS, scaleOf } from "./params.ts"
 import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
@@ -66,8 +76,12 @@ export interface GameWords extends MenuWords {
   name: string
   nameNote: string
   nameInitial: string
-  save: string
-  saved: string
+  namePlaceholder: string
+  saveShort: string
+  savedNote: string
+  remove: string
+  removed: string
+  removeFailed: string
   board: string
   /** The board's title on each screen size: narrow and wide play on boards of their own. */
   boardNarrow: string
@@ -944,26 +958,58 @@ export function play(options: PlayOptions): { leave(): void } {
     const play = Math.round(state.clock * 1000)
     const size = { ...played }
     const screen = screenOf(size.w)
-    live.textContent = `${words.won}. ${words.yourTime}: ${formatTime(time)} ${words.seconds}`
+    const timeText = `${formatTime(time)} ${words.seconds}`
+    live.textContent = `${words.won}. ${words.yourTime}: ${timeText}`
     await new Promise((done) => window.setTimeout(done, 700))
     stage.classList.add("is-ended")
+    // Three groups (#466): the result, the board with the player's row in it, the ways out.
     card = el("section", "game__card")
     card.setAttribute("aria-labelledby", "game-won")
+    const head = el("header", "game__head")
     const title = el("h2", "game__won", words.won)
     title.id = "game-won"
     const result = el("p", "game__result")
     result.append(
       el("span", "game__result-label", words.yourTime),
-      el("span", "game__result-time", `${formatTime(time)} ${words.seconds}`)
+      el("span", "game__result-time", timeText)
     )
-    const form = el("form", "game__form")
-    const label = el("label", "game__label", words.name)
+    head.append(title, result)
+
+    const standings = el("section", "game__standings")
+    standings.setAttribute("aria-labelledby", "game-board-title")
+    const standingsHead = el("div", "game__standings-head")
+    const boardTitle = el(
+      "h3",
+      "game__board-title",
+      screen === "narrow" ? words.boardNarrow : words.boardWide
+    )
+    boardTitle.id = "game-board-title"
+    const note = el("p", "game__note", words.boardNote)
+    const tell = (): void => {
+      note.textContent = board.shared?.() === false ? words.boardLocal : words.boardNote
+    }
+    standingsHead.append(boardTitle, note)
+    const list = el("ol", "game__board")
+    // Under the list, what belongs to saving: before, what it does and the box; after, the line
+    // that says it was done, and Remove.
+    const under = el("div", "game__under")
+    standings.append(standingsHead, list, under)
+
+    // The player's row: one control, the field and the button joined to it, standing where the
+    // time would take its place.
+    const mine = el("li", "game__entry is-mine is-open")
+    const form = el("form", "game__name")
     const nameInput = el("input", "game__input")
     nameInput.name = "name"
     nameInput.maxLength = NAME_MAX
+    nameInput.placeholder = words.namePlaceholder
     nameInput.setAttribute("autocomplete", "nickname")
+    nameInput.setAttribute("aria-label", words.name)
     nameInput.required = true
-    label.htmlFor = nameInput.id = "game-name"
+    const save = el("button", "game__name-save", words.saveShort)
+    save.type = "submit"
+    form.append(nameInput, save)
+    mine.append(form, el("span", "game__entry-time", timeText))
     // What saving does, said before it is done (#453); a reader hears it as the field's description.
     const nameNote = el("p", "game__name-note", words.nameNote)
     nameNote.id = "game-name-note"
@@ -974,53 +1020,90 @@ export function play(options: PlayOptions): { leave(): void } {
     initialBox.type = "checkbox"
     initialBox.name = "initial"
     initial.append(initialBox, el("span", "game__initial-text", words.nameInitial))
-    const save = el("button", "ui-pill game__save", words.save)
-    save.type = "submit"
-    form.append(label, nameInput, nameNote, initial, save)
-    const list = el("ol", "game__board")
-    const boardTitle = el(
-      "h3",
-      "game__board-title",
-      screen === "narrow" ? words.boardNarrow : words.boardWide
-    )
-    const note = el("p", "game__note", words.boardNote)
-    const tell = (): void => {
-      note.textContent = board.shared?.() === false ? words.boardLocal : words.boardNote
-    }
+    const status = el("p", "game__status")
+    const statusText = el("span", "game__status-text", words.savedNote)
+    const remove = el("button", "game__remove", words.remove)
+    remove.type = "button"
+    status.append(statusText)
+    if (board.remove) status.append(remove)
+
     const actions = el("div", "game__actions")
     const again = el("button", "ui-pill is-quiet game__again", words.again)
     again.type = "button"
     const back = el("button", "game__back", words.back)
     back.type = "button"
     actions.append(again, back)
-    card.append(title, result, form, boardTitle, list, note, actions)
+    card.append(head, standings, actions)
     stage.append(card)
 
-    const show = (entries: Entry[], mine = -1): void => {
-      list.replaceChildren(
-        ...(entries.length
-          ? entries.map((e, i) => {
-              const row = el("li", i === mine ? "game__entry is-mine" : "game__entry")
-              row.append(
-                el("span", "game__entry-name", e.name),
-                el("span", "game__entry-time", `${formatTime(e.ms / 1000)} ${words.seconds}`)
-              )
-              return row
-            })
-          : [el("li", "game__entry is-empty", words.empty)])
+    const row = (e: Entry, className = "game__entry"): HTMLLIElement => {
+      const node = el("li", className)
+      node.append(
+        el("span", "game__entry-name", e.name),
+        el("span", "game__entry-time", `${formatTime(e.ms / 1000)} ${words.seconds}`)
       )
+      return node
     }
+    /** A row after the ten: its place over every time on the board when the board knows it
+     *  (`data-place`, drawn by game.css), else a dash. */
+    const outside = (node: HTMLElement, out: boolean, place: number | undefined): void => {
+      node.classList.toggle("is-out", out)
+      if (out && place !== undefined && place > BOARD_SIZE) node.dataset.place = String(place)
+      else delete node.dataset.place
+    }
+    /** The board as it stands, without this time, and the place the time would take on it. */
+    let others: Standing = { entries: [] }
+    /** Before saving: the board with the player's row where the time would go (the rule of
+     *  `insert`), the rows after it numbered as they will be. The row's node is never taken out,
+     *  so the field keeps its focus, its text and its caret when the board arrives around it. */
+    const drawOpen = (): void => {
+      const { entries } = others
+      const at = placeOf(entries, ms)
+      for (const node of [...list.children]) if (node !== mine) node.remove()
+      if (mine.parentNode !== list) list.append(mine)
+      outside(mine, at === -1, others.place)
+      mine.before(...entries.slice(0, at === -1 ? BOARD_SIZE : at).map((e) => row(e)))
+      if (at !== -1) mine.after(...entries.slice(at, BOARD_SIZE - 1).map((e) => row(e)))
+    }
+    /** After saving: the answer's board, the player's row a row like the others, marked. */
+    const drawSaved = (answer: Added, name: string): void => {
+      const { entries, rank, place } = answer
+      const rows = entries.map((e, i) => row(e, i === rank ? "game__entry is-mine" : undefined))
+      if (rank === -1) {
+        const node = row({ name, ms, at: "" }, "game__entry is-mine")
+        outside(node, true, place)
+        rows.push(node)
+      }
+      list.replaceChildren(...rows)
+    }
+    const showUnder = (done: boolean): void =>
+      under.replaceChildren(...(done ? [status] : [nameNote, initial]))
+    /** The field, its button and the box: off while a save is in flight. */
+    const lock = (on: boolean): void => {
+      nameInput.disabled = save.disabled = initialBox.disabled = on
+    }
+    /** The button waits for a name. */
+    const ready = (): void => {
+      save.disabled = nameInput.disabled || !cleanName(nameInput.value)
+    }
+    nameInput.addEventListener("input", ready)
+    drawOpen()
+    showUnder(false)
+
     // The card works at once; the board fills in when it arrives, unless a save answered first.
     let saved = false
-    // What became of the time, said once: here, or as skipped when the player plays again or
-    // leaves. The name itself is never said; whether it went as its first letter is.
+    // What became of the time: each save and each removal says its own here (#466); skipped is
+    // said when the player plays again or leaves, only if nothing was. The name itself is never
+    // said; whether it went as its first letter is.
     const keeping = { game: said.game, said: false, refusedName: false, initial: false }
     pending = keeping
     initialBox.addEventListener("change", () => {
       keeping.initial = initialBox.checked
     })
-    const kept = (result: "saved" | "local" | "refused" | "failed", rank = -1): void => {
-      if (keeping.said) return
+    const kept = (
+      result: "saved" | "local" | "refused" | "failed" | "removed",
+      rank = -1
+    ): void => {
       keeping.said = true
       report?.("game_save", {
         game: keeping.game,
@@ -1031,11 +1114,12 @@ export function play(options: PlayOptions): { leave(): void } {
     }
     form.addEventListener("submit", async (event) => {
       event.preventDefault()
+      if (saved || nameInput.disabled) return
       keeping.initial = initialBox.checked
       const name = keeping.initial ? maskName(nameInput.value) : cleanName(nameInput.value)
       if (!name) return
-      nameInput.disabled = save.disabled = initialBox.disabled = true
-      const { entries, rank, refused } = await board
+      lock(true)
+      const answer = await board
         .add({
           name,
           ms,
@@ -1048,28 +1132,62 @@ export function play(options: PlayOptions): { leave(): void } {
           kept("failed")
           throw error
         })
-      if (refused === "name") keeping.refusedName = true
-      else if (refused === "time") kept("refused", rank)
-      else kept(board.shared?.() === true ? "saved" : "local", rank)
-      saved = true
-      show(entries, rank)
-      tell()
+      const { rank, refused } = answer
       if (refused === "name") {
-        // Another name may pass: the time is still the player's to save.
-        note.textContent = words.nameRefused
-        nameInput.disabled = save.disabled = initialBox.disabled = false
+        // Another name may pass: the time is still the player's to save, at the place it had.
+        keeping.refusedName = true
+        others = { ...others, entries: answer.entries }
+        drawOpen()
+        tell()
+        nameNote.textContent = words.nameRefused
+        lock(false)
+        ready()
         nameInput.select()
         return
       }
+      if (refused === "time") kept("refused", rank)
+      else kept(board.shared?.() === true ? "saved" : "local", rank)
+      saved = true
+      drawSaved(answer, name)
+      tell()
       if (refused === "time") note.textContent = words.timeRefused
-      save.textContent = words.saved
+      statusText.textContent = words.savedNote
+      remove.disabled = false
+      showUnder(true)
+      live.textContent = words.savedNote
       again.focus()
+    })
+    // Remove: the time comes off the board and the card is as it was before saving, the name
+    // still in the field, so it can be saved again.
+    remove.addEventListener("click", async () => {
+      if (!saved || remove.disabled) return
+      remove.disabled = true
+      const after = await (board.remove?.() ?? Promise.resolve(null)).catch(() => null)
+      if (!after) {
+        statusText.textContent = words.removeFailed
+        remove.disabled = false
+        remove.focus()
+        return
+      }
+      kept("removed")
+      saved = false
+      others = after
+      list.replaceChildren(mine)
+      drawOpen()
+      tell()
+      nameNote.textContent = words.nameNote
+      showUnder(false)
+      lock(false)
+      ready()
+      live.textContent = words.removed
+      nameInput.focus()
     })
     again.addEventListener("click", restart)
     back.addEventListener("click", () => leave("back"))
     if (options.bot) {
       nameInput.value = "Bot"
     }
+    ready()
     // A key still held from the play repeats into the field it lands in: its repeats are dropped
     // until a key is pressed afresh.
     let fresh = false
@@ -1078,9 +1196,13 @@ export function play(options: PlayOptions): { leave(): void } {
       else if (!fresh) event.preventDefault()
     })
     nameInput.focus({ preventScroll: true })
-    void board.top(screen).then((entries) => {
+    const read: Promise<Standing> = board.around
+      ? board.around(screen, ms)
+      : board.top(screen).then((entries) => ({ entries }))
+    void read.then((answer) => {
       if (saved) return
-      show(entries)
+      others = answer
+      drawOpen()
       tell()
     })
   }

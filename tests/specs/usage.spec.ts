@@ -399,7 +399,7 @@ test.describe("what the game reports", () => {
     await playToTheEnd(page)
     await expect(card).toBeVisible()
     await page.locator(".game__input").fill("Grace Hopper")
-    await page.locator(".game__save").click()
+    await page.locator(".game__name-save").click()
     await expect(page.locator(".game__entry.is-mine")).toContainText("Grace Hopper")
     await page.locator(".game__again").click()
     await expect(card).toHaveCount(0)
@@ -455,7 +455,7 @@ test.describe("what the game reports", () => {
     await expect(card).toBeVisible()
     await page.locator(".game__input").fill("Marta")
     await page.getByRole("checkbox", { name: "Show only my first letter" }).check()
-    await page.locator(".game__save").click()
+    await page.locator(".game__name-save").click()
     await expect(page.locator(".game__entry.is-mine")).toContainText("M\u2022\u2022\u2022")
     // Leaving sends what is left.
     await page.locator(".game__again").click()
@@ -471,6 +471,45 @@ test.describe("what the game reports", () => {
     expect(Number(end?.scoreMs) % 1000).toBe(0)
     expect(JSON.stringify(sent)).not.toContain("Marta")
     expect(JSON.stringify(sent)).not.toContain("\u2022")
+  })
+
+  test("a time saved, removed and saved again: each says its own, and no skip after", async ({
+    page,
+  }) => {
+    await asVisitor(page)
+    const sent = await everyBatch(page)
+    await page.route("**/api/board", (route) => {
+      const method = route.request().method()
+      if (method === "DELETE") return route.fulfill({ status: 200, json: { entries: [] } })
+      if (method !== "POST") return route.continue()
+      const { name, ms } = route.request().postDataJSON() as { name: string; ms: number }
+      return route.fulfill({
+        status: 201,
+        json: { entries: [{ name, ms, at: "2026-12-20 10:00:00" }], rank: 0 },
+      })
+    })
+    await handOverClock(page)
+    await page.goto(`${PATH}?play=bot`)
+    await page.mouse.move(200, 200)
+    const card = page.locator(".game__card")
+    await playToTheEnd(page)
+    await expect(card).toBeVisible()
+    await page.locator(".game__input").fill("Marta")
+    await page.locator(".game__name-save").click()
+    await page.getByRole("button", { name: "Remove" }).click()
+    await expect(page.locator(".game__input")).toBeFocused()
+    await page.getByRole("checkbox", { name: "Show only my first letter" }).check()
+    await page.locator(".game__name-save").click()
+    await expect(page.locator(".game__status-text")).toHaveText("Saved to the board.")
+    await page.locator(".game__again").click()
+    await expect(card).toHaveCount(0)
+    await expect.poll(() => fieldsOf(sent, "game_save"), { timeout: 5_000 }).toHaveLength(3)
+    expect(fieldsOf(sent, "game_save")).toEqual([
+      { game: 1, result: "saved", place: 1, initial: false },
+      { game: 1, result: "removed", place: 0, initial: false },
+      { game: 1, result: "saved", place: 1, initial: true },
+    ])
+    expect(JSON.stringify(sent)).not.toContain("Marta")
   })
 
   test("a time not saved: the skip says whether the box was ticked", async ({ page }) => {

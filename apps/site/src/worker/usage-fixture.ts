@@ -120,7 +120,8 @@ function playGame(
     render: "gems" | "css"
     why: "chosen" | "no-webgl2" | "software" | "off" | "lost"
     outcome: "won" | "left" | "hidden"
-    save?: "saved" | "local" | "refused" | "failed" | "skipped"
+    /** `removed`: saved, taken off again, and saved again (#466). */
+    save?: "saved" | "local" | "refused" | "failed" | "skipped" | "removed"
   }
 ): number {
   const { game, from, control, render, why, outcome } = spec
@@ -186,14 +187,29 @@ function playGame(
   at += 200
   const result =
     spec.save ?? (outcome === "won" ? pick(random, ["saved", "local"] as const) : "skipped")
-  events.push(
-    event("game_save", at, {
-      game,
-      result,
-      place: result === "saved" ? between(random, 1, 10) : 0,
-      initial: chance(random, 0.25),
-    })
-  )
+  if (result === "removed") {
+    // A save and a removal each say theirs: saved, removed, then saved again under a letter.
+    const place = between(random, 1, 10)
+    for (const [step, initial] of [
+      ["saved", false],
+      ["removed", false],
+      ["saved", true],
+    ] as const) {
+      events.push(
+        event("game_save", at, { game, result: step, place: step === "saved" ? place : 0, initial })
+      )
+      at += 1500
+    }
+  } else {
+    events.push(
+      event("game_save", at, {
+        game,
+        result,
+        place: result === "saved" ? between(random, 1, 10) : 0,
+        initial: chance(random, 0.25),
+      })
+    )
+  }
   at += 400
   events.push(
     event("game_exit", at, {
@@ -439,8 +455,8 @@ function eventsOf(kind: Kind, random: () => number): { page: UsagePage; events: 
   return { page: "cover", events }
 }
 
-/** The next won game takes this save result, so refused and failed each appear once. */
-let forcedSave: "refused" | "failed" | undefined
+/** The next won game takes this save result, so refused, failed and removed each appear once. */
+let forcedSave: "refused" | "failed" | "removed" | undefined
 
 /**
  * The visit's country, as the Worker writes it (ADR 0022, amended): taken by the visit's place in
@@ -456,6 +472,7 @@ export function usageFixture(): SampleVisit[] {
   const random = rng(SEED)
   forcedSave = "refused"
   let failedPending = true
+  let removedPending = true
   const kinds: Kind[] = []
   for (const { kind, count } of KINDS) {
     for (let i = 0; i < count; i++) kinds.push(kind)
@@ -472,6 +489,9 @@ export function usageFixture(): SampleVisit[] {
     if (failedPending && forcedSave === undefined) {
       forcedSave = "failed"
       failedPending = false
+    } else if (removedPending && !failedPending && forcedSave === undefined) {
+      forcedSave = "removed"
+      removedPending = false
     }
     visits.push({ receivedAt, batches: batchesOf(visitId(i + 1), page, events) })
   }

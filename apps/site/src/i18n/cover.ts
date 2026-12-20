@@ -37,8 +37,20 @@ const en = {
     nameNote: "Your name and time will be visible to everyone here.",
     /** The box under it, off by default: saves the name as its first letter and three bullets. */
     nameInitial: "Show only my first letter",
-    save: "Put me on the board",
-    saved: "On the board",
+    // The name in the board's row, saved by a button joined to the field, and taken off again
+    // (#466). Each of these six is a draft, Jan's to change.
+    /** Draft, Jan's to change: the field's placeholder in the player's row. */
+    namePlaceholder: "Your name",
+    /** Draft, Jan's to change: the button joined to the field. */
+    saveShort: "Save",
+    /** Draft, Jan's to change: the line under the board once the time is on it. */
+    savedNote: "Saved to the board.",
+    /** Draft, Jan's to change: the plain button beside that line. */
+    remove: "Remove",
+    /** Draft, Jan's to change: said to a reader when the time is taken off. */
+    removed: "Removed from the board.",
+    /** Draft, Jan's to change: the line when taking it off failed. */
+    removeFailed: "Could not remove it. Try again.",
     board: "Fastest",
     /** Narrow and wide screens race on boards of their own (ADR 0024, 19 Dec 2026). These two
      * titles and the note are the lead session's draft, for Jan to word. */
