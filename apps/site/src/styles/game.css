@@ -307,10 +307,13 @@
    player's row standing in it where the time would go and what belongs to saving under it; the
    ways out. An action on a thing sits with the thing; the card's foot holds only the ways out. */
 .game__card {
+  /* Centred by layout, not by a percentage translate: WebKit restarts the entrance's composited
+     scale and fade each time a translate of -50% changes with the card's height (the board
+     arriving, a tab switched), and on an iPhone the card flickered in (Jan, 20 Dec 2026). */
   position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
   box-sizing: border-box;
   width: min(420px, calc(100% - 32px));
   max-height: calc(100% - 32px);
@@ -440,7 +443,6 @@
 .game__panel {
   display: grid;
   gap: var(--space-tight);
-  animation: game-fade var(--motion-enter) var(--ease-out) backwards;
 }
 /* The card the menu opens: the board alone, and the way back to the game. */
 .game__close {
