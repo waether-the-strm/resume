@@ -28,6 +28,13 @@ export function countFrame(frames: Frames, ms: number): void {
   else frames[2] += 1
 }
 
+/**
+ * A game's time as `game_end` says it: rounded to the whole second, in milliseconds (43.012 s is
+ * 43000). The board keeps the time to the millisecond; the visit's row does not, so the two never
+ * match exactly and a name is never joined to a visit (ADR 0022, amended 20 Dec).
+ */
+export const wholeSecondsMs = (seconds: number): number => Math.round(seconds) * 1000
+
 const CLASSES: readonly FpsClass[] = ["under30", "30to50", "over50"]
 
 /**

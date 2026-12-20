@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { controlOf, controls, countFrame, fpsClass, noFrames } from "./report.ts"
+import { controlOf, controls, countFrame, fpsClass, noFrames, wholeSecondsMs } from "./report.ts"
 
 const framesOf = (ms: number, n: number, frames = noFrames()) => {
   for (let i = 0; i < n; i++) countFrame(frames, ms)
@@ -64,4 +64,12 @@ test("a control taken up only at the end is still the one used, if it is the onl
   c.take("touch", 2_000)
   assert.equal(c.most(2_000), "touch")
   assert.equal(c.switches, 0)
+})
+
+test("a game's time is said in whole seconds, in milliseconds", () => {
+  assert.equal(wholeSecondsMs(43.012), 43_000)
+  assert.equal(wholeSecondsMs(43.5), 44_000)
+  assert.equal(wholeSecondsMs(42.499), 42_000)
+  assert.equal(wholeSecondsMs(0.2), 0)
+  assert.equal(wholeSecondsMs(0), 0)
 })

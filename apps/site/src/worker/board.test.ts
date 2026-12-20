@@ -12,6 +12,11 @@ import {
   stageOf,
   type BoardStore,
 } from "./board.ts"
+// What the page sends with the box ticked (#453): the mask is made there, never here.
+import { maskName } from "../scripts/game/board.ts"
+
+/** A combining acute accent: with the letter before it, one grapheme. */
+const acute = String.fromCodePoint(0x301)
 
 const PREVIEW = "https://pr-1-strm-dev.example.workers.dev"
 const PRODUCTION = "https://strm.dev"
@@ -87,6 +92,44 @@ test("a name is cleaned, and the obvious insults are refused, folded or disguise
     if (fine === "Scunthorpe?") continue // a known false positive of every short list
     assert.equal(blockedName(fine), false, fine)
   }
+})
+
+test("a name saved under its first letter passes the server's cleaning unchanged and is not refused", () => {
+  const face = String.fromCodePoint(0x1f600)
+  const thumb = String.fromCodePoint(0x1f44d, 0x1f3fd)
+  for (const name of [
+    "Marta",
+    "ada",
+    "\u0141ucja",
+    `e${acute}mile`,
+    `${face} Ada`,
+    `${thumb}Ada`,
+    "M",
+  ]) {
+    const masked = maskName(name)
+    assert.equal(cleanName(masked), masked, name)
+    assert.equal(blockedName(masked), false, name)
+  }
+  // The heaviest grapheme the page can send still keeps its three bullets here.
+  const heavy = maskName(`a${acute.repeat(30)}`)
+  assert.equal(cleanName(heavy), heavy)
+  // Masked, a refused name is a first letter and three bullets: it is no longer refused. The list
+  // folds to letters only, and no stem on it is one letter long.
+  assert.equal(blockedName("kurwa"), true)
+  assert.equal(blockedName(maskName("kurwa")), false)
+})
+
+test("a masked name is saved and shown as it was sent", async () => {
+  const r = rig()
+  const run = await r.start()
+  r.wait(31_000)
+  const saved = await r.save({ run, name: maskName("Marta"), ms: 30_000 })
+  assert.equal(saved.status, 201)
+  const board = await r.call("/api/board")
+  assert.deepEqual(
+    (board.body.entries as { name: string }[]).map((e) => e.name),
+    ["M\u2022\u2022\u2022"]
+  )
 })
 
 test("a full game: start, play, save; the board answers with the place", async () => {

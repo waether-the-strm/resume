@@ -62,6 +62,23 @@ test("the sample games end in more than one way", () => {
   assert.ok(hiddenWithoutExit > 0)
 })
 
+test("the sample games say their times in whole seconds, and saves both with the box and without", () => {
+  const initial = new Set<unknown>()
+  let ends = 0
+  for (const visit of usageFixture()) {
+    for (const event of visit.batches.flatMap((batch) => batch.events)) {
+      if (event.t === "game_end") {
+        ends += 1
+        assert.equal(Number(event.f.playMs) % 1000, 0)
+        assert.equal(Number(event.f.scoreMs) % 1000, 0)
+      }
+      if (event.t === "game_save") initial.add(event.f.initial)
+    }
+  }
+  assert.ok(ends > 0)
+  assert.deepEqual([...initial].sort(), [false, true])
+})
+
 test("the sample visits carry a country, and some none", () => {
   const countries = usageFixture().map((visit) => visit.batches[0]?.events[0]?.f.country)
   const known = countries.filter((country) => country !== undefined)

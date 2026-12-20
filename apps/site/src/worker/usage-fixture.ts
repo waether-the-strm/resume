@@ -41,6 +41,8 @@ const chance = (random: () => number, p: number): boolean => random() < p
 const between = (random: () => number, min: number, max: number): number =>
   min + Math.floor(random() * (max - min + 1))
 
+const wholeSeconds = (ms: number): number => Math.round(ms / 1000) * 1000
+
 const visitId = (index: number): string => `samplevisit${String(index).padStart(8, "0")}`
 
 const stamp = (ms: number): string => new Date(ms).toISOString().slice(0, 19).replace("T", " ")
@@ -165,8 +167,9 @@ function playGame(
     event("game_end", at, {
       game,
       outcome,
-      playMs: at - startAt,
-      scoreMs: Math.max(0, at - startAt - lost * 500),
+      // Whole seconds, as the game says them (ADR 0022, amended 20 Dec).
+      playMs: wholeSeconds(at - startAt),
+      scoreMs: wholeSeconds(Math.max(0, at - startAt - lost * 500)),
       lost,
       freed: lost * 3,
       bricks: 24,
@@ -188,6 +191,7 @@ function playGame(
       game,
       result,
       place: result === "saved" ? between(random, 1, 10) : 0,
+      initial: chance(random, 0.25),
     })
   )
   at += 400
