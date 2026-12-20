@@ -257,8 +257,11 @@ type Via = "back" | "escape" | "menu" | "other"
 export function play(options: PlayOptions): { leave(): void } {
   const { from, words, board, hide, report } = options
   const root = document.documentElement
-  const start = from.getBoundingClientRect()
-  const measured = measureWords(options.targets)
+  // The pill and the words where the page sets them; measured again when a new game starts in a
+  // window of another size, so its stones are those of the page as it is laid out now.
+  let start = from.getBoundingClientRect()
+  let measured = measureWords(options.targets)
+  let measuredAt = { w: window.innerWidth, h: window.innerHeight }
   const pillText = from.textContent?.trim() ?? ""
 
   // The stage, laid over the whole view.
@@ -465,6 +468,7 @@ export function play(options: PlayOptions): { leave(): void } {
     field.replaceChildren()
     crumbs = []
     for (const p of particles.splice(0)) p.el.remove()
+    if (width !== measuredAt.w || height !== measuredAt.h) remeasure()
     played = { w: Math.round(width), h: Math.round(height) }
     accepted = { w: width, h: height }
     // With the stones the pill sheds its words and slims into a slab on the way down (Jan).
@@ -546,6 +550,17 @@ export function play(options: PlayOptions): { leave(): void } {
     hud.hidden = true
     hint.hidden = true
     render()
+  }
+
+  /** The page has been laid out for another window since it was measured (a resize, then Start
+   * over): its words and the pill are measured again where they stand now. */
+  function remeasure(): void {
+    const found = measureWords(options.targets)
+    const pill = from.getBoundingClientRect()
+    measuredAt = { w: width, h: height }
+    // Nothing to measure (the cover is gone): the last measure stays.
+    if (found.length > 0) measured = found
+    if (pill.width > 0 && pill.height > 0) start = pill
   }
 
   /** A word sets into its brick: it pops, a little late or early, so a row does not tick. */
