@@ -66,7 +66,8 @@ same step.
 ## In progress
 
 - **#440, a faster CI** (the plan and the numbers are on the issue). Left: #462 the four tests the
-  retry named, #463 the fixed waits, then Jan's one decision on a reduced suite for pull requests.
+  retry named and #463 the fixed waits. A pull request keeps the whole suite (Jan, 20 Dec; ADR
+  0023).
 - **#466, the end card rebuilt** (Jan, 20 Dec; branch `board/name-in-the-row`): the name in the
   board's row, a saved time can be removed; ADR 0021 is amended after the build. Parked: #467.
 - **#441 then #415:** production's data apart, then the reading of the usage in the private part.
@@ -90,7 +91,7 @@ same step.
 ## Next step
 
 1. `v2.0.4` on Jan's word, by the release steps above. Then #441: the three options on one screen.
-2. #440: review and merge #462 and #463; then the week's numbers and the one decision to Jan.
+2. #440: review and merge #462 and #463; then close it with the week's numbers.
 3. Reviews: #342, then #410 when it comes back. A Cursor batch on #96 (#151 first). #415 after #441.
 4. The welcome line and #249 as a `v2.0.x`; then the tester invitations, from the panel on strm.dev.
 5. **On Mon 11 Jan 2027** the cover's flag is deleted and `v2.1.0` is tagged (the last section of
