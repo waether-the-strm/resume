@@ -58,6 +58,16 @@ const en = {
     boardWide: "Fastest on wide screens",
     boardNote: "Everyone who played on a screen like yours: the ten fastest.",
     boardLocal: "The shared board could not be reached, so this one lives in this browser.",
+    // The two boards as tabs, on the end card and the card the menu opens (Jan, 20 Dec 2026).
+    // Each of these five is the lead session's draft, Jan's to change.
+    /** Draft: the tabs, beside a phone and a screen. Their full names are the titles above. */
+    tabNarrow: "Narrow",
+    tabWide: "Wide",
+    /** Draft: the note under the tab that is not the player's screen. */
+    boardOtherNarrow: "Everyone who played on a narrow screen: the ten fastest.",
+    boardOtherWide: "Everyone who played on a wide screen: the ten fastest.",
+    /** Draft: the way back from the board the menu opened. */
+    boardClose: "Back to the game",
     nameRefused: "That name cannot go on the board. Try another.",
     timeRefused: "The shared board did not take this time, so it is kept in this browser.",
     empty: "Nobody yet. Be first.",

@@ -394,6 +394,61 @@
 .game__note {
   color: var(--ink-mute);
 }
+/* The two boards as tabs (standings.ts): Narrow and Wide, each with its device's mark. The board
+   shown is the ink with the accent's line under it; the other is muted until pointed at. */
+.game__tabs {
+  display: flex;
+  gap: var(--space-base);
+}
+.game__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-height: 44px;
+  padding: 0 var(--space-hair);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-mute);
+  font: inherit;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color var(--motion-micro) var(--ease-out),
+    border-color var(--motion-micro) var(--ease-out);
+}
+.game__tab:hover {
+  color: var(--ink);
+}
+.game__tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+  cursor: default;
+}
+.game__tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+.game__tab-mark {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.game__panel {
+  display: grid;
+  gap: var(--space-tight);
+  animation: game-fade var(--motion-enter) var(--ease-out) backwards;
+}
+/* The card the menu opens: the board alone, and the way back to the game. */
+.game__close {
+  font-size: var(--type-body-size);
+}
+.game__close::before {
+  content: none;
+}
 .game__card .game__note {
   font-size: var(--type-micro-size);
   line-height: var(--type-micro-leading);
@@ -639,47 +694,6 @@
 .game.is-paused {
   cursor: auto;
 }
-.game__menu .ui-blob.is-board .game__menu-fastest {
-  color: var(--accent-text);
-}
-.game__menu-fastest .ui-blob__mark {
-  display: inline-block;
-  transition: rotate var(--motion-move) var(--ease-spring);
-}
-.ui-blob.is-board .game__menu-fastest .ui-blob__mark {
-  rotate: 180deg;
-}
-/* The board, unfolded under the grid like the strip of settings. */
-.game__menu-board {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows var(--motion-move) var(--ease-spring),
-    opacity var(--motion-enter) var(--ease-out);
-}
-.ui-blob.is-board .game__menu-board {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-.game__menu-board-clip {
-  overflow: hidden;
-  min-height: 0;
-  display: grid;
-  gap: var(--space-tight);
-  width: min(320px, calc(100vw - 4 * var(--space-base)));
-  white-space: normal;
-  color: var(--ink);
-  font-size: var(--type-body-size);
-}
-.ui-blob.is-board .game__menu-board-clip {
-  padding-block: var(--space-tight) var(--space-base);
-  padding-inline: var(--space-tight);
-}
-.game__menu .game__note {
-  font-size: var(--type-body-size);
-}
-
 /* The gem look, a prototype (gems.ts): the stones are drawn on a canvas under the words, so the
    CSS block and its crack step aside, and a set word is a pale, half-clear light in its stone. */
 .game__gems {

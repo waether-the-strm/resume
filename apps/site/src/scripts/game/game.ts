@@ -30,7 +30,7 @@ import {
   type Entry,
   type Standing,
 } from "./board.ts"
-import { asksOnResize, screenOf } from "../../lib/board-screen.ts"
+import { asksOnResize, SCREENS, screenOf, type Screen } from "../../lib/board-screen.ts"
 import { JUICE, PARAMS, scaleOf } from "./params.ts"
 import { covers, makeSplat, splatPath, type Splat } from "./splat.ts"
 import { createJelly, createShake, kick, shake, stepJelly, stepShake } from "./jelly.ts"
@@ -38,6 +38,7 @@ import { gameSound } from "./sound.ts"
 import { createGems, readColor, type GemTile, type NoGems } from "./gems.ts"
 import { pack, textLayer } from "./text-layer.ts"
 import { gameMenu, type MenuPrefs, type MenuWords } from "./menu.ts"
+import { boardTabs, type BoardTabs } from "./standings.ts"
 import {
   controlOf,
   controls,
@@ -86,6 +87,14 @@ export interface GameWords extends MenuWords {
   /** The board's title on each screen size: narrow and wide play on boards of their own. */
   boardNarrow: string
   boardWide: string
+  /** The tabs, short, beside each device's mark. */
+  tabNarrow: string
+  tabWide: string
+  /** The note under the board that is not the player's screen. */
+  boardOtherNarrow: string
+  boardOtherWide: string
+  /** The way back from the board the menu opened. */
+  boardClose: string
   boardNote: string
   boardLocal: string
   nameRefused: string
@@ -332,17 +341,15 @@ export function play(options: PlayOptions): { leave(): void } {
   // The menu (menu.ts): the board and the settings, in the corner. Open, it pauses the play.
   const menu = gameMenu({
     words,
-    board,
-    screen: () => screenOf(played.w),
+    board: () => openBoard(),
     prefs: options.prefs,
     storage: options.storage,
-    format: formatTime,
     again: () => restart(),
     leave: () => leave("menu"),
     report,
     onToggle: (open) => {
       if (open) said.menus += 1
-      stage.classList.toggle("is-paused", open || asking)
+      stage.classList.toggle("is-paused", open || asking || viewCard !== undefined)
       // Folding leaves the focus where it is (the burger); again and leave move it themselves.
       if (open) {
         keys.left = keys.right = false
@@ -437,6 +444,8 @@ export function play(options: PlayOptions): { leave(): void } {
   let last = 0
   let frame = 0
   let card: HTMLElement | undefined
+  /** The board the menu opened, before the game's end (`openBoard`). */
+  let viewCard: HTMLElement | undefined
   // The paddle's fall: from the pill to the bottom, with a bounce that the jelly rings out.
   const fall = { y: 0, v: 0, landed: false }
   let splat: Splat
@@ -991,25 +1000,26 @@ export function play(options: PlayOptions): { leave(): void } {
     )
     head.append(title, result)
 
-    const standings = el("section", "game__standings")
-    standings.setAttribute("aria-labelledby", "game-board-title")
-    const standingsHead = el("div", "game__standings-head")
-    const boardTitle = el(
-      "h3",
-      "game__board-title",
-      screen === "narrow" ? words.boardNarrow : words.boardWide
-    )
-    boardTitle.id = "game-board-title"
-    const note = el("p", "game__note", words.boardNote)
-    const tell = (): void => {
-      note.textContent = board.shared?.() === false ? words.boardLocal : words.boardNote
-    }
-    standingsHead.append(boardTitle, note)
     const list = el("ol", "game__board")
     // Under the list, what belongs to saving: before, what it does and the box; after, the line
     // that says it was done, and Remove.
     const under = el("div", "game__under")
-    standings.append(standingsHead, list, under)
+    // The note under the tabs, for this game's board: whose times, or where they are kept.
+    let ownNote = words.boardNote
+    // The two boards as tabs; this game's is shown first, with the player's row in it.
+    const {
+      section: standings,
+      note,
+      tabs,
+    } = twoBoards(screen, "game-board", {
+      nodes: [list, under],
+      note: () => ownNote,
+    })
+    const say = (text: string): void => {
+      ownNote = text
+      if (tabs.shown() === screen) note.textContent = text
+    }
+    const tell = (): void => say(board.shared?.() === false ? words.boardLocal : words.boardNote)
 
     // The player's row: one control, the field and the button joined to it, standing where the
     // time would take its place.
@@ -1052,14 +1062,7 @@ export function play(options: PlayOptions): { leave(): void } {
     card.append(head, standings, actions)
     stage.append(card)
 
-    const row = (e: Entry, className = "game__entry"): HTMLLIElement => {
-      const node = el("li", className)
-      node.append(
-        el("span", "game__entry-name", e.name),
-        el("span", "game__entry-time", `${formatTime(e.ms / 1000)} ${words.seconds}`)
-      )
-      return node
-    }
+    const row = entryRow
     /** A row after the ten: its place over every time on the board when the board knows it
      *  (`data-place`, drawn by game.css), else a dash. */
     const outside = (node: HTMLElement, out: boolean, place: number | undefined): void => {
@@ -1166,7 +1169,7 @@ export function play(options: PlayOptions): { leave(): void } {
       saved = true
       drawSaved(answer, name)
       tell()
-      if (refused === "time") note.textContent = words.timeRefused
+      if (refused === "time") say(words.timeRefused)
       statusText.textContent = words.savedNote
       remove.disabled = false
       showUnder(true)
@@ -1221,6 +1224,112 @@ export function play(options: PlayOptions): { leave(): void } {
       drawOpen()
       tell()
     })
+  }
+
+  /** A row of a board: the place (drawn by game.css), the name and the time. */
+  function entryRow(e: Entry, className = "game__entry"): HTMLLIElement {
+    const node = el("li", className)
+    node.append(
+      el("span", "game__entry-name", e.name),
+      el("span", "game__entry-time", `${formatTime(e.ms / 1000)} ${words.seconds}`)
+    )
+    return node
+  }
+
+  /**
+   * Both boards, as tabs (standings.ts), the one of `own` screen shown first. A board is read when
+   * it is first shown. `drawn` is the end card's own board: its nodes and its note are the card's,
+   * drawn and told by it.
+   */
+  function twoBoards(
+    own: Screen,
+    prefix: string,
+    drawn?: { nodes: Node[]; note: () => string }
+  ): { section: HTMLElement; note: HTMLElement; tabs: BoardTabs } {
+    const section = el("section", "game__standings")
+    section.setAttribute("aria-label", words.board)
+    const head = el("div", "game__standings-head")
+    const note = el("p", "game__note")
+    const lists = {} as Record<Screen, HTMLOListElement>
+    const read = new Set<Screen>()
+    const noteOf = (s: Screen): string => {
+      if (drawn && s === own) return drawn.note()
+      if (board.shared?.() === false) return words.boardLocal
+      if (s === own) return words.boardNote
+      return s === "narrow" ? words.boardOtherNarrow : words.boardOtherWide
+    }
+    const tabs = boardTabs(
+      own,
+      words,
+      (s) => {
+        note.textContent = noteOf(s)
+        if ((drawn && s === own) || read.has(s)) return
+        read.add(s)
+        void board
+          .top(s)
+          .catch((): Entry[] => [])
+          .then((entries) => {
+            lists[s].replaceChildren(
+              ...(entries.length
+                ? entries.map((e) => entryRow(e))
+                : [el("li", "game__entry is-empty", words.empty)])
+            )
+            if (tabs.shown() === s) note.textContent = noteOf(s)
+          })
+      },
+      prefix
+    )
+    for (const s of SCREENS) {
+      if (drawn && s === own) {
+        tabs.panels[s].append(...drawn.nodes)
+        continue
+      }
+      lists[s] = el("ol", "game__board")
+      tabs.panels[s].append(lists[s])
+    }
+    head.append(tabs.tabs, note)
+    section.append(head, tabs.panels.narrow, tabs.panels.wide)
+    tabs.show(own)
+    return { section, note, tabs }
+  }
+
+  /** The board the menu opens: the end card itself once the game has ended; before that, a card
+   *  of its own with both boards, no name to give, and the way back. The play waits while it is
+   *  open. */
+  function openBoard(): void {
+    if (card) {
+      card.querySelector<HTMLElement>('.game__tab[aria-selected="true"]')?.focus({
+        preventScroll: true,
+      })
+      return
+    }
+    if (viewCard) return
+    release()
+    const view = el("section", "game__card is-view")
+    view.setAttribute("aria-labelledby", "game-view-title")
+    const head = el("header", "game__head")
+    const title = el("h2", "game__won", words.board)
+    title.id = "game-view-title"
+    head.append(title)
+    const { section, tabs } = twoBoards(screenOf(played.w), "game-view")
+    const actions = el("div", "game__actions")
+    const close = el("button", "ui-pill is-quiet game__close", words.boardClose)
+    close.type = "button"
+    close.addEventListener("click", closeBoard)
+    actions.append(close)
+    view.append(head, section, actions)
+    viewCard = view
+    stage.append(view)
+    stage.classList.add("is-paused")
+    tabs.current().focus({ preventScroll: true })
+  }
+
+  function closeBoard(): void {
+    if (!viewCard) return
+    viewCard.remove()
+    viewCard = undefined
+    stage.classList.toggle("is-paused", menu.isOpen() || asking)
+    stage.focus({ preventScroll: true })
   }
 
   /** The game ended: won, left by the player, or the page was hidden under it (once a game).
@@ -1283,6 +1392,7 @@ export function play(options: PlayOptions): { leave(): void } {
 
   function restart(): void {
     done()
+    closeBoard()
     closeNotice()
     unfit()
     card?.remove()
@@ -1304,9 +1414,13 @@ export function play(options: PlayOptions): { leave(): void } {
   const onDown = (event: PointerEvent): void => {
     sound.wake()
     if (menu.contains(event.target)) return
-    // A press outside the open menu folds it, and launches nothing.
+    // A press outside the open menu folds it, and launches nothing; so does one outside the board.
     if (menu.isOpen()) {
       menu.close()
+      return
+    }
+    if (viewCard) {
+      if (!viewCard.contains(event.target as Node)) closeBoard()
       return
     }
     if (phase !== "play" || asking || (event.target as HTMLElement).closest(".game__card")) return
@@ -1322,6 +1436,7 @@ export function play(options: PlayOptions): { leave(): void } {
       // Escape answers the resize notice first (play on), folds the menu next, then leaves.
       if (asking) resume()
       else if (menu.isOpen()) menu.close()
+      else if (viewCard) closeBoard()
       else leave("escape")
       return
     }
@@ -1438,8 +1553,8 @@ export function play(options: PlayOptions): { leave(): void } {
     }
   }
 
-  /** The play waits: the menu is open, or the resize notice is. */
-  const held = (): boolean => menu.isOpen() || asking
+  /** The play waits: the menu is open, the board it opened, or the resize notice. */
+  const held = (): boolean => menu.isOpen() || asking || viewCard !== undefined
 
   function ask(): void {
     if (asking) return
@@ -1458,7 +1573,7 @@ export function play(options: PlayOptions): { leave(): void } {
     asking = false
     notice.hidden = true
     stage.inert = false
-    stage.classList.toggle("is-paused", menu.isOpen())
+    stage.classList.toggle("is-paused", menu.isOpen() || viewCard !== undefined)
   }
 
   /** Play on, between the bars, in the window as it is now. */

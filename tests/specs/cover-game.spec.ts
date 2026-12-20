@@ -153,12 +153,11 @@ test.describe("with motion", () => {
     await page.keyboard.press("Space")
     await expect(page.locator(".game__clock")).not.toHaveText(/^0\.0/)
 
-    // Open: the play stops, the board shows first.
+    // Open: the play stops; the board is not in the menu, its cell opens the board's card.
     await burger.click()
     await expect(burger).toHaveAttribute("aria-expanded", "true")
     await expect(page.locator(".game.is-paused")).toBeVisible()
-    await expect(menu).toHaveClass(/is-board/)
-    await expect(page.locator(".game__menu .game__board")).toBeVisible()
+    await expect(page.locator(".game__menu .game__board")).toHaveCount(0)
     const paused = await page.locator(".game__clock").textContent()
     await page.waitForTimeout(400)
     await expect(page.locator(".game__clock")).toHaveText(paused ?? "")
@@ -238,6 +237,69 @@ test.describe("with motion", () => {
     await expect(page.locator(".cover__words")).toHaveCSS("visibility", "visible")
   })
 
+  test("the menu's fastest opens both boards as tabs, the screen's own first; no name to give; Escape goes back to the game", async ({
+    page,
+  }) => {
+    const asked: string[] = []
+    await page.route("**/api/board?*", (route) => {
+      const screen = new URL(route.request().url()).searchParams.get("screen") ?? ""
+      asked.push(screen)
+      return route.fulfill({
+        json: { entries: [{ name: screen === "wide" ? "Wendy" : "Nell", ms: 30_000, at: "" }] },
+      })
+    })
+    await openPair(page)
+    await expect(fun(page)).toHaveCSS("pointer-events", "auto")
+    await fun(page).click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 5000 })
+    await page.keyboard.press("Space")
+    await expect(page.locator(".game__clock")).not.toHaveText(/^0\.0/)
+    await page.getByRole("button", { name: "Game menu" }).click()
+    await page.getByRole("button", { name: "fastest" }).click()
+    const card = page.locator(".game__card.is-view")
+    await expect(card).toBeVisible()
+    await expect(page.getByRole("button", { name: "Game menu" })).toHaveAttribute(
+      "aria-expanded",
+      "false"
+    )
+    // The play waits while the board is open.
+    await expect(page.locator(".game.is-paused")).toBeVisible()
+    const paused = await page.locator(".game__clock").textContent()
+    // Narrow first, then Wide, whatever the screen; the screen's own is chosen and focused.
+    const tabs = page.getByRole("tab")
+    await expect(tabs).toHaveText(["Narrow", "Wide"])
+    const wide = page.getByRole("tab", { name: "Fastest on wide screens" })
+    await expect(wide).toHaveAttribute("aria-selected", "true")
+    await expect(wide).toBeFocused()
+    await expect(card.getByRole("tabpanel")).toContainText("Wendy")
+    await expect(card.locator(".game__note")).toHaveText(
+      "Everyone who played on a screen like yours: the ten fastest."
+    )
+    // No name to give: nobody has finished a game.
+    await expect(card.locator(".game__input")).toHaveCount(0)
+    // The arrow keys move between the tabs and show the board.
+    await page.keyboard.press("ArrowLeft")
+    const narrow = page.getByRole("tab", { name: "Fastest on narrow screens" })
+    await expect(narrow).toBeFocused()
+    await expect(narrow).toHaveAttribute("aria-selected", "true")
+    await expect(card.getByRole("tabpanel")).toContainText("Nell")
+    await expect(card.locator(".game__note")).toHaveText(
+      "Everyone who played on a narrow screen: the ten fastest."
+    )
+    expect(asked).toEqual(["wide", "narrow"])
+    await expect(page.locator(".game__clock")).toHaveText(paused ?? "")
+    // Escape closes the board and the play goes on; a second leaves.
+    await page.keyboard.press("Escape")
+    await expect(card).toHaveCount(0)
+    await expect(game(page)).toBeVisible()
+    await expect(page.locator(".game__clock")).not.toHaveText(paused ?? "")
+    await page.getByRole("button", { name: "Game menu" }).click()
+    await page.getByRole("button", { name: "fastest" }).click()
+    await page.getByRole("button", { name: "Back to the game" }).click()
+    await expect(card).toHaveCount(0)
+    await expect(game(page)).toBeFocused()
+  })
+
   test("a bot plays to the end; the time goes on the shared board, comes off with Remove, goes on again, and Again plays again", async ({
     page,
     browser,
@@ -263,7 +325,9 @@ test.describe("with motion", () => {
     await expect(page.locator(".game__again")).toBeFocused()
     await expect(page.locator(".game__status-text")).toHaveText("Saved to the board.")
     // Kept on the shared board, not in this browser: another visitor sees it.
-    await expect(page.locator(".game__board-title")).toHaveText("Fastest on wide screens")
+    await expect(page.getByRole("tab", { selected: true })).toHaveAccessibleName(
+      "Fastest on wide screens"
+    )
     const stored = await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))
     expect(stored).toBeNull()
     const other = await browser.newPage()
@@ -457,7 +521,9 @@ test.describe("the shared board, narrow screens", () => {
     test.setTimeout(180_000)
     await page.goto(`${PATH}?play=bot`)
     await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
-    await expect(page.locator(".game__board-title")).toHaveText("Fastest on narrow screens")
+    await expect(page.getByRole("tab", { selected: true })).toHaveAccessibleName(
+      "Fastest on narrow screens"
+    )
     await page.locator(".game__input").fill("Narrow Nell")
     await page.locator(".game__name-save").click()
     await expect(page.locator(".game__entry.is-mine")).toContainText("Narrow Nell")
@@ -895,6 +961,34 @@ test.describe("the player's row", () => {
             : (n.querySelector(".game__entry-name")?.textContent ?? "")
         )
       )
+
+  test("the other board is a tab away: its own list and note; back, the row keeps its name and focus moves with the tabs; the menu's fastest leads to the card", async ({
+    page,
+  }) => {
+    await toTheCard(page, { read: { entries: rows(["Ada"], FAST) } })
+    await expect.poll(() => listed(page)).toEqual(["Ada", "mine"])
+    await page.locator(".game__input").fill("Grace")
+    const wide = page.getByRole("tab", { name: "Fastest on wide screens" })
+    const narrow = page.getByRole("tab", { name: "Fastest on narrow screens" })
+    await expect(wide).toHaveAttribute("aria-selected", "true")
+    await narrow.click()
+    await expect(narrow).toHaveAttribute("aria-selected", "true")
+    await expect(page.locator(".game__input")).toBeHidden()
+    await expect(page.locator(".game__card .game__note")).toHaveText(
+      "Everyone who played on a narrow screen: the ten fastest."
+    )
+    await expect(page.getByRole("tabpanel")).toContainText("Ada")
+    await wide.click()
+    await expect(page.locator(".game__input")).toHaveValue("Grace")
+    await expect(page.locator(".game__card .game__note")).toHaveText(
+      "Everyone who played on a screen like yours: the ten fastest."
+    )
+    // On the ended game the menu's fastest is this card: no second one, the focus on its tab.
+    await page.getByRole("button", { name: "Game menu" }).click()
+    await page.getByRole("button", { name: "fastest" }).click()
+    await expect(page.locator(".game__card")).toHaveCount(1)
+    await expect(wide).toBeFocused()
+  })
 
   test("before the board arrives the row stands alone at place 1, and no 'Nobody yet' line", async ({
     page,
