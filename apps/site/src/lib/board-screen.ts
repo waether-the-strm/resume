@@ -24,3 +24,23 @@ export const SIDE_MAX = 10_000
 
 export const isSide = (n: unknown): n is number =>
   typeof n === "number" && Number.isInteger(n) && n >= SIDE_MIN && n <= SIDE_MAX
+
+/** A resize this small, on each side, is fitted without a word: a browser's bar sliding in or out
+ * (Jan, 19 Dec 2026; ADR 0025). */
+export const QUIET_RESIZE = 0.15
+
+/**
+ * Whether a window resized during a game asks the player (pause, start over or play on) or is
+ * fitted quietly. It asks when either side changed by more than `QUIET_RESIZE`, and always when
+ * the window crossed the line between narrow and wide, so small steps never walk a desktop
+ * across it unnoticed.
+ */
+export function asksOnResize(
+  board: { w: number; h: number },
+  view: { w: number; h: number }
+): boolean {
+  if (screenOf(view.w) !== screenOf(board.w)) return true
+  return (
+    Math.abs(view.w / board.w - 1) > QUIET_RESIZE || Math.abs(view.h / board.h - 1) > QUIET_RESIZE
+  )
+}

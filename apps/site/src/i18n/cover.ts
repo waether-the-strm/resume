@@ -52,6 +52,13 @@ const en = {
     again: "Again",
     back: "Back to the cover",
     wide: "Wider",
+    /** The window changed shape during a game (ADR 0025). The lead session's draft for Jan. */
+    resized: {
+      title: "Window resized",
+      text: "Start over to fill it, or play on as it was.",
+      restart: "Start over",
+      resume: "Play on",
+    },
     // The menu in the corner (menu.ts): drafts for Jan.
     menu: "Game menu",
     menuBoard: "fastest",

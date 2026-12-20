@@ -329,9 +329,12 @@ test.describe("the gems", () => {
     })
     expect(size.w).toBe(size.ww)
     expect(size.h).toBe(size.hh)
-    // A resize keeps playing without an error.
+    // A resize during the play draws the board whole between bars, without an error, and waits
+    // on the notice (ADR 0025).
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
     await page.setViewportSize({ width: 700, height: 700 })
     await page.setViewportSize({ width: 1100, height: 720 })
+    await expect(page.locator(".game__resized")).toBeVisible()
     // The context is lost: the board falls back to the CSS blocks and the DOM's words.
     await page.locator(".game__gems").evaluate((c) => {
       const gl = (c as HTMLCanvasElement).getContext("webgl2")
@@ -349,6 +352,9 @@ test.describe("the gems", () => {
     await expect
       .poll(() => page.locator(".game__paddle").evaluate((p) => p.getBoundingClientRect().height))
       .toBeGreaterThan(30)
+    // Escape plays on first, then leaves.
+    await page.keyboard.press("Escape")
+    await expect(page.locator(".game__resized")).toBeHidden()
     await page.keyboard.press("Escape")
     await expect(stage).toHaveCount(0)
     expect(errors).toEqual([])
@@ -542,6 +548,116 @@ test.describe("the shared board, unreachable", () => {
       "Everyone who played on a screen like yours: the ten fastest."
     )
     expect(await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))).toBeNull()
+  })
+})
+
+// A window that changes shape during a game (ADR 0025): the board keeps its own, drawn whole
+// between bars, and the play waits until the player starts over or plays on.
+test.describe("a resized window", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  const clock = (page: Page) => page.locator(".game__clock").innerText()
+
+  test("pauses the play, keeps the board's shape between bars, and plays on when asked", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    // The ball is in play: the clock runs.
+    await expect.poll(() => clock(page), { timeout: 20_000 }).not.toMatch(/^0\.0/)
+    await page.setViewportSize({ width: 900, height: 900 })
+    const notice = page.locator(".game__resized")
+    await expect(notice).toBeVisible()
+    await expect(notice).toContainText("Window resized")
+    await expect(page.locator(".game__resized-resume")).toBeFocused()
+    await expect(game(page)).toHaveClass(/is-fitted/)
+    await expect(page.locator(".game__bars")).toBeVisible()
+    // The board keeps its size and shape, scaled to the new width, centred between two bars.
+    const box = await game(page).boundingBox()
+    expect(box?.width).toBeCloseTo(900, 0)
+    expect(box?.height).toBeCloseTo((720 * 900) / 1280, 0)
+    expect(box?.y).toBeCloseTo((900 - (720 * 900) / 1280) / 2, 0)
+    // The play waits.
+    const held = await clock(page)
+    await page.waitForTimeout(800)
+    expect(await clock(page)).toBe(held)
+    await page.locator(".game__resized-resume").click()
+    await expect(notice).toBeHidden()
+    await expect(game(page)).toHaveClass(/is-fitted/)
+    await expect.poll(() => clock(page), { timeout: 5_000 }).not.toBe(held)
+    // Played on: a small nudge from the window the player accepted does not ask again.
+    await page.setViewportSize({ width: 910, height: 900 })
+    await page.waitForTimeout(300)
+    await expect(notice).toBeHidden()
+    // Asked again, then back to the board's own size: the bars and the notice go, and the
+    // keyboard is on the game.
+    await page.setViewportSize({ width: 600, height: 900 })
+    await expect(notice).toBeVisible()
+    // Modal: Tab stays on its two buttons, and the game behind is inert.
+    await page.keyboard.press("Tab")
+    await expect(page.locator(".game__resized-restart")).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(page.locator(".game__resized-resume")).toBeFocused()
+    await expect(notice).toHaveAttribute("aria-modal", "true")
+    expect(await game(page).evaluate((g) => (g as HTMLElement).inert)).toBe(true)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await expect(notice).toBeHidden()
+    await expect(game(page)).not.toHaveClass(/is-fitted/)
+    await expect(page.locator(".game__bars")).toBeHidden()
+    await expect(game(page)).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(game(page)).toHaveCount(0)
+    await expect(page.locator(".game__bars, .game__resized")).toHaveCount(0)
+  })
+
+  test("a small change is only fitted, the play goes on; a small step across 760 px asks", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await expect.poll(() => clock(page), { timeout: 20_000 }).not.toMatch(/^0\.0/)
+    // A browser's bar slides in: the board is fitted, nothing asks, the clock runs.
+    await page.setViewportSize({ width: 1280, height: 660 })
+    await expect(game(page)).toHaveClass(/is-fitted/)
+    const before = await clock(page)
+    await expect.poll(() => clock(page), { timeout: 5_000 }).not.toBe(before)
+    await expect(page.locator(".game__resized")).toBeHidden()
+    await page.keyboard.press("Escape")
+    await expect(game(page)).toHaveCount(0)
+
+    // From just wide of the line, a few pixels across it asks.
+    await page.setViewportSize({ width: 780, height: 720 })
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await page.setViewportSize({ width: 750, height: 720 })
+    await expect(page.locator(".game__resized")).toBeVisible()
+  })
+
+  test("Start over plays a new game that fills the new window; Escape plays on", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(`${PATH}?play=bot`)
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 10_000 })
+    await page.setViewportSize({ width: 1000, height: 800 })
+    await expect(page.locator(".game__resized")).toBeVisible()
+    // Escape answers the notice first: play on, the game stays.
+    await page.keyboard.press("Escape")
+    await expect(page.locator(".game__resized")).toBeHidden()
+    await expect(game(page)).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.locator(".game__resized")).toBeVisible()
+    await page.locator(".game__resized-restart").click()
+    await expect(page.locator(".game__resized")).toBeHidden()
+    await expect(game(page)).not.toHaveClass(/is-fitted/)
+    const box = await game(page).boundingBox()
+    expect([box?.width, box?.height]).toEqual([390, 844])
+    await expect(page.locator(".game__brick").first()).toBeVisible()
   })
 })
 

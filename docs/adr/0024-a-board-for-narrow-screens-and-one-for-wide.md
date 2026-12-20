@@ -19,8 +19,8 @@ were racing on different games.
   `apps/site/src/lib/board-screen.ts`, shared by the game and the Worker.
 - Every time keeps the board's **exact size** (`w`, `h`) next to its board (migration 0006), so a
   third board or a fair conversion can come later, from real rows.
-- If the window is resized during a game, the **narrowest** size it was played at counts: a time
-  cannot be moved to the wide board by widening the window before saving.
+- If the window is resized during a game, the narrowest size it was played at counts. Superseded by
+  ADR 0025: once the play starts the board keeps its size, so the time keeps it too.
 - The times saved before the split (since `v2.0.1`) went on the **narrow** board, size unknown
   (Jan).
 - The browser's own board, used when the shared one fails, is split the same way
