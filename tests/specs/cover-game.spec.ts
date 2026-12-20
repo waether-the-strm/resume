@@ -238,7 +238,7 @@ test.describe("with motion", () => {
     await expect(page.locator(".cover__words")).toHaveCSS("visibility", "visible")
   })
 
-  test("a bot plays to the end; the time goes on the shared board, and Again plays again", async ({
+  test("a bot plays to the end; the time goes on the shared board, comes off with Remove, goes on again, and Again plays again", async ({
     page,
     browser,
   }) => {
@@ -254,20 +254,35 @@ test.describe("with motion", () => {
     expect(time).toMatch(/^\d+\.\d s$/)
     await expect(page.locator(".game__input")).toBeFocused()
     await page.locator(".game__input").fill("  Ada   Lovelace ")
-    await page.locator(".game__save").click()
+    // As the field holds it (at most 16 characters): what comes back after Remove.
+    const typed = await page.locator(".game__input").inputValue()
+    await page.locator(".game__name-save").click()
     const mine = page.locator(".game__entry.is-mine")
     await expect(mine).toContainText("Ada Lovelace")
     await expect(mine).toContainText(time)
     await expect(page.locator(".game__again")).toBeFocused()
+    await expect(page.locator(".game__status-text")).toHaveText("Saved to the board.")
     // Kept on the shared board, not in this browser: another visitor sees it.
     await expect(page.locator(".game__board-title")).toHaveText("Fastest on wide screens")
     const stored = await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))
     expect(stored).toBeNull()
     const other = await browser.newPage()
-    const board = await (
-      await other.request.get(new URL("/api/board?screen=wide", page.url()).href)
-    ).json()
-    expect(board.entries.map((e: { name: string }) => e.name)).toContain("Ada Lovelace")
+    const names = async () =>
+      (
+        (await (
+          await other.request.get(new URL("/api/board?screen=wide", page.url()).href)
+        ).json()) as { entries: { name: string }[] }
+      ).entries.map((e) => e.name)
+    expect(await names()).toContain("Ada Lovelace")
+    // Remove: off the shared board, the field back with the name in it; then saved again.
+    await page.getByRole("button", { name: "Remove" }).click()
+    await expect(page.locator(".game__input")).toBeFocused()
+    await expect(page.locator(".game__input")).toHaveValue(typed)
+    expect(await names()).not.toContain("Ada Lovelace")
+    await page.locator(".game__input").fill("Ada")
+    await page.locator(".game__name-save").click()
+    await expect(mine).toContainText("Ada")
+    expect(await names()).toContain("Ada")
     await other.close()
     await page.locator(".game__again").click()
     await expect(card).toHaveCount(0)
@@ -438,7 +453,7 @@ test.describe("the shared board, narrow screens", () => {
     await expect(page.locator(".game__card")).toBeVisible({ timeout: 150_000 })
     await expect(page.locator(".game__board-title")).toHaveText("Fastest on narrow screens")
     await page.locator(".game__input").fill("Narrow Nell")
-    await page.locator(".game__save").click()
+    await page.locator(".game__name-save").click()
     await expect(page.locator(".game__entry.is-mine")).toContainText("Narrow Nell")
     const other = await browser.newPage()
     const names = async (screen: string) =>
@@ -495,10 +510,17 @@ test.describe("the shared board, unreachable", () => {
       "The shared board could not be reached, so this one lives in this browser."
     )
     await page.locator(".game__input").fill("Offline")
-    await page.locator(".game__save").click()
+    await page.locator(".game__name-save").click()
     await expect(page.locator(".game__entry.is-mine")).toContainText("Offline")
     const stored = await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))
     expect(JSON.parse(stored ?? "[]")).toHaveLength(1)
+    // Removed from this browser's board too, and the time can go on it again.
+    await page.getByRole("button", { name: "Remove" }).click()
+    await expect(page.locator(".game__input")).toBeFocused()
+    const after = await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))
+    expect(JSON.parse(after ?? "[]")).toHaveLength(0)
+    await page.locator(".game__name-save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Offline")
   })
 
   test("a read that fails is that read alone: the save still goes to the shared board", async ({
@@ -535,7 +557,7 @@ test.describe("the shared board, unreachable", () => {
     const saved = page.waitForRequest(
       (r) => r.method() === "POST" && r.url().endsWith("/api/board")
     )
-    await page.locator(".game__save").click()
+    await page.locator(".game__name-save").click()
     await saved
     await expect(page.locator(".game__entry.is-mine")).toContainText("Read Lost")
     await expect(page.locator(".game__card .game__note")).toHaveText(
@@ -573,45 +595,64 @@ test.describe("the name on the board", () => {
     return posted
   }
 
-  test("the card says what saving does, between the field and the button; the box is off, and the keyboard reaches it", async ({
+  test("the card says what saving does under the list; the box is off, and the keyboard reaches it", async ({
     page,
   }) => {
     await toTheCard(page)
     const field = page.locator(".game__input")
     const note = page.locator(".game__name-note")
     await expect(note).toHaveText("Your name and time will be visible to everyone here.")
-    // A reader hears the line as the field's description.
+    // A reader hears the field by its label, and the line as its description.
+    await expect(field).toHaveAccessibleName("Your name for the board")
     await expect(field).toHaveAccessibleDescription(
       "Your name and time will be visible to everyone here."
     )
+    await expect(field).toHaveAttribute("placeholder", "Your name")
     const box = page.getByRole("checkbox", { name: "Show only my first letter" })
     await expect(box).toBeVisible()
     await expect(box).not.toBeChecked()
-    // In this order in the form: the field, the line, the box, the button.
-    const order = await page
-      .locator(".game__form > *")
-      .evaluateAll((nodes) => nodes.map((node) => node.className))
-    expect(order).toEqual([
-      "game__label",
-      "game__input",
-      "game__name-note",
-      "game__initial",
-      "ui-pill game__save",
+    // The field and its button in the player's row; under the list, the line and the box.
+    const parts = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluateAll((nodes) => nodes.map((node) => node.className.replace(/ is-\S+/g, "")))
+    expect(await parts(".game__entry.is-open > *")).toEqual(["game__name", "game__entry-time"])
+    expect(await parts(".game__name > *")).toEqual(["game__input", "game__name-save"])
+    expect(await parts(".game__under > *")).toEqual(["game__name-note", "game__initial"])
+    expect(await parts(".game__card > *")).toEqual([
+      "game__head",
+      "game__standings",
+      "game__actions",
     ])
-    // The whole line is the target: at least 44 px tall. Its own height, not its box on screen:
-    // the card is still scaling in (from 0.96) while this is read.
-    const target = await page
-      .locator(".game__initial")
-      .evaluate((node) => (node as HTMLElement).offsetHeight)
-    expect(target).toBeGreaterThanOrEqual(44)
-    // Tab from the field reaches the box, Space ticks it, Tab goes on to the button.
+    // Each target at least 44 px tall: the box's line, and the joined control (its button is
+    // 42 px inside the control's border). Their own heights: the card is still scaling in.
+    const height = (selector: string) =>
+      page.locator(selector).evaluate((node) => (node as HTMLElement).offsetHeight)
+    expect(await height(".game__initial")).toBeGreaterThanOrEqual(44)
+    expect(await height(".game__name")).toBeGreaterThanOrEqual(44)
+    // Tab from the field reaches its button, then the box; Space ticks it.
     await expect(field).toBeFocused()
+    await page.keyboard.press("Tab")
+    await expect(page.locator(".game__name-save")).toBeFocused()
     await page.keyboard.press("Tab")
     await expect(box).toBeFocused()
     await page.keyboard.press("Space")
     await expect(box).toBeChecked()
-    await page.keyboard.press("Tab")
-    await expect(page.locator(".game__save")).toBeFocused()
+  })
+
+  test("the joined button waits for a name: disabled while the cleaned name is empty", async ({
+    page,
+  }) => {
+    await toTheCard(page)
+    const field = page.locator(".game__input")
+    const save = page.locator(".game__name-save")
+    await expect(save).toHaveText("Save")
+    await field.fill("   ")
+    await expect(save).toBeDisabled()
+    await field.press("Enter")
+    await expect(page.locator(".game__entry.is-open")).toHaveCount(1)
+    await field.fill("Ola")
+    await expect(save).toBeEnabled()
   })
 
   test("ticked: only the first letter and three bullets are sent, and the board shows them", async ({
@@ -628,15 +669,16 @@ test.describe("the name on the board", () => {
     expect(JSON.parse(posted[0] ?? "{}").name).toBe(`M${BULLETS}`)
     expect(posted.join("")).not.toContain("Marta")
     expect(posted.join("")).not.toContain("arta")
-    // Saved is saved: the box cannot be unticked to save again.
-    await expect(page.getByRole("checkbox", { name: "Show only my first letter" })).toBeDisabled()
-    await expect(page.locator(".game__save")).toBeDisabled()
+    // Saved: the row is a row like the others, and the box is gone with the field.
+    await expect(page.locator(".game__initial")).toHaveCount(0)
+    await expect(page.locator(".game__name")).toHaveCount(0)
+    await expect(page.locator(".game__status-text")).toHaveText("Saved to the board.")
   })
 
   test("unticked: the name is sent as typed, as before", async ({ page }) => {
     const posted = await toTheCard(page)
     await page.locator(".game__input").fill("Marta")
-    await page.locator(".game__save").click()
+    await page.locator(".game__name-save").click()
     await expect(page.locator(".game__entry.is-mine")).toContainText("Marta")
     expect(posted).toHaveLength(1)
     expect(JSON.parse(posted[0] ?? "{}").name).toBe("Marta")
@@ -653,11 +695,297 @@ test.describe("the name on the board", () => {
     await expect(page.locator(".game__card")).toBeVisible()
     await page.locator(".game__input").fill("Marta")
     await page.getByRole("checkbox", { name: "Show only my first letter" }).check()
-    await page.locator(".game__save").click()
+    await page.locator(".game__name-save").click()
     await expect(page.locator(".game__entry.is-mine")).toContainText(`M${BULLETS}`)
     // The browser's board is kept per screen size since #445; this test's window is wide.
     const stored = await page.evaluate(() => localStorage.getItem("strm-play-board-wide"))
     expect(JSON.parse(stored ?? "[]").map((e: { name: string }) => e.name)).toEqual([`M${BULLETS}`])
     expect(stored).not.toContain("Marta")
+  })
+})
+
+// The name in the board's row (#466): the player's row stands where the time would take its
+// place, holds the field and its joined button, and after saving is a row like the others, with
+// Remove under the list. The board here is answered by the test, so the rows are known.
+test.describe("the player's row", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
+  /** A time faster than any bot's, and one slower. */
+  const FAST = 1_000
+  const SLOW = 3_000_000
+  const at = "2026-12-20 10:00:00"
+  const rows = (names: string[], ms: number) => names.map((name) => ({ name, ms, at }))
+
+  interface Answers {
+    /** The board's read: its ten, and the place when the board knows it. */
+    read?: { entries: { name: string; ms: number; at: string }[]; place?: number }
+    /** Held until this resolves. */
+    hold?: Promise<void>
+    /** The answer to a save; by default the time goes on the board read, at its place. */
+    save?: (body: { name: string; ms: number }) => { status: number; json: unknown }
+    remove?: () => { status: number; json: unknown }
+  }
+
+  /** Plays a bot's game to the card, the board answered as given; keeps what was sent. */
+  async function toTheCard(page: Page, answers: Answers = {}) {
+    const sent: { method: string; body: string }[] = []
+    const read = answers.read ?? { entries: [] }
+    await page.route(isBoard, async (route) => {
+      const request = route.request()
+      if (request.method() === "GET") {
+        await answers.hold
+        return route.fulfill({ json: { screen: "wide", ...read } })
+      }
+      sent.push({ method: request.method(), body: request.postData() ?? "" })
+      if (request.method() === "DELETE") {
+        return route.fulfill(
+          answers.remove?.() ?? { status: 200, json: { entries: read.entries, place: read.place } }
+        )
+      }
+      const body = request.postDataJSON() as { name: string; ms: number }
+      if (answers.save) return route.fulfill(answers.save(body))
+      const entries = [...read.entries, { name: body.name, ms: body.ms, at }].sort(
+        (a, b) => a.ms - b.ms
+      )
+      const rank = entries.findIndex((e) => e.name === body.name)
+      return route.fulfill({ status: 201, json: { entries: entries.slice(0, 10), rank } })
+    })
+    await handOverClock(page)
+    await page.goto(`${PATH}?play=bot`)
+    await playToTheEnd(page)
+    await expect(page.locator(".game__card")).toBeVisible()
+    return sent
+  }
+
+  /** The list as read: each row's name, or "mine" for the open row; and the open row's index. */
+  const listed = (page: Page) =>
+    page
+      .locator(".game__card .game__entry")
+      .evaluateAll((nodes) =>
+        nodes.map((n) =>
+          n.classList.contains("is-open")
+            ? "mine"
+            : (n.querySelector(".game__entry-name")?.textContent ?? "")
+        )
+      )
+
+  test("before the board arrives the row stands alone at place 1, and no 'Nobody yet' line", async ({
+    page,
+  }) => {
+    let release = () => {}
+    const hold = new Promise<void>((done) => (release = done))
+    await toTheCard(page, { read: { entries: rows(["Ada"], FAST) }, hold })
+    expect(await listed(page)).toEqual(["mine"])
+    await expect(page.locator(".game__card .game__entry.is-empty")).toHaveCount(0)
+    release()
+    await expect.poll(() => listed(page)).toEqual(["Ada", "mine"])
+  })
+
+  test("with a board of two, the row stands between the faster and the slower", async ({
+    page,
+  }) => {
+    await toTheCard(page, {
+      read: { entries: [...rows(["Ada"], FAST), ...rows(["Ola"], SLOW)] },
+    })
+    await expect.poll(() => listed(page)).toEqual(["Ada", "mine", "Ola"])
+  })
+
+  test("with a board of ten, the row takes its place and the tenth is not shown", async ({
+    page,
+  }) => {
+    const fast = ["A1", "A2", "A3", "A4"]
+    const slow = ["S5", "S6", "S7", "S8", "S9", "S10"]
+    await toTheCard(page, { read: { entries: [...rows(fast, FAST), ...rows(slow, SLOW)] } })
+    await expect.poll(() => listed(page)).toEqual([...fast, "mine", "S5", "S6", "S7", "S8", "S9"])
+  })
+
+  test("outside the ten, the row stands after it with its real place, and keeps it once saved", async ({
+    page,
+  }) => {
+    const ten = Array.from({ length: 10 }, (_, i) => `F${i + 1}`)
+    await toTheCard(page, {
+      read: { entries: rows(ten, FAST), place: 127 },
+      save: ({ name, ms }) => ({
+        status: 201,
+        json: { entries: rows(ten, FAST), rank: -1, place: 127, name, ms },
+      }),
+    })
+    await expect.poll(() => listed(page)).toEqual([...ten, "mine"])
+    const open = page.locator(".game__entry.is-open")
+    await expect(open).toHaveClass(/\bis-out\b/)
+    await expect(open).toHaveAttribute("data-place", "127")
+    // One column for every row: a three-digit place moves every name, so they still line up.
+    const lefts = await page.evaluate(() => {
+      const left = (s: string) => document.querySelector(s)?.getBoundingClientRect().left ?? -1
+      return [left(".game__entry-name"), left(".game__name")]
+    })
+    expect(Math.abs((lefts[0] ?? 0) - (lefts[1] ?? 1))).toBeLessThan(1)
+    await page.locator(".game__input").fill("Marta")
+    await page.locator(".game__name-save").click()
+    const mine = page.locator(".game__entry.is-mine")
+    await expect(mine).toContainText("Marta")
+    await expect(mine).toHaveClass(/\bis-out\b/)
+    await expect(mine).toHaveAttribute("data-place", "127")
+  })
+
+  test("outside the ten without a known place (this browser's board), the row shows a dash", async ({
+    page,
+  }) => {
+    const ten = Array.from({ length: 10 }, (_, i) => `F${i + 1}`)
+    await toTheCard(page, { read: { entries: rows(ten, FAST) } })
+    await expect.poll(() => listed(page)).toEqual([...ten, "mine"])
+    const open = page.locator(".game__entry.is-open")
+    await expect(open).toHaveClass(/\bis-out\b/)
+    await expect(open).not.toHaveAttribute("data-place", /.*/)
+    expect(await open.evaluate((node) => getComputedStyle(node, "::before").content)).toBe('"–"')
+  })
+
+  test("when the board arrives late, the field keeps its focus, its text and its caret", async ({
+    page,
+  }) => {
+    let release = () => {}
+    const hold = new Promise<void>((done) => (release = done))
+    await toTheCard(page, {
+      read: { entries: [...rows(["Ada"], FAST), ...rows(["Ola"], SLOW)] },
+      hold,
+    })
+    const field = page.locator(".game__input")
+    await expect(field).toBeFocused()
+    await field.fill("Mrta")
+    // The caret after the M, and the node marked, to tell it is the same one after.
+    await field.evaluate((node) => {
+      const input = node as HTMLInputElement & { kept?: boolean }
+      input.setSelectionRange(1, 1)
+      input.kept = true
+    })
+    release()
+    await expect.poll(() => listed(page)).toEqual(["Ada", "mine", "Ola"])
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue("Mrta")
+    expect(
+      await field.evaluate((node) => {
+        const input = node as HTMLInputElement & { kept?: boolean }
+        return [input.kept, input.selectionStart, input.selectionEnd]
+      })
+    ).toEqual([true, 1, 1])
+    await page.keyboard.type("a")
+    await expect(field).toHaveValue("Marta")
+  })
+
+  test("saved: the row is a row like the others, the line says so beside Remove, focus goes to Again", async ({
+    page,
+  }) => {
+    await toTheCard(page, { read: { entries: [...rows(["Ada"], FAST), ...rows(["Ola"], SLOW)] } })
+    await expect.poll(() => listed(page)).toEqual(["Ada", "mine", "Ola"])
+    await page.locator(".game__input").fill("Marta")
+    await page.locator(".game__input").press("Enter")
+    await expect.poll(() => listed(page)).toEqual(["Ada", "Marta", "Ola"])
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Marta")
+    await expect(page.locator(".game__status-text")).toHaveText("Saved to the board.")
+    const remove = page.getByRole("button", { name: "Remove" })
+    await expect(remove).toBeVisible()
+    expect(await remove.evaluate((n) => (n as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44)
+    await expect(page.locator(".game__again")).toBeFocused()
+    await expect(page.locator(".game__live")).toHaveText("Saved to the board.")
+  })
+
+  test("a refused name: the row stays open, the line under it says so, the name is selected", async ({
+    page,
+  }) => {
+    await toTheCard(page, {
+      read: { entries: rows(["Ada"], FAST) },
+      save: () => ({ status: 422, json: { error: "name" } }),
+    })
+    const field = page.locator(".game__input")
+    await field.fill("Badname")
+    await page.locator(".game__name-save").click()
+    await expect(page.locator(".game__name-note")).toHaveText(
+      "That name cannot go on the board. Try another."
+    )
+    await expect(page.locator(".game__entry.is-open")).toHaveCount(1)
+    await expect(page.locator(".game__initial")).toBeVisible()
+    await expect(field).toBeEnabled()
+    await expect(field).toBeFocused()
+    expect(
+      await field.evaluate((n) => [
+        (n as HTMLInputElement).selectionStart,
+        (n as HTMLInputElement).selectionEnd,
+      ])
+    ).toEqual([0, 7])
+    await expect(page.locator(".game__card .game__note")).toHaveText(
+      "Everyone who played on a screen like yours: the ten fastest."
+    )
+  })
+
+  test("removed: the card is as before saving, and the time is saved again; the request carries the run alone", async ({
+    page,
+  }) => {
+    const sent = await toTheCard(page, {
+      read: { entries: [...rows(["Ada"], FAST), ...rows(["Ola"], SLOW)] },
+    })
+    const field = page.locator(".game__input")
+    const box = page.getByRole("checkbox", { name: "Show only my first letter" })
+    await field.fill("Marta")
+    await box.check()
+    await page.locator(".game__name-save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("M•••")
+    await page.getByRole("button", { name: "Remove" }).click()
+    // As before saving: the same field with the name, the box as it was, the open row in place.
+    await expect(field).toBeFocused()
+    await expect(field).toHaveValue("Marta")
+    await expect(field).toBeEnabled()
+    await expect(box).toBeChecked()
+    await expect(page.locator(".game__name-note")).toHaveText(
+      "Your name and time will be visible to everyone here."
+    )
+    await expect.poll(() => listed(page)).toEqual(["Ada", "mine", "Ola"])
+    await expect(page.locator(".game__live")).toHaveText("Removed from the board.")
+    const removal = sent.find((s) => s.method === "DELETE")
+    expect(Object.keys(JSON.parse(removal?.body ?? "{}"))).toEqual(["run"])
+    expect(JSON.parse(removal?.body ?? "{}").run).toMatch(/^[a-z0-9]{16,40}$/)
+    // Saved again, this time under the whole name.
+    await box.uncheck()
+    await page.locator(".game__name-save").click()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Marta")
+    expect(sent.map((s) => s.method)).toEqual(["POST", "DELETE", "POST"])
+    expect(JSON.parse(sent[2]?.body ?? "{}").name).toBe("Marta")
+  })
+
+  test("a removal that fails says so and keeps Remove to try again", async ({ page }) => {
+    await toTheCard(page, {
+      read: { entries: rows(["Ada"], FAST) },
+      remove: () => ({ status: 503, json: {} }),
+    })
+    await page.locator(".game__input").fill("Marta")
+    await page.locator(".game__name-save").click()
+    await page.getByRole("button", { name: "Remove" }).click()
+    await expect(page.locator(".game__status-text")).toHaveText("Could not remove it. Try again.")
+    await expect(page.getByRole("button", { name: "Remove" })).toBeEnabled()
+    await expect(page.locator(".game__entry.is-mine")).toContainText("Marta")
+  })
+
+  test("the ways out: Again at the left, Back to the cover at the right edge, one row", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await toTheCard(page)
+    const box = async (selector: string) => {
+      const b = await page.locator(selector).boundingBox()
+      return b ?? { x: 0, y: 0, width: 0, height: 0 }
+    }
+    // Wait for the card's entrance to land.
+    await page.waitForTimeout(400)
+    const [actions, again, back] = [
+      await box(".game__actions"),
+      await box(".game__again"),
+      await box(".game__back"),
+    ]
+    expect(Math.abs(again.x - actions.x)).toBeLessThan(1)
+    expect(Math.abs(back.x + back.width - (actions.x + actions.width))).toBeLessThan(1)
+    expect(Math.abs(again.y + again.height / 2 - (back.y + back.height / 2))).toBeLessThan(1)
+    // Again comes first to the keyboard.
+    await page.locator(".game__again").focus()
+    await page.keyboard.press("Tab")
+    await expect(page.locator(".game__back")).toBeFocused()
   })
 })

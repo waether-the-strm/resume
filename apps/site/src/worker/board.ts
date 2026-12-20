@@ -1,9 +1,14 @@
 // The game's shared board (#317, ADR 0021): the ten fastest times of everyone who played.
 //
 //   POST   /api/board/runs   a game starts: the server notes the time and answers with a run id
-//   GET    /api/board?screen=narrow|wide   the ten fastest, visible, of this stage and screen
+//   GET    /api/board?screen=narrow|wide   the ten fastest, visible, of this stage and screen;
+//          …&ms=<time>   and the place that time would take over every time on that board (#466)
 //   POST   /api/board        { run, name, ms, play, w, h }: saves a time on the board of its
-//                            screen (narrow or wide, from `w`); answers with that board and its place
+//                            screen (narrow or wide, from `w`); answers with that board, its
+//                            index in the ten (`rank`) and its place over every time (`place`)
+//   DELETE /api/board        { run }: the page that saved a time takes it off again (#466), while
+//                            it is open: the run's id is the key, and the run is freed so the
+//                            time can be saved again; answers with that board after it
 //   DELETE /api/board/<id>   hides a time (the panel's Hide; behind the panel's password)
 //
 // The time is the browser's, so it can be faked. What stops the cheap fakes (Jan's choice,
@@ -82,6 +87,12 @@ export interface BoardStore {
   all(size: number): Promise<BoardEntry[]>
   /** Hides one. False when the id is unknown. */
   hide(id: number): Promise<boolean>
+  /** Deletes the entry a run of this stage saved and frees the run, so it can save again;
+   * returns the board it was on and its time, or null when that run saved nothing here. */
+  remove(run: string, stage: Stage): Promise<{ screen: Screen; ms: number } | null>
+  /** The place of a time over every visible time on a board, 1 first: the times faster, and the
+   * equal ones saved before it (`before`, an id; omitted, every equal one), plus one. */
+  place(stage: Stage, screen: Screen, ms: number, before?: number): Promise<number>
 }
 
 /** The stage a request was made on: production on strm.dev, local on a loopback, else preview. */
@@ -217,9 +228,16 @@ export async function handleBoard(
     // A page from before the split asks without a screen: the wide board.
     const asked = url.searchParams.get("screen") ?? "wide"
     if (!isScreen(asked)) return json(400, { error: "screen" })
-    return readBoard(request, asked, () => store.top(stage, asked, BOARD_SIZE))
+    const read = await readBoard(request, asked, () => store.top(stage, asked, BOARD_SIZE))
+    // With a time, the place it would take: counted apart, so the ten stay one cached answer for
+    // every reader. A time the board could not hold is not asked about.
+    const ms = Number(url.searchParams.get("ms") ?? Number.NaN)
+    if (!read.ok || !Number.isInteger(ms) || ms < MIN_MS || ms > MAX_MS) return read
+    const board = (await read.json()) as Record<string, unknown>
+    return json(200, { ...board, place: await store.place(stage, asked, ms) })
   }
-  if (request.method !== "POST") return json(405, { error: "method" })
+  const removing = request.method === "DELETE" && url.pathname === BOARD_PATH
+  if (request.method !== "POST" && !removing) return json(405, { error: "method" })
   if (foreign(request, url)) return json(403, { error: "origin" })
 
   const ip = request.headers.get("cf-connecting-ip") ?? "local"
@@ -251,6 +269,19 @@ export async function handleBoard(
   if (typeof run !== "string" || !/^[a-z0-9]{16,40}$/.test(run)) {
     return json(400, { error: "run" })
   }
+  if (removing) {
+    const removed = await store.remove(run, stage)
+    if (!removed) return json(404, { error: "not found" })
+    const { screen } = removed
+    // The next read of that board is fresh, not the cached one with the time still on it.
+    await edge()
+      ?.delete(boardKey(url, screen))
+      .catch(() => undefined)
+    const entries = await store.top(stage, screen, BOARD_SIZE)
+    // And where the time would stand if it were saved again.
+    const place = await store.place(stage, screen, removed.ms)
+    return json(200, { screen, entries: entries.map(publicEntry), place })
+  }
   if (typeof name !== "string" || typeof ms !== "number" || typeof play !== "number") {
     return json(400, { error: "invalid" })
   }
@@ -274,6 +305,7 @@ export async function handleBoard(
     screen,
     entries: entries.map(publicEntry),
     rank: entries.findIndex((e) => e.id === id),
+    place: await store.place(stage, screen, ms, id),
   })
 }
 
@@ -296,6 +328,10 @@ function json(status: number, body: unknown, cache = "no-store"): Response {
   })
 }
 
+/** The key the edge keeps a board's answer under. */
+const boardKey = (url: URL, screen: Screen): Request =>
+  new Request(`${url.origin}${BOARD_PATH}?screen=${screen}`)
+
 /** The edge's cache, where there is one (the Worker on a zone; not tests, not workers.dev). */
 const edge = (): Cache | undefined =>
   typeof caches === "undefined" ? undefined : (caches as unknown as { default?: Cache }).default
@@ -311,7 +347,7 @@ async function readBoard(
   read: () => Promise<BoardEntry[]>
 ): Promise<Response> {
   const cache = edge()
-  const key = new Request(`${new URL(request.url).origin}${BOARD_PATH}?screen=${screen}`)
+  const key = boardKey(new URL(request.url), screen)
   const hit = await cache?.match(key).catch(() => undefined)
   if (hit) return hit
   const response = json(
@@ -353,6 +389,10 @@ export const SQL = {
   ORDER BY CASE stage WHEN 'production' THEN 0 WHEN 'preview' THEN 1 ELSE 2 END,
     CASE screen WHEN 'wide' THEN 0 WHEN 'narrow' THEN 1 ELSE 2 END, ms, id`,
   hide: "UPDATE board SET hidden_at = COALESCE(hidden_at, datetime('now')) WHERE id = ?",
+  remove: "DELETE FROM board WHERE run_id = ? AND stage = ? RETURNING screen, ms",
+  place: `SELECT COUNT(*) AS n FROM board WHERE stage = ? AND screen = ? AND hidden_at IS NULL
+  AND (ms < ? OR (ms = ? AND id < ?))`,
+  free: "UPDATE board_runs SET used_at = NULL WHERE id = ? AND stage = ?",
 } as const
 
 const fromRow = (row: BoardEntry): BoardEntry => ({ ...row, hidden: Boolean(row.hidden) })
@@ -390,6 +430,23 @@ export function d1Board(db: BoardDb): BoardStore {
       const result = await db.prepare(SQL.hide).bind(id).run()
       return (result.meta?.changes ?? 0) > 0
     },
+    async remove(run, stage) {
+      const row = await db
+        .prepare(SQL.remove)
+        .bind(run, stage)
+        .first<{ screen: Screen | null; ms: number }>()
+      if (!row) return null
+      await db.prepare(SQL.free).bind(run, stage).run()
+      // A time from before the split has no screen: it is on the narrow board.
+      return { screen: row.screen ?? "narrow", ms: Number(row.ms) }
+    },
+    async place(stage, screen, ms, before = Number.MAX_SAFE_INTEGER) {
+      const row = await db
+        .prepare(SQL.place)
+        .bind(stage, screen, ms, ms, before)
+        .first<{ n: number }>()
+      return Number(row?.n ?? 0) + 1
+    },
   }
 }
 
@@ -399,6 +456,8 @@ export function memoryBoard(
     Partial<Pick<BoardEntry, "screen" | "w" | "h">>)[] = []
 ): BoardStore {
   const runs = new Map<string, { stage: Stage; startedAt: number; used: boolean }>()
+  /** The run that saved each row, by the row's id: kept apart so no entry ever carries it. */
+  const runOf = new Map<number, string>()
   const rows: BoardEntry[] = seed.map((e, i) => ({
     screen: null,
     w: null,
@@ -406,6 +465,7 @@ export function memoryBoard(
     ...e,
     id: i + 1,
   }))
+  let lastId = rows.length
   const fastest = (a: BoardEntry, b: BoardEntry) => a.ms - b.ms || a.id - b.id
   return {
     async start(id, stage, now) {
@@ -422,8 +482,9 @@ export function memoryBoard(
       run.used = true
       return run.startedAt
     },
-    async add({ stage, screen, w, h, name, ms }) {
-      const id = rows.length + 1
+    async add({ stage, screen, w, h, name, ms, run }) {
+      const id = ++lastId
+      runOf.set(id, run)
       const at = new Date().toISOString().slice(0, 19).replace("T", " ")
       rows.push({ id, stage, screen, w, h, name, ms, at, hidden: false })
       return id
@@ -453,6 +514,26 @@ export function memoryBoard(
       if (!row) return false
       row.hidden = true
       return true
+    },
+    async remove(run, stage) {
+      const at = rows.findIndex((r) => r.stage === stage && runOf.get(r.id) === run)
+      const row = rows[at]
+      if (!row) return null
+      rows.splice(at, 1)
+      runOf.delete(row.id)
+      const saved = runs.get(run)
+      if (saved && saved.stage === stage) saved.used = false
+      return { screen: row.screen ?? "narrow", ms: row.ms }
+    },
+    async place(stage, screen, ms, before = Number.MAX_SAFE_INTEGER) {
+      const ahead = rows.filter(
+        (r) =>
+          r.stage === stage &&
+          r.screen === screen &&
+          !r.hidden &&
+          (r.ms < ms || (r.ms === ms && r.id < before))
+      )
+      return ahead.length + 1
     },
   }
 }

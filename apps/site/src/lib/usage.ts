@@ -177,11 +177,13 @@ export const USAGE_EVENTS = {
     fps: ["under30", "30to50", "over50"],
     render: RENDER,
   },
-  /** What became of the time: on the shared board, on this browser's, refused, or not kept.
+  /** What became of the time: on the shared board, on this browser's, refused, not kept, or
+   *  taken off again by the player (#466). A save and a removal each say theirs, so one game may
+   *  say `saved`, `removed`, `saved`; `skipped` is said on leaving only when nothing else was.
    *  A won game with no `game_save` means the page was closed on the end card. */
   game_save: {
     game: COUNT,
-    result: ["saved", "local", "refused", "failed", "skipped"],
+    result: ["saved", "local", "refused", "failed", "skipped", "removed"],
     place: { int: [0, 10] },
     /** The box "Show only my first letter" was ticked. Nothing about the name itself. */
     initial: "bool",

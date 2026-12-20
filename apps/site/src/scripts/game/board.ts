@@ -33,6 +33,15 @@ export interface Added {
   rank: number
   /** The shared board refused it: the name (try another), or the time (kept locally instead). */
   refused?: "name" | "time"
+  /** Its place over every time on that board, 1 first, when the board knows it (the shared one
+   * does; this browser's keeps only the ten). */
+  place?: number
+}
+
+/** A board, and the place a time takes or would take on it over every time kept there. */
+export interface Standing {
+  entries: Entry[]
+  place?: number
 }
 
 export interface Board {
@@ -44,6 +53,12 @@ export interface Board {
   start?(): void
   /** Whose board is shown now: everyone's, or this browser's (after a failure). */
   shared?(): boolean
+  /** The board of one screen size, with the place a time not yet saved would take on it, when
+   * the board knows it: the end card's read. */
+  around?(screen: Screen, ms: number): Promise<Standing>
+  /** Takes off the time this page saved last in this game (#466); returns the board after it and
+   * the place the time would take again, or null when it could not. */
+  remove?(): Promise<Standing | null>
 }
 
 export const BOARD_SIZE = 10
@@ -98,6 +113,10 @@ export function insert(
   return { entries: next, rank: at < size ? at : -1 }
 }
 
+/** The place a time would take on a board, by the rule of `insert`: 0 first, -1 after the ten. */
+export const placeOf = (entries: readonly Entry[], ms: number, size = BOARD_SIZE): number =>
+  insert(entries, { name: "", ms, at: "" }, size).rank
+
 function parse(raw: string | null): Entry[] {
   try {
     const data: unknown = JSON.parse(raw ?? "[]")
@@ -149,20 +168,36 @@ export function localBoard(storage: Store | undefined, prefix = "strm-play-board
       refused = true
     }
   }
+  /** The entry added last, and its board: what `remove` takes off. */
+  let last: { screen: Screen; entry: Entry } | undefined
   return {
     top: async (screen) => read(screen),
     add: async (entry) => {
       const screen = screenOf(entry.w)
-      const result = insert(read(screen), {
-        name: cleanName(entry.name),
-        ms: entry.ms,
-        at: entry.at,
-      })
+      const kept = { name: cleanName(entry.name), ms: entry.ms, at: entry.at }
+      const result = insert(read(screen), kept)
       write(screen, result.entries)
+      last = { screen, entry: kept }
       return result
+    },
+    remove: async () => {
+      if (!last) return null
+      const { screen, entry } = last
+      last = undefined
+      const entries = read(screen)
+      const at = entries.findIndex(
+        (e) => e.name === entry.name && e.ms === entry.ms && e.at === entry.at
+      )
+      // Not on the board (it was outside the ten): nothing to take off.
+      if (at === -1) return { entries }
+      const next = entries.filter((_, i) => i !== at)
+      write(screen, next)
+      return { entries: next }
     },
   }
 }
+
+const isPlace = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0
 
 /** The part of `fetch` this uses; tests pass a fake. */
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
@@ -180,45 +215,57 @@ const timeout = (): { signal?: AbortSignal } =>
  */
 export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
   let run: Promise<string | null> = Promise.resolve(null)
+  // Where this game's last save went: the shared board (its run), this browser's, or nowhere yet.
+  // The run is the key that removes it (#466); it is never shown, and forgotten with the game.
+  let last: { run: string } | "local" | undefined
   // Saves still go to the server.
   let shared = true
   // The last list came from the server: what the card's note tells.
   let shown = true
-  const post = (url: string, body?: unknown): Promise<Response> =>
+  const post = (url: string, body?: unknown, method = "POST"): Promise<Response> =>
     fetcher(url, {
-      method: "POST",
+      method,
       headers: { "content-type": "application/json" },
       body: body === undefined ? "" : JSON.stringify(body),
       ...timeout(),
     })
-  const read = async (response: Response): Promise<Entry[] | null> => {
+  const read = async (response: Response): Promise<Standing | null> => {
     if (!response.ok) return null
-    const data = (await response.json()) as { entries?: unknown }
-    return Array.isArray(data.entries) ? parse(JSON.stringify(data.entries)) : null
+    const data = (await response.json()) as { entries?: unknown; place?: unknown }
+    if (!Array.isArray(data.entries)) return null
+    const entries = parse(JSON.stringify(data.entries))
+    return isPlace(data.place) ? { entries, place: data.place } : { entries }
+  }
+  /** The board of a screen, and with a time, the place it would take; else this browser's. */
+  const look = async (screen: Screen, ms?: number): Promise<Standing> => {
+    if (shared) {
+      try {
+        const query = ms === undefined ? "" : `&ms=${ms}`
+        const answer = await read(await fetcher(`${API}?screen=${screen}${query}`, timeout()))
+        if (answer) {
+          shown = true
+          return answer
+        }
+      } catch {
+        // Slow or unreachable: this browser's board, for this read only.
+      }
+    }
+    shown = false
+    return { entries: await fallback.top(screen) }
   }
   return {
     shared: () => shown,
     start() {
+      last = undefined
       if (!shared) return
       run = post(`${API}/runs`)
         .then(async (r) => (r.ok ? (((await r.json()) as { run?: string }).run ?? null) : null))
         .catch(() => null)
     },
     async top(screen) {
-      if (shared) {
-        try {
-          const entries = await read(await fetcher(`${API}?screen=${screen}`, timeout()))
-          if (entries) {
-            shown = true
-            return entries
-          }
-        } catch {
-          // Slow or unreachable: this browser's board, for this read only.
-        }
-      }
-      shown = false
-      return fallback.top(screen)
+      return (await look(screen)).entries
     },
+    around: (screen, ms) => look(screen, ms),
     async add(entry) {
       const id = shared ? await run : null
       if (id) {
@@ -237,15 +284,22 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
               return { entries: await this.top(screenOf(entry.w)), rank: -1, refused: "name" }
             }
             shared = shown = false
+            last = "local"
             return { ...(await fallback.add(entry)), refused: "time" }
           }
           if (response.ok) {
-            const data = (await response.json()) as { entries?: unknown; rank?: unknown }
+            const data = (await response.json()) as {
+              entries?: unknown
+              rank?: unknown
+              place?: unknown
+            }
             if (Array.isArray(data.entries)) {
               shown = true
+              last = { run: id }
               return {
                 entries: parse(JSON.stringify(data.entries)),
                 rank: typeof data.rank === "number" ? data.rank : -1,
+                ...(isPlace(data.place) ? { place: data.place } : {}),
               }
             }
           }
@@ -254,7 +308,28 @@ export function remoteBoard(fetcher: Fetch, fallback: Board): Board {
         }
       }
       shared = shown = false
+      last = "local"
       return fallback.add(entry)
+    },
+    async remove() {
+      const saved = last
+      if (!saved) return null
+      if (saved === "local") {
+        const answer = (await fallback.remove?.()) ?? null
+        if (answer) last = undefined
+        return answer
+      }
+      try {
+        const answer = await read(await post(API, { run: saved.run }, "DELETE"))
+        if (answer) {
+          shown = true
+          last = undefined
+        }
+        return answer
+      } catch {
+        // Unreachable: the time stays; the card says so and offers to try again.
+        return null
+      }
     },
   }
 }
