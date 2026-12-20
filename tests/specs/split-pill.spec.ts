@@ -42,6 +42,25 @@ async function open(page: Page) {
   await expect(split(page)).toHaveAttribute("data-state", "whole")
 }
 
+/** The cover with the page's clock in the test's hands, stopped at 1 s: it moves as the test runs it. */
+async function openOnItsClock(page: Page) {
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(1000)
+  await open(page)
+}
+
+/**
+ * Runs the page's clock in steps until the pill is in `state`, for at most `within` ms of the
+ * page's time. The idle merge is the page's own timer, so the test runs it instead of waiting.
+ */
+async function runUntilState(page: Page, state: string, within: number, step = 250) {
+  for (let spent = 0; spent < within; spent += step) {
+    if ((await split(page).getAttribute("data-state")) === state) return
+    await page.clock.runFor(step)
+  }
+  await expect(split(page)).toHaveAttribute("data-state", state, { timeout: 1_000 })
+}
+
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false })
 
@@ -473,27 +492,27 @@ test.describe("on a phone", () => {
   })
 
   test("a tap does not keep focus, so the pair merges by itself", async ({ page }) => {
-    test.setTimeout(20_000)
-    await open(page)
+    await openOnItsClock(page)
     await press(page)
     await expect(split(page)).toHaveAttribute("data-state", "splitting")
     // The click focuses the pill. Once the pair can be pressed, that focus is gone, and the
     // idle merge is not held off by :focus-visible.
     await expect
-      .poll(() =>
-        page.evaluate(() => {
+      .poll(async () => {
+        await page.clock.runFor(500)
+        return page.evaluate(() => {
           const root = document.querySelector("[data-split]")
           const active = document.activeElement
           return !root || !active || !root.contains(active)
         })
-      )
+      })
       .toBe(true)
     await expect(fun(page)).not.toBeFocused()
     await expect(cv(page)).not.toBeFocused()
     await expect(whole(page)).not.toBeFocused()
     // The open lands first: the wait to merge starts at the rest, not before.
-    await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 5_000 })
-    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 8_000 })
+    await runUntilState(page, "split", 5_000)
+    await runUntilState(page, "whole", 8_000)
   })
 
   test("the pair can be pressed while it opens, and the lower button goes to the CV", async ({
@@ -525,29 +544,28 @@ test.describe("on a phone", () => {
 test.describe("the idle merge", () => {
   // The default: the pair merges by itself 3.5 s after it can be pressed, with no input.
   test("the pair merges by itself, and input starts the count again", async ({ page }) => {
-    test.setTimeout(30_000)
-    await open(page)
+    // The page's clock is the test's: the delay is the page's own timer, and it is run, not waited.
+    await openOnItsClock(page)
     await press(page)
     await expect(split(page)).toHaveAttribute("data-state", "split")
     // Keep it alive with input for longer than the delay.
     for (let step = 0; step < 6; step++) {
-      await page.waitForTimeout(1_000)
+      await page.clock.runFor(1_000)
       await page.mouse.move(10 + step * 20, 300)
     }
     await expect(split(page)).toHaveAttribute("data-state", "split")
     // Then leave it alone.
-    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 8_000 })
+    await runUntilState(page, "whole", 8_000)
   })
 
   test.describe("with motion", () => {
     test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
     test("it merges by itself after the motion, through the merge", async ({ page }) => {
-      test.setTimeout(30_000)
-      await open(page)
+      await openOnItsClock(page)
       await press(page)
-      await expect(split(page)).toHaveAttribute("data-state", "merging", { timeout: 15_000 })
-      await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 5_000 })
+      await runUntilState(page, "merging", 15_000)
+      await runUntilState(page, "whole", 5_000)
     })
   })
 })
