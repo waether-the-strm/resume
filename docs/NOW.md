@@ -41,14 +41,14 @@ same step.
 ## State
 
 - **Branches.** `rebuild` is v2, the default branch, protected. `main` is the released line and
-  carries `a3374fb` (20 Dec), green, for `v2.0.5`: the tag is Jan's to push (a session's tag write
-  is refused). **A release, only on Jan's word** (ADR 0023; #47): (1)
-  `git push origin origin/rebuild:main`; (2) wait for CI on `main` to be green; (3) only then
-  `git tag -a vX.Y.Z` on `origin/main` and push it: the tag deploys at once. Watch the Deploy run.
+  carries `a3374fb`, tagged `v2.0.5` (20 Dec). **A release, only on Jan's word** (ADR 0023; #47):
+  (1) `git push origin origin/rebuild:main`; (2) wait for CI on `main` to be green; (3) start the
+  Release workflow with the version (`release.yml`, #482): it checks CI on `main`, tags it and
+  deploys. A session cannot push a tag itself; a tag pushed by hand still deploys too.
 - **Live on strm.dev:** the cover (ADR 0015) with the pill that splits, strains under a mouse, a pen
   or a finger, and hints (ADR 0016, 0018); the game behind it, with its stones and its shared board
   (ADR 0021); the site measuring its own use, anonymously (ADR 0022); the share image (#156).
-- **In `v2.0.5`, once tagged** (20 Dec): Start over after a resize fits the stones to the new window
+- **In `v2.0.5`** (20 Dec, live): Start over after a resize fits the stones to the new window
   (#476); the boards as Narrow | Wide tabs, and the menu's board as the end card (#477); the card
   opening smoothly on an iPhone (#478). Since `v2.0.4`: two boards (ADR 0024), the end card's row
   and Remove (#471), a resized window pausing the game (ADR 0025).
