@@ -41,18 +41,17 @@ same step.
 ## State
 
 - **Branches.** `rebuild` is v2, the default branch, protected. `main` is the released line and
-  carries `3de5de9` (20 Dec). `v2.0.5` is held for two more changes Jan asked for (20 Dec): the
-  boards as Narrow | Wide tabs, and the menu's board as the end card; then main, then the tag. **A
-  release, only on Jan's word** (ADR 0023; #47): (1) `git push origin origin/rebuild:main`; (2) wait
-  for CI on `main` to be green; (3) only then `git tag -a vX.Y.Z` on `origin/main` and push it: the
-  tag deploys at once. Watch the Deploy run.
+  carries `a3374fb` (20 Dec), green, for `v2.0.5`: the tag is Jan's to push (a session's tag write
+  is refused). **A release, only on Jan's word** (ADR 0023; #47): (1)
+  `git push origin origin/rebuild:main`; (2) wait for CI on `main` to be green; (3) only then
+  `git tag -a vX.Y.Z` on `origin/main` and push it: the tag deploys at once. Watch the Deploy run.
 - **Live on strm.dev:** the cover (ADR 0015) with the pill that splits, strains under a mouse, a pen
   or a finger, and hints (ADR 0016, 0018); the game behind it, with its stones and its shared board
   (ADR 0021); the site measuring its own use, anonymously (ADR 0022); the share image (#156).
-- **Live since `v2.0.4`** (20 Dec): two boards, narrow and wide (ADR 0024); the end card with the
-  name in the board's row, a first letter, Remove and the real place outside the ten (ADR 0021
-  amended, #471); the pair staying 3.5 s on a phone (#446); a country code and the measuring's
-  corrections (#450); a resized window pausing the game (ADR 0025).
+- **In `v2.0.5`, once tagged** (20 Dec): Start over after a resize fits the stones to the new window
+  (#476); the boards as Narrow | Wide tabs, and the menu's board as the end card (#477); the card
+  opening smoothly on an iPhone (#478). Since `v2.0.4`: two boards (ADR 0024), the end card's row
+  and Remove (#471), a resized window pausing the game (ADR 0025).
 - **The full page**, public from the premiere, at `/t/` for testers with an invitation until then
   (ADR 0013, 0015): the tour (`packages/narrative`, ADR 0009), the blob with the settings (ADR
   0012), the notation (ADR 0011), `/cv`. English only in production. The panel `/_feedback-review`
