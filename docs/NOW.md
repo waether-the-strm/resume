@@ -17,8 +17,8 @@ Fri 8 Jan; anything else waits until after it.
   name on the board (two sentences and the built card), #324 the merge and the vertical split (with
   #314, #315), #366 the feedback panel, then #260 the test data wiped.
 - The lead and agents: #440 a faster CI (Jan: top priority), #47 the runbook to its last section,
-  #242 a flick and the title card (pull request #342), #341 the flaky sheet test (#447), #151 the
-  still page says what it is, #152 step 2 (what is measured, and the switch), #415 the reading.
+  #242 a flick and the title card (pull request #342), #151 the still page says what it is, #152
+  step 2 (what is measured, and the switch), #415 the reading.
 - Open for Jan to place before or after the premiere: Polish (#12, #227, #233; production is English
   only), #184 the CV variants.
 
@@ -73,11 +73,10 @@ opens or closes an issue sets its fields there in the same step.
 - `rebuild` is v2 and the default branch, and it is protected: it changes only through a pull
   request with green checks. **`main` is the released line**: it was moved to `rebuild` at the
   cutover and carries the tag `v2.0.3` (19 Dec, `325a80d`), which is what strm.dev serves. A release
-  is, only on Jan's word (ADR 0023; the runbook on #47): (1) `git push origin origin/rebuild:main`,
-  which runs the full suite on `main`; (2) wait for CI on `main` to be green, since a merge into
-  `rebuild` no longer runs e2e and this is the first e2e of the merges together; (3) only then
-  `git tag -a vX.Y.Z` on `origin/main` and push it, because the tag deploys at once; then watch the
-  Deploy run.
+  is, only on Jan's word (ADR 0023; the runbook on #47): (1) `git push origin origin/rebuild:main`;
+  (2) wait for CI on `main` to be green: it runs the full suite unless these very files have passed
+  it already, and then it says so in its summary; (3) only then `git tag -a vX.Y.Z` on `origin/main`
+  and push it, because the tag deploys at once; then watch the Deploy run.
 - **The tour runs**, with motion allowed: the first frame holds a seed of the line that glints once;
   scrolling draws the equation in phases, then takes the one message through words, structure and
   the look, with a band and a haze under the guide. The rail and the blob show where the reader is;
@@ -109,12 +108,13 @@ opens or closes an issue sets its fields there in the same step.
 - **Search and sharing** (#154): JSON-LD `Person`, `WebSite` and `ProfilePage` from content, a share
   image per language (a start), the slash form everywhere, a sitemap of the four indexable pages.
   The desktop scroll hint hides once the page is more than 8 px down, the prototype's rule (#153).
-- CI: format, types, unit tests, build, about 350 Playwright tests (scenarios A to E and G by id, G
-  in its own project; the tour, rail, blob, accessibility) and a performance budget for the finished
-  page and the tour. Run Playwright locally with a port of your own (`E2E_PORT`). Since 19 Dec
-  (ADR 0023) the suite runs in one job, on pull requests, nightly on `rebuild` when it moved, and on
-  a push to `main`; a merge into `rebuild` runs only `verify`. The repository variable `E2E_RUNNER`
-  sends e2e to the self-hosted runner in `infra/runner`; it is not set yet.
+- CI (ADR 0023 and its amendment of 19 Dec): format, types, unit tests, build, 888 Playwright tests
+  and a performance budget. e2e runs on pull requests, nightly on `rebuild` when it moved, and on a
+  push to `main`; a merge into `rebuild` runs only `verify`. **About 4 minutes** since 20 Dec, in 6
+  jobs (the variable `E2E_SHARDS`; unset it is one job of about 16 minutes, the setting for a runner
+  of our own). A failed test is retried once and named in the job summary. A push to `main` skips
+  e2e when the same files have passed it (a run leaves an artifact named after the tree it tested).
+  Run Playwright locally with a port of your own (`E2E_PORT`).
 - **Stages and the testing layer** (ADR 0013): production builds English only; `STRM_STAGE`
   (`production`, `preview`, `local`) decides what a build serves. On previews the testing layer
   opens through `?tester=`, `?test` or `?fl=`; a production build also asks for an invitation key.
@@ -172,10 +172,16 @@ watcher for new ones. Brief Jan before each batch.
   already cached keeps the old card until it is asked to scrape again (Facebook's Sharing Debugger,
   LinkedIn's Post Inspector). Sources in `tests/share-art/`; "The seed" and "The crack at night"
   wait for the rotation (#434).
-- **CI for a private repository** (ADR 0023). Trimmed and the runner prepared (#421, merged). Next,
-  by Jan (#422, #423, then #420): a server (an 8-core x86_64, Ubuntu 24.04), then
-  `infra/runner/README.md` step by step, one run by hand with `E2E_RUNNER` set, the performance
-  summary compared with GitHub's. Only after that the repository goes private.
+- **A faster CI** (#440, Jan's top priority; the plan and the measurements are on the issue). Done:
+  the retry (#444), six jobs (#457), no second e2e on tested files (#459), four bot games on the
+  page's clock (#449), the flaky sheet test (#447, #341 closed). Left this week: `usage.spec.ts`,
+  which needed its retry at three different lines in one evening, and A13's sparks
+  (`scenarios-a-e.spec.ts:440`); the fixed waits in `split-pill` and `guide-grows`; then Jan's one
+  decision, on numbers, whether pull requests may run less than the whole suite (the lead's reading
+  at 4 minutes: no).
+- **CI for a private repository** (ADR 0023, #420): the runner is prepared (#421); it waits for
+  GitHub Pro (#422) and the server (#423). Six jobs use about 17 machine minutes a run, so a private
+  repository goes back to one job on the runner.
 - **#291, the soft start, is built and checked.** Jan saw the cover (#299, closed) and ran an
   invitation end to end on the preview (#300, closed). His one change to the cover, the blob, is in
   (#302).
@@ -362,10 +368,10 @@ watcher for new ones. Brief Jan before each batch.
 1. `v2.0.4` on Jan's word (the release steps are under "Branches": move `main`, WAIT for CI on
    `main`, then tag; migration 0006 first). Then #441: the three options to Jan on one screen; his
    answer is the ADR; then one delegable issue builds it, before #260 wipes the test data.
-2. #440: CI faster on GitHub's runners now (shards while the repository is public); the runner
-   (#420) waits until after the premiere.
-3. Reviews: #342 (#242), #447 (#341), #455 (#453). Then a Cursor batch on #96 from the board's
-   `who:Delegate` with a Target before 11 Jan (#151 first).
+2. #440, what is left: a delegable issue for `usage.spec.ts` and A13's sparks, one for the fixed
+   waits; the runner (#420) waits until after the premiere.
+3. Reviews: #342 (#242), #455 (#453). Then a Cursor batch on #96 from the board's `who:Delegate`
+   with a Target before 11 Jan (#151 first).
 4. #415 after #441, starting from Jan's reaction to the local report. **Weekly usage analysis**
    (Jan, 19 Dec: collect to the end of the year, one larger analysis a week): due Sat 26 Dec and Thu
    31 Dec. The thread is a private draft on the project board ("Usage analyses: the weekly thread");
