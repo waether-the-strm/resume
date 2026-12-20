@@ -341,7 +341,7 @@ export function play(options: PlayOptions): { leave(): void } {
   // The menu (menu.ts): the board and the settings, in the corner. Open, it pauses the play.
   const menu = gameMenu({
     words,
-    board: () => openBoard(),
+    board: () => void openBoard(),
     prefs: options.prefs,
     storage: options.storage,
     again: () => restart(),
@@ -349,6 +349,11 @@ export function play(options: PlayOptions): { leave(): void } {
     report,
     onToggle: (open) => {
       if (open) said.menus += 1
+      // Read now, so the board the menu may open comes whole, while the player chooses.
+      if (open && !card) {
+        forget()
+        void readTop(screenOf(played.w))
+      }
       stage.classList.toggle("is-paused", open || asking || viewCard !== undefined)
       // Folding leaves the focus where it is (the burger); again and leave move it themselves.
       if (open) {
@@ -446,6 +451,8 @@ export function play(options: PlayOptions): { leave(): void } {
   let card: HTMLElement | undefined
   /** The board the menu opened, before the game's end (`openBoard`). */
   let viewCard: HTMLElement | undefined
+  /** The board is asked for and its card about to open (`openBoard`). */
+  let opening = false
   // The paddle's fall: from the pill to the bottom, with a bounce that the jelly rings out.
   const fall = { y: 0, v: 0, landed: false }
   let splat: Splat
@@ -991,6 +998,10 @@ export function play(options: PlayOptions): { leave(): void } {
     const screen = screenOf(size.w)
     const timeText = `${formatTime(time)} ${words.seconds}`
     live.textContent = `${words.won}. ${words.yourTime}: ${timeText}`
+    // The board is read while the last letters fly, so the card opens with it in place.
+    const read: Promise<Standing> = board.around
+      ? board.around(screen, ms)
+      : board.top(screen).then((entries) => ({ entries }))
     await new Promise((done) => window.setTimeout(done, 700))
     stage.classList.add("is-ended")
     // Three groups (#466): the result, the board with the player's row in it, the ways out.
@@ -1172,6 +1183,7 @@ export function play(options: PlayOptions): { leave(): void } {
       }
       if (refused === "time") kept("refused", rank)
       else kept(board.shared?.() === true ? "saved" : "local", rank)
+      forget()
       saved = true
       drawSaved(answer, name)
       tell()
@@ -1194,6 +1206,7 @@ export function play(options: PlayOptions): { leave(): void } {
         remove.focus()
         return
       }
+      forget()
       kept("removed")
       saved = false
       others = after
@@ -1221,15 +1234,20 @@ export function play(options: PlayOptions): { leave(): void } {
       else if (!fresh) event.preventDefault()
     })
     nameInput.focus({ preventScroll: true })
-    const read: Promise<Standing> = board.around
-      ? board.around(screen, ms)
-      : board.top(screen).then((entries) => ({ entries }))
     void read.then((answer) => {
       if (saved) return
       others = answer
       drawOpen()
       tell()
     })
+  }
+
+  /** The boards as last read, for the cards' tabs. The menu reads afresh each time it opens. */
+  let cached: Partial<Record<Screen, Promise<Entry[]>>> = {}
+  const readTop = (s: Screen): Promise<Entry[]> =>
+    (cached[s] ??= board.top(s).catch((): Entry[] => []))
+  const forget = (): void => {
+    cached = {}
   }
 
   /** A row of a board: the place (drawn by game.css), the name and the time. */
@@ -1271,17 +1289,14 @@ export function play(options: PlayOptions): { leave(): void } {
         note.textContent = noteOf(s)
         if ((drawn && s === own) || read.has(s)) return
         read.add(s)
-        void board
-          .top(s)
-          .catch((): Entry[] => [])
-          .then((entries) => {
-            lists[s].replaceChildren(
-              ...(entries.length
-                ? entries.map((e) => entryRow(e))
-                : [el("li", "game__entry is-empty", words.empty)])
-            )
-            if (tabs.shown() === s) note.textContent = noteOf(s)
-          })
+        void readTop(s).then((entries) => {
+          lists[s].replaceChildren(
+            ...(entries.length
+              ? entries.map((e) => entryRow(e))
+              : [el("li", "game__entry is-empty", words.empty)])
+          )
+          if (tabs.shown() === s) note.textContent = noteOf(s)
+        })
       },
       prefix
     )
@@ -1302,22 +1317,33 @@ export function play(options: PlayOptions): { leave(): void } {
   /** The board the menu opens: the end card itself once the game has ended; before that, a card
    *  of its own with both boards, no name to give, and the way back. The play waits while it is
    *  open. */
-  function openBoard(): void {
+  async function openBoard(): Promise<void> {
     if (card) {
       card.querySelector<HTMLElement>('.game__tab[aria-selected="true"]')?.focus({
         preventScroll: true,
       })
       return
     }
-    if (viewCard) return
+    if (viewCard || opening) return
+    // Opened whole: the card waits a moment for its board, so it does not grow while it enters.
+    // The play waits meanwhile.
+    opening = true
     release()
+    stage.classList.add("is-paused")
+    const own = screenOf(played.w)
+    await Promise.race([readTop(own), new Promise((done) => window.setTimeout(done, 400))])
+    opening = false
+    if (viewCard || card || !stage.isConnected || phase === "end") {
+      stage.classList.toggle("is-paused", menu.isOpen() || asking || viewCard !== undefined)
+      return
+    }
     const view = el("section", "game__card is-view")
     view.setAttribute("aria-labelledby", "game-view-title")
     const head = el("header", "game__head")
     const title = el("h2", "game__won", words.board)
     title.id = "game-view-title"
     head.append(title)
-    const { section, tabs } = twoBoards(screenOf(played.w), "game-view")
+    const { section, tabs } = twoBoards(own, "game-view")
     const actions = el("div", "game__actions")
     const close = el("button", "ui-pill is-quiet game__close", words.boardClose)
     close.type = "button"
@@ -1569,11 +1595,12 @@ export function play(options: PlayOptions): { leave(): void } {
   const still = (): boolean =>
     phase !== "intro" &&
     (menu.isOpen() ||
+      opening ||
       viewCard !== undefined ||
       (phase === "end" && card !== undefined && particles.length === 0))
 
   /** The play waits: the menu is open, the board it opened, or the resize notice. */
-  const held = (): boolean => menu.isOpen() || asking || viewCard !== undefined
+  const held = (): boolean => menu.isOpen() || asking || opening || viewCard !== undefined
 
   function ask(): void {
     if (asking) return
