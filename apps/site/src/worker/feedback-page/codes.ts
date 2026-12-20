@@ -4,6 +4,7 @@
 import type { FlagId } from "@strm/feedback"
 import { FLAG_LABELS, FLAG_RULES_TEXT, FLAG_SHORT } from "../feedback-labels.ts"
 import { esc, formatDate } from "./shared.ts"
+import { DEVICE_PATHS, DEVICE_SVG, type Device } from "../../lib/screen-icons.ts"
 
 /** Style: the colour block, written once as `light-dark()`, and the marks that use it. */
 export const codesStyle = `/* Local to the panel until #351 lifts them into strm-ui. */
@@ -30,14 +31,8 @@ export function letterMark(name: string): string {
   return `<span class="fr-letter" title="${esc(`Variant ${name}`)}">${esc(variantLetter(name))}</span>`
 }
 
-const ICONS = {
-  phone: '<rect x="5" y="1.5" width="6" height="13" rx="1.5"/><path d="M7.25 12.25h1.5"/>',
-  tablet: '<rect x="3" y="1.5" width="10" height="13" rx="1.5"/><path d="M7.25 12.25h1.5"/>',
-  desktop: '<rect x="1.5" y="2.5" width="13" height="8.5" rx="1"/><path d="M5.5 14h5M8 11v3"/>',
-}
-
-export function deviceIcon(kind: "phone" | "tablet" | "desktop", title: string): string {
-  return `<svg class="fr-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${ICONS[kind] ?? ICONS.desktop}</svg>`
+export function deviceIcon(kind: Device, title: string): string {
+  return `<svg class="fr-ico" ${DEVICE_SVG} role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${DEVICE_PATHS[kind] ?? DEVICE_PATHS.desktop}</svg>`
 }
 
 function shortTime(iso: string, parts: Intl.DateTimeFormatOptions): string {

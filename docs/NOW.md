@@ -41,9 +41,11 @@ same step.
 ## State
 
 - **Branches.** `rebuild` is v2, the default branch, protected. `main` is the released line and
-  carries `v2.0.4` (20 Dec, `eaf7d03`). **A release, only on Jan's word** (ADR 0023; #47): (1)
-  `git push origin origin/rebuild:main`; (2) wait for CI on `main` to be green; (3) only then
-  `git tag -a vX.Y.Z` on `origin/main` and push it: the tag deploys at once. Watch the Deploy run.
+  carries `3de5de9` (20 Dec). `v2.0.5` is held for two more changes Jan asked for (20 Dec): the
+  boards as Narrow | Wide tabs, and the menu's board as the end card; then main, then the tag. **A
+  release, only on Jan's word** (ADR 0023; #47): (1) `git push origin origin/rebuild:main`; (2) wait
+  for CI on `main` to be green; (3) only then `git tag -a vX.Y.Z` on `origin/main` and push it: the
+  tag deploys at once. Watch the Deploy run.
 - **Live on strm.dev:** the cover (ADR 0015) with the pill that splits, strains under a mouse, a pen
   or a finger, and hints (ADR 0016, 0018); the game behind it, with its stones and its shared board
   (ADR 0021); the site measuring its own use, anonymously (ADR 0022); the share image (#156).

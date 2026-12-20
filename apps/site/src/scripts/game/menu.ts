@@ -1,14 +1,14 @@
 // The game's menu (#317): the site's blob in its compact draft (`ui-blob is-compact is-down`,
 // strm-ui). Folded, one round button with a hamburger in the top corner, clear of the paddle;
 // unfolded, the blob as on the rest of the site: a grid of four (the board, the settings, again,
-// leave), under it the board or the quiet strip of settings (sound, shakes, theme).
+// leave), under it the quiet strip of settings (sound, shakes, theme). The board is not in the
+// menu: its cell opens the card the game ends on, with both boards (Jan, 20 Dec 2026).
 //
 // The game asks `isOpen()` and pauses while it is. Built by the game on the press, like the rest
 // of its markup; the words come from the page with the game's other words.
 
 import type { Theme } from "../../lib/prefs"
 import type { UsageReport } from "../../lib/usage.ts"
-import type { Board, Entry, Screen } from "./board.ts"
 
 export interface MenuWords {
   menu: string
@@ -24,10 +24,6 @@ export interface MenuWords {
   menuSystem: string
   menuLight: string
   menuDark: string
-  boardNote: string
-  boardLocal: string
-  empty: string
-  seconds: string
 }
 
 /** The part of the reader's preferences the menu reads and writes (lib/prefs.ts). */
@@ -40,16 +36,13 @@ export interface MenuPrefs {
 
 export interface MenuOptions {
   words: MenuWords
-  board: Board
-  /** Which screen's board to show: the one this game is played on. */
-  screen(): Screen
+  /** Opens the board's card (the menu has folded first). */
+  board(): void
   prefs?: MenuPrefs | undefined
   /** Where the shakes setting is kept. */
   storage?: Pick<Storage, "getItem" | "setItem"> | undefined
   again(): void
   leave(): void
-  /** A time on the board, in seconds, as the game writes it. */
-  format?(seconds: number): string
   /** Told when the menu opens or folds. */
   onToggle?(open: boolean): void
   /** Told what happened, for the site's own measuring (ADR 0022). Absent: nothing is measured. */
@@ -126,8 +119,7 @@ function setting(
 }
 
 export function gameMenu(options: MenuOptions): GameMenu {
-  const { words, board, prefs, storage, report } = options
-  const format = options.format ?? ((seconds: number) => seconds.toFixed(1))
+  const { words, prefs, storage, report } = options
   const root = make("nav", "game__menu")
   root.setAttribute("aria-label", words.menu)
   const blob = make("div", "ui-blob is-compact is-down")
@@ -137,24 +129,13 @@ export function gameMenu(options: MenuOptions): GameMenu {
   const clip = make("div", "ui-blob__menu-clip")
   const grid = make("div", "ui-blob__grid")
   // Two rows, like the blob elsewhere: the board and again, leave and the settings.
-  const boardCell = cell(words.menuBoard, "↓")
+  const boardCell = cell(words.menuBoard, "↑")
   boardCell.classList.add("game__menu-fastest")
-  boardCell.setAttribute("aria-controls", "game-menu-board")
   const settingsCell = cell(words.menuSettings, "dots", true)
   settingsCell.setAttribute("aria-controls", "game-menu-settings")
   const againCell = cell(words.menuAgain, "→")
   const leaveCell = cell(words.menuLeave, "←")
   grid.append(boardCell, againCell, leaveCell, settingsCell)
-
-  // The board, folded under the grid like the strip.
-  const boardPanel = make("div", "game__menu-board")
-  boardPanel.id = "game-menu-board"
-  boardPanel.inert = true
-  const boardClip = make("div", "game__menu-board-clip")
-  const list = make("ol", "game__board")
-  const note = make("p", "game__note")
-  boardClip.append(list, note)
-  boardPanel.append(boardClip)
 
   const settings = make("div", "ui-blob__settings")
   settings.id = "game-menu-settings"
@@ -179,7 +160,7 @@ export function gameMenu(options: MenuOptions): GameMenu {
   if (prefs) strip.append(theme.button)
   settingsClip.append(strip)
   settings.append(settingsClip)
-  clip.append(grid, boardPanel, settings)
+  clip.append(grid, settings)
   menu.append(clip)
 
   const title = make("button", "ui-blob__title")
@@ -215,38 +196,10 @@ export function gameMenu(options: MenuOptions): GameMenu {
     shaking.show(shakesOn ? "on" : "off")
   }
 
-  function unfold(which: "board" | "settings" | null): void {
-    const isBoard = which === "board"
-    const isSettings = which === "settings"
-    blob.classList.toggle("is-board", isBoard)
+  function unfold(isSettings: boolean): void {
     blob.classList.toggle("is-settings", isSettings)
-    boardCell.setAttribute("aria-expanded", String(isBoard))
     settingsCell.setAttribute("aria-expanded", String(isSettings))
-    boardPanel.inert = !isBoard
     settings.inert = !isSettings
-    if (isBoard) void fill()
-  }
-
-  async function fill(): Promise<void> {
-    let entries: Entry[] = []
-    try {
-      entries = await board.top(options.screen())
-    } catch {
-      entries = []
-    }
-    list.replaceChildren(
-      ...(entries.length
-        ? entries.map((e) => {
-            const row = make("li", "game__entry")
-            row.append(
-              make("span", "game__entry-name", e.name),
-              make("span", "game__entry-time", `${format(e.ms / 1000)} ${words.seconds}`)
-            )
-            return row
-          })
-        : [make("li", "game__entry is-empty", words.empty)])
-    )
-    note.textContent = board.shared?.() === false ? words.boardLocal : words.boardNote
   }
 
   function setOpen(next: boolean): void {
@@ -255,22 +208,18 @@ export function gameMenu(options: MenuOptions): GameMenu {
     blob.classList.toggle("is-open", open)
     menu.inert = !open
     title.setAttribute("aria-expanded", String(open))
-    if (open) {
-      showValues()
-      // Opened, it shows the board first: the menu is mostly for that.
-      unfold("board")
-    } else unfold(null)
+    if (open) showValues()
+    else unfold(false)
     report?.("menu", { where: "game", action: open ? "open" : "close" })
     options.onToggle?.(open)
   }
 
   title.addEventListener("click", () => setOpen(!open))
-  boardCell.addEventListener("click", () =>
-    unfold(blob.classList.contains("is-board") ? null : "board")
-  )
-  settingsCell.addEventListener("click", () =>
-    unfold(blob.classList.contains("is-settings") ? null : "settings")
-  )
+  boardCell.addEventListener("click", () => {
+    setOpen(false)
+    options.board()
+  })
+  settingsCell.addEventListener("click", () => unfold(!blob.classList.contains("is-settings")))
   againCell.addEventListener("click", () => {
     setOpen(false)
     options.again()
