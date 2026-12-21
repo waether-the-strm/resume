@@ -40,9 +40,9 @@ lost when the session ends. Everything here is public: no private notes, no empl
 - A release only on Jan's word, as one run (ADR 0023, #487): start the Release workflow
   (`release.yml`) on `rebuild` with the version. Try `dry_run` first: checks and CI, nothing
   written, no approval. A real run tests the commit, then waits for Jan to approve in GitHub
-  (environment `production`), then moves `main`, tags, deploys, makes the GitHub Release and checks
-  strm.dev/version.txt. Never tag from `rebuild`. Fallback by hand: push `main`, wait for its CI,
-  push the tag.
+  (environment `production`; approve in the browser, the iOS app only offers Cancel), then moves
+  `main`, tags, deploys, makes the GitHub Release and checks strm.dev/version.txt. Never tag from
+  `rebuild`. Fallback by hand: push `main`, wait for its CI, push the tag.
 - **Stacked pull requests:** retarget the upper one to `rebuild` _before_ merging the one under it
   with `--delete-branch`. Deleting a base closes the pull requests on it, and one whose branch has
   been rebased since cannot be reopened (#309, 16 Dec).
