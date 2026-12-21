@@ -14,6 +14,8 @@
  *   </div>
  *
  * `is-planned`: a dashed border and a quiet value. The link lifts a little on hover.
+ * `is-soon`: the room exists but has nothing to show yet. A solid border like a live tile, but
+ * the value and the room line are quiet (no accent), and a `ui-tag` says "soon".
  */
 .ui-stat {
   display: grid;
@@ -68,5 +70,16 @@ a.ui-stat:hover {
   color: var(--ink-mute);
 }
 .ui-stat.is-planned .ui-stat__room {
+  color: var(--ink-mute);
+}
+
+.ui-stat.is-soon {
+  background: transparent;
+}
+.ui-stat.is-soon .ui-stat__value {
+  color: var(--stat-soon-value);
+}
+.ui-stat.is-soon .ui-stat__line,
+.ui-stat.is-soon .ui-stat__room {
   color: var(--ink-mute);
 }

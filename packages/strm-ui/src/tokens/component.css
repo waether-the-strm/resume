@@ -122,6 +122,7 @@
   --stat-fill: var(--paper-raised);
   --stat-value-size: 40px;
   --stat-lift: -2px;
+  --stat-soon-value: var(--ink-mute);
 
   /* switch: a native checkbox drawn as a track and a thumb */
   --switch-w: 40px;

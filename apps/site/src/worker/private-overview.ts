@@ -120,7 +120,7 @@ function tile(t: Tile, data: OverviewData, prefix: "" | "/_"): string {
   const line = t.count && !readable ? `${t.line}: could not read` : t.line
   const soon = t.room.status === "soon"
   const cls = `ui-stat${planned ? " is-planned" : soon ? " is-soon" : ""}`
-  return `<li${planned ? ` class="is-planned"` : ""}><a class="${cls}" href="${esc(roomHref(t.room, prefix))}"><span class="ui-stat__value"${t.count ? ` data-count-value="${t.count}"` : ""}>${shown}</span><span class="ui-stat__line"${t.count ? ` data-count-line="${t.count}" data-line="${esc(t.line)}"` : ""}>${esc(line)}</span><span class="ui-stat__room">${esc(t.room.title)} →</span></a></li>`
+  return `<li${planned ? ` class="is-planned"` : ""}><a class="${cls}" href="${esc(roomHref(t.room, prefix))}"><span class="ui-stat__value"${t.count ? ` data-count-value="${t.count}"` : ""}>${shown}</span><span class="ui-stat__line"${t.count ? ` data-count-line="${t.count}" data-line="${esc(t.line)}"` : ""}>${esc(line)}</span><span class="ui-stat__room">${esc(t.room.title)} →${soon ? ` <span class="ui-tag">soon</span>` : ""}</span></a></li>`
 }
 
 export function renderOverview(
@@ -149,8 +149,7 @@ export function renderOverview(
       return `<li${cls}><span>${title}${mark}</span><p>${esc(room.line)}</p></li>`
     })
     .join("")
-  const body = `<p class="pf-lead">What is new, and the way into each room.</p>
-<ul class="pf-tiles" aria-label="Rooms with a number">${tiles}</ul>
+  const body = `<ul class="pf-tiles" aria-label="Rooms with a number">${tiles}</ul>
 <h2 class="pf-h2">All rooms</h2>
 <ul class="pf-rooms">${rooms}</ul>`
   return { body, script: renderScript(data) }
