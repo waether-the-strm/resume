@@ -1,0 +1,416 @@
+/* The frame of the private part (#496): the layout of the rail, the bar, the sheet and the page
+   column. Appended to dist/_/app.css by the build (astro.config.mjs), after strm-ui's app layer,
+   and imported by components/PrivateFrame.astro for the lab and /ui. Tier 2 tokens only. */
+html.pf-doc {
+  interpolate-size: allow-keywords;
+  color-scheme: light dark;
+}
+html.pf-doc[data-theme="light"] {
+  color-scheme: light;
+}
+html.pf-doc[data-theme="dark"] {
+  color-scheme: dark;
+}
+html.pf-doc *,
+html.pf-doc *::before,
+html.pf-doc *::after {
+  box-sizing: border-box;
+}
+html.pf-doc body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font, system-ui, sans-serif);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-leading);
+}
+/* :where keeps this at the lowest weight, so a primitive's own colour wins. */
+:where(html.pf-doc) a {
+  color: var(--link);
+}
+.pf-skip {
+  position: absolute;
+  inset-inline-start: var(--space-snug);
+  inset-block-start: var(--space-snug);
+  z-index: 30;
+  padding: var(--space-tight) var(--space-snug);
+  border-radius: var(--radius-control);
+  background: var(--paper-raised);
+  color: var(--ink);
+  translate: 0 -200%;
+  transition: translate var(--motion-micro) var(--ease-out);
+}
+.pf-skip:focus-visible {
+  translate: 0 0;
+}
+html.pf-doc :focus-visible,
+.pf-skip:focus-visible,
+.pf-bar :focus-visible,
+.pf-rail :focus-visible,
+.pf-sheet :focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Phone first: the bar on top, the content, then (without JS) the rail. */
+.pf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 100dvh;
+}
+.pf {
+  --pf-bar: 3.75rem;
+}
+.pf-bar {
+  position: sticky;
+  min-block-size: var(--pf-bar);
+  inset-block-start: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-base);
+  padding: var(--space-snug) var(--space-base);
+  background: var(--paper);
+  border-block-end: 1px solid var(--line);
+}
+.pf-bar__title {
+  margin: 0;
+  font-size: var(--type-label-size);
+  font-weight: 600;
+  letter-spacing: var(--type-label-tracking);
+}
+.pf-bar__brand {
+  color: var(--ink-mute);
+  font-weight: 400;
+}
+.pf-menu {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-base);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: var(--type-label-size);
+  transition:
+    border-color var(--motion-micro) var(--ease-out),
+    background-color var(--motion-micro) var(--ease-out);
+}
+.pf-menu:hover {
+  border-color: var(--ink-mute);
+}
+.pf-main {
+  min-inline-size: 0;
+  padding: var(--space-block) var(--space-base) var(--space-section);
+}
+.pf-main > * {
+  max-inline-size: 68rem;
+}
+.pf-rail {
+  order: 3;
+  padding: var(--space-block) var(--space-base);
+  border-block-start: 1px solid var(--line);
+}
+.pf-rail__inner {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+.pf-nav-gap {
+  block-size: var(--space-block);
+}
+.pf-brand {
+  margin: 0 0 var(--space-base);
+  font-size: var(--type-label-size);
+  line-height: 1.3;
+}
+.pf-brand a {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.pf-brand span {
+  display: block;
+  color: var(--ink-mute);
+}
+.pf-foot {
+  margin-block-start: auto;
+  padding-block-start: var(--space-base);
+  border-block-start: 1px solid var(--line);
+}
+.pf-foot ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pf-theme {
+  inline-size: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-snug);
+}
+.pf-theme .ui-nav__label {
+  margin: 0;
+  flex: none;
+}
+.pf-theme svg {
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  flex: none;
+}
+html:not(.js) .pf-js-only {
+  display: none;
+}
+html.js .pf-rail {
+  display: none;
+}
+
+.pf-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  margin: 0 0 var(--space-snug);
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-micro-size);
+  color: var(--ink-mute);
+}
+.pf-crumbs li + li::before {
+  content: "/";
+  margin-inline-end: var(--space-tight);
+  color: var(--ink-soft);
+}
+.pf-crumbs a {
+  color: inherit;
+}
+.pf-title {
+  margin: 0 0 var(--space-block);
+  font-size: var(--type-title-size);
+  font-weight: var(--type-title-weight);
+  line-height: var(--type-title-leading);
+  letter-spacing: var(--type-title-tracking);
+}
+
+/* The sheet: from the end edge, over the page. */
+.pf-sheet {
+  margin: 0;
+  margin-inline-start: auto;
+  inline-size: min(20rem, 88vw);
+  max-inline-size: none;
+  block-size: 100dvh;
+  max-block-size: none;
+  background: var(--paper);
+  color: var(--ink);
+  border-inline-start: 1px solid var(--line);
+}
+.pf-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.pf-sheet__body {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-base) var(--space-base);
+}
+.pf-sheet__close {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-snug) var(--space-base);
+}
+.pf-sheet__close button {
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-base);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Planned: hidden unless the switch is on; it fades and grows in place. */
+.pf .is-planned,
+.pf-sheet .is-planned {
+  transition:
+    opacity var(--motion-enter) var(--ease-out),
+    block-size var(--motion-enter) var(--ease-out),
+    display var(--motion-enter) allow-discrete;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+html:not([data-show-planned]) .pf .is-planned,
+html:not([data-show-planned]) .pf-sheet .is-planned {
+  display: none;
+  opacity: 0;
+  block-size: 0;
+}
+@starting-style {
+  html[data-show-planned] .pf .is-planned {
+    opacity: 0;
+    block-size: 0;
+  }
+}
+
+/* The Overview and the placeholder rooms share these. */
+.pf-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-base);
+  margin: 0 0 var(--space-block);
+  padding: 0;
+  list-style: none;
+}
+.pf-tiles > li {
+  display: grid;
+}
+.pf-rooms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--line);
+}
+.pf-rooms li {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  gap: var(--space-base);
+  align-items: baseline;
+  padding: var(--space-snug) 0;
+  border-block-end: 1px solid var(--line);
+}
+.pf-rooms li.is-soon {
+  color: var(--ink-mute);
+}
+.pf-rooms p {
+  margin: 0;
+  color: var(--ink-mute);
+}
+.pf-h2 {
+  margin: var(--space-block) 0 var(--space-snug);
+  font-size: var(--type-label-size);
+  font-weight: 600;
+  letter-spacing: var(--type-label-tracking);
+  color: var(--ink-mute);
+}
+.pf-lead {
+  max-inline-size: 40rem;
+  margin: 0 0 var(--space-block);
+  font-size: var(--type-lead-size);
+  line-height: var(--type-lead-leading);
+}
+.pf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-snug);
+  align-items: center;
+  margin: 0 0 var(--space-base);
+  color: var(--ink-mute);
+}
+
+@media (max-width: 520px) {
+  .pf-rooms li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* Desktop: the rail on the left, sticky; the bar and the sheet are not drawn. */
+@media (min-width: 761px) {
+  .pf {
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .pf-bar,
+  .pf-sheet {
+    display: none;
+  }
+  .pf-rail,
+  html.js .pf-rail {
+    display: block;
+    order: 0;
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky;
+    inset-block-start: 0;
+    block-size: 100dvh;
+    overflow-y: auto;
+    padding: var(--space-block) var(--space-snug) var(--space-base) var(--space-base);
+    border-block-start: 0;
+    border-inline-end: 1px solid var(--line);
+  }
+  .pf-main {
+    grid-column: 2;
+    grid-row: 1;
+    padding: var(--space-section) var(--space-block) var(--space-stage);
+  }
+}
+/* Compact (a full-screen lab): the bar on every width, no rail, no padding round the page. */
+.pf--compact {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pf--compact .pf-main {
+  padding: 0;
+}
+.pf--compact .pf-main > * {
+  max-inline-size: none;
+}
+@media (min-width: 761px) {
+  .pf--compact {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .pf--compact .pf-bar {
+    display: flex;
+  }
+  .pf--compact .pf-sheet[open] {
+    display: flex;
+  }
+  .pf--compact .pf-rail,
+  html.js .pf--compact .pf-rail {
+    display: none;
+  }
+  .pf--compact .pf-main {
+    grid-column: 1;
+    grid-row: auto;
+    padding: 0;
+  }
+}
+/* A built page (Astro) is a column of its own: the crumbs sit above it. */
+.pf-page {
+  min-inline-size: 0;
+}
+.pf-page__crumbs {
+  padding: var(--space-base) var(--space-base) 0;
+}
+.pf-page__crumbs .pf-crumbs ol {
+  margin: 0;
+}
+@media (min-width: 761px) {
+  .pf-page__crumbs {
+    padding: var(--space-base) var(--space-block) 0;
+  }
+}
+.pf--compact .pf-page__crumbs {
+  display: none;
+}
+/* A built page brings its own padding. */
+.pf-main--page {
+  padding: 0;
+}
+.pf-main--page > * {
+  max-inline-size: none;
+}
+@media (min-width: 761px) {
+  .pf-main--page {
+    padding: 0;
+  }
+}
