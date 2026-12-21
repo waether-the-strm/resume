@@ -143,7 +143,7 @@ test("a stored note is mailed once, and nothing else is", async () => {
     body?.text ?? "",
     /Feedback language: pl\nPage language: en\nDevice: Phone\nTheme: dark/
   )
-  assert.match(body?.text ?? "", /https:\/\/strm\.dev\/_feedback-review$/)
+  assert.match(body?.text ?? "", /https:\/\/strm\.dev\/_\/feedback\/$/)
   assert.doesNotMatch(body?.text ?? "", /resend|api\./)
   assert.deepEqual(lines, [])
 })
@@ -284,7 +284,7 @@ test("an empty name keeps Jan's Polish and adds none, and a wide viewport is a d
   assert.match(body?.text ?? "", /Device: Desktop/)
   assert.match(
     body?.text ?? "",
-    /https:\/\/pr-1-strm-dev\.mirecki-janek\.workers\.dev\/_feedback-review$/
+    /https:\/\/pr-1-strm-dev\.mirecki-janek\.workers\.dev\/_\/feedback\/$/
   )
 })
 
@@ -498,7 +498,7 @@ async function sendOne(event: FeedbackSubmittedV2, url = "https://strm.dev/api/t
 
 test("a v2 mail links to the note itself, in the text and on the button", async () => {
   const body = await sendOne(v2Note)
-  const url = "https://strm.dev/_feedback-review?note=sub-html-0001#note-sub-html-0001"
+  const url = "https://strm.dev/_/feedback/?note=sub-html-0001#note-sub-html-0001"
   assert.equal(reviewLink(requestFor(v2Note), "sub-html-0001"), url)
   assert.ok(body.text.endsWith(url))
   assert.ok(body.html.includes(`href="${url}"`))
@@ -574,7 +574,7 @@ test("a v1 note links to the review and says so", async () => {
   })
   await task
   const [body] = sentBodies(calls.map((init) => ({ init })))
-  assert.match(body?.html ?? "", /href="https:\/\/strm\.dev\/_feedback-review"/)
+  assert.match(body?.html ?? "", /href="https:\/\/strm\.dev\/_\/feedback\/"/)
   assert.match(body?.html ?? "", />Open the review</)
   assert.match(body?.html ?? "", /Visuals/)
 })

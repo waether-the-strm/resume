@@ -234,7 +234,7 @@ test("the page route reads the invitations once and renders them; a failing stor
   const env: FeedbackEnv = { FEEDBACK_PASSWORD: "correct horse", TELEMETRY_DB: eventsDb }
   const get = (invites: ReturnType<typeof memoryInvites>) =>
     handleFeedback(
-      new Request("https://strm.dev/_feedback-review", {
+      new Request("https://strm.dev/_/feedback/", {
         headers: { authorization: `Basic ${btoa("jan:correct horse")}` },
       }),
       env,

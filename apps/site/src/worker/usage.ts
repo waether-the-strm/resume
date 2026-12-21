@@ -72,7 +72,7 @@ export const READ_CAP = 20_000
 export const DAYS_MIN = 1
 export const DAYS_MAX = 180
 export const DAYS_DEFAULT = 30
-export const USAGE_EXPORT_PATH = "/_feedback-review/usage.json"
+export const USAGE_EXPORT_PATH = "/_/api/usage.json"
 const STAGES: readonly Stage[] = ["production", "preview", "local"]
 
 export interface UsageEnv {
@@ -317,7 +317,7 @@ export interface UsageExportOptions {
 }
 
 /**
- * GET `/_feedback-review/usage.json`: the stored rows of one stage, behind the panel's password
+ * GET `/_/api/usage.json`: the stored rows of one stage, behind the panel's password
  * (the caller authorizes first). A missing table is a 503 in JSON, not a stack.
  */
 export async function handleUsageExport(

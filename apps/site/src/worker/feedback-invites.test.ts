@@ -72,7 +72,7 @@ function call(
 }
 
 const post = (store: InviteStore, body: unknown, extra: { origin?: string; rows?: Row[] } = {}) =>
-  call("POST", "/api/invites", store, { body, ...extra })
+  call("POST", "/_/api/invites", store, { body, ...extra })
 
 /** The fixture with Ada's note carrying an invitation key. */
 function keyed(key: string): Row[] {
@@ -95,17 +95,17 @@ const invite = (over: Partial<Invite>): Invite => ({
 })
 
 test("the invitation paths are routed", () => {
-  assert.equal(isFeedbackPath("/api/invites"), true)
-  assert.equal(isFeedbackPath("/api/invites/7KQ2MX"), true)
-  assert.equal(isFeedbackPath("/api/invitesx"), false)
+  assert.equal(isFeedbackPath("/_/api/invites"), true)
+  assert.equal(isFeedbackPath("/_/api/invites/7KQ2MX"), true)
+  assert.equal(isFeedbackPath("/_/api/invitesx"), false)
 })
 
 test("each route answers 401 without credentials, and the answer is private", async () => {
   const store = memoryInvites([invite({})])
   const requests: [string, string, unknown?][] = [
-    ["GET", "/api/invites"],
-    ["POST", "/api/invites", { name: "Bo" }],
-    ["DELETE", "/api/invites/7KQ2MX"],
+    ["GET", "/_/api/invites"],
+    ["POST", "/_/api/invites", { name: "Bo" }],
+    ["DELETE", "/_/api/invites/7KQ2MX"],
   ]
   for (const [method, path, body] of requests) {
     const response = await call(method, path, store, { auth: null, body })
@@ -117,7 +117,7 @@ test("each route answers 401 without credentials, and the answer is private", as
 })
 
 test("the list is empty, then filled newest first, with status and feedbackAt", async () => {
-  const empty = await call("GET", "/api/invites", memoryInvites())
+  const empty = await call("GET", "/_/api/invites", memoryInvites())
   assert.equal(empty.status, 200)
   assert.equal(empty.headers.get("x-robots-tag"), "noindex")
   assert.deepEqual(await empty.json(), { invites: [] })
@@ -128,7 +128,7 @@ test("the list is empty, then filled newest first, with status and feedbackAt", 
     invite({ key: "CCCCCC", name: "Ada", createdAt: "2026-12-16 08:00:00" }),
     invite({ key: "DDDDDD", name: "Gone", revokedAt: "2026-12-16 11:00:00" }),
   ])
-  const response = await call("GET", "/api/invites", store, { rows: keyed("CCCCCC") })
+  const response = await call("GET", "/_/api/invites", store, { rows: keyed("CCCCCC") })
   const { invites } = (await response.json()) as {
     invites: (Invite & { status: string; feedbackAt: string | null })[]
   }
@@ -149,7 +149,7 @@ test("the list is empty, then filled newest first, with status and feedbackAt", 
 
 test("a revoked invitation stays revoked even when its key came back with a note", async () => {
   const store = memoryInvites([invite({ key: "CCCCCC", revokedAt: "2026-12-16 11:00:00" })])
-  const response = await call("GET", "/api/invites", store, { rows: keyed("CCCCCC") })
+  const response = await call("GET", "/_/api/invites", store, { rows: keyed("CCCCCC") })
   const body = (await response.json()) as { invites: { status: string; feedbackAt: string }[] }
   assert.equal(body.invites[0]?.status, "revoked")
   assert.ok(body.invites[0]?.feedbackAt)
@@ -181,7 +181,7 @@ test("without a variant, creates spread over the variants, counting links not ye
   assert.deepEqual(picked, [...IDS], "each variant once before any twice")
   // A revoked link no longer counts, so its variant is the next one to hand out.
   const first = (await store.list()).find((i) => i.variant === IDS[2])
-  await call("DELETE", `/api/invites/${first?.key}`, store)
+  await call("DELETE", `/_/api/invites/${first?.key}`, store)
   const next = await post(store, { name: "Again" }, { rows: [] })
   assert.equal(((await next.json()) as { invite: Invite }).invite.variant, IDS[2])
 })
@@ -233,29 +233,29 @@ test("create refuses a bad variant, an empty name, a long note, a bad body and a
 
 test("revoke: a known key, an unknown key, a malformed key, a foreign Origin, a wrong method", async () => {
   const store = memoryInvites([invite({})])
-  const foreign = await call("DELETE", "/api/invites/7KQ2MX", store, {
+  const foreign = await call("DELETE", "/_/api/invites/7KQ2MX", store, {
     origin: "https://evil.example",
   })
   assert.equal(foreign.status, 403)
   assert.equal((await store.find("7KQ2MX"))?.revokedAt, null)
 
   for (const path of [
-    "/api/invites/NOPE22",
-    "/api/invites/short",
-    "/api/invites/%E0%A4%A",
-    "/api/invites/",
+    "/_/api/invites/NOPE22",
+    "/_/api/invites/short",
+    "/_/api/invites/%E0%A4%A",
+    "/_/api/invites/",
   ]) {
     const response = await call("DELETE", path, store)
     assert.equal(response.status, 404, path)
     assert.deepEqual(await response.json(), { error: "not found" })
   }
-  const ok = await call("DELETE", "/api/invites/7kq2mx", store, { origin: "https://strm.dev" })
+  const ok = await call("DELETE", "/_/api/invites/7kq2mx", store, { origin: "https://strm.dev" })
   assert.equal(ok.status, 200)
   assert.deepEqual(await ok.json(), { revoked: true })
   assert.ok((await store.find("7KQ2MX"))?.revokedAt)
 
-  assert.equal((await call("GET", "/api/invites/7KQ2MX", store)).status, 405)
-  assert.equal((await call("PUT", "/api/invites", store)).status, 405)
+  assert.equal((await call("GET", "/_/api/invites/7KQ2MX", store)).status, 405)
+  assert.equal((await call("PUT", "/_/api/invites", store)).status, 405)
 })
 
 test("the key reaches the note, the silent session and both exports, and only when present", () => {

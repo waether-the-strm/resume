@@ -1,15 +1,17 @@
-// The one gate in front of the feedback review (#174). For now it is HTTP Basic auth against
-// the Worker secret FEEDBACK_PASSWORD. Cloudflare Access can only gate a path on a hostname in
-// a Cloudflare zone, and until the release the Worker lives on workers.dev. After the release the
-// Access JWT check replaces or joins this function; the routes call nothing else.
+// The one gate in front of the private part of the site, /_/ (#174, ADR 0025). Where Cloudflare
+// Access is configured (production, strm.dev), only a valid Access token for Jan's GitHub login
+// opens it (access.ts) and the password is not accepted. Elsewhere (previews on workers.dev,
+// which Access does not cover) it is HTTP Basic auth against the Worker secret
+// FEEDBACK_PASSWORD. The routes call nothing else.
 //
 // Where the secret goes. Production: `wrangler secret put FEEDBACK_PASSWORD`. A preview does not
 // inherit it (the base-config secret did not reach an existing preview); it is set per preview:
 // `wrangler preview secret put FEEDBACK_PASSWORD --name <preview>` (for example `pr-189`).
 
+import { accessConfigured, verifyAccess, type AccessEnv, type AccessOptions } from "./access.ts"
 import { allow, type TelemetryLimiter } from "./telemetry.ts"
 
-export interface FeedbackAuthEnv {
+export interface FeedbackAuthEnv extends AccessEnv {
   FEEDBACK_PASSWORD?: string
   /** "1" opens the panel on localhost only, for `astro dev` and `wrangler dev`. */
   FEEDBACK_DEV?: string
@@ -19,6 +21,12 @@ export interface FeedbackAuthEnv {
 }
 
 export interface AuthOptions {
+  access?: AccessOptions
+  /**
+   * The request already passed this gate once (the wrapper of /_/ in private.ts asks first), so
+   * it is not counted against the limit a second time.
+   */
+  passed?: boolean
   now?: () => number
   hits?: Map<string, number[]>
   /** Credentialed requests allowed per address and window when only the in-memory map exists. */
@@ -34,7 +42,15 @@ export async function authorize(
   env: FeedbackAuthEnv,
   options: AuthOptions = {}
 ): Promise<Response | null> {
+  if (options.passed) return null
   if (env.FEEDBACK_DEV === "1" && isLocalhost(new URL(request.url).hostname)) return null
+
+  if (accessConfigured(env)) {
+    if (await verifyAccess(request, env, options.access ?? {})) return null
+    // No challenge: the sign-in is Access's, at the edge. A request without a valid token did
+    // not come through it.
+    return new Response("Forbidden", { status: 403, headers: { "content-type": "text/plain" } })
+  }
 
   const secret = env.FEEDBACK_PASSWORD
   // Fail closed: with no secret nothing can match, so nobody gets in.

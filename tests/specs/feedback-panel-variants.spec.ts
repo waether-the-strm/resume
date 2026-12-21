@@ -21,7 +21,7 @@ async function serve(page: Page): Promise<void> {
     return null
   })
   expect(href, "the built strm-ui stylesheet").toBeTruthy()
-  await page.route("**/_feedback-review**", async (route: Route) => {
+  await page.route("**/_/feedback/**", async (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
     const asked = new URL(route.request().url()).searchParams.get("persona")
     const persona = fixtureConfig.personas.find((p) => p.id === asked)?.id ?? null
@@ -31,7 +31,7 @@ async function serve(page: Page): Promise<void> {
       body: renderPage(report, { stylesheet: href, config: fixtureConfig, persona, invites: [] }),
     })
   })
-  await page.goto("/_feedback-review")
+  await page.goto("/_/feedback/")
 }
 
 const card = (page: Page, id: string) => page.locator(`.fr-vcard[data-variant="${id}"]`)
@@ -209,14 +209,14 @@ test.describe("the variants without JavaScript", () => {
   test.use({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false })
 
   test("every card is open and every fact is readable", async ({ page }) => {
-    await page.route("**/_feedback-review", (route) =>
+    await page.route("**/_/feedback/", (route) =>
       route.fulfill({
         status: 200,
         contentType: "text/html; charset=utf-8",
         body: renderPage(report, { config: fixtureConfig }),
       })
     )
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     await expect(page.locator(".fr-vcard")).toHaveCount(5)
     await expect(page.locator(".fr-vcard.is-min")).toHaveCount(0)
     for (const c of await page.locator(".fr-vcard").all()) {
@@ -243,7 +243,7 @@ test.describe("the rail with the real words of the scales", () => {
       return null
     })
     const config = { ...fixtureConfig, scales: feedbackConfig.scales }
-    await page.route("**/_feedback-review**", async (route: Route) => {
+    await page.route("**/_/feedback/**", async (route: Route) => {
       if (route.request().resourceType() !== "document") return route.continue()
       return route.fulfill({
         status: 200,
@@ -251,7 +251,7 @@ test.describe("the rail with the real words of the scales", () => {
         body: renderPage(report, { stylesheet: href as string, config, invites: [] }),
       })
     })
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     const m = await page.evaluate(() => {
       const rail = document.querySelector(".fr-vrail") as HTMLElement
       const card = document.querySelector(".fr-vcard") as HTMLElement

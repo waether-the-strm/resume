@@ -61,21 +61,25 @@ function get(path: string, authorization?: string, host = "strm.dev"): Request {
 const opts = () => ({ hits: new Map<string, number[]>(), config: fixtureConfig })
 
 test("no credentials is 401 with a Basic challenge", async () => {
-  const response = await handleFeedback(get("/_feedback-review"), env(), opts())
+  const response = await handleFeedback(get("/_/feedback/"), env(), opts())
   assert.equal(response.status, 401)
   assert.equal(response.headers.get("www-authenticate"), 'Basic realm="feedback", charset="UTF-8"')
   assert.equal(await response.text(), "")
 })
 
 test("a wrong password is 401, a right one (any user name) is let in", async () => {
-  const wrong = await handleFeedback(get("/api/feedback-list", basic("nope")), env(), opts())
+  const wrong = await handleFeedback(get("/_/api/feedback-list", basic("nope")), env(), opts())
   assert.equal(wrong.status, 401)
-  const right = await handleFeedback(get("/api/feedback-list", basic(PASSWORD, "")), env(), opts())
+  const right = await handleFeedback(
+    get("/_/api/feedback-list", basic(PASSWORD, "")),
+    env(),
+    opts()
+  )
   assert.equal(right.status, 200)
-  const garbage = await handleFeedback(get("/api/feedback-list", "Basic !!!"), env(), opts())
+  const garbage = await handleFeedback(get("/_/api/feedback-list", "Basic !!!"), env(), opts())
   assert.equal(garbage.status, 401)
   const bearer = await handleFeedback(
-    get("/api/feedback-list", `Bearer ${PASSWORD}`),
+    get("/_/api/feedback-list", `Bearer ${PASSWORD}`),
     env(),
     opts()
   )
@@ -86,11 +90,11 @@ test("with no secret set nothing gets in, not even an empty password", async () 
   const bare = env()
   delete bare.FEEDBACK_PASSWORD
   for (const header of [undefined, basic(""), basic(PASSWORD)]) {
-    const response = await handleFeedback(get("/_feedback-review", header), bare, opts())
+    const response = await handleFeedback(get("/_/feedback/", header), bare, opts())
     assert.equal(response.status, 401)
   }
   const empty = await handleFeedback(
-    get("/_feedback-review", basic("")),
+    get("/_/feedback/", basic("")),
     env({ FEEDBACK_PASSWORD: "" }),
     opts()
   )
@@ -101,19 +105,19 @@ test("the dev bypass needs FEEDBACK_DEV=1 and localhost", async () => {
   const bare = env()
   delete bare.FEEDBACK_PASSWORD
   const local = await handleFeedback(
-    get("/api/feedback-list", undefined, "localhost:4321"),
+    get("/_/api/feedback-list", undefined, "localhost:4321"),
     { ...bare, FEEDBACK_DEV: "1" },
     opts()
   )
   assert.equal(local.status, 200)
   const flagOff = await handleFeedback(
-    get("/api/feedback-list", undefined, "localhost"),
+    get("/_/api/feedback-list", undefined, "localhost"),
     bare,
     opts()
   )
   assert.equal(flagOff.status, 401)
   const remote = await handleFeedback(
-    get("/api/feedback-list"),
+    get("/_/api/feedback-list"),
     { ...bare, FEEDBACK_DEV: "1" },
     opts()
   )
@@ -122,12 +126,12 @@ test("the dev bypass needs FEEDBACK_DEV=1 and localhost", async () => {
 
 test("credentialed requests are limited per address, a wrong guess included", async () => {
   const options = { hits: new Map<string, number[]>(), limit: 2, now: () => 1 }
-  const request = () => get("/api/feedback-list", basic("nope"))
+  const request = () => get("/_/api/feedback-list", basic("nope"))
   assert.equal((await handleFeedback(request(), env(), options)).status, 401)
   assert.equal((await handleFeedback(request(), env(), options)).status, 401)
   assert.equal((await handleFeedback(request(), env(), options)).status, 429)
   // Over the limit, even the right password is refused.
-  const right = await handleFeedback(get("/api/feedback-list", basic(PASSWORD)), env(), options)
+  const right = await handleFeedback(get("/_/api/feedback-list", basic(PASSWORD)), env(), options)
   assert.equal(right.status, 429)
 })
 
@@ -140,7 +144,7 @@ test("the rate-limit binding is used when it exists", async () => {
     },
   }
   const response = await handleFeedback(
-    get("/api/feedback-list", basic(PASSWORD)),
+    get("/_/api/feedback-list", basic(PASSWORD)),
     env({ FEEDBACK_LIMIT }),
     opts()
   )
@@ -150,10 +154,10 @@ test("the rate-limit binding is used when it exists", async () => {
 
 test("every answer is private", async () => {
   const answers = [
-    await handleFeedback(get("/_feedback-review"), env(), opts()),
-    await handleFeedback(get("/_feedback-review", basic(PASSWORD)), env(), opts()),
-    await handleFeedback(get("/api/feedback-list", basic(PASSWORD)), env(), opts()),
-    await handleFeedback(get("/api/feedback/short", basic(PASSWORD)), env(), opts()),
+    await handleFeedback(get("/_/feedback/"), env(), opts()),
+    await handleFeedback(get("/_/feedback/", basic(PASSWORD)), env(), opts()),
+    await handleFeedback(get("/_/api/feedback-list", basic(PASSWORD)), env(), opts()),
+    await handleFeedback(get("/_/api/feedback/short", basic(PASSWORD)), env(), opts()),
   ]
   for (const response of answers) {
     assert.equal(response.headers.get("x-robots-tag"), "noindex")
@@ -272,7 +276,7 @@ test("the page escapes every tester string", async () => {
 })
 
 test("the page gives the page of a signed-in reader and links the raw data", async () => {
-  const response = await handleFeedback(get("/_feedback-review", basic(PASSWORD)), env(), opts())
+  const response = await handleFeedback(get("/_/feedback/", basic(PASSWORD)), env(), opts())
   assert.equal(response.status, 200)
   const html = await response.text()
   assert.ok(html.includes("Ada") && html.includes("Feels junior"))
@@ -280,8 +284,8 @@ test("the page gives the page of a signed-in reader and links the raw data", asy
   assert.ok(html.includes("09:06"))
   assert.ok(html.includes("2 sessions without a note"))
   assert.ok(html.includes("Legacy: 2 notes"))
-  assert.ok(html.includes("/api/feedback-list"))
-  assert.ok(html.includes("/_feedback-review/usage.json"))
+  assert.ok(html.includes("/_/api/feedback-list"))
+  assert.ok(html.includes("/_/api/usage.json"))
   assert.ok(html.includes("Opening this page turns measuring off in this browser."))
   assert.ok(html.includes("fr-measure-off"))
   assert.ok(html.includes('localStorage.setItem("strm-measure", "off")'))
@@ -289,7 +293,7 @@ test("the page gives the page of a signed-in reader and links the raw data", asy
 
 test("the persona filter narrows the notes, the matrix and the exports, and ignores an unknown id", async () => {
   const page = async (query: string): Promise<string> =>
-    (await handleFeedback(get(`/_feedback-review${query}`, basic(PASSWORD)), env(), opts())).text()
+    (await handleFeedback(get(`/_/feedback/${query}`, basic(PASSWORD)), env(), opts())).text()
   const hiring = await page("?persona=hiring")
   assert.equal(hiring.match(/<article class="fr-card /g)?.length, 5)
   assert.ok(hiring.includes("Notes, persona: Hiring"))
@@ -301,7 +305,7 @@ test("the persona filter narrows the notes, the matrix and the exports, and igno
 
 test("?note= shows its note even when the persona filter would hide it, with an anchor per submission", async () => {
   const page = async (query: string): Promise<string> =>
-    (await handleFeedback(get(`/_feedback-review${query}`, basic(PASSWORD)), env(), opts())).text()
+    (await handleFeedback(get(`/_/feedback/${query}`, basic(PASSWORD)), env(), opts())).text()
   const filtered = await page("?persona=hiring&note=sub-bo-0001")
   assert.equal(filtered.match(/<article class="fr-card /g)?.length, 20)
   assert.ok(filtered.includes('<article class="fr-card ui-expand" id="note-sub-bo-0001"'))
@@ -359,7 +363,7 @@ test("the page carries the two downloads, built from the filtered set", () => {
 })
 
 test("the list is the same data as JSON", async () => {
-  const response = await handleFeedback(get("/api/feedback-list", basic(PASSWORD)), env(), opts())
+  const response = await handleFeedback(get("/_/api/feedback-list", basic(PASSWORD)), env(), opts())
   const body = (await response.json()) as ReturnType<typeof buildReport>
   assert.equal(body.notes.length, 20)
   assert.equal(body.legacy.length, 2)
@@ -385,7 +389,7 @@ test("the stylesheet of the site is linked when the home page names it", async (
     },
   }
   const response = await handleFeedback(
-    get("/_feedback-review", basic(PASSWORD)),
+    get("/_/feedback/", basic(PASSWORD)),
     env({ ASSETS }),
     opts()
   )
@@ -395,7 +399,7 @@ test("the stylesheet of the site is linked when the home page names it", async (
 test("delete removes one session and only that", async () => {
   const db = fakeDb()
   const request = (id: string, headers: Record<string, string> = {}) =>
-    new Request(`https://strm.dev/api/feedback/${id}`, {
+    new Request(`https://strm.dev/_/api/feedback/${id}`, {
       method: "DELETE",
       headers: { authorization: basic(PASSWORD), ...headers },
     })
@@ -419,7 +423,7 @@ test("delete removes one session and only that", async () => {
 test("delete without credentials touches nothing", async () => {
   const db = fakeDb()
   const response = await handleFeedback(
-    new Request("https://strm.dev/api/feedback/fixture-ada", { method: "DELETE" }),
+    new Request("https://strm.dev/_/api/feedback/fixture-ada", { method: "DELETE" }),
     env({ TELEMETRY_DB: db }),
     opts()
   )
@@ -428,7 +432,7 @@ test("delete without credentials touches nothing", async () => {
 })
 
 test("each note is a compact button row with an expandable body", async () => {
-  const response = await handleFeedback(get("/_feedback-review", basic(PASSWORD)), env(), opts())
+  const response = await handleFeedback(get("/_/feedback/", basic(PASSWORD)), env(), opts())
   const html = await response.text()
   assert.equal(
     html.match(/<button type="button" class="fr-row ui-expand__trigger" aria-controls="/g)?.length,

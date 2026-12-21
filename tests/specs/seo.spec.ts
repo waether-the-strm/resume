@@ -258,7 +258,7 @@ test.describe("what a crawler and a link preview get", () => {
       // The pill splits in production too (#317): a plain link to the CV with the pair beside it,
       // hidden until the script takes over, and the game's words. /play/ is shipped (where the
       // filled pill goes with no JavaScript and under reduced motion) but never indexed. The lab
-      // is not shipped (ADR 0017).
+      // is shipped only under the private prefix, behind the Worker's gate (ADR 0025).
       expect(home).toContain("data-split")
       // The pill's words are in a box of their own, so they can rise out and back (#394); the
       // link's text is still "Read the CV", and the hint's words are on the root for the script.
@@ -275,6 +275,9 @@ test.describe("what a crawler and a link preview get", () => {
       expect(play).toContain('name="robots" content="noindex"')
       expect(play).not.toContain('rel="canonical"')
       expect(existsSync(join(out, "lab"))).toBe(false)
+      const lab = readFileSync(join(out, "_/lab/index.html"), "utf8")
+      expect(lab).toContain('href="/_/lab/split-pill/"')
+      expect(existsSync(join(out, "_/lab/split-pill/index.html"))).toBe(true)
       expect(xml).not.toContain("/play/")
       expect(xml).not.toContain("/lab/")
       expect(home).not.toContain('hreflang="pl"')
@@ -290,6 +293,7 @@ test.describe("what a crawler and a link preview get", () => {
       // Nor are the project pages: no directory, no sitemap entry, no link from the home page
       // or the CV.
       expect(existsSync(join(out, "work"))).toBe(false)
+      expect(existsSync(join(out, "_/work"))).toBe(false)
       expect(xml).not.toContain("/work/")
       expect(home).not.toContain('href="/work/')
       // The CV's blob in production: no language control (English only), the PDF and the
@@ -325,8 +329,15 @@ test.describe("what a crawler and a link preview get", () => {
       expect(tester).not.toContain("application/ld+json")
       expect(tester).toContain("data-track")
       expect(xml).not.toContain("/t/")
-      const catalogue = readFileSync(join(out, "ui/index.html"), "utf8")
+      // The design system's catalogue is private on production too (ADR 0025): under /_/ui/,
+      // nothing at /ui/, and its links stay inside the prefix.
+      expect(existsSync(join(out, "ui"))).toBe(false)
+      const catalogue = readFileSync(join(out, "_/ui/index.html"), "utf8")
       expect(catalogue).toContain('name="robots" content="noindex"')
+      expect(catalogue).toContain('href="/_/ui/primitives/"')
+      expect(readFileSync(join(out, "_/ui/primitives/index.html"), "utf8")).toContain(
+        'href="/_/ui/"'
+      )
       expect(xml).not.toContain("https://strm.dev/ui/")
       expect(xml).not.toContain("/404")
     } finally {

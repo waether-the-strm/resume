@@ -1,6 +1,7 @@
 ---
 // strm-ui, first slice: the tokens, shown from the CSS they are written in (ADR 0005).
 import Base from "../../layouts/Base.astro"
+import { privateHref } from "../../lib/stage"
 import primitivesCss from "@strm/ui/tokens/primitives.css?raw"
 import semanticCss from "@strm/ui/tokens/semantic.css?raw"
 import { contrast, parseTokens, resolve, type Scheme } from "../../lib/tokens"
@@ -82,7 +83,9 @@ const failures = colourRows.flatMap((row) =>
 <Base title="strm-ui">
   <main>
     <header class="top">
-      <p class="type-micro kicker">strm-ui · tokens · <a href="/ui/primitives/">primitives</a></p>
+      <p class="type-micro kicker">
+        strm-ui · tokens · <a href={privateHref("/ui/primitives/")}>primitives</a>
+      </p>
       <h1 class="type-display">Tokens</h1>
       <p class="type-lead intro">
         Three tiers: primitives, semantic roles, component tokens. This page reads the same CSS the

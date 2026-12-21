@@ -823,10 +823,10 @@ test.describe("Jan's browser is not counted", () => {
         config: fixtureConfig,
       }
     )
-    await page.route("**/_feedback-review", (route) =>
+    await page.route("**/_/feedback/", (route) =>
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     expect(await page.evaluate(() => localStorage.getItem("strm-measure"))).toBe("off")
 
     await asVisitor(page)
