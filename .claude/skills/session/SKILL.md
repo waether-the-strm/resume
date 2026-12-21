@@ -15,8 +15,9 @@ lost when the session ends. Everything here is public: no private notes, no empl
 
 1. `git switch rebuild && git pull`, then `nvm use` (Node 24; Astro does not support odd majors).
 2. Read `docs/NOW.md`. Read the latest file in `docs/log/` if NOW leaves a question open.
-3. Look at the "now" column of the board and the open issues of the current milestone:
-   `gh issue list --milestone "<milestone>"`.
+3. Read the board and check it against NOW: `scripts/board.sh list days:14` (what is current), or
+   `scripts/board.sh list` (every open item). Then `scripts/board.sh show <n>...` for the issues the
+   work needs ("The board" below).
 4. Brief Jan before the first change, and again whenever a new batch of work starts within the
    session: what it is about, why now, what to expect once it is merged, how it fits the
    architecture. Three to five sentences, as `AGENTS.md` ("The briefing") describes. If the batch
@@ -56,11 +57,11 @@ lost when the session ends. Everything here is public: no private notes, no empl
 2. **Close what is finished**, with a sentence of evidence in the closing comment. `rebuild` is the
    default branch, so `Closes #n` in a pull request closes the issue on merge and links the two.
 3. **`docs/NOW.md`**: rewrite, do not append. The goal of the phase, the state, what is in progress,
-   the next step. **At most 100 lines** (`wc -l docs/NOW.md`): it is read first by every session,
-   and several sessions edit it. A line added is a line removed. One line per thing, with its issue
-   or ADR; how it was built, what was checked and what went wrong go in the log. Something that is
-   done and released leaves "In progress". It grew to 384 lines in a month by being used as a second
-   log (cut on 20 Dec 2026).
+   the next step. **About 100 lines, at most 150** (Jan, 21 Dec 2026; `wc -l docs/NOW.md`): it is
+   read first by every session, and several sessions edit it. A line added is a line removed. One
+   line per thing, with its issue or ADR; how it was built, what was checked and what went wrong go
+   in the log. Something that is done and released leaves "In progress". It grew to 384 lines in a
+   month by being used as a second log (cut on 20 Dec 2026).
 4. **`docs/log/YYYY-MM-DD.md`**: add to today's file or create it. Sections: Planned, What happened,
    Decided (who decided, link to the ADR), Open, Next. Write for a reader who was not there. Include
    what went wrong and what it taught; that is the useful part.
@@ -137,14 +138,27 @@ long.
 
 Project 3 of `waether-the-strm`, private for now. It holds the whole plan: every issue has a
 milestone, a Status, a Horizon (now / next / later), a Who (Delegate / Lead / Jan), and Start and
-Target dates. Needs the `project` scope on the `gh` token.
+Target dates; Jan's issues also a kind (field `Jan`: Decide / Brief / Write / Verify) and a Timebox.
+
+A cloud session's GitHub token reaches only this repository's routes; a user's project is refused
+over REST and GraphQL alike. `scripts/board.sh` goes around it: `list` and `set` start the Board
+workflow (`board.yml`, about 20 s) on `rebuild`, whose environment `board` holds Jan's token
+(`PROJECTS_TOKEN`), and print its result. **What a run prints is public** (the repository is): this
+repository's issues with their fields; drafts and other repositories' items are only counted. One
+`list` at the start of a session, not one per question: once the repository is private (#420) each
+run is a billed minute. Read narrow first, then only what you need:
 
 ```
-gh project item-add 3 --owner waether-the-strm --url <issue url> --format json -q .id
-gh project field-list 3 --owner waether-the-strm --format json   # Horizon field and option ids
-gh project item-edit --project-id <project id> --id <item id> \
-  --field-id <Horizon field id> --single-select-option-id <now|next|later id>
+scripts/board.sh list days:14              # milestones; items overdue or current in 14 days
+scripts/board.sh list horizon:now who:Jan  # any field by name; milestone:4; closed; jan:-
+scripts/board.sh show 441 453              # those issues in full, with their board row
+scripts/board.sh show 441 --comments       # and their comments
+scripts/board.sh set 441 Horizon=now Target=2027-01-08 Timebox=20   # adds it if missing
+scripts/board.sh fields                    # the fields and their options
 ```
+
+`list` has no bodies; `show` reads them over REST, without a run. A local `gh` with the `project`
+scope can use `gh project` instead.
 
 "Now" holds the goal of the week and stays short. Moving something to "later" is a decision, not a
 failure; say it in the log.

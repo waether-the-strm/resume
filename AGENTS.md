@@ -106,6 +106,13 @@ Screenshots speed review up; they do not replace it. The reviewer still opens th
 **Never**, in addition to "Not yours to change": push to `rebuild` or `main` (the branch refuses
 it), merge, run `wrangler deploy`, or edit `docs/NOW.md` or `docs/log`. Tag only as item 2 says.
 
+## The board
+
+The plan is the project board "strm.dev v2". To read it or set an issue's fields, use
+`scripts/board.sh` (`list`, `show`, `set`; usage at its top). Read the list first, narrowed by a
+filter, and `show` only the issues you need. What `list` and `set` print is in a public log. An
+agent working on one delegated issue does not change the board; the lead session does.
+
 ## The spec
 
 The home page is a port of a prototype. A frozen copy is in `docs/spec`: the HTML file, the test

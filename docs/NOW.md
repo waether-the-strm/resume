@@ -1,8 +1,8 @@
 # NOW
 
-Updated 21 Dec 2026. **This file is the state, not the history: at most 100 lines.** Rewrite it; a
-line added is a line removed. One line per thing, with its issue or ADR. How a thing was built and
-checked goes in `docs/log/`, a decision in `docs/adr/`.
+Updated 21 Dec 2026. **This file is the state, not the history: about 100 lines, at most 150.**
+Rewrite it; a line added is a line removed. One line per thing, with its issue or ADR. How a thing
+was built and checked goes in `docs/log/`, a decision in `docs/adr/`.
 
 ## Goal
 
@@ -36,7 +36,7 @@ repository private (#420, after #422 and #423), and `/_/` behind Cloudflare Acce
 
 The board: [strm.dev v2](https://github.com/users/waether-the-strm/projects/3) holds every open
 issue (except #96); Jan's queue is `who:Jan`. Opening or closing an issue, set its fields in the
-same step.
+same step. A session reads and sets it with `scripts/board.sh` (needs the secret `PROJECTS_TOKEN`).
 
 ## State
 

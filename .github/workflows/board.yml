@@ -1,0 +1,60 @@
+name: Board
+
+# Reads and writes the project board "strm.dev v2" (user project 3) for a session whose GitHub token
+# reaches only this repository's routes (a user's project, over REST or GraphQL, is refused). Use it
+# through `scripts/board.sh`, which starts a run, waits for it and prints the result. The run prints
+# the board's state between markers in its log; it fetches no issue bodies (`scripts/board.sh show`
+# reads those over REST, without a run).
+#
+# PUBLIC: the repository is public, so a run's name, log and summary can be read by anyone. A run
+# prints this repository's issues with their board fields; drafts and other repositories' items are
+# only counted.
+#
+# The token: PROJECTS_TOKEN, a classic token of Jan's with the `project` scope (fine-grained tokens
+# cannot reach a user's Projects). That scope reaches every project of the account, so it is a
+# secret of the environment `board`, which only the branch `rebuild` may use: only code that went
+# through a pull request sees it. Runs on any other ref fail.
+run-name: "Board ${{ inputs.command }} ${{ inputs.args }} [${{ inputs.request }}]"
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "list, set or fields"
+        required: true
+        type: choice
+        options: [list, set, fields]
+      args:
+        description: "list: filters (days:14 horizon:now who:Jan milestone:4 closed). set: 441 Horizon=now Target=2027-01-08"
+        required: false
+        type: string
+      request:
+        description: "Any id; scripts/board.sh uses it to find its run"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # Writes one after another; reads in parallel.
+  group: board-${{ inputs.command == 'set' && 'set' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  board:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: board
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/board
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Board
+        env:
+          PROJECTS_TOKEN: ${{ secrets.PROJECTS_TOKEN }}
+          BOARD_COMMAND: ${{ inputs.command }}
+          BOARD_ARGS: ${{ inputs.args }}
+        run: node .github/board/board.mjs
