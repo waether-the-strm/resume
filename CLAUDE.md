@@ -23,18 +23,18 @@ session reviews and merges (see the `session` skill, "Delegated work").
 
 ## Where things are
 
-| Path                  | What                                                              |
-| --------------------- | ----------------------------------------------------------------- |
-| `apps/site/`          | Astro: pages, layouts, content collections, i18n routing          |
-| `packages/strm-ui/`   | the design system: tokens, themes, primitives                     |
-| `packages/narrative/` | the scroll engine: pure TypeScript, no framework, no Astro        |
-| `apps/site/src/lab/`  | labs: the panels of Jan's experiments, at `/lab/` (ADR 0017)      |
-| `tests/`              | Playwright: scenarios, rest measurements, accessibility           |
-| `docs/NOW.md`         | current state                                                     |
-| `docs/log/`           | the working log, one file per day                                 |
-| `docs/estimates.md`   | estimates against actual time; read before giving Jan a time      |
-| `docs/adr/`           | one record per architectural decision, with the options rejected  |
-| `docs/v1-content/`    | the v1 pages, the source for the v2 content collections (phase 3) |
+| Path                  | What                                                                |
+| --------------------- | ------------------------------------------------------------------- |
+| `apps/site/`          | Astro: pages, layouts, content collections, i18n routing            |
+| `packages/strm-ui/`   | the design system: tokens, themes, primitives                       |
+| `packages/narrative/` | the scroll engine: pure TypeScript, no framework, no Astro          |
+| `apps/site/src/lab/`  | labs: Jan's experiments, at `/lab/`; on production `/_/lab/` (0025) |
+| `tests/`              | Playwright: scenarios, rest measurements, accessibility             |
+| `docs/NOW.md`         | current state                                                       |
+| `docs/log/`           | the working log, one file per day                                   |
+| `docs/estimates.md`   | estimates against actual time; read before giving Jan a time        |
+| `docs/adr/`           | one record per architectural decision, with the options rejected    |
+| `docs/v1-content/`    | the v1 pages, the source for the v2 content collections (phase 3)   |
 
 `narrative` and `strm-ui` depend on nothing. `site` depends on both. Do not cross that line.
 

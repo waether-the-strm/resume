@@ -157,3 +157,15 @@ on the head of `main` is green, tags that commit and calls `deploy.yml` with the
 with `GITHUB_TOKEN` starts no workflow, so the deploy runs once. Steps 1 and 2 stay as they are.
 Rejected: a personal access token stored for the session, which would give it more than this one
 write.
+
+## Amended, 21 Dec 2026: the GitHub Release, and a dry run (#485)
+
+The tag alone left the Releases page empty. The Release object is made by `deploy.yml`, in a job
+`github-release` that runs after `deploy` succeeds, through `.github/scripts/github-release.sh`. It
+sits in `deploy.yml`, not in `release.yml`, so a tag pushed by hand gets a Release too. The notes
+are generated from the previous version tag by semver; a Release that exists is skipped, so a rerun
+is safe. `release.yml` grants `contents: write` to the call, because a called workflow cannot hold
+more than its caller gives.
+
+`release.yml` has a `dry_run` input: every check runs, nothing is written, and `deploy` does not
+run.

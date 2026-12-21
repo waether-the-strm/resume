@@ -65,7 +65,7 @@ async function serve(page: Page, entries: BoardEntry[] | null): Promise<string[]
     }
     return null
   })
-  await page.route("**/_feedback-review**", (route: Route) =>
+  await page.route("**/_/feedback/**", (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: "text/html; charset=utf-8",
@@ -73,11 +73,11 @@ async function serve(page: Page, entries: BoardEntry[] | null): Promise<string[]
     })
   )
   const deleted: string[] = []
-  await page.route("**/api/board/*", (route: Route) => {
+  await page.route("**/_/api/board/*", (route: Route) => {
     deleted.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
     return route.fulfill({ status: 200, contentType: "application/json", body: '{"hidden":true}' })
   })
-  await page.goto("/_feedback-review")
+  await page.goto("/_/feedback/")
   return deleted
 }
 
@@ -105,7 +105,7 @@ test("Hide asks first, then takes the time off the board", async ({ page }) => {
   await page.locator('#confirm button[value="delete"]').click()
   await expect(row).toHaveAttribute("data-hidden", "")
   await expect(row.locator("[data-board-hide]")).toHaveCount(0)
-  expect(deleted).toEqual(["DELETE /api/board/2"])
+  expect(deleted).toEqual(["DELETE /_/api/board/2"])
 })
 
 test("without the table the section says so; with no times there is no section", async ({

@@ -39,7 +39,17 @@ export function removedWhenCoverIsHome(coverIsHome: boolean): string[] {
   return coverIsHome ? ["cover"] : []
 }
 
-/** Directories of the build that hold the lab (ADR 0017): not shipped where it is not shown. */
-export function removedWhenLabIsHidden(labShown: boolean): string[] {
-  return labShown ? [] : ["lab"]
+/**
+ * The directories of the build that are Jan's private pages (ADR 0025): the lab, the design
+ * system's catalogue and the work. A production build moves each from `<dir>/` to `_/<dir>/`
+ * (`privatePrefix`), so the public path is gone and the private one is served by the Worker behind
+ * its gate (`run_worker_first` covers `/_/*`). Astro does not build pages from a folder whose name
+ * starts with an underscore, hence the move after the build.
+ */
+export const PRIVATE_SECTIONS = ["lab", "ui", "work"] as const
+
+/** `[from, to]` pairs of directories to move after the build; none where the prefix is empty. */
+export function movedUnderPrivate(prefix: "" | "/_"): Array<[string, string]> {
+  if (prefix === "") return []
+  return PRIVATE_SECTIONS.map((dir) => [dir, `${prefix.slice(1)}/${dir}`])
 }

@@ -40,7 +40,9 @@ lost when the session ends. Everything here is public: no private notes, no empl
 - A release only on Jan's word, in the order of ADR 0023: (1) `git push origin origin/rebuild:main`;
   (2) wait for CI on `main` to be green; (3) only then tag `origin/main`, by hand or with the
   Release workflow (`release.yml`). Never tag from `rebuild`. A `v*.*.*` tag pushed by hand deploys
-  at once; a tag made by the Release workflow is deployed by that run.
+  at once; a tag made by the Release workflow is deployed by that run. Either way `deploy.yml` makes
+  the GitHub Release after the deploy. Try the Release workflow with `dry_run` first: it runs the
+  checks and writes nothing.
 - **Stacked pull requests:** retarget the upper one to `rebuild` _before_ merging the one under it
   with `--delete-branch`. Deleting a base closes the pull requests on it, and one whose branch has
   been rebased since cannot be reopened (#309, 16 Dec).

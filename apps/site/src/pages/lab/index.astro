@@ -1,12 +1,13 @@
 ---
 // The lab (ADR 0017): Jan's experiments, each a bench on the real tokens with a panel to tune
-// it. Built where the lab is shown (showsLab); never indexed. A new experiment adds a row here.
+// it. Never indexed; on production it lives under /_/lab/, behind the gate (ADR 0025). A new experiment adds a row here.
 // The words are a working draft for Jan.
 import Base from "../../layouts/Base.astro"
+import { privateHref } from "../../lib/stage"
 
 const experiments = [
   {
-    href: "/lab/split-pill/",
+    href: privateHref("/lab/split-pill/"),
     title: "The pill that splits",
     line: "A button that stretches like gum, tears like cheese with a ploop, and lands as two.",
   },

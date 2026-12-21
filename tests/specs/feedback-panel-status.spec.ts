@@ -40,7 +40,7 @@ async function serve(page: Page, data: Data): Promise<void> {
     }
     return null
   })
-  await page.route("**/_feedback-review**", (route: Route) =>
+  await page.route("**/_/feedback/**", (route: Route) =>
     route.request().resourceType() !== "document"
       ? route.continue()
       : route.fulfill({
@@ -54,7 +54,7 @@ async function serve(page: Page, data: Data): Promise<void> {
           }),
         })
   )
-  await page.goto("/_feedback-review")
+  await page.goto("/_/feedback/")
 }
 
 const tile = (page: Page, id: string) => page.locator(`#fr-status-${id}`)
@@ -132,7 +132,7 @@ test.describe("the status tiles", () => {
   test("the Invitations tile follows a revoke", async ({ page }) => {
     await serve(page, { report: full, invites: four })
     await page.locator("#fr-invites > details > summary").click()
-    await page.route("**/api/invites/*", (r) =>
+    await page.route("**/_/api/invites/*", (r) =>
       r.fulfill({ status: 200, contentType: "application/json", body: "{}" })
     )
     await page.locator('.fr-inv-row[data-key="K0"] [data-revoke]').click()
@@ -167,10 +167,10 @@ test.describe("the status tiles", () => {
     const html = renderPage(full, { config: fixtureConfig, invites: four })
     const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
     const plain = await bare.newPage()
-    await plain.route("**/_feedback-review", (r) =>
+    await plain.route("**/_/feedback/", (r) =>
       r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
-    await plain.goto("/_feedback-review")
+    await plain.goto("/_/feedback/")
     await expect(plain.locator("#fr-status-people .fr-status-text")).toHaveText(
       "10 of 20 notes carry a flag: Understands but not convinced 5, Feels junior 4, Quick scan 3"
     )

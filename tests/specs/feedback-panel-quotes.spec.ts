@@ -35,7 +35,7 @@ async function serve(page: Page, report = base): Promise<void> {
     return null
   })
   expect(href, "the built strm-ui stylesheet").toBeTruthy()
-  await page.route("**/_feedback-review**", async (route: Route) => {
+  await page.route("**/_/feedback/**", async (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
     return route.fulfill({
       status: 200,
@@ -48,7 +48,7 @@ async function serve(page: Page, report = base): Promise<void> {
       }),
     })
   })
-  await page.goto("/_feedback-review")
+  await page.goto("/_/feedback/")
 }
 
 const rem = (page: Page) =>
@@ -179,14 +179,14 @@ test.describe("quotes without JavaScript", () => {
 
   test("every quote is visible, with no box and no control", async ({ page }) => {
     const report = withMany("a", 12)
-    await page.route("**/_feedback-review", (route) =>
+    await page.route("**/_/feedback/", (route) =>
       route.fulfill({
         status: 200,
         contentType: "text/html; charset=utf-8",
         body: renderPage(report, { config: fixtureConfig }),
       })
     )
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     const card = page.locator('.fr-vcard[data-variant="a"]')
     await card.locator(".fr-vquotes > summary").click()
     const total = report.notes.filter((n) => n.variantRated === "a" && n.friction.trim()).length

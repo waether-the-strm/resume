@@ -1,15 +1,15 @@
 import { execFileSync } from "node:child_process"
-import { rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import sitemap from "@astrojs/sitemap"
 import { defineConfig } from "astro/config"
 import { telemetryPreview } from "./preview-telemetry.mjs"
 import { launched } from "./src/i18n/locales.ts"
 import { staysUnindexed } from "./src/lib/indexing.ts"
-import { buildStage, showsCover, showsLab } from "./src/lib/stage.ts"
+import { buildStage, privatePrefix, showsCover } from "./src/lib/stage.ts"
 import {
   redirectsFile,
   removedWhenCoverIsHome,
-  removedWhenLabIsHidden,
+  movedUnderPrivate,
   unlaunchedShareImages,
 } from "./src/lib/stage-files.ts"
 
@@ -32,9 +32,15 @@ function stageFiles() {
         // The cover is the home page here, so its own address is not shipped (#291).
         for (const path of removedWhenCoverIsHome(showsCover(stage)))
           rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
-        // The lab is not shown here (ADR 0017), so it is not shipped.
-        for (const path of removedWhenLabIsHidden(showsLab(stage)))
-          rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
+        // Jan's private pages go under /_/ here, behind the Worker's gate (ADR 0025); their own
+        // paths are not shipped.
+        for (const [from, to] of movedUnderPrivate(privatePrefix(stage))) {
+          const source = new URL(`${from}/`, dir)
+          if (!existsSync(source)) continue
+          const target = new URL(`${to}/`, dir)
+          mkdirSync(new URL("../", target), { recursive: true })
+          renameSync(source, target)
+        }
       },
     },
   }

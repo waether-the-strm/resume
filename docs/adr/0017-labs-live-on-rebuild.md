@@ -1,5 +1,8 @@
 # 0017. Labs live on rebuild, behind a flag
 
+Amended 20 Dec 2026 by ADR 0025: production no longer leaves the lab out; it ships it under
+`/_/lab/`, behind the private part's gate. `showsLab` is gone.
+
 Status: accepted, 16 Dec 2026, by Jan. He answered "on rebuild, behind a flag" when asked how `/lab`
 should come out (#305).
 

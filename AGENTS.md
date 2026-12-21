@@ -13,7 +13,8 @@ This repository is public. Only public facts go in.
 2. **Base branch is `rebuild`.** It is the default branch. Branch from it and open the pull request
    into it, with `Closes #<issue>` in the body. `main` is the released line: never target it. Tag a
    v2 release only when Jan explicitly asks, on `origin/main` once its CI is green (ADR 0023),
-   through the Release workflow (`release.yml`).
+   through the Release workflow (`release.yml`; `dry_run` checks without tagging). The deploy then
+   makes the GitHub Release.
 3. **Stay inside the issue.** Do what "Do" says and respect "Do not". If the task needs something
    outside its scope, write that in the pull request instead of doing it.
 4. **Before you push:** `pnpm format`, `pnpm check`, `pnpm test`, `pnpm build`. Node 24, pnpm.

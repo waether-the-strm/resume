@@ -307,10 +307,10 @@ test("without JavaScript each note body is readable", async ({ page, browser }) 
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
   const bare = await context.newPage()
   await bare.route(
-    "**/_feedback-review",
+    "**/_/feedback/",
     fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
   )
-  await bare.goto("/_feedback-review")
+  await bare.goto("/_/feedback/")
   const panels = bare.locator(".fr-card > .ui-expand__panel")
   await expect(panels).toHaveCount(2)
   for (const panel of await panels.all()) {
@@ -331,10 +331,10 @@ test.describe("one by one", () => {
     await page.emulateMedia({ reducedMotion: "no-preference" })
     const href = await stylesheet(page)
     await page.route(
-      "**/_feedback-review",
+      "**/_/feedback/",
       fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
     )
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     const ada = page.locator("#note-sub-ada-0001-body")
     await expect(ada).toHaveAttribute("inert", "")
     const closed = await ada.evaluate((panel) => ({
@@ -454,10 +454,10 @@ test.describe("one by one", () => {
     await page.emulateMedia({ reducedMotion: "no-preference" })
     const href = await stylesheet(page)
     await page.route(
-      "**/_feedback-review",
+      "**/_/feedback/",
       fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
     )
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     await page.getByRole("button", { name: "One by one" }).click()
     await page.waitForFunction(
       () =>
@@ -490,10 +490,10 @@ test.describe("one by one", () => {
     await page.emulateMedia({ reducedMotion: motion })
     const href = await stylesheet(page)
     await page.route(
-      "**/_feedback-review",
+      "**/_/feedback/",
       fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
     )
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     await page.getByRole("button", { name: "One by one" }).click()
     await page.waitForFunction(
       () =>
@@ -702,10 +702,10 @@ test.describe("one by one", () => {
     await page.emulateMedia({ reducedMotion: "no-preference" })
     const href = await stylesheet(page)
     await page.route(
-      "**/_feedback-review",
+      "**/_/feedback/",
       fulfill(renderPage(report, { stylesheet: href, config: fixtureConfig }))
     )
-    await page.goto("/_feedback-review")
+    await page.goto("/_/feedback/")
     await page.getByRole("button", { name: "One by one" }).click()
     await page.waitForFunction(
       () =>
@@ -764,13 +764,13 @@ test.describe("the mail link opens the note itself", () => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     const href = await stylesheet(page)
     await page.route(
-      "**/_feedback-review**",
+      "**/_/feedback/**",
       fulfill(renderPage(long, { stylesheet: href, config: fixtureConfig }))
     )
     await page.goto(path)
   }
 
-  for (const path of [`/_feedback-review#note-${target}`, `/_feedback-review?note=${target}`]) {
+  for (const path of [`/_/feedback/#note-${target}`, `/_/feedback/?note=${target}`]) {
     test(`${path.includes("?") ? "the query" : "the hash"} opens and scrolls to the note`, async ({
       page,
     }) => {
@@ -789,7 +789,7 @@ test.describe("the mail link opens the note itself", () => {
   }
 
   test("an id that matches no note leaves the page at the top", async ({ page }) => {
-    await open(page, "/_feedback-review?note=sub-nobody-0001")
+    await open(page, "/_/feedback/?note=sub-nobody-0001")
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
     await expect(page.locator(".fr-row[aria-expanded='true']")).toHaveCount(0)
   })

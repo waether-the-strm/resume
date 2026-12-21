@@ -599,7 +599,7 @@ export const invitesScript = `// The invitations. The list and the links are alr
         if (field(row, "variant").value) body.variant = field(row, "variant").value
         let reason = ""
         try {
-          const response = await fetch("/api/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+          const response = await fetch("/_/api/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
           if (response.status === 201) {
             const { invite } = await response.json()
             filter = "all"
@@ -728,7 +728,7 @@ export const invitesScript = `// The invitations. The list and the links are alr
         run: async () => {
           revokeButton.disabled = true
           let ok = false
-          try { ok = (await fetch("/api/invites/" + encodeURIComponent(row.dataset.key), { method: "DELETE" })).ok } catch {}
+          try { ok = (await fetch("/_/api/invites/" + encodeURIComponent(row.dataset.key), { method: "DELETE" })).ok } catch {}
           if (ok) markRevoked(row)
           else { revokeButton.disabled = false; say(W.revokeFailed) }
         },

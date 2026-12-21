@@ -66,7 +66,7 @@ export const boardScript = `document.addEventListener("click", (event) => {
     ok: "Hide",
     run: async () => {
       button.disabled = true
-      const response = await fetch("/api/board/" + encodeURIComponent(id), { method: "DELETE" })
+      const response = await fetch("/_/api/board/" + encodeURIComponent(id), { method: "DELETE" })
       if (!response.ok) {
         button.disabled = false
         return

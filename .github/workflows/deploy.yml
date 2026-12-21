@@ -2,6 +2,7 @@ name: Deploy
 
 # Production deploys only from a version tag (ADR 0002). Work in progress cannot reach the site.
 # A tag pushed by hand starts this; a tag made by release.yml calls it with that tag.
+# After a deploy it makes the tag's GitHub Release (#485), so a hand-pushed tag gets one too.
 
 on:
   push:
@@ -48,3 +49,24 @@ jobs:
         env:
           RELEASE: ${{ inputs.ref || github.ref_name }}
         run: pnpm exec wrangler deploy --message "${RELEASE}"
+
+  # The Release object, once the site is live. Kept apart from deploy: a failure here must not
+  # read as a failed deploy, and "Re-run failed jobs" repeats only this (the script skips a
+  # Release that exists). The checkout is only for the script.
+  github-release:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          sparse-checkout: .github/scripts
+      - name: Make the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.ref || github.ref_name }}
+        run: .github/scripts/github-release.sh "$TAG"
