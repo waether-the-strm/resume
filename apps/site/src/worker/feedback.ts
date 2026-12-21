@@ -268,7 +268,7 @@ async function readCreate(request: Request, config: FeedbackConfig): Promise<Cre
 }
 
 /** The built strm-ui stylesheet, found in the home page's `<link>` (its name has a hash). */
-async function findStylesheet(request: Request, env: FeedbackEnv): Promise<string | null> {
+export async function findStylesheet(request: Request, env: FeedbackEnv): Promise<string | null> {
   if (!env.ASSETS) return null
   try {
     const home = await env.ASSETS.fetch(new URL("/", request.url).href)
