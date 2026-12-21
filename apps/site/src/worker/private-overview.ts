@@ -9,6 +9,8 @@ import { loadInviteViews } from "./feedback.ts"
 import { d1Invites, type InviteDb, type InviteStore } from "./invites.ts"
 import { esc } from "./feedback-page/shared.ts"
 import type { Counts } from "./private-frame.ts"
+import type { Stage } from "./board.ts"
+import type { UsageStore } from "./usage.ts"
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -17,6 +19,9 @@ export interface OverviewData {
   /** The time of every note, for the script that counts those newer than this browser's last
    *  visit. Null when the notes could not be read. */
   noteTimes: string[] | null
+  /** Visits to this stage in the last 7 days, for the Usage tile. `undefined`: not asked for;
+   *  `null`: could not be read. Not a rail count. */
+  visitsWeek: number | null | undefined
 }
 
 export interface OverviewSources {
@@ -25,6 +30,10 @@ export interface OverviewSources {
   board?: BoardStore | undefined
   report?: (() => Promise<FeedbackReport>) | undefined
   now?: Date
+  /** Read the tiles' own numbers too (the Overview page only); the rail does not need them. */
+  tiles?: boolean
+  usage?: UsageStore | null | undefined
+  stage?: Stage
 }
 
 /** A stored time as a Date: SQLite's "2026-12-21 10:00:00" is UTC, ISO strings carry their zone. */
@@ -87,13 +96,25 @@ export async function loadOverview(sources: OverviewSources): Promise<OverviewDa
   } catch {
     board = null
   }
-  return { counts: countsOf({ noteTimes, invites, board }, now), noteTimes }
+  let visitsWeek: number | null | undefined
+  if (sources.tiles) {
+    visitsWeek = null
+    try {
+      if (sources.usage)
+        visitsWeek = await sources.usage.visits({ stage: sources.stage ?? "production", days: 7 })
+    } catch {
+      visitsWeek = null
+    }
+  }
+  return { counts: countsOf({ noteTimes, invites, board }, now), noteTimes, visitsWeek }
 }
 
 interface Tile {
   room: Room
   /** The number's id when it is a live count. */
   count?: "notesNew" | "invitesOpen" | "boardWeek"
+  /** A number the Overview reads for this tile alone. */
+  own?: "visitsWeek"
   line: string
 }
 
@@ -101,7 +122,7 @@ const TILES: Tile[] = [
   { room: byId("notes"), count: "notesNew", line: "notes in the last 7 days" },
   { room: byId("invitations"), count: "invitesOpen", line: "invitations open" },
   { room: byId("board"), count: "boardWeek", line: "board times this week" },
-  { room: byId("usage"), line: "visits this week" },
+  { room: byId("usage"), own: "visitsWeek", line: "visits this week" },
   { room: byId("releases"), line: "commits on rebuild not yet released" },
   { room: byId("plan"), line: "days to the premiere" },
 ]
@@ -114,10 +135,11 @@ function byId(id: string): Room {
 
 function tile(t: Tile, data: OverviewData, prefix: "" | "/_"): string {
   const planned = t.room.status === "planned"
-  const value = t.count ? data.counts[t.count] : undefined
+  const value = t.count ? data.counts[t.count] : t.own ? data[t.own] : undefined
   const readable = typeof value === "number"
-  const shown = t.count && readable ? String(value) : "–"
-  const line = t.count && !readable ? `${t.line}: could not read` : t.line
+  const asked = Boolean(t.count) || (t.own !== undefined && value !== undefined)
+  const shown = asked && readable ? String(value) : "–"
+  const line = asked && !readable ? `${t.line}: could not read` : t.line
   const soon = t.room.status === "soon"
   const cls = `ui-stat${planned ? " is-planned" : soon ? " is-soon" : ""}`
   const mark = planned
