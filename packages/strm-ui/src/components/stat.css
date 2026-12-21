@@ -1,0 +1,72 @@
+/*
+ * Stat: a tile with one number. A link when it leads to a room, a plain block when it does not
+ * (the planned one). The grid of tiles is the page's layout, not this file's.
+ *
+ *   <a class="ui-stat" href="/_/feedback/">
+ *     <span class="ui-stat__value">3</span>
+ *     <span class="ui-stat__line">new notes since your last visit</span>
+ *     <span class="ui-stat__room">Notes →</span>
+ *   </a>
+ *   <div class="ui-stat is-planned">
+ *     <span class="ui-stat__value">–</span>
+ *     <span class="ui-stat__line">visits this week</span>
+ *     <span class="ui-stat__room">Usage <span class="ui-tag ui-tag--planned">planned</span></span>
+ *   </div>
+ *
+ * `is-planned`: a dashed border and a quiet value. The link lifts a little on hover.
+ */
+.ui-stat {
+  display: grid;
+  align-content: start;
+  gap: var(--space-tight);
+  box-sizing: border-box;
+  padding: var(--stat-pad);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--stat-fill);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    translate var(--motion-micro) var(--ease-out),
+    border-color var(--motion-micro) var(--ease-out);
+}
+
+a.ui-stat:hover {
+  translate: 0 var(--stat-lift);
+  border-color: var(--ink-soft);
+}
+
+.ui-stat__value {
+  font-size: var(--stat-value-size);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: var(--type-display-tracking);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-stat__line {
+  line-height: var(--type-body-leading);
+}
+
+.ui-stat__room {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  margin-top: var(--space-hair);
+  color: var(--accent-text);
+  font-size: var(--type-micro-size);
+  font-weight: var(--type-micro-weight);
+  letter-spacing: var(--type-micro-tracking);
+  font-variation-settings: "MONO" var(--type-micro-voice);
+}
+
+.ui-stat.is-planned {
+  border-style: dashed;
+  background: transparent;
+}
+.ui-stat.is-planned .ui-stat__value {
+  color: var(--ink-mute);
+}
+.ui-stat.is-planned .ui-stat__room {
+  color: var(--ink-mute);
+}

@@ -1,0 +1,24 @@
+/*
+ * Tag: a small status word beside a name: "soon", "planned", "preview data". Quiet text in a
+ * thin outline. `ui-tag--planned` has a dashed outline: not built yet, never to be read as real.
+ *   <span class="ui-tag">soon</span>
+ *   <span class="ui-tag ui-tag--planned">planned</span>
+ */
+.ui-tag {
+  display: inline-block;
+  box-sizing: border-box;
+  padding: var(--tag-pad);
+  border: 1px solid var(--tag-line);
+  border-radius: var(--radius-mark);
+  color: var(--tag-ink);
+  font-size: var(--tag-size);
+  line-height: var(--tag-leading);
+  letter-spacing: var(--type-micro-tracking);
+  white-space: nowrap;
+  font-variation-settings:
+    "MONO" var(--voice-mono),
+    "wght" 500;
+}
+.ui-tag--planned {
+  border-style: dashed;
+}

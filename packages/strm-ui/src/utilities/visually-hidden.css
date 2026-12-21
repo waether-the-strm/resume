@@ -1,0 +1,17 @@
+/*
+ * Visually hidden: text for assistive technology that takes no room on the page. A count's
+ * "new", a heading a layout does not show. Still in the accessibility tree and the text flow.
+ *   <span class="ui-visually-hidden"> new</span>
+ * `.ui-entrance__text` and the blob's hidden link do the same job for their own parts.
+ */
+.ui-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
