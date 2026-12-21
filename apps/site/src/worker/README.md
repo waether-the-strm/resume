@@ -5,14 +5,21 @@ The review panel is `/_/feedback/` (`feedback.ts` handler, `feedback-data.ts` re
 line under each note). `feedback-fixture.ts` holds fake rows for tests and local screenshots; the
 page is rendered from them with `renderPage(buildReport(fixtureRows(), now, fixtureConfig))`.
 
-The page is one calm page (#338, ADRs 0019 and 0020): the header (a theme switch and the exports), a
-status block of five tiles (New, Variants, Flags, Devices, Invitations), the persona filter, the
-variants (one row of cards beside a rail of labels; with no note at all, one calm line), the notes
-(one line each), the invitations (folded: a grid of cards, a filter that dims, a dialog to create
-them), sessions without a note, legacy notes. `feedback-status.ts` counts the status lines as data
-(the tiles also keep them as hidden text); `feedback-labels.ts` holds their words. A folded section
-is a native `details` (it opens with a click and no script); the script opens one that the address
-names and remembers each in `localStorage` (`fr-fold`). "New since the last visit" is script only:
+The panel is drawn inside the private frame (#496, `private-frame.ts`): the rail, the phone's bar
+and Menu, the breadcrumb and the frame's own theme switch (the same `fr-theme` key), and the rail's
+numbers come from what the page has read (`countsOf` in `private-overview.ts`). The page has three
+parts, each its own room: `/_/feedback/` (the notes), `/_/feedback/invites/` and `/_/game/board/`
+(the sections that used to be folded at the end of the notes page). `renderPage(report, {room})`
+draws one of them; the notes page sends an old `#fr-invites` or `#board-h` hash to its room.
+
+The notes page is one calm page (#338, ADRs 0019 and 0020): the header (the exports), a status block
+of five tiles (New, Variants, Flags, Devices, Invitations), the persona filter, the variants (one
+row of cards beside a rail of labels; with no note at all, one calm line), the notes (one line
+each), the invitations (folded: a grid of cards, a filter that dims, a dialog to create them),
+sessions without a note, legacy notes. `feedback-status.ts` counts the status lines as data (the
+tiles also keep them as hidden text); `feedback-labels.ts` holds their words. A folded section is a
+native `details` (it opens with a click and no script); the script opens one that the address names
+and remembers each in `localStorage` (`fr-fold`). "New since the last visit" is script only:
 `fr-seen` in `localStorage`, copied to `sessionStorage` (`fr-since`) so a reload in the tab keeps
 the marks. Nothing is recorded on the server. Controls that need the script are not drawn without
 it.

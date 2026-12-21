@@ -32,7 +32,7 @@ function section(html: string): string {
   return html.slice(start, html.indexOf("</section>", start))
 }
 const page = (invites: InviteView[] | null | undefined, rows?: Row[]): string =>
-  renderPage(report(rows), { config: fixtureConfig, invites })
+  renderPage(report(rows), { room: "invites", config: fixtureConfig, invites })
 const rowsOf = (html: string): string[] =>
   html
     .match(/<li class="fr-inv-row"[^>]*>[\s\S]*?<\/li>/g)
@@ -146,7 +146,7 @@ test("an invitation with feedback links to its note, and a revoked one keeps tha
       rows
     )
   )
-  assert.ok(html.includes('class="fr-inv-notelink" href="#note-sub-ada-0001"'))
+  assert.ok(html.includes('class="fr-inv-notelink" href="/_/feedback/#note-sub-ada-0001"'))
   assert.equal((html.match(/fr-inv-notelink/g) ?? []).length, 1)
   const revoked = section(
     page([invite({ key: "CCCCCC", status: "revoked", revokedAt: "2026-12-16 11:00:00" })], rows)
@@ -154,11 +154,12 @@ test("an invitation with feedback links to its note, and a revoked one keeps tha
   assert.ok(revoked.includes("fr-inv-notelink"))
   // Under a persona filter the hash may point at a hidden card, so the link asks for the note.
   const filtered = renderPage(report(rows), {
+    room: "invites",
     config: fixtureConfig,
     persona: "founder",
     invites: [invite({ key: "CCCCCC", status: "feedback", feedbackAt: "2026-12-14T08:06:00Z" })],
   })
-  assert.ok(section(filtered).includes('href="?note=sub-ada-0001"'))
+  assert.ok(section(filtered).includes('href="/_/feedback/?note=sub-ada-0001"'))
 })
 
 test("the filter shows a count for each state, and the four add up to All", () => {
@@ -218,7 +219,9 @@ test("when the invitations cannot be read the page says so and still renders", (
   const part = section(html)
   assert.ok(part.includes("The invitations could not be read."))
   assert.ok(!part.includes("fr-inv-dialog") && !part.includes("fr-inv-list"))
-  assert.ok(html.includes("Feedback review") && html.includes('class="fr-card '))
+  // The notes page does not depend on them.
+  const notes = renderPage(report(), { config: fixtureConfig, invites: null })
+  assert.ok(notes.includes('<h1 class="pf-title">Notes</h1>') && notes.includes('class="fr-card '))
 })
 
 test("the page route reads the invitations once and renders them; a failing store gives the line", async () => {
@@ -234,7 +237,7 @@ test("the page route reads the invitations once and renders them; a failing stor
   const env: FeedbackEnv = { FEEDBACK_PASSWORD: "correct horse", TELEMETRY_DB: eventsDb }
   const get = (invites: ReturnType<typeof memoryInvites>) =>
     handleFeedback(
-      new Request("https://strm.dev/_/feedback/", {
+      new Request("https://strm.dev/_/feedback/invites/", {
         headers: { authorization: `Basic ${btoa("jan:correct horse")}` },
       }),
       env,

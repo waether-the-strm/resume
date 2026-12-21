@@ -127,7 +127,8 @@ export function renderInvites(
   report: FeedbackReport,
   config: FeedbackConfig,
   invites: InviteView[] | null,
-  persona: string | null
+  persona: string | null,
+  open = false
 ): string {
   const w = INVITE_WORDS
   const D = DIALOG_WORDS
@@ -152,15 +153,15 @@ export function renderInvites(
   const next = nextVariant(total, order)
   const names = Object.fromEntries(order.map((id) => [id, variantName(id)]))
 
-  // The newest note under each key. The link is a hash on this page, or `?note=` under a filter.
+  // The newest note under each key. The link goes to the notes page (this one is a room of its own): a hash, or `?note=` under a filter.
   const noteHrefs = new Map<string, string>()
   report.notes.forEach((note, index) => {
     if (!note.inviteKey || noteHrefs.has(note.inviteKey)) return
     noteHrefs.set(
       note.inviteKey,
       persona === null
-        ? `#${noteId(report.notes, index)}`
-        : `?note=${encodeURIComponent(note.submissionId)}`
+        ? `/_/feedback/#${noteId(report.notes, index)}`
+        : `/_/feedback/?note=${encodeURIComponent(note.submissionId)}`
     )
   })
 
@@ -207,7 +208,7 @@ export function renderInvites(
   const data = { order, names, letters, words: w, dialog: DIALOG_WORDS, states: STATE_CARD }
   const answer = String(invites.length)
   return `<section class="fr-fold fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
-<details class="ui-expand" data-fold="invites">
+<details class="ui-expand" data-fold="invites"${open ? " open" : ""}>
   <summary class="ui-expand__trigger"><h2 id="inv-h" class="fr-h2">${w.heading}</h2><span class="fr-answer fr-count" id="fr-inv-answer">${esc(answer)}</span></summary>
   <div class="ui-expand__panel"><div class="ui-expand__content"><div class="fr-fold-body">
   <div class="fr-inv-barline" id="fr-inv-bar">

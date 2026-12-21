@@ -13,7 +13,11 @@ import type { InviteView } from "../../apps/site/src/worker/feedback.ts"
 
 const report = buildReport(fixtureRows(), new Date("2026-12-14T09:00:00Z"), fixtureConfig)
 
-async function serve(page: Page, invites: InviteView[] = []): Promise<void> {
+async function serve(
+  page: Page,
+  invites: InviteView[] = [],
+  room: "notes" | "invites" = "notes"
+): Promise<void> {
   await page.goto("/")
   const href = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => {
     for (const link of links) {
@@ -27,13 +31,14 @@ async function serve(page: Page, invites: InviteView[] = []): Promise<void> {
     if (route.request().resourceType() !== "document") return route.continue()
     const asked = new URL(route.request().url()).searchParams.get("persona")
     const persona = fixtureConfig.personas.find((p) => p.id === asked)?.id ?? null
+    const room = new URL(route.request().url()).pathname.includes("/invites/") ? "invites" : "notes"
     return route.fulfill({
       status: 200,
       contentType: "text/html; charset=utf-8",
-      body: renderPage(report, { stylesheet: href, config: fixtureConfig, persona, invites }),
+      body: renderPage(report, { room, stylesheet: href, config: fixtureConfig, persona, invites }),
     })
   })
-  await page.goto("/_/feedback/")
+  await page.goto(room === "invites" ? "/_/feedback/invites/" : "/_/feedback/")
 }
 
 /** Opens a folded section (#338) the way a reader does: a click on its summary, once. */
@@ -315,9 +320,9 @@ const four: InviteView[] = [
   }),
 ]
 
-/** The page with the invitations section opened. */
+/** The invitations room (#496): its section is open, as the page's only one. */
 async function serveOpen(page: Page, invites: InviteView[] = []): Promise<void> {
-  await serve(page, invites)
+  await serve(page, invites, "invites")
   await openFold(page, "#fr-invites")
 }
 
@@ -483,14 +488,13 @@ test.describe("the invitations", () => {
   test("with no JavaScript the list and its links are plain HTML", async ({ page, browser }) => {
     await serveOpen(page, four)
     const origin = new URL(page.url()).origin
-    const html = renderPage(report, { config: fixtureConfig, invites: four })
+    const html = renderPage(report, { room: "invites", config: fixtureConfig, invites: four })
     const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
     const plain = await bare.newPage()
-    await plain.route("**/_/feedback/", (route) =>
+    await plain.route("**/_/feedback/invites/", (route) =>
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
-    await plain.goto("/_/feedback/")
-    await plain.locator("#fr-invites > details > summary").click()
+    await plain.goto("/_/feedback/invites/")
     await expect(plain.locator("#fr-inv-list .fr-inv-row")).toHaveCount(4)
     await expect(plain.locator(".fr-inv-row:visible")).toHaveCount(4)
     await expect(plain.getByRole("link", { name: /tester=Nina\+Created/ })).toHaveAttribute(
@@ -555,7 +559,6 @@ test.describe("one calm page", () => {
       ".fr-filters",
       "#variants",
       'section[aria-labelledby="notes-h"]',
-      "#fr-invites",
       ".fr-silent:not(.fr-legacy)",
       ".fr-legacy",
       ".fr-foot",
@@ -563,8 +566,8 @@ test.describe("one calm page", () => {
     const tops = []
     for (const selector of order) tops.push(await top(page, selector))
     expect(tops, order.join(" < ")).toEqual([...tops].sort((a, b) => a - b))
-    // The folded ones are closed to begin with; the notes are open.
-    await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", false)
+    // The invitations and the board are rooms of their own now (#496): not on this page.
+    await expect(page.locator("#fr-invites, #board-h")).toHaveCount(0)
     await expect(cards(page).first()).toBeVisible()
   })
 
@@ -572,7 +575,7 @@ test.describe("one calm page", () => {
     await serve(page, four)
     const widths = await page
       .locator(
-        "#variants, #fr-invites, .fr-status, .fr-filters, .fr-silent:not(.fr-legacy), .fr-legacy, .fr-notes"
+        "#variants, .fr-status, .fr-filters, .fr-silent:not(.fr-legacy), .fr-legacy, .fr-notes"
       )
       .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().width)))
     expect(new Set(widths).size, widths.join(", ")).toBe(1)
@@ -590,47 +593,40 @@ test.describe("one calm page", () => {
     })
   }
 
-  test("a folded section opens with a click when JavaScript is off", async ({ page, browser }) => {
+  test("without JavaScript the invitations room is open and its links are plain HTML", async ({
+    page,
+    browser,
+  }) => {
     await serve(page, four)
     const origin = new URL(page.url()).origin
-    const html = renderPage(report, { config: fixtureConfig, invites: four })
+    const html = renderPage(report, { room: "invites", config: fixtureConfig, invites: four })
     const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
     const plain = await bare.newPage()
-    await plain.route("**/_/feedback/", (route) =>
+    await plain.route("**/_/feedback/invites/", (route) =>
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
-    await plain.goto("/_/feedback/")
-    await expect(plain.locator("#fr-inv-list")).toBeHidden()
-    await plain.locator("#fr-invites > details > summary").click()
+    await plain.goto("/_/feedback/invites/")
     await expect(plain.locator("#fr-inv-list .fr-inv-row").first()).toBeVisible()
-    // The variants are not folded any more (#360): the first card is there at once.
-    await expect(plain.locator("#variants .fr-variant").first()).toBeVisible()
     await bare.close()
   })
 
-  test("an address that names a section, or something inside it, opens it", async ({ page }) => {
+  test("an old address that names the invitations or the board goes to its room", async ({
+    page,
+  }) => {
     await serve(page, four)
     await page.goto("/_/feedback/#fr-invites")
-    await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
+    await expect(page).toHaveURL(/\/_\/feedback\/invites\/#fr-invites$/)
     await expect(
       page.getByRole("button", { name: "Create invitations", exact: true })
     ).toBeVisible()
     await page.goto("/_/feedback/#fr-inv-create-slot")
-    await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
+    await expect(page).toHaveURL(/\/_\/feedback\/invites\//)
+    await page.goto("/_/feedback/#board-h")
+    await expect(page).toHaveURL(/\/_\/game\/board\/#board-h$/)
     // The status link to the variants still goes to the section, which is always open.
     await page.goto("/_/feedback/")
     await page.locator(".fr-status-link", { hasText: "Variants" }).click()
     await expect(page.locator("#variants .fr-variant").first()).toBeVisible()
-  })
-
-  test("the open or closed state of a section survives a reload", async ({ page }) => {
-    await serve(page, four)
-    await openFold(page, "#fr-invites")
-    await page.reload()
-    await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", true)
-    await page.locator("#fr-invites > details > summary").click()
-    await page.reload()
-    await expect(page.locator("#fr-invites > details")).toHaveJSProperty("open", false)
   })
 
   test("the status lines count what the fixture holds", async ({ page }) => {
@@ -648,14 +644,15 @@ test.describe("one calm page", () => {
     await expect(line("invitations")).toHaveText(
       "4 invited: 1 not opened, 1 opened without a note, 1 answered, 1 revoked"
     )
-    // The folded head is the heading and the count (#363); the sentence is the tile's alone.
-    await expect(page.locator("#fr-inv-answer")).toHaveText("4")
-    // A line with a target links to its section.
-    await expect(page.locator("#fr-status-invitations a")).toHaveAttribute("href", "#fr-invites")
+    // A line with a target links to its section, or to the room that has it now.
+    await expect(page.locator("#fr-status-invitations a")).toHaveAttribute(
+      "href",
+      "/_/feedback/invites/"
+    )
     await expect(page.locator("#fr-status-devices a")).toHaveCount(0)
   })
 
-  test("the invitations line follows a revoke", async ({ page }) => {
+  test("the invitations count follows a revoke", async ({ page }) => {
     await serveOpen(page, four)
     await page.route("**/_/api/invites/*", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: "{}" })
@@ -663,8 +660,9 @@ test.describe("one calm page", () => {
     await page.locator('.fr-inv-row[data-key="AAAAAA"] [data-revoke]').click()
     await page.getByRole("button", { name: "Revoke link" }).click()
     await expect(page.locator("#fr-inv-answer")).toHaveText("4")
-    await expect(page.locator("#fr-status-invitations .fr-status-text")).toHaveText(
-      "4 invited: 1 opened without a note, 1 answered, 2 revoked"
+    await expect(page.locator('.fr-inv-row[data-key="AAAAAA"]')).toHaveAttribute(
+      "data-status",
+      "revoked"
     )
   })
 
@@ -724,16 +722,6 @@ test.describe("one calm page", () => {
       await page.reload()
       await expect(text).toHaveText("First visit on this device: nothing is marked as new")
     })
-
-    test("an opened invitation newer than the stored time is marked", async ({ page }) => {
-      await seed(page, "2026-12-15T09:00:00.000Z")
-      await serve(page, four)
-      // Omar and Pia opened their links at 10:00 on 15 Dec (UTC), after the stored time.
-      await expect(page.locator(".fr-inv-row.is-new")).toHaveCount(2)
-      await expect(page.locator("#fr-status-new .fr-status-text")).toContainText(
-        "2 invitations opened"
-      )
-    })
   }
 
   for (const theme of ["light", "dark"] as const) {
@@ -742,7 +730,6 @@ test.describe("one calm page", () => {
         await page.addInitScript((value) => localStorage.setItem("strm-theme", value), theme)
         await serve(page, four)
         if (state === "open") {
-          await openFold(page, "#fr-invites")
           for (const summary of await page.locator(".fr-silent > details > summary").all()) {
             await summary.click()
           }
@@ -770,14 +757,16 @@ test.describe("one calm page at 390", () => {
     await serve(page, four)
     const wide = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(await wide()).toBeLessThanOrEqual(0)
-    await openFold(page, "#fr-invites")
+    for (const summary of await page.locator(".fr-silent > details > summary").all()) {
+      await summary.click()
+    }
     expect(await wide()).toBeLessThanOrEqual(0)
   })
 
   test("a summary and a status link are at least 44 px high", async ({ page }) => {
     await serve(page, four)
     const heights = await page
-      .locator("#fr-invites summary, .fr-status-link")
+      .locator(".fr-silent > details > summary, .fr-status-link")
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))
     for (const height of heights) expect(height).toBeGreaterThanOrEqual(44)
   })

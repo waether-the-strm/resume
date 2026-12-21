@@ -63,8 +63,7 @@ export const ROOMS: readonly Room[] = [
   },
   {
     id: "invitations",
-    // Until series 2 moves it to /_/feedback/invites/, the section's anchor on the notes page.
-    path: "/_/feedback/#fr-invites",
+    path: "/_/feedback/invites/",
     title: "Invitations",
     group: "testing",
     status: "live",
@@ -82,8 +81,7 @@ export const ROOMS: readonly Room[] = [
   },
   {
     id: "board",
-    // Until series 2 gives it its own room, the section's anchor on the notes page.
-    path: "/_/feedback/#board-h",
+    path: "/_/game/board/",
     title: "Board",
     group: "game",
     status: "live",

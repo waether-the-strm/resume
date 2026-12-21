@@ -7,7 +7,8 @@
 //
 //   /_/                 the Overview: a number for each room, the way into every one
 //   /_/usage/ …        a room that is not built yet: the frame and a placeholder (private-rooms.ts)
-//   /_/feedback/        the feedback panel (was /_feedback-review)
+//   /_/feedback/        the notes (was /_feedback-review), in the frame
+//   /_/feedback/invites/, /_/game/board/  the invitations and the board, rooms of their own
 //   /_/api/...          the panel's API (feedback.ts, board.ts)
 //   /_/lab/, /_/ui/, /_/work/  the private pages a production build moves here (ADR 0025)
 //   anything else       a file of the build, or the 404 page, only after the gate
@@ -75,7 +76,12 @@ async function route(
   if (denied) return denied
   const passed = { ...options, passed: true }
 
-  if (url.pathname === "/_" || url.pathname === "/_/feedback") {
+  if (
+    url.pathname === "/_" ||
+    url.pathname === "/_/feedback" ||
+    url.pathname === "/_/feedback/invites" ||
+    url.pathname === "/_/game/board"
+  ) {
     return redirect(new URL(`${url.pathname}/${url.search}`, url))
   }
   const room = pageRoom(url.pathname)

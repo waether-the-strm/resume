@@ -36,17 +36,17 @@ async function href(page: Page): Promise<string> {
   return value as string
 }
 
-async function serve(page: Page): Promise<void> {
+async function serve(page: Page, room: "notes" | "invites" = "notes"): Promise<void> {
   const stylesheet = await href(page)
   await page.route("**/_/feedback/**", (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
     return route.fulfill({
       status: 200,
       contentType: "text/html; charset=utf-8",
-      body: renderPage(report, { stylesheet, config: fixtureConfig, invites }),
+      body: renderPage(report, { room, stylesheet, config: fixtureConfig, invites }),
     })
   })
-  await page.goto("/_/feedback/")
+  await page.goto(room === "invites" ? "/_/feedback/invites/" : "/_/feedback/")
 }
 
 const colors = (page: Page, selector: string) =>
@@ -86,8 +86,7 @@ test.describe("the panel's shared codes", () => {
   test("a quiet danger button is calm at rest and takes the danger tone on hover", async ({
     page,
   }) => {
-    await serve(page)
-    await page.locator("#fr-invites > details > summary").click()
+    await serve(page, "invites")
     const revoke = page.locator('.fr-inv-row[data-key="BBBBBB"] [data-revoke]')
     await expect(revoke).toHaveClass(/fr-danger-quiet/)
     const danger = await page.evaluate(() => {
@@ -118,8 +117,7 @@ test.describe("the panel's shared codes", () => {
       reducedMotion: "reduce",
     })
     const page = await context.newPage()
-    await serve(page)
-    await page.locator("#fr-invites > details > summary").tap()
+    await serve(page, "invites")
     const danger = await page.evaluate(() => {
       const probe = document.createElement("i")
       probe.style.color = "var(--fr-danger-text)"
@@ -135,8 +133,7 @@ test.describe("the panel's shared codes", () => {
   test("the confirming button is filled with danger at rest; focus opens on the safe one", async ({
     page,
   }) => {
-    await serve(page)
-    await page.locator("#fr-invites > details > summary").click()
+    await serve(page, "invites")
     await page.locator('.fr-inv-row[data-key="BBBBBB"] [data-revoke]').click()
     const dialog = page.locator("dialog#confirm")
     await expect(dialog).toBeVisible()
@@ -148,22 +145,21 @@ test.describe("the panel's shared codes", () => {
     await expect(dialog.getByRole("button", { name: "Keep it" })).toBeFocused()
   })
 
-  test("the theme switch sets data-theme, survives a reload, and is absent without JavaScript", async ({
+  test("the theme is the frame's switch alone: it sets data-theme, survives a reload, needs JavaScript", async ({
     page,
     browser,
   }) => {
     await serve(page)
-    const button = page.locator("#fr-theme")
+    // The panel has no switch of its own any more (#496); the frame's is in the rail.
+    await expect(page.locator("#fr-theme")).toHaveCount(0)
+    const button = page.locator("#pf-rail [data-pf-theme]")
     await expect(button).toBeVisible()
-    expect((await button.boundingBox())?.width).toBeCloseTo(44, 0)
-    await expect(button).toHaveAttribute("aria-label", "Switch to the dark theme")
     await button.click()
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
-    await expect(button).toHaveAttribute("aria-label", "Switch to the light theme")
     expect(await page.evaluate(() => localStorage.getItem("fr-theme"))).toBe("dark")
     await page.reload()
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
-    await page.locator("#fr-theme").click()
+    await page.locator("#pf-rail [data-pf-theme]").click()
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
 
     const origin = new URL(page.url()).origin
@@ -177,13 +173,11 @@ test.describe("the panel's shared codes", () => {
       })
     )
     await bare.goto("/_/feedback/")
-    await expect(bare.locator("#fr-theme")).toBeHidden()
+    await expect(bare.locator("[data-pf-theme]")).toBeHidden()
     await context.close()
   })
 
-  test("with the system in dark and nothing stored, the button shows the moon and offers the light theme", async ({
-    browser,
-  }) => {
+  test("with the system in dark and nothing stored, the switch says so", async ({ browser }) => {
     const context = await browser.newContext({
       colorScheme: "dark",
       viewport: { width: 1280, height: 900 },
@@ -191,15 +185,10 @@ test.describe("the panel's shared codes", () => {
     const page = await context.newPage()
     await serve(page)
     expect(await page.evaluate(() => localStorage.getItem("fr-theme"))).toBeNull()
-    const button = page.locator("#fr-theme")
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
-    await expect(button).toHaveAttribute("aria-label", "Switch to the light theme")
-    await expect(button.locator(".fr-moon")).toBeVisible()
-    await expect(button.locator(".fr-sun")).toBeHidden()
+    const button = page.locator("#pf-rail [data-pf-theme]")
+    await expect(button).toContainText("Theme: dark")
     await button.click()
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
-    await expect(button).toHaveAttribute("aria-label", "Switch to the dark theme")
-    await expect(button.locator(".fr-sun")).toBeVisible()
     await context.close()
   })
 
