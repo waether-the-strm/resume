@@ -95,6 +95,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
+          # The whole history: git checks a push against main's commit, and refuses it ("fetch
+          # first") when that commit is not here. A shallow clone has only this one (v2.0.6, #487).
+          fetch-depth: 0
       - name: Move main, then tag it
         id: tag
         env:
