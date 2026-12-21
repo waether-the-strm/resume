@@ -74,6 +74,9 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
   through it. Open: reviewers on a private repository (#420).
 - **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**
   (19 Dec): due 26 and 31 Dec; reports and rows stay local.
+- **The private dashboard** (#496): the frame, the Overview and the rooms under `/_/`, planned rooms
+  behind a "Show planned" switch; built on `claude/private-dashboard`, draft #500 with its preview.
+  Jan looks at the preview; it goes into `rebuild` only on his word.
 - **Open pull requests:** #342 (#242; the lead's review and Jan's thumb on a phone, before 8 Jan);
   #427 (conflicting; its content is in the roadmap). #410 is released; #409 stays open for #424
   (Access on `/_/`, Jan; the Worker's secrets are not known from outside) and #486.
