@@ -97,11 +97,6 @@ export const sharedStyleBase = `html{overflow-anchor:none}
    takes 15.5rem of the window from 761px). */
 .fr{min-inline-size:0}
 .pf-main:has(>.fr){container-type:inline-size}
-/* The main column's inline padding, which the variants row bleeds into. It mirrors .pf-main in
-   private-frame.css (space-base on a phone, space-block from 761px) and belongs in the frame as
-   a variable of its own. */
-.pf{--fr-gutter:var(--space-base)}
-@media (min-width:761px){.pf{--fr-gutter:var(--space-block)}}
 /* What a link or a script scrolls to lands below the frame's sticky top bar on a phone. --pf-bar
    is the frame's (on .pf); the bar is drawn below 761px only. */
 :is(#variants,#notes-h,#fr-invites,.fr-card,.fr-notes,.fr-inv-row,.fr-board-row){scroll-margin-block-start:var(--space-base)}

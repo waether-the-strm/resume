@@ -43,13 +43,6 @@
   font-weight: 400;
 }
 
-/* Belongs in the frame (private-frame.css), here until it takes it: --pf-bar (3.75rem) is not the bar's height. The bar is the Menu's
-   2.75rem, its padding and its hairline (69px at 390), so a piece sticky at --pf-bar slid 9px
-   under it. The full-screen lab's stage and transport are sticky at --pf-bar. */
-.pf--compact {
-  --pf-bar: calc(2.75rem + 2 * var(--space-snug) + 1px);
-}
-
 /* Compact (a full-screen lab): the bar on every width, no rail, no padding round the page. */
 .pf--compact .pf-main {
   padding: 0;
