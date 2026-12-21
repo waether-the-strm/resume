@@ -6,9 +6,11 @@ name: Release
 #   gh api -X POST repos/{owner}/{repo}/actions/workflows/release.yml/dispatches \
 #     -f ref=rebuild -f 'inputs[version]=v2.0.5'
 # It refuses when CI on the head of main is not green, or when the tag exists. A tag made with
-# GITHUB_TOKEN starts no workflow, so deploy.yml does not run twice: this run calls it.
+# GITHUB_TOKEN starts no workflow, so deploy.yml does not run twice: this run calls it. The GitHub
+# Release is made by deploy.yml after the deploy, not here (#485).
+# "dry_run" runs every check, says what it would do and writes nothing: no tag, no deploy.
 # If the tag was made and the deploy failed, use "Re-run failed jobs": "Re-run all jobs" stops at
-# "exists already".
+# "exists already". The same goes for a failed Release job.
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +18,11 @@ on:
         description: "The tag, vX.Y.Z. It goes on the head of main."
         required: true
         type: string
+      dry_run:
+        description: "Run the checks and write nothing: no tag, no deploy."
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -55,10 +62,18 @@ jobs:
           [[ "$run" == "completed success "* ]] || { echo "::error::CI on main ($sha) is not green: ${run:-no run}"; exit 1; }
           echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Dry run, stopping before the tag
+        if: ${{ inputs.dry_run }}
+        env:
+          VERSION: ${{ steps.check.outputs.tag }}
+          SHA: ${{ steps.check.outputs.sha }}
+        run: echo "Dry run - would tag $VERSION on $SHA, deploy it and make its Release."
       - uses: actions/checkout@v7
+        if: ${{ !inputs.dry_run }}
         with:
           ref: ${{ steps.check.outputs.sha }}
       - name: Tag main
+        if: ${{ !inputs.dry_run }}
         env:
           VERSION: ${{ steps.check.outputs.tag }}
         run: |
@@ -69,6 +84,11 @@ jobs:
 
   deploy:
     needs: tag
+    # Its own condition: a skipped tag job leaves an empty output, which must not reach deploy.
+    if: ${{ !inputs.dry_run }}
+    # A called workflow cannot hold more than its caller grants; github-release needs write.
+    permissions:
+      contents: write
     uses: ./.github/workflows/deploy.yml
     with:
       ref: ${{ needs.tag.outputs.tag }}
