@@ -12,7 +12,7 @@ import { renderPlaceholder } from "../../apps/site/src/worker/private-placeholde
 const counts = { notesNew: 3, invitesOpen: 2, boardWeek: 5 }
 const rooms = [
   { path: "/_/", id: "overview", title: "Overview" },
-  { path: "/_/usage/", id: "usage", title: "Usage" },
+  { path: "/_/docs/", id: "docs", title: "Docs" },
 ] as const
 const viewports = [
   { name: "desktop", width: 1280, height: 800 },
@@ -147,9 +147,9 @@ for (const viewport of viewports) {
         await expect(menu).toHaveAttribute("aria-expanded", "false")
 
         await menu.click()
-        await sheet.getByRole("link", { name: /^Usage/ }).click()
-        await expect(page).toHaveURL(/\/_\/usage\/$/)
-        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Usage")
+        await sheet.getByRole("link", { name: /^Docs/ }).click()
+        await expect(page).toHaveURL(/\/_\/docs\/$/)
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Docs")
       })
     } else {
       test("the rail is visible and the Menu button is not", async ({ page }) => {
@@ -224,13 +224,14 @@ test.describe("without JavaScript", () => {
       await expect(nav).toBeVisible()
       await expect(nav.getByRole("link", { name: /^Notes/ })).toBeVisible()
       await expect(nav.getByRole("link", { name: /^Usage/ })).toBeVisible()
+      await expect(nav.getByRole("link", { name: /^Docs/ })).toBeVisible()
       await expect(nav.locator('[aria-current="page"]')).toHaveCount(1)
       await expect(page.locator(".is-planned").filter({ visible: true })).toHaveCount(0)
       // Controls that need a script are not drawn.
       await expect(page.locator("[data-pf-planned]")).toBeHidden()
       await expect(page.locator("[data-pf-theme]")).toBeHidden()
-      await nav.getByRole("link", { name: /^Usage/ }).click()
-      await expect(page).toHaveURL(/\/_\/usage\/$/)
+      await nav.getByRole("link", { name: /^Docs/ }).click()
+      await expect(page).toHaveURL(/\/_\/docs\/$/)
       await context.close()
     })
   }

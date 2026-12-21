@@ -6,7 +6,8 @@
 // nothing, not even which ones exist.
 //
 //   /_/                 the Overview: a number for each room, the way into every one
-//   /_/usage/ …        a room that is not built yet: the frame and a placeholder (private-rooms.ts)
+//   /_/usage/           the Usage room: the reading of this stage's usage rows (#415), ?days=
+//   /_/docs/ …         a room that is not built yet: the frame and a placeholder (private-rooms.ts)
 //   /_/feedback/        the notes (was /_feedback-review), in the frame
 //   /_/feedback/invites/, /_/game/board/  the invitations and the board, rooms of their own
 //   /_/api/...          the panel's API (feedback.ts, board.ts)
@@ -25,6 +26,9 @@ import type { BoardStore } from "./board.ts"
 import { renderFrame } from "./private-frame.ts"
 import { loadOverview, renderOverview } from "./private-overview.ts"
 import { PLACEHOLDER_STYLE, renderPlaceholder } from "./private-placeholder.ts"
+import { renderUsage, usagePeriod, type UsagePage } from "./private-usage.ts"
+import { readUsage, type UsageReading } from "./usage-reading.ts"
+import { READ_CAP, d1Usage, type UsageDb, type UsageStore } from "./usage.ts"
 import { handle, type Env as NotFoundEnv } from "./not-found.ts"
 
 export type PrivateEnv = FeedbackAuthEnv & FeedbackEnv & BoardEnv & NotFoundEnv
@@ -36,6 +40,9 @@ export interface PrivateOptions extends AuthOptions {
   invites?: InviteStore
   board?: BoardStore
   report?: () => Promise<FeedbackReport>
+  /** The usage rows the Usage room reads (tests pass a memory store), and its clock. */
+  usage?: UsageStore
+  now?: () => number
 }
 const LEGACY_PANEL = "/_feedback-review"
 
@@ -110,14 +117,17 @@ function priv(response: Response): Response {
   return new Response(response.body, { status: response.status, headers })
 }
 
-/** The room a Worker page answers for: the Overview, and the rooms not built yet. */
+/** The rooms the Worker draws itself, besides those not built yet. */
+const WORKER_ROOMS = new Set(["overview", "usage"])
+
+/** The room a Worker page answers for: the Overview, Usage, and the rooms not built yet. */
 function pageRoom(pathname: string): Room | null {
   const bare = pathname.replace(/\/$/, "")
   const room = ROOMS.find(
     (r) =>
       !r.page &&
       !r.path.includes("#") &&
-      (r.id === "overview" || r.status !== "live") &&
+      (WORKER_ROOMS.has(r.id) || r.status !== "live") &&
       r.path.replace(/\/$/, "") === bare
   )
   return room ?? null
@@ -140,17 +150,42 @@ async function renderRoom(
     board: options.board,
     report: options.report,
   })
-  const page = room.id === "overview" ? renderOverview(data, prefix) : null
+  const page =
+    room.id === "overview"
+      ? renderOverview(data, prefix)
+      : room.id === "usage"
+        ? await usagePage(env, options, url)
+        : { body: renderPlaceholder(room), style: PLACEHOLDER_STYLE }
   const html = renderFrame({
     url,
     room,
     title: room.title,
-    body: page ? page.body : renderPlaceholder(room),
-    ...(page ? { script: page.script } : { style: PLACEHOLDER_STYLE }),
+    ...page,
     stylesheet: await findStylesheet(request, env),
     counts: data.counts,
     signOut: accessConfigured(env),
     prefix,
   })
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })
+}
+
+/** The Usage room: this stage's rows of the chosen period, read through the usage store. A read
+ *  that fails is "could not read", never a failed page. */
+async function usagePage(env: PrivateEnv, options: PrivateOptions, url: URL): Promise<UsagePage> {
+  const stage = stageOf(url)
+  const days = usagePeriod(url)
+  const store =
+    options.usage ?? (env.TELEMETRY_DB ? d1Usage(env.TELEMETRY_DB as unknown as UsageDb) : null)
+  let reading: UsageReading | null = null
+  let capped = false
+  if (store) {
+    try {
+      const rows = await store.read({ stage, days })
+      capped = rows.length >= READ_CAP
+      reading = readUsage(rows, { days, now: (options.now ?? Date.now)() })
+    } catch {
+      reading = null
+    }
+  }
+  return renderUsage(reading, { days, stage, capped, cap: READ_CAP })
 }

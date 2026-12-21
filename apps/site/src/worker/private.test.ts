@@ -5,6 +5,8 @@ import { fixtureConfig, fixtureRows } from "./feedback-fixture.ts"
 import { buildReport } from "./feedback-data.ts"
 import { memoryInvites } from "./invites.ts"
 import { handlePrivate, type PrivateEnv } from "./private.ts"
+import { memoryUsage, READ_CAP, type StoredUsageRow } from "./usage.ts"
+import { FIXTURE_END, usageFixtureRows } from "./usage-fixture.ts"
 
 const ENV: PrivateEnv = {
   FEEDBACK_PASSWORD: "pw",
@@ -29,7 +31,8 @@ test("the gate is first: no password, no room, not even a placeholder", async ()
 test("every soon and planned room under /_/ answers with the frame, after the gate", async () => {
   const { ROOMS } = await import("../lib/private-rooms.ts")
   const rooms = ROOMS.filter((r) => r.status !== "live" && r.path.startsWith("/_/"))
-  assert.ok(rooms.length >= 7)
+  // Usage is live now (#415): it has a page of its own, not a placeholder.
+  assert.ok(rooms.length >= 6)
   for (const room of rooms) {
     const response = await handlePrivate(basic(room.path), ENV)
     assert.equal(response.status, 200, room.path)
@@ -42,8 +45,8 @@ test("every soon and planned room under /_/ answers with the frame, after the ga
 })
 
 test("a placeholder links its issue on GitHub", async () => {
-  const html = await (await handlePrivate(basic("/_/usage/"), ENV)).text()
-  assert.match(html, /href="https:\/\/github.com\/waether-the-strm\/resume\/issues\/415"/)
+  const html = await (await handlePrivate(basic("/_/docs/"), ENV)).text()
+  assert.match(html, /href="https:\/\/github.com\/waether-the-strm\/resume\/issues\/486"/)
   const releases = await (await handlePrivate(basic("/_/releases/"), ENV)).text()
   assert.match(
     releases,
@@ -101,4 +104,48 @@ test("a failed read is a dash and 'could not read', never a failed page", async 
   assert.match(html, /data-count-value="notesNew">–</)
   assert.match(html, /notes in the last 7 days: could not read/)
   assert.match(html, /data-count-value="boardWeek">–</)
+})
+
+const usageStore = (rows: StoredUsageRow[]) => {
+  const store = memoryUsage()
+  store.rows.push(...rows)
+  return store
+}
+
+test("Usage reads this stage's rows only, over the chosen period", async () => {
+  // A preview host reads `preview`; the production rows beside them are never read here.
+  const preview = usageFixtureRows("preview").slice(0, 40)
+  const rows = [...usageFixtureRows("production"), ...preview]
+  const now = () => FIXTURE_END + 3_600_000
+  const realNow = Date.now
+  // The memory store's window is measured from the clock; hold it at the fixture's end.
+  Date.now = now
+  try {
+    const html = await (
+      await handlePrivate(basic("/_/usage/?days=all"), ENV, { usage: usageStore(rows), now })
+    ).text()
+    assert.match(html, /<h1 class="pf-title">Usage<\/h1>/)
+    assert.match(html, /stage preview/)
+    // The preview rows' visits, not the 200 of production.
+    const visits =
+      /<span class="ui-stat__value">(\d+)<\/span><span class="ui-stat__line">visits</.exec(html)
+    assert.equal(Number(visits?.[1]), new Set(preview.map((r) => r.visit)).size)
+    assert.match(html, /href="\?days=all" aria-current="page"/)
+  } finally {
+    Date.now = realNow
+  }
+})
+
+test("Usage: no store or a failed read is 'could not read'; an empty period says so", async () => {
+  const none = await (await handlePrivate(basic("/_/usage/"), ENV)).text()
+  assert.match(none, /could not read/)
+  const failing = { ...memoryUsage(), read: async () => Promise.reject(new Error("down")) }
+  const failed = await handlePrivate(basic("/_/usage/"), ENV, { usage: failing })
+  assert.equal(failed.status, 200)
+  assert.match(await failed.text(), /could not read/)
+  const empty = await (
+    await handlePrivate(basic("/_/usage/"), ENV, { usage: memoryUsage() })
+  ).text()
+  assert.match(empty, /No visits in this period\./)
+  assert.ok(READ_CAP > 0)
 })

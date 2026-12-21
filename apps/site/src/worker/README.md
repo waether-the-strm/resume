@@ -91,11 +91,13 @@ server). Whatever the page sends for these three is dropped. `Sec-GPC: 1` and `D
 is missing until the migration is applied) is logged as `store_failed`. Rows older than 180 days are
 swept by one request in fifty.
 
-The rows are read as an export, not yet as a tab in the panel:
-`GET /_/api/usage.json?stage=production&days=30`, behind the panel's password. `stage` is
-`production` (the default), `preview` or `local`; `days` is 1 to 180, 30 by default. The answer is
-`{ stage, days, rows }` oldest first, at most 20 000. When migration 0005 is not applied the export
-answers 503 in JSON. The panel's footer links to it.
+The rows are read in the Usage room, `/_/usage/` (#415): `private-usage.ts` draws the reading of
+`usage-reading.ts` (the funnel, the hint, the animations, device and control, friction, visits per
+day and by country), from this stage's rows only, over `?days=7`, `30` (the default) or `all` (180).
+They are also read as an export: `GET /_/api/usage.json?stage=production&days=30`, behind the
+panel's password. `stage` is `production` (the default), `preview` or `local`; `days` is 1 to 180,
+30 by default. The answer is `{ stage, days, rows }` oldest first, at most 20 000. When migration
+0005 is not applied the export answers 503 in JSON. The panel's footer links to it.
 
 Reading the rows: a visit may have several `leave` rows (a tab hidden and shown again). `activeMs`
 is cumulative, so the last one (the largest `atMs`) is the visit's end; its `atMs` counts the time
@@ -113,11 +115,12 @@ off first (`tests/specs/usage.spec.ts`).
 
 ## The private part, `/_/`, and its gate (ADR 0025)
 
-Everything private is under `/_/`: the index, the panel at `/_/feedback/`, its API under `/_/api/`.
-The old `/_feedback-review` redirects. `handlePrivate` (`private.ts`) is the one way in: every
-request under `/_` asks `authorize` (`feedback-auth.ts`) before its address is looked at, and every
-answer, refusals and misses included, carries `private, no-store`, `noindex, nofollow`,
-`x-frame-options: DENY` and `no-referrer`. The gate:
+Everything private is under `/_/`: the index, the panel at `/_/feedback/`, its API under `/_/api/`,
+the Usage room at `/_/usage/`, and a placeholder page for each room not built yet
+(`private-rooms.ts`). The old `/_feedback-review` redirects. `handlePrivate` (`private.ts`) is the
+one way in: every request under `/_` asks `authorize` (`feedback-auth.ts`) before its address is
+looked at, and every answer, refusals and misses included, carries `private, no-store`,
+`noindex, nofollow`, `x-frame-options: DENY` and `no-referrer`. The gate:
 
 - with `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ACCESS_EMAIL` set (production), only a valid
   Cloudflare Access token for that one address opens it (`access.ts`); the password does not;

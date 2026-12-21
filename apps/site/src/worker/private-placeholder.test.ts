@@ -6,7 +6,8 @@ import { renderPlaceholder } from "./private-placeholder.ts"
 const unbuilt = ROOMS.filter((r) => r.status !== "live")
 
 test("every soon or planned room says what will be here, in 2 to 5 items", () => {
-  assert.ok(unbuilt.length >= 7)
+  // Usage went live (#415); the others are still unbuilt.
+  assert.ok(unbuilt.length >= 6)
   for (const room of unbuilt) {
     assert.ok(room.will && room.will.length >= 2 && room.will.length <= 5, room.id)
   }
