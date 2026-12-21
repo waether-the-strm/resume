@@ -114,6 +114,36 @@ labelled `delegable`. Their contract is `AGENTS.md`.
   issue, `AGENTS.md` and what changed on `rebuild` since the branch was cut. The decision to merge
   stays with the lead session.
 
+## Several agents on one integration branch
+
+For a feature too large for one pull request that Jan wants to see whole before it reaches `rebuild`
+(the private dashboard, #496, 21 Dec: eight pull requests in 40 minutes).
+
+- **The branch.** One unprotected integration branch with a draft pull request into `rebuild`. The
+  agents' pull requests go into the branch; CI and the preview run on the draft after each merge, so
+  a merge into the branch takes seconds and the whole suite still runs on every state. Jan looks at
+  one preview. The draft goes into `rebuild` on his word.
+- **Render and measure before planning.** A cheap subagent draws every affected view at 1280 and 390
+  and measures its edges. The plan is written from those numbers.
+- **The contract first, as the lead's own pull request**, merged before any agent starts: the shared
+  interface (an option on a function, a custom property, a file split) and nothing else. Then each
+  agent owns whole files, named in a table on the issue. Two agents never edit one file; what an
+  agent needs from another's file it reports, and the lead does it in a last tidy pull request.
+- **The brief** names the contract, the agent's files, the files it must not touch, the evidence,
+  and: cut your own worktree from the integration branch; when the base moves, rebase, never
+  `git reset` onto it (a soft reset onto a moved base puts the reverse of what merged in between
+  into the commit).
+- **Reviewing.** Check the merge base and the list of changed files against the agent's table before
+  reading the diff. Merge in the order that keeps the suite green, and expect one named interim
+  failure when one agent renames what another's spec reads.
+- **`gh pr merge --delete-branch` removes the local worktree of the branch it deletes**, with its
+  installed modules. Merge without the flag when the worktree is to be used again.
+- **Before the release**, build once for production and read the output
+  (`STRM_STAGE=production pnpm build`): the specs run on a build without production's paths (the
+  `private-dashboard` skill, "The two renderers").
+- **What the lead decided without Jan** is listed for him in one place (the draft's description and
+  the issue), each as one look with the possible answers, and becomes an ADR only on his word.
+
 ## Jan's queue
 
 Jan's own work is short and specific: a decision, a brief for the agents, a piece of copy, a check

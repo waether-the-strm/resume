@@ -71,9 +71,9 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
   (`usage.spec.ts:47`) and A13's lost spark, which may be the page's; first steps on the issue.
 - **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**
   (19 Dec): due 26 and 31 Dec; reports and rows stay local.
-- **The private dashboard** (#496; draft #500 on `claude/private-dashboard`, into `rebuild` only on
-  Jan's word): the frame under `/_/`, every room on one head and one column (series 4), a first
-  Usage room (#415) drawn from the fixture. Left: the rail's counts (#508), real rows in Usage.
+- **The private dashboard** (#496, ADR 0026; in `rebuild` with #500 and #515): rooms in one frame
+  under `/_/`, a first Usage room (#415). `v2.0.7` is one Release run waiting for Jan's approval.
+  Left: the rail's counts (#508), real rows in Usage. To build on it: the `private-dashboard` skill.
 - **Open pull requests:** #342 (#242; the lead's review and Jan's thumb on a phone, before 8 Jan);
   #427 (conflicting; its content is in the roadmap); #409 stays open for #424 (Access on `/_/`, Jan;
   the Worker's secrets are not known from outside) and #486.
@@ -86,9 +86,9 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
   "Remove", and the two lines of #455.
 - **The pair stays pressable while the game loads** (#450): whether it shows it was pressed.
 - **Before the first invitation:** the welcome line (wrong for an English-only production), #249.
-- **His checks:** #500's preview (what to look at: #496) and `/_/usage/` with real rows (#415); the
-  pill under a finger on his phone (2 min); #324 and #366 (25 min each); #46; #345; the lab's panel
-  and the hint on the `rebuild` preview.
+- **His checks:** the dashboard on strm.dev after `v2.0.7` (what to look at: #496; `/_/usage/` with
+  real rows, #415); the pill under a finger on his phone (2 min); #324 and #366 (25 min each); #46;
+  #345; the lab's panel and the hint on the `rebuild` preview.
 - **Open choices:** `/lab/`, `/play/`, the share card's alt text and a Polish line for `pl.png`;
   #316 where effects live; where the pill lives once the cover is gone.
 

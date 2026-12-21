@@ -160,3 +160,10 @@ rows support:
     about 8, and a branch cut from another branch conflicts once that one is squashed. Plan such a
     build as rounds of CI, not as build minutes: one round per layer that others stand on, and cut
     every branch from `rebuild` unless waiting a round costs more than a conflict.
+13. **An integration branch removes the CI round from every merge but the last.** The dashboard's
+    evening (21 Dec, the row of #496 series 4): eight pull requests merged in 40 minutes, against 69
+    for nine in point 12, because the agents' pull requests went into an unprotected branch and the
+    suite ran on its one draft into `rebuild`. What made the parallel work merge without a conflict
+    was the contract merged first (4 minutes of the lead's) and whole files per agent. Plan such an
+    evening as: a render of the present state, the contract, one round of agents, one tidy pull
+    request, and one production build read before the release (it found #515).
