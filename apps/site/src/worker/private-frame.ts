@@ -222,6 +222,7 @@ a{color:var(--link)}
 .pf-foot{margin-block-start:auto;padding-block-start:var(--space-base);border-block-start:1px solid var(--line)}
 .pf-foot ul{margin:0;padding:0;list-style:none}
 .pf-theme{inline-size:100%;border:0;background:transparent;font:inherit;text-align:start;cursor:pointer;display:flex;align-items:center;gap:var(--space-snug)}
+.pf-theme .ui-nav__label{margin:0;flex:none}
 .pf-theme svg{inline-size:1.1rem;block-size:1.1rem;flex:none}
 html:not(.js) .pf-js-only{display:none}
 html.js .pf-rail{display:none}
@@ -251,7 +252,7 @@ html:not([data-show-planned]) .pf .is-planned,html:not([data-show-planned]) .pf-
 .pf-rooms li.is-soon{color:var(--ink-mute)}
 .pf-rooms p{margin:0;color:var(--ink-mute)}
 .pf-h2{margin:var(--space-block) 0 var(--space-snug);font-size:var(--type-label-size);font-weight:600;letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
-.pf-lead{max-inline-size:40rem;margin:0 0 var(--space-base);font-size:var(--type-lead-size);line-height:var(--type-lead-leading)}
+.pf-lead{max-inline-size:40rem;margin:0 0 var(--space-block);font-size:var(--type-lead-size);line-height:var(--type-lead-leading)}
 .pf-meta{display:flex;flex-wrap:wrap;gap:var(--space-snug);align-items:center;margin:0 0 var(--space-base);color:var(--ink-mute)}
 
 @media (max-width:520px){.pf-rooms li{grid-template-columns:minmax(0,1fr);gap:0}}

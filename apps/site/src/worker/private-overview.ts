@@ -89,7 +89,7 @@ interface Tile {
 const TILES: Tile[] = [
   { room: byId("notes"), count: "notesNew", line: "notes in the last 7 days" },
   { room: byId("invitations"), count: "invitesOpen", line: "invitations open" },
-  { room: byId("board"), count: "boardWeek", line: "times on the board this week" },
+  { room: byId("board"), count: "boardWeek", line: "board times this week" },
   { room: byId("usage"), line: "visits this week" },
   { room: byId("releases"), line: "commits on rebuild not yet released" },
   { room: byId("plan"), line: "days to the premiere" },
