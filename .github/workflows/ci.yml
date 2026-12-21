@@ -46,6 +46,8 @@ jobs:
         run: pnpm check
       - name: Unit tests
         run: pnpm test
+      - name: Board script tests
+        run: node --test .github/board/board.test.mjs
       - name: Build
         run: pnpm build
 

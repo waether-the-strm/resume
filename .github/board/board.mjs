@@ -1,6 +1,10 @@
-// The project board for sessions that cannot reach GitHub's GraphQL API (see `scripts/board.sh`).
-// Runs in the Board workflow (`.github/workflows/board.yml`) with a token that can read and write
-// the user's Projects. No dependencies: Node's own fetch.
+// The project board for sessions whose GitHub token reaches only this repository's routes, not a
+// user's project (see `scripts/board.sh`). Runs in the Board workflow (`.github/workflows/board.yml`)
+// with a token that can read and write the user's Projects. No dependencies: Node's own fetch.
+//
+// The repository is public, so everything this prints is public: it prints only this repository's
+// issues and pull requests, never a draft item or an item of another repository (both private to
+// the board), only their count.
 //
 //   node board.mjs list [filters...]          open milestones, then one line per board item
 //   node board.mjs set <issue> Field=value... set fields on one issue; adds it to the board first
@@ -21,6 +25,9 @@ const BUILTIN = new Set([
   "Parent issue",
   "Sub-issues progress",
 ])
+
+/** The field types `set` can write; the others (Created, Updated, Closed...) are not shown. */
+const SETTABLE = new Set(["SINGLE_SELECT", "DATE", "NUMBER", "TEXT", "ITERATION"])
 
 /** Columns shown first, in this order; any other custom field follows, by its position on the board. */
 const FIRST = ["Status", "Who", "Horizon", "Start", "Target"]
@@ -188,8 +195,14 @@ export function filterItems(items, filters, today) {
   })
 }
 
+function boardFields(project) {
+  return project.fields.nodes.filter(
+    (f) => f.name && !BUILTIN.has(f.name) && SETTABLE.has(f.dataType)
+  )
+}
+
 function columnsOf(project) {
-  const names = project.fields.nodes.map((f) => f.name).filter((n) => n && !BUILTIN.has(n))
+  const names = boardFields(project).map((f) => f.name)
   return [...FIRST.filter((n) => names.includes(n)), ...names.filter((n) => !FIRST.includes(n))]
 }
 
@@ -208,15 +221,25 @@ function table(rows) {
     .join("\n")
 }
 
+/** Drafts and items of other repositories are private to the board: counted, never printed. */
+export function isPublic(item, repo) {
+  return (item.type === "Issue" || item.type === "PullRequest") && item.repo === repo
+}
+
 export function renderList({ project, items, milestones, filters, args, today, repo }) {
-  const shown = filterItems(items, filters, today).sort((a, b) =>
+  const hidden = items.filter((item) => !isPublic(item, repo)).length
+  const publicItems = items.filter((item) => isPublic(item, repo))
+  const shown = filterItems(publicItems, filters, today).sort((a, b) =>
     sortKey(a).localeCompare(sortKey(b))
   )
   const cols = columnsOf(project)
   const out = []
   out.push(
-    `${project.title} · ${today} · ${shown.length} of ${items.length} items · filter: ${args.length ? args.join(" ") : "open"}`
+    `${project.title} · ${today} · ${shown.length} of ${publicItems.length} items · filter: ${args.length ? args.join(" ") : "open"}`
   )
+  if (hidden) {
+    out.push(`${hidden} draft or other-repository item${hidden === 1 ? "" : "s"} not shown`)
+  }
   if (milestones.length) {
     out.push("", "Milestones (open)")
     out.push(
@@ -236,11 +259,7 @@ export function renderList({ project, items, milestones, filters, args, today, r
   } else {
     const head = ["#", "M", ...cols, "Title"]
     const rows = shown.map((item) => {
-      const other = item.repo && item.repo !== repo ? `${item.repo}` : ""
-      const id =
-        item.type === "DraftIssue"
-          ? "draft"
-          : `${other}#${item.number}${item.type === "PullRequest" ? " PR" : ""}${item.state === "OPEN" ? "" : " (closed)"}`
+      const id = `#${item.number}${item.type === "PullRequest" ? " PR" : ""}${item.state === "OPEN" ? "" : " (closed)"}`
       return [
         id,
         item.milestone ? `M${item.milestone.number}` : "-",
@@ -280,13 +299,12 @@ export function parseAssignments(args) {
 /** Resolves one assignment against the board's fields into the value GraphQL takes. */
 export function resolveValue(project, { name, value }) {
   const field = project.fields.nodes.find((f) => f.name?.toLowerCase() === name.toLowerCase())
-  const known = project.fields.nodes
-    .filter((f) => f.name && !BUILTIN.has(f.name))
-    .map((f) => f.name)
+  const known = boardFields(project).map((f) => f.name)
   if (!field) throw new Error(`No field "${name}" on the board. Fields: ${known.join(", ")}`)
   if (BUILTIN.has(field.name)) {
     throw new Error(`"${field.name}" is not a board field; set it on the issue with the REST API`)
   }
+  if (!SETTABLE.has(field.dataType)) throw new Error(`${field.name} is set by GitHub, not here`)
   if (value === "") return { field, clear: true }
   switch (field.dataType) {
     case "SINGLE_SELECT": {
@@ -374,8 +392,7 @@ export async function setFields(gql, { project, repo, number, assignments }) {
 }
 
 export function renderFields(project) {
-  return project.fields.nodes
-    .filter((f) => f.name && !BUILTIN.has(f.name))
+  return boardFields(project)
     .map((f) => {
       const opts = f.options ?? f.configuration?.iterations?.map((i) => ({ name: i.title }))
       return `${f.name} (${f.dataType.toLowerCase()})${opts ? `: ${opts.map((o) => o.name).join(" | ")}` : ""}`
@@ -401,7 +418,9 @@ export async function main({
   const today = env.BOARD_TODAY ?? new Date().toISOString().slice(0, 10)
   const [command, ...args] = argv
   if (!injected && !env.PROJECTS_TOKEN) {
-    throw new Error("PROJECTS_TOKEN is not set: add the repository secret (see scripts/board.sh)")
+    throw new Error(
+      "PROJECTS_TOKEN is not set: the secret of the environment `board` (see board.yml)"
+    )
   }
   const gql = injected ?? makeGql(env.PROJECTS_TOKEN)
   const project = await getProject(gql, owner, number)

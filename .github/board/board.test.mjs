@@ -19,6 +19,7 @@ const project = {
       field("F6", "Jan", "SINGLE_SELECT", opt("Decide", "Brief", "Write", "Verify")),
       field("F7", "Timebox", "NUMBER"),
       field("F8", "Milestone", "MILESTONE"),
+      field("F9", "Created", "CREATED_AT"),
     ],
   },
 }
@@ -71,6 +72,21 @@ const items = [
     dv("Target", "2026-12-18"),
   ]),
   issue(5, "Closed one", "CLOSED", 1, [dv("Target", "2026-11-20")]),
+  {
+    content: { __typename: "DraftIssue", title: "Secret draft" },
+    fieldValues: { nodes: [sv("Horizon", "now"), dv("Target", "2026-12-22")] },
+  },
+  {
+    content: {
+      __typename: "Issue",
+      number: 7,
+      title: "Other repository issue",
+      state: "OPEN",
+      repository: { nameWithOwner: "waether-the-strm/elsewhere" },
+      milestone: null,
+    },
+    fieldValues: { nodes: [sv("Horizon", "now"), dv("Target", "2026-12-22")] },
+  },
 ]
 const milestones = [
   {
@@ -125,6 +141,20 @@ test("list: milestones, then open items by Target, no closed ones", async () => 
     out,
     /#441 +M4 +Todo +Jan +now +2026-12-21 +2027-01-08 +Decide +20 +Data: production apart/
   )
+})
+
+test("list never prints a draft or another repository's item, only their count", async () => {
+  for (const args of [[], ["horizon:now"], ["days:14"], ["closed"]]) {
+    const out = await run(["list", ...args])
+    assert.doesNotMatch(out, /Secret draft|Other repository issue|elsewhere|#7\b/)
+    assert.match(out, /^2 draft or other-repository items not shown$/m)
+  }
+})
+
+test("fields GitHub sets itself are neither columns nor settable", async () => {
+  assert.doesNotMatch(await run(["list"]), /Created/)
+  assert.doesNotMatch(await run(["fields"]), /Created/)
+  await assert.rejects(run(["set", "42", "Created=2026-12-01"]), /set by GitHub/)
 })
 
 test("list days:14 keeps what is overdue or starts within 14 days", async () => {

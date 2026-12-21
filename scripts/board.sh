@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The project board "strm.dev v2" for a session that cannot reach GitHub's GraphQL API.
+# The project board "strm.dev v2" for a session whose GitHub token reaches
+# only this repository's routes: a user's project is refused, over REST and GraphQL alike.
 # Needs only `gh` with REST access to this repository and the right to start workflows.
 #
 #   scripts/board.sh list [filters...]             milestones, then one line per open item, no bodies
@@ -16,16 +17,19 @@
 #
 # set: scripts/board.sh set 441 Horizon=now Target=2027-01-08 Timebox=20   (Field= clears it)
 #
-# list, set and fields start the Board workflow (.github/workflows/board.yml), about 15-30 s each.
+# list, set and fields start the Board workflow (.github/workflows/board.yml) on `rebuild`, about
+# 15-30 s each. What they print is in a public log. Once the repository is private each run is a
+# billed minute: one `list` at the start of a session, not one per question.
 # show uses the REST API only and is instant; its board fields come from the last `list` run
 # by this machine, if there was one.
 set -euo pipefail
 
 REPO=${BOARD_REPO:-waether-the-strm/resume}
-REF=${BOARD_REF:-rebuild}
+# The environment holding the token admits only rebuild.
+REF=rebuild
 CACHE=${BOARD_CACHE:-${TMPDIR:-/tmp}/strm-board-list.txt}
 
-usage() { sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "$0"; exit "${1:-0}"; }
 
 run_workflow() {
   local command=$1 args=$2 request id status conclusion job

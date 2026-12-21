@@ -138,9 +138,13 @@ Project 3 of `waether-the-strm`, private for now. It holds the whole plan: every
 milestone, a Status, a Horizon (now / next / later), a Who (Delegate / Lead / Jan), and Start and
 Target dates; Jan's issues also a kind (field `Jan`: Decide / Brief / Write / Verify) and a Timebox.
 
-The board lives behind GraphQL, which a cloud session cannot reach. `scripts/board.sh` goes around
-it: `list` and `set` start the Board workflow (`board.yml`, about 20 s), which holds Jan's token
-(`PROJECTS_TOKEN`), and print its result. Read narrow first, then only what you need:
+A cloud session's GitHub token reaches only this repository's routes; a user's project is refused
+over REST and GraphQL alike. `scripts/board.sh` goes around it: `list` and `set` start the Board
+workflow (`board.yml`, about 20 s) on `rebuild`, whose environment `board` holds Jan's token
+(`PROJECTS_TOKEN`), and print its result. **What a run prints is public** (the repository is): this
+repository's issues with their fields; drafts and other repositories' items are only counted. One
+`list` at the start of a session, not one per question: once the repository is private (#420) each
+run is a billed minute. Read narrow first, then only what you need:
 
 ```
 scripts/board.sh list days:14              # milestones; items overdue or current in 14 days
