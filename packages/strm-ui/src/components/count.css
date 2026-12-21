@@ -1,0 +1,22 @@
+/*
+ * Count: a small pill with a number that means "something new here". Real text, so it is read
+ * (the badge is decoration and cannot carry a count). The accent fill and its `on` pair.
+ *   <span class="ui-count">3<span class="ui-visually-hidden"> new</span></span>
+ */
+.ui-count {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: var(--count-min);
+  height: var(--count-min);
+  padding: var(--count-pad);
+  border-radius: var(--radius-pill);
+  background: var(--count-ground);
+  color: var(--count-ink);
+  font-size: var(--count-size);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  font-variation-settings:
+    "MONO" var(--voice-mono),
+    "wght" 700;
+}
