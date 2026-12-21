@@ -67,7 +67,7 @@ async function serve(page: Page, theme?: "light" | "dark"): Promise<void> {
       }),
     })
   })
-  if (theme) await page.addInitScript((value) => localStorage.setItem("fr-theme", value), theme)
+  if (theme) await page.addInitScript((value) => localStorage.setItem("strm-theme", value), theme)
   await page.goto("/_/feedback/")
 }
 

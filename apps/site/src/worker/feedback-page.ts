@@ -260,7 +260,7 @@ ${[
 // "__name is not defined" the first time such a function ran (a return visit), and every script
 // after it, the notes' rows included, never started.
 //
-// The theme switch is the frame's now (the same `fr-theme` key), so the panel has none of its own.
+// The theme switch is the frame's (one stored theme for the whole private part), so the panel has none of its own.
 const SCRIPT_HEAD = `const __name = (fn) => fn
 ${sharedScriptHead}`
 
