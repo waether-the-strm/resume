@@ -89,7 +89,9 @@ async function serve(page: Page, entries: BoardEntry[] | null): Promise<string[]
 test("the board lists every time, by stage, the hidden ones struck out", async ({ page }) => {
   await serve(page, board)
   const section = page.locator(".fr-board")
-  await expect(section.locator("summary")).toHaveText("The game's board: 3 times shown")
+  // The room is not a fold: the count is in the head's line under the title.
+  await expect(page.locator(".pf-head__meta")).toContainText("3 times shown")
+  await expect(page.locator("main details")).toHaveCount(0)
   await expect(section.locator(".fr-board-row")).toHaveCount(4)
   await expect(section.locator(".fr-board-row[data-hidden]")).toHaveCount(1)
   await expect(section.locator("[data-board-hide]")).toHaveCount(3)

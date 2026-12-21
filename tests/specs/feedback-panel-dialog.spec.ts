@@ -69,11 +69,8 @@ async function serve(page: Page): Promise<void> {
     })
   })
   await page.goto("/_/feedback/invites/")
-  const details = page.locator("#fr-invites > details")
-  if (!(await details.evaluate((node: HTMLDetailsElement) => node.open))) {
-    await details.locator("> summary").click()
-  }
-  await expect(details).toHaveJSProperty("open", true)
+  // The room is the section itself: no fold to open first.
+  await expect(page.locator("#fr-invites")).toBeVisible()
 }
 
 type Body = { name: string; note: string; variant?: string }

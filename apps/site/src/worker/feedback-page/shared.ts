@@ -89,16 +89,28 @@ export function noteId(notes: Note[], index: number): string {
   return `note-${note.submissionId}${earlier === 0 ? "" : `-${earlier + 1}`}`
 }
 
-/** Style: the page frame, the header, the type roles, the persona chips (first in the sheet). */
+/** Style: the room's place in the frame, the type roles, the persona chips (first in the sheet). */
 export const sharedStyleBase = `html{overflow-anchor:none}
-/* The panel's pages sit in the frame's main column (private-frame.ts): the width is the panel's own (62rem), as before. */
+/* The panel's rooms sit in the frame's main column (private-frame.ts): its column (--pf-column) is
+   the measure and the panel starts at the head's left edge. The main column is the container the
+   panel's layout queries, so a breakpoint counts the room's width, not the window's (the rail
+   takes 15.5rem of the window from 761px). */
 .fr{min-inline-size:0}
-.pf-main>.fr{max-inline-size:62rem;margin-inline:auto}
-/* The variants row breaks out to the width of the main column, not of the window: on a desktop the rail takes the left of it. */
-@media (min-width:761px){.pf-main:has(>.fr){container-type:inline-size}.fr .fr-vscroll{inline-size:100cqw;margin-inline-start:calc(50% - 50cqw)}}
+.pf-main:has(>.fr){container-type:inline-size}
+/* Belongs in the frame (private-frame.css): on a phone a room shorter than the screen stretched
+   the grid's rows, the sticky top bar with them. The rows keep their height; the paper fills the rest. */
+@media (max-width:760.98px){.pf{align-content:start}}
+/* The main column's inline padding, which the variants row bleeds into. It mirrors .pf-main in
+   private-frame.css (space-base on a phone, space-block from 761px) and belongs in the frame as
+   a variable of its own. */
+.pf{--fr-gutter:var(--space-base)}
+@media (min-width:761px){.pf{--fr-gutter:var(--space-block)}}
+/* What a link or a script scrolls to lands below the frame's sticky top bar on a phone. --pf-bar
+   is the frame's (on .pf); the bar is drawn below 761px only. */
+:is(#variants,#notes-h,#fr-invites,.fr-card,.fr-notes,.fr-inv-row,.fr-board-row){scroll-margin-block-start:var(--space-base)}
+@media (max-width:760.98px){:is(#variants,#notes-h,#fr-invites,.fr-card,.fr-notes,.fr-inv-row,.fr-board-row){scroll-margin-block-start:calc(var(--pf-bar,0px) + var(--space-base))}}
 :where(.fr) :where(h1,h2,h3,p,dl,dd,ul){margin:0;padding:0}
 :where(.fr) :where(ul){list-style:none}
-.fr-head{display:flex;flex-wrap:wrap;gap:var(--space-base);align-items:center;justify-content:space-between;padding-block-end:var(--space-block)}
 .fr-eyebrow,.fr-meta,.fr-count,.fr-facts,.fr-score dt,.fr-ctx dt{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking)}
 .fr-eyebrow,.fr-score dt,.fr-ctx dt{color:var(--ink-mute)}
 .fr-meta,.fr-count,.fr-empty{color:var(--ink-mute)}
@@ -123,14 +135,13 @@ export const sharedStyleButtons = `.fr-button{font:inherit;font-variation-settin
 .fr-danger-quiet:is(:hover,:focus-visible){color:var(--fr-danger-text);border-color:color-mix(in oklab,var(--fr-danger-text) 55%,transparent);background:color-mix(in oklab,var(--fr-danger-text) 9%,transparent)}
 @media (hover:none){.fr-danger-quiet{color:var(--fr-danger-text);border-color:color-mix(in oklab,var(--fr-danger-text) 55%,transparent);background:color-mix(in oklab,var(--fr-danger-text) 9%,transparent)}}
 .fr-danger{background:var(--fr-danger-fill);border-color:var(--fr-danger-fill);color:var(--fr-danger-on)}
-.fr-danger:hover{background:color-mix(in oklab,var(--fr-danger-fill) 85%,black);border-color:color-mix(in oklab,var(--fr-danger-fill) 85%,black)}
-.fr-head-tools{display:flex;flex-wrap:wrap;gap:var(--space-snug);align-items:center}`
+.fr-danger:hover{background:color-mix(in oklab,var(--fr-danger-fill) 85%,black);border-color:color-mix(in oklab,var(--fr-danger-fill) 85%,black)}`
 
 /** Style: the confirm dialog, the actions row, the export row, labels and inputs. */
 export const sharedStyleFields = `.fr-dialog{border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);padding:var(--space-loose);max-inline-size:min(26rem,calc(100vw - 2 * var(--space-base)));box-shadow:var(--shadow-raised)}
 .fr-dialog::backdrop{background:var(--veil)}
 .fr-actions{display:flex;flex-wrap:wrap;gap:var(--space-snug);justify-content:flex-end;margin-block-start:var(--space-loose)}
-/* The export group is a flex item of the head's tools row: the theme button and both exports share one line, wrapping only when they do not fit. */
+/* The export group sits in the frame's head, at the end of the title's row: both exports are its flex items and wrap under the title when they do not fit. */
 .fr-export{display:contents}
 .fr-label{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
 .fr-input{font:inherit;font-variation-settings:inherit;flex:1 1 12rem;min-inline-size:0;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--paper);color:var(--ink)}`
@@ -139,14 +150,13 @@ export const sharedStyleFields = `.fr-dialog{border:0;border-radius:var(--radius
 export const sharedStyleUtility = `.fr-foot{margin-block-start:var(--space-loose)}
 .fr-sr{position:absolute;inline-size:1px;block-size:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}`
 
-/** Style: a folded section (a hairline, a heading, its answer, a chevron). */
-export const sharedStyleFolds = `/* One section is a hairline, a heading, its one-line answer and a chevron; the content folds under it. */
-.fr-fold,.fr-silent{border-block-start:1px solid var(--line);margin-block-start:var(--space-block)}
-.fr-fold>details>summary.ui-expand__trigger,.fr-silent>details>summary.ui-expand__trigger{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--space-base);align-items:center;inline-size:100%;min-block-size:3.5rem;padding-block:var(--space-snug);box-sizing:border-box}
-.fr-fold>details>summary.ui-expand__trigger::before,.fr-silent>details>summary.ui-expand__trigger::before{grid-column:3;grid-row:1}
-.fr-fold summary .fr-h2{grid-column:1;margin:0}
-.fr-answer{grid-column:2;overflow-wrap:anywhere}
-.fr-fold-body{display:grid;gap:var(--space-snug);padding-block-end:var(--space-base)}
+/** Style: a folded quiet list (a hairline, a heading, a chevron), and a room that is one section. */
+export const sharedStyleFolds = `/* A quiet list is a hairline and a heading with a chevron; the rows fold under it. */
+.fr-silent{border-block-start:1px solid var(--line);margin-block-start:var(--space-block)}
+.fr-silent>details>summary.ui-expand__trigger{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--space-base);align-items:center;inline-size:100%;min-block-size:3.5rem;padding-block:var(--space-snug);box-sizing:border-box}
+.fr-silent>details>summary.ui-expand__trigger::before{grid-column:3;grid-row:1}
+/* A room that is one thing (Invitations, Board): the section itself, flat, right under the head. */
+.fr-room{display:grid;gap:var(--space-snug);padding-block-end:var(--space-base)}
 .fr-silent>details>summary.ui-expand__trigger{color:var(--ink-mute)}
 .fr-silent>details>summary.ui-expand__trigger:is(#legacy-h,#silent-h){display:grid;grid-template-columns:minmax(0,1fr) auto}
 .fr-silent>details>summary.ui-expand__trigger::before{grid-column:2}`
@@ -159,7 +169,7 @@ html:not(.js) .fr-notes-head .fr-mode{display:none}
 html:not(.js) .fr-measure-off{display:none}
 /* A fade on every hover and dimming, from the tokens, so reduced motion keeps working. */
 .fr-button,.fr-seg,.fr-chip,.fr-row,.fr-foot a,.fr-quote-by a,.fr-inv-notelink,summary.ui-expand__trigger{transition:color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
-@media (max-width:30rem){.fr-head-tools{flex-wrap:nowrap}.fr-head-tools .fr-button{flex:0 1 auto;min-inline-size:0;padding-inline:var(--space-snug);font-size:var(--type-label-size);white-space:nowrap}.fr-inv-filter{display:flex;flex-wrap:wrap;border-radius:var(--radius-panel)}.fr-inv-filter .fr-seg{flex:1 1 auto}.fr-scores{gap:var(--space-snug)}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}`
+@media (max-width:30rem){.pf-head__tools .fr-button{flex:0 1 auto;min-inline-size:0;padding-inline:var(--space-snug);font-size:var(--type-label-size);white-space:nowrap}.fr-inv-filter{display:flex;flex-wrap:wrap;border-radius:var(--radius-panel)}.fr-inv-filter .fr-seg{flex:1 1 auto}.fr-scores{gap:var(--space-snug)}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}`
 
 /** Script: the sentences the server also writes, the confirm dialog and the delete button. */
 export const sharedScriptHead = `// Jan's browser is not counted: the tracker honours this key (ADR 0022).
@@ -215,43 +225,3 @@ export const sharedScriptMotion = `function motionOn() {
 }
 const scroll = (el, block) => el.scrollIntoView({ block, behavior: motionOn() ? "smooth" : "auto" })
 motionOn()`
-
-/** Script: the folded sections open from the address and are remembered. */
-export const sharedScriptFolds = `// The folded sections: a native details each, so a click opens one without this script. The
-// script opens one that the address names (or something inside it) and remembers the rest.
-{
-  const folds = [...document.querySelectorAll("details[data-fold]")]
-  const KEY = "fr-fold"
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {} } catch { return {} } }
-  const write = () => {
-    const state = {}
-    for (const fold of folds) state[fold.dataset.fold] = fold.open
-    try { localStorage.setItem(KEY, JSON.stringify(state)) } catch {}
-  }
-  const saved = read()
-  for (const fold of folds) if (saved[fold.dataset.fold] === true) fold.open = true
-  // Opens the section an id names or holds. True when it was closed and is open now.
-  function reveal(id) {
-    let target = null
-    try { target = document.getElementById(decodeURIComponent(id)) } catch {}
-    if (!target) return null
-    const fold = target.closest("details[data-fold]") || target.querySelector(":scope > details[data-fold]")
-    if (!fold) return null
-    if (fold.open) return target
-    fold.open = true
-    return target
-  }
-  const onHash = (scrolls) => {
-    if (!location.hash) return
-    const before = folds.filter((fold) => fold.open).length
-    const target = reveal(location.hash.slice(1))
-    if (target && scrolls && folds.filter((fold) => fold.open).length !== before) scroll(target, "start")
-  }
-  onHash(true)
-  window.addEventListener("hashchange", () => onHash(true))
-  document.addEventListener("click", (event) => {
-    const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null
-    if (link && link.getAttribute("href").length > 1) reveal(link.getAttribute("href").slice(1))
-  })
-  for (const fold of folds) fold.addEventListener("toggle", write)
-}`

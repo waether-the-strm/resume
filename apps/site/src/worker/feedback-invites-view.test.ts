@@ -28,7 +28,7 @@ const invite = (over: Partial<InviteView>): InviteView => ({
 
 /** The section on its own, so a check cannot be satisfied by the rest of the page. */
 function section(html: string): string {
-  const start = html.indexOf('<section class="fr-fold fr-gen fr-inv"')
+  const start = html.indexOf('<section class="fr-room fr-gen fr-inv"')
   return html.slice(start, html.indexOf("</section>", start))
 }
 const page = (invites: InviteView[] | null | undefined, rows?: Row[]): string =>

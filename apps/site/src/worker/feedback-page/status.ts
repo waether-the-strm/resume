@@ -181,7 +181,8 @@ ${tiles}
 export const statusStyle = `/* The status block: five tiles in the cards' language. */
 .fr-status{margin-block-end:var(--space-block)}
 .fr-status-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-snug)}
-@media (max-width:63.99rem){.fr-status-list{grid-template-columns:repeat(2,minmax(0,1fr))}.fr-tile-invitations{grid-column:1/-1}}
+/* Five tiles while the room is wide enough for them (968px at 1280, the rail beside it), two under it. */
+@container (max-width:55.99rem){.fr-status-list{grid-template-columns:repeat(2,minmax(0,1fr))}.fr-tile-invitations{grid-column:1/-1}}
 .fr-tile{display:grid;grid-template-rows:auto 1fr;align-content:start;gap:var(--space-tight);padding:0 var(--space-base) var(--space-base);background:var(--paper-raised);border-radius:var(--radius-panel);min-inline-size:0;color:var(--ink)}
 .fr-status-label,.fr-status-link{display:flex;align-items:center;min-block-size:2.75rem;margin-block-end:calc(-1 * var(--space-snug));font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
 .fr-status-link{inline-size:max-content;max-inline-size:100%;text-decoration:none;transition:color var(--motion-micro) var(--ease-out)}
