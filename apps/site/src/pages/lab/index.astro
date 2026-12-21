@@ -2,7 +2,7 @@
 // The lab (ADR 0017): Jan's experiments, each a bench on the real tokens with a panel to tune
 // it. Never indexed; on production it lives under /_/lab/, behind the gate (ADR 0025). A new experiment adds a row here.
 // The words are a working draft for Jan.
-import Base from "../../layouts/Base.astro"
+import Private from "../../layouts/Private.astro"
 import { privateHref } from "../../lib/stage"
 
 const experiments = [
@@ -14,7 +14,7 @@ const experiments = [
 ]
 ---
 
-<Base title="Lab" locale="en">
+<Private title="Lab">
   <main class="lab-index">
     <h1 class="type-micro lab-index__title">Lab</h1>
     <p class="type-lead lab-index__line">Things I am trying out. Every setting has a slider.</p>
@@ -29,7 +29,7 @@ const experiments = [
       }
     </ul>
   </main>
-</Base>
+</Private>
 
 <style>
   .lab-index {

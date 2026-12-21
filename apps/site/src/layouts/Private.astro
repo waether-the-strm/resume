@@ -1,0 +1,21 @@
+---
+// A built page of the private part (the lab, /ui): the site's Base inside the private frame
+// (#496). One layout, so every page under src/pages/lab and src/pages/ui gets the same frame.
+import Base from "./Base.astro"
+import PrivateFrame from "../components/PrivateFrame.astro"
+
+interface Props {
+  title: string
+  /** The page's name in the breadcrumb; the document title when left out. */
+  crumb?: string
+  /** A full-screen experiment: the frame shrinks to the top bar on every width. */
+  compact?: boolean
+}
+const { title, crumb, compact = false } = Astro.props
+---
+
+<Base title={title} locale="en">
+  <PrivateFrame title={crumb ?? title} compact={compact}>
+    <slot />
+  </PrivateFrame>
+</Base>

@@ -1,0 +1,48 @@
+---
+// The frame of the private part on the Astro pages of the lab and /ui (#496): the same shell as
+// the Worker's (lib/private-shell.ts), so a lab page is one more room of /_/. Its CSS is
+// imported here, so it ships with these pages only, never with the public ones.
+// `compact` is for a full-screen experiment: the bar on every width, no rail, no crumbs.
+// Sign out is not drawn: a built page cannot know about Access.
+import "@strm/ui/app.css"
+import "../styles/private-frame.css"
+import { buildStage, privatePrefix } from "../lib/stage"
+import {
+  SITE_THEME_KEY,
+  frameScript,
+  headScript,
+  renderBar,
+  renderCrumbs,
+  renderRail,
+  renderSheet,
+  renderSkip,
+  roomForPage,
+} from "../lib/private-shell"
+
+interface Props {
+  /** The page's own name, shown as the last crumb when the page is inside a room. */
+  title?: string
+  compact?: boolean
+}
+const { title, compact = false } = Astro.props
+const prefix = privatePrefix(buildStage())
+const room = roomForPage(Astro.url.pathname, prefix)
+const inside = room !== null && Astro.url.pathname.replace(prefix, "") !== room.path
+const crumbs = renderCrumbs(room, title ?? room?.title ?? "", {
+  leaf: inside ? title : undefined,
+  prefix,
+})
+---
+
+<script is:inline set:html={headScript(null)} />
+<Fragment set:html={renderSkip("pf-content")} />
+<div class:list={["pf", { "pf--compact": compact }]}>
+  <Fragment set:html={renderBar(room?.title ?? title ?? "")} />
+  <div class="pf-main pf-main--page" id="pf-content" tabindex="-1">
+    <div class="pf-page__crumbs" set:html={crumbs} />
+    <slot />
+  </div>
+  <Fragment set:html={renderRail({ room, prefix })} />
+</div>
+<Fragment set:html={renderSheet()} />
+<script is:inline set:html={frameScript(SITE_THEME_KEY)} />

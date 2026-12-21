@@ -1,0 +1,249 @@
+// The shell of the private part, /_/ (#496): the rail, the foot, the top bar, the menu sheet, the
+// breadcrumb, the skip link, and the two scripts (the planned switch, the theme). Pure string
+// functions, so the Worker's frame (worker/private-frame.ts) and the Astro component for the lab
+// and /ui (components/PrivateFrame.astro) draw one markup. Its layout CSS is
+// styles/private-frame.css. Nothing here imports the Worker or Astro.
+
+import {
+  FOOT,
+  GROUPS,
+  ROOMS,
+  crumbs,
+  roomHref,
+  roomsInGroup,
+  type CountId,
+  type Room,
+} from "./private-rooms.ts"
+
+/** The numbers of the rail. `null` is a number that could not be read. */
+export type Counts = Partial<Record<CountId, number | null>>
+
+/** The prefix a built page's path gets on this stage (`privatePrefix`). */
+export type Prefix = "" | "/_"
+
+export function esc(value: unknown): string {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+}
+
+/** The words after a count, for a screen reader: "3 new". */
+const COUNT_WORDS: Record<CountId, string> = {
+  notesNew: " new",
+  invitesOpen: " open",
+  boardWeek: " this week",
+}
+
+/** localStorage key of "Show planned". */
+export const PLANNED_KEY = "strm-private-planned"
+/** localStorage key of the theme in the Worker's pages, shared with the feedback panel. */
+export const THEME_KEY = "fr-theme"
+/** localStorage key of the theme in the site's pages (strm-ui's theme-init.js). */
+export const SITE_THEME_KEY = "strm-theme"
+
+export interface ShellOptions {
+  /** The room this page is; null for a page that is no room. */
+  room: Room | null
+  counts?: Counts
+  /** True when the request came through Cloudflare Access: only then is Sign out drawn. */
+  signOut?: boolean | undefined
+  prefix?: Prefix
+}
+
+function tag(room: { status: string }): string {
+  if (room.status === "soon") return `<span class="ui-tag">soon</span>`
+  if (room.status === "planned") return `<span class="ui-tag ui-tag--planned">planned</span>`
+  return ""
+}
+
+function stateClass(status: string): string {
+  return status === "soon" ? " is-soon" : status === "planned" ? " is-planned" : ""
+}
+
+function countChip(room: Room, counts: Counts): string {
+  if (!room.count) return ""
+  const value = counts[room.count]
+  const shown = typeof value === "number" && value > 0
+  return `<span class="ui-count" data-count="${room.count}"${shown ? "" : " hidden"}><span data-n>${shown ? value : ""}</span><span class="ui-visually-hidden">${COUNT_WORDS[room.count]}</span></span>`
+}
+
+function navItem(room: Room, current: Room | null, counts: Counts, prefix: Prefix): string {
+  const here = current?.id === room.id
+  return `<li${room.status === "planned" ? ` class="is-planned"` : ""}><a class="ui-nav__item${stateClass(room.status)}" href="${esc(roomHref(room, prefix))}"${here ? ` aria-current="page"` : ""}><span class="ui-nav__label">${esc(room.title)}</span>${tag(room)}${countChip(room, counts)}</a></li>`
+}
+
+/** The nav: the Overview, then each group. `ids` keeps the heading ids of two copies apart. */
+function renderNav(ids: string, current: Room | null, counts: Counts, prefix: Prefix): string {
+  const top = ROOMS.filter((room) => room.group === null)
+    .map((room) => navItem(room, current, counts, prefix))
+    .join("")
+  const groups = GROUPS.map((group) => {
+    const rooms = roomsInGroup(group.id)
+    if (rooms.length === 0) return ""
+    const allPlanned = rooms.every((room) => room.status === "planned")
+    const heading = `${ids}${group.id}`
+    return `<div class="ui-nav__group${allPlanned ? " is-planned" : ""}"><p class="ui-nav__heading" id="${heading}">${esc(group.title)}</p><ul class="ui-nav__list" aria-labelledby="${heading}">${rooms.map((room) => navItem(room, current, counts, prefix)).join("")}</ul></div>`
+  }).join("")
+  return `<nav class="ui-nav" aria-label="Private"><div class="ui-nav__group"><ul class="ui-nav__list">${top}</ul></div>${groups}</nav>`
+}
+
+const SUN = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>`
+
+export function renderFoot(options: Pick<ShellOptions, "signOut">): string {
+  const planned = FOOT.map(
+    (item) =>
+      `<li class="is-planned"><span class="ui-nav__item is-planned" title="${esc(item.line)} (${esc(item.ref)})"><span class="ui-nav__label">${esc(item.title)}</span>${tag(item)}</span></li>`
+  ).join("")
+  const signOut = options.signOut
+    ? `<li><a class="ui-nav__item" href="/cdn-cgi/access/logout"><span class="ui-nav__label">Sign out</span></a></li>`
+    : ""
+  return `<div class="pf-foot">
+<ul class="ui-nav__list">${planned}
+<li class="pf-js-only"><label class="ui-switch"><input type="checkbox" role="switch" class="ui-switch__input" data-pf-planned><span class="ui-switch__track" aria-hidden="true"></span><span class="ui-switch__label">Show planned</span></label></li>
+<li class="pf-js-only"><button type="button" class="ui-nav__item pf-theme" data-pf-theme>${SUN}<span class="ui-nav__label" data-pf-theme-label>Theme</span></button></li>
+${signOut}
+<li><a class="ui-nav__item" href="/"><span class="ui-nav__label">← strm.dev</span></a></li>
+</ul>
+</div>`
+}
+
+/**
+ * The breadcrumb: Private / group / room. `leaf` is a page inside a room (a lab's own page): the
+ * room then links to itself and the leaf is the current one.
+ */
+export function renderCrumbs(
+  room: Room | null,
+  title: string,
+  options: { leaf?: string | undefined; prefix?: Prefix } = {}
+): string {
+  const { leaf, prefix = "" } = options
+  const trail = room ? crumbs(room) : ["Private", title]
+  if (leaf) trail.push(leaf)
+  const last = trail.length - 1
+  const items = trail
+    .map((text, i) => {
+      if (i === last) return `<li aria-current="page">${esc(text)}</li>`
+      if (i === 0) return `<li><a href="/_/">${esc(text)}</a></li>`
+      if (leaf && room && i === last - 1)
+        return `<li><a href="${esc(roomHref(room, prefix))}">${esc(text)}</a></li>`
+      return `<li>${esc(text)}</li>`
+    })
+    .join("")
+  return `<nav class="pf-crumbs" aria-label="Breadcrumb"><ol>${items}</ol></nav>`
+}
+
+export function renderSkip(target = "main"): string {
+  return `<a class="pf-skip" href="#${esc(target)}">Skip to the content</a>`
+}
+
+/** The top bar: the room's name and the Menu button (a link to the rail without JavaScript). */
+export function renderBar(where: string): string {
+  return `<header class="pf-bar">
+  <p class="pf-bar__title"><span class="pf-bar__brand">private · </span>${esc(where)}</p>
+  <a class="pf-menu" href="#pf-rail" data-pf-menu aria-haspopup="dialog" aria-expanded="false">Menu</a>
+</header>`
+}
+
+/** The rail: brand, the nav, the foot. */
+export function renderRail(options: ShellOptions): string {
+  const { room, counts = {}, prefix = "" } = options
+  return `<aside class="pf-rail" id="pf-rail" aria-label="Private rooms">
+<div class="pf-rail__inner">
+<p class="pf-brand"><a href="/_/">strm.dev</a><span>private · /_/</span></p>
+${renderNav("nav-", room, counts, prefix)}
+<div class="pf-nav-gap"></div>
+${renderFoot(options)}
+</div>
+</aside>`
+}
+
+/** The menu sheet: an empty dialog; the script fills it from the rail when first opened. */
+export function renderSheet(): string {
+  return `<dialog class="ui-overlay ui-overlay--from-end pf-sheet" id="pf-sheet" aria-label="Menu"><div class="pf-sheet__close"><button type="button" data-pf-close>Close</button></div><div class="pf-sheet__body"></div></dialog>`
+}
+
+/** The room a built page (`/lab/…`, `/ui/…`, with the stage's prefix) belongs to. */
+export function roomForPage(pathname: string, prefix: Prefix = ""): Room | null {
+  const bare =
+    prefix && pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname
+  return ROOMS.find((room) => room.page && bare.startsWith(room.path)) ?? null
+}
+
+/** In the head, before paint: "Show planned" from this browser's storage, and the theme when
+ *  `themeKey` is given (the site's pages have strm-ui's theme-init.js for that). */
+export function headScript(themeKey: string | null): string {
+  const theme = themeKey
+    ? `
+    const theme = localStorage.getItem("${themeKey}")
+    if (theme === "light" || theme === "dark") root.dataset.theme = theme`
+    : ""
+  return `{
+  const root = document.documentElement
+  root.classList.add("js")
+  try {${theme}
+    if (localStorage.getItem("${PLANNED_KEY}") === "on") root.setAttribute("data-show-planned", "")
+  } catch {}
+}`
+}
+
+/** The frame's behaviour: the planned switch, the theme, the sheet. Every switch of a copy of
+ *  the rail (the sheet has one) is kept the same, by events on the document. */
+export function frameScript(themeKey: string): string {
+  return `{
+  const root = document.documentElement
+  const store = (key, value) => { try { localStorage.setItem(key, value) } catch {} }
+  const planned = () => root.hasAttribute("data-show-planned")
+  const dark = () => root.dataset.theme === "dark" || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches)
+  const sync = () => {
+    for (const box of document.querySelectorAll("[data-pf-planned]")) box.checked = planned()
+    for (const label of document.querySelectorAll("[data-pf-theme-label]")) label.textContent = dark() ? "Theme: dark" : "Theme: light"
+  }
+  document.addEventListener("change", (event) => {
+    if (!(event.target instanceof Element) || !event.target.matches("[data-pf-planned]")) return
+    if (event.target.checked) root.setAttribute("data-show-planned", "")
+    else root.removeAttribute("data-show-planned")
+    store("${PLANNED_KEY}", planned() ? "on" : "off")
+    sync()
+  })
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null
+    if (target?.closest("[data-pf-theme]")) {
+      const next = dark() ? "light" : "dark"
+      root.dataset.theme = next
+      store("${themeKey}", next)
+      sync()
+    }
+  })
+  sync()
+
+  // The sheet: a copy of the rail, built when first opened, closed by Escape (the dialog does),
+  // a link, or the backdrop.
+  const sheet = document.getElementById("pf-sheet")
+  const rail = document.getElementById("pf-rail")
+  const menu = document.querySelector("[data-pf-menu]")
+  if (sheet && rail && menu && typeof sheet.showModal === "function") {
+    const open = (event) => {
+      event.preventDefault()
+      const body = sheet.querySelector(".pf-sheet__body")
+      if (!body.firstElementChild) {
+        const copy = rail.querySelector(".pf-rail__inner").cloneNode(true)
+        for (const el of copy.querySelectorAll("[id]")) el.id = "s-" + el.id
+        for (const el of copy.querySelectorAll("[aria-labelledby]")) el.setAttribute("aria-labelledby", "s-" + el.getAttribute("aria-labelledby"))
+        body.append(copy)
+        sync()
+      }
+      sheet.showModal()
+      menu.setAttribute("aria-expanded", "true")
+    }
+    menu.addEventListener("click", open)
+    sheet.addEventListener("close", () => menu.setAttribute("aria-expanded", "false"))
+    sheet.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null
+      if (event.target === sheet || target?.closest("[data-pf-close]") || target?.closest("a[href]")) sheet.close()
+    })
+  }
+}`
+}

@@ -19,7 +19,7 @@ test("the frame has a skip link to the main column, one h1, lang and noindex", (
   assert.match(html, /<a class="pf-skip" href="#main">/)
   assert.match(html, /<main[^>]*id="main"/)
   assert.equal(html.match(/<h1\b/g)?.length, 1)
-  assert.match(html, /<html lang="en">/)
+  assert.match(html, /<html lang="en" class="pf-doc">/)
   assert.match(html, /<meta name="robots" content="noindex, nofollow">/)
   assert.match(html, /<link rel="stylesheet" href="\/_astro\/x.css">/)
   assert.match(html, /<p>BODY<\/p>/)

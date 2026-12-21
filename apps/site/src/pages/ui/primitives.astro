@@ -1,7 +1,7 @@
 ---
 // strm-ui primitives, assembled by the same components the home page uses, with its real
 // content. The layout around the primitives belongs to those components.
-import Base from "../../layouts/Base.astro"
+import Private from "../../layouts/Private.astro"
 import { privateHref } from "../../lib/stage"
 import Blob from "../../components/Blob.astro"
 import Card from "../../components/Card.astro"
@@ -14,7 +14,7 @@ import "@strm/ui/components/keys-podium.css"
 import "@strm/ui/app.css"
 ---
 
-<Base title="strm-ui primitives">
+<Private title="strm-ui primitives" crumb="Primitives">
   <main>
     <header class="top">
       <p class="type-micro kicker-nav">
@@ -821,7 +821,7 @@ import "@strm/ui/app.css"
       </div>
     </section>
   </main>
-</Base>
+</Private>
 
 <script>
   import { bindSwitches, createPrefs } from "../../lib/prefs"

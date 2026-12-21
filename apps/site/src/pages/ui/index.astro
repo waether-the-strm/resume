@@ -1,6 +1,6 @@
 ---
 // strm-ui, first slice: the tokens, shown from the CSS they are written in (ADR 0005).
-import Base from "../../layouts/Base.astro"
+import Private from "../../layouts/Private.astro"
 import { privateHref } from "../../lib/stage"
 import primitivesCss from "@strm/ui/tokens/primitives.css?raw"
 import semanticCss from "@strm/ui/tokens/semantic.css?raw"
@@ -80,7 +80,7 @@ const failures = colourRows.flatMap((row) =>
 )
 ---
 
-<Base title="strm-ui">
+<Private title="strm-ui">
   <main>
     <header class="top">
       <p class="type-micro kicker">
@@ -246,7 +246,7 @@ const failures = colourRows.flatMap((row) =>
       </ul>
     </section>
   </main>
-</Base>
+</Private>
 
 <script>
   import { bindSwitches, createPrefs } from "../../lib/prefs"
