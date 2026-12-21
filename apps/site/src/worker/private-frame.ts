@@ -8,6 +8,7 @@
 // is a link to it), planned rooms stay hidden, the theme follows the system.
 
 import {
+  APP_CSS_PATH,
   FOOT,
   GROUPS,
   ROOMS,
@@ -270,6 +271,7 @@ html:not([data-show-planned]) .pf .is-planned,html:not([data-show-planned]) .pf-
 export function renderFrame(options: FrameOptions): string {
   const { room, counts = {}, prefix = "" } = options
   const link = options.stylesheet ? `<link rel="stylesheet" href="${esc(options.stylesheet)}">` : ""
+  const app = `<link rel="stylesheet" href="${APP_CSS_PATH}">`
   const nav = renderNav("nav-", room, counts, prefix)
   const where = room?.title ?? options.title
   return `<!doctype html>
@@ -282,6 +284,7 @@ export function renderFrame(options: FrameOptions): string {
 <title>${esc(options.title)} · Private · strm.dev</title>
 <script>${HEAD_SCRIPT}</script>
 ${link}
+${app}
 <style>${FRAME_STYLE}${options.style ?? ""}</style>
 </head>
 <body>

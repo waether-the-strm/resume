@@ -230,3 +230,7 @@ export function refLinks(ref: string): RefLink[] {
       return { text, url: issue ? `${REPO_ISSUES}${issue[1]}` : null }
     })
 }
+
+/** The app layer of strm-ui, inlined by the build to `dist/_/app.css` (lib/app-css.ts): every
+ * Worker page under /_/ links it, behind the gate. */
+export const APP_CSS_PATH = "/_/app.css"

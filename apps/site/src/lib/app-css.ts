@@ -6,9 +6,6 @@
 
 import { readFileSync } from "node:fs"
 
-/** The path the Worker links, on every stage. */
-export const APP_CSS_PATH = "/_/app.css"
-
 const IMPORT = /^@import\s+"(\.[^"]+)";\s*$/gm
 
 /** `file` with every relative `@import "./x.css";` replaced by that file, recursively. */
