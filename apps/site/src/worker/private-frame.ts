@@ -214,10 +214,12 @@ a{color:var(--link)}
 .pf-main{min-inline-size:0;padding:var(--space-block) var(--space-base) var(--space-section)}
 .pf-main>*{max-inline-size:68rem}
 .pf-rail{order:3;padding:var(--space-block) var(--space-base);border-block-start:1px solid var(--line)}
+.pf-rail__inner{display:flex;flex-direction:column;min-block-size:100%}
+.pf-nav-gap{block-size:var(--space-block)}
 .pf-brand{margin:0 0 var(--space-base);font-size:var(--type-label-size);line-height:1.3}
 .pf-brand a{color:var(--ink);text-decoration:none;font-weight:600}
 .pf-brand span{display:block;color:var(--ink-mute)}
-.pf-foot{margin-block-start:var(--space-block);padding-block-start:var(--space-base);border-block-start:1px solid var(--line)}
+.pf-foot{margin-block-start:auto;padding-block-start:var(--space-base);border-block-start:1px solid var(--line)}
 .pf-foot ul{margin:0;padding:0;list-style:none}
 .pf-theme{inline-size:100%;border:0;background:transparent;font:inherit;text-align:start;cursor:pointer;display:flex;align-items:center;gap:var(--space-snug)}
 .pf-theme svg{inline-size:1.1rem;block-size:1.1rem;flex:none}
@@ -297,6 +299,7 @@ ${options.body}
 <div class="pf-rail__inner">
 <p class="pf-brand"><a href="/_/">strm.dev</a><span>private · /_/</span></p>
 ${nav}
+<div class="pf-nav-gap"></div>
 ${renderFoot(options)}
 </div>
 </aside>

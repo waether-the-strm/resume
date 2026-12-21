@@ -84,15 +84,13 @@ interface Tile {
   /** The number's id when it is a live count. */
   count?: "notesNew" | "invitesOpen" | "boardWeek"
   line: string
-  /** A planned tile has no number yet. */
-  placeholder?: string
 }
 
 const TILES: Tile[] = [
   { room: byId("notes"), count: "notesNew", line: "notes in the last 7 days" },
   { room: byId("invitations"), count: "invitesOpen", line: "invitations open" },
   { room: byId("board"), count: "boardWeek", line: "times on the board this week" },
-  { room: byId("usage"), line: "visits this week", placeholder: "soon" },
+  { room: byId("usage"), line: "visits this week" },
   { room: byId("releases"), line: "commits on rebuild not yet released" },
   { room: byId("plan"), line: "days to the premiere" },
 ]
@@ -107,7 +105,7 @@ function tile(t: Tile, data: OverviewData, prefix: "" | "/_"): string {
   const planned = t.room.status === "planned"
   const value = t.count ? data.counts[t.count] : undefined
   const readable = typeof value === "number"
-  const shown = t.count ? (readable ? String(value) : "–") : "·"
+  const shown = t.count && readable ? String(value) : "–"
   const line = t.count && !readable ? `${t.line}: could not read` : t.line
   const soon = t.room.status === "soon"
   const cls = `ui-stat${planned ? " is-planned" : soon ? " is-soon" : ""}`
