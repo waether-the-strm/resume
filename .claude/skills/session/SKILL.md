@@ -37,12 +37,12 @@ lost when the session ends. Everything here is public: no private notes, no empl
   rejected and why.
 - A time given to Jan (in a briefing, a plan, a timebox) is written into the table in
   `docs/estimates.md` when it is given, in minutes, with who gave it.
-- A release only on Jan's word, in the order of ADR 0023: (1) `git push origin origin/rebuild:main`;
-  (2) wait for CI on `main` to be green; (3) only then tag `origin/main`, by hand or with the
-  Release workflow (`release.yml`). Never tag from `rebuild`. A `v*.*.*` tag pushed by hand deploys
-  at once; a tag made by the Release workflow is deployed by that run. Either way `deploy.yml` makes
-  the GitHub Release after the deploy. Try the Release workflow with `dry_run` first: it runs the
-  checks and writes nothing.
+- A release only on Jan's word, as one run (ADR 0023, #487): start the Release workflow
+  (`release.yml`) on `rebuild` with the version. Try `dry_run` first: checks and CI, nothing
+  written, no approval. A real run tests the commit, then waits for Jan to approve in GitHub
+  (environment `production`), then moves `main`, tags, deploys, makes the GitHub Release and checks
+  strm.dev/version.txt. Never tag from `rebuild`. Fallback by hand: push `main`, wait for its CI,
+  push the tag.
 - **Stacked pull requests:** retarget the upper one to `rebuild` _before_ merging the one under it
   with `--delete-branch`. Deleting a base closes the pull requests on it, and one whose branch has
   been rebased since cannot be reopened (#309, 16 Dec).

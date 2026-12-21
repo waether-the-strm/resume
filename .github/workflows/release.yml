@@ -1,25 +1,34 @@
 name: Release
 
-# Tags a release on main and deploys it, for a session that cannot push a tag itself (ADR 0023).
-# Run it only on Jan's word, after main has been moved and its CI is green. By hand: Actions,
-# Release, "Run workflow". From a session:
+# One run releases the head of rebuild (ADR 0023, amended 21 Dec 2026): it tests the commit, moves
+# main to it, tags it, deploys it, makes its GitHub Release and checks that strm.dev serves it.
+# Run it only on Jan's word; the job that moves main waits for his approval (the environment
+# `production`), so his word is a click GitHub asks for, not only a rule.
+#
+# Start it on rebuild. By hand: Actions, Release, "Run workflow". From a session:
 #   gh api -X POST repos/{owner}/{repo}/actions/workflows/release.yml/dispatches \
-#     -f ref=rebuild -f 'inputs[version]=v2.0.5'
-# It refuses when CI on the head of main is not green, or when the tag exists. A tag made with
-# GITHUB_TOKEN starts no workflow, so deploy.yml does not run twice: this run calls it. The GitHub
-# Release is made by deploy.yml after the deploy, not here (#485).
-# "dry_run" runs every check, says what it would do and writes nothing: no tag, no deploy.
-# If the tag was made and the deploy failed, use "Re-run failed jobs": "Re-run all jobs" stops at
-# "exists already". The same goes for a failed Release job.
+#     -f ref=rebuild -f 'inputs[version]=v2.0.6'
+#
+# Every job works on the commit the run started on (github.sha), never on a head read later.
+# Test first, then move: main only ever points at a commit that passed, and a red suite leaves
+# nothing to undo. A push or a tag made with GITHUB_TOKEN starts no workflow, so this run calls
+# CI before main moves, and calls deploy.yml after the tag. The suite is not run a second time
+# on files that passed it already (ci.yml, "These very files").
+#
+# dry_run: the checks and CI run; nothing is moved, tagged or deployed, and no approval is asked.
+# If a later job fails, use "Re-run failed jobs": "Re-run all jobs" stops at "exists already" once
+# the tag is made.
+#
+# By hand still works: push main, wait for its CI, push the tag (deploy.yml runs on the tag).
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "The tag, vX.Y.Z. It goes on the head of main."
+        description: "The tag, vX.Y.Z. It goes on the commit this run starts on (the head of rebuild)."
         required: true
         type: string
       dry_run:
-        description: "Run the checks and write nothing: no tag, no deploy."
+        description: "Check and test only: nothing moved, tagged or deployed."
         required: false
         default: false
         type: boolean
@@ -32,64 +41,82 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tag:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      contents: write
-      actions: read
-    outputs:
-      tag: ${{ steps.check.outputs.tag }}
     steps:
-      - name: Check the version, the tag and CI on main
-        id: check
+      - name: Check the branch, the version, the tag and main
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          [[ "$REF" == "refs/heads/rebuild" ]] || { echo "::error::Start it on rebuild, not $REF"; exit 1; }
           [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a version: $VERSION"; exit 1; }
           if out=$(gh api "repos/$REPO/git/ref/tags/$VERSION" 2>&1); then
             echo "::error::$VERSION exists already"; exit 1
           elif ! grep -q "HTTP 404" <<<"$out"; then
             echo "::error::Could not check whether $VERSION exists: $out"; exit 1
           fi
-          sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
-          run=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$sha&per_page=1" \
-            --jq '.workflow_runs[0] | "\(.status) \(.conclusion) \(.html_url)"')
-          echo "main is $sha; CI: ${run:-none}"
-          [[ "$run" == "completed success "* ]] || { echo "::error::CI on main ($sha) is not green: ${run:-no run}"; exit 1; }
-          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - name: Dry run, stopping before the tag
-        if: ${{ inputs.dry_run }}
-        env:
-          VERSION: ${{ steps.check.outputs.tag }}
-          SHA: ${{ steps.check.outputs.sha }}
-        run: echo "Dry run - would tag $VERSION on $SHA, deploy it and make its Release."
+          # main may only move forward: it must be this commit or behind it.
+          main=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          status=$(gh api "repos/$REPO/compare/$main...$SHA" --jq .status)
+          [[ "$status" == "ahead" || "$status" == "identical" ]] || {
+            echo "::error::main ($main) is not behind $SHA: $status"; exit 1; }
+          echo "Releasing $VERSION: $SHA (main is at ${main:0:7}, $status)." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
+    # A called workflow cannot hold more than its caller grants: what ci.yml's jobs ask for.
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      issues: write
+
+  promote:
+    needs: ci
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Jan's approval: the run waits here until he approves it.
+    environment: production
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
       - uses: actions/checkout@v7
-        if: ${{ !inputs.dry_run }}
         with:
-          ref: ${{ steps.check.outputs.sha }}
-      - name: Tag main
-        if: ${{ !inputs.dry_run }}
+          ref: ${{ github.sha }}
+      - name: Move main, then tag it
+        id: tag
         env:
-          VERSION: ${{ steps.check.outputs.tag }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
+          # No force: the ruleset on main refuses anything but a step forward.
+          git push origin "$SHA:refs/heads/main"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$VERSION" -m "$VERSION"
+          git tag -a "$VERSION" -m "$VERSION" "$SHA"
           git push origin "refs/tags/$VERSION"
+          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "main and $VERSION are at $SHA." >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
-    needs: tag
-    # Its own condition: a skipped tag job leaves an empty output, which must not reach deploy.
-    if: ${{ !inputs.dry_run }}
+    needs: promote
     # A called workflow cannot hold more than its caller grants; github-release needs write.
     permissions:
       contents: write
     uses: ./.github/workflows/deploy.yml
     with:
-      ref: ${{ needs.tag.outputs.tag }}
+      ref: ${{ needs.promote.outputs.tag }}
     secrets: inherit
