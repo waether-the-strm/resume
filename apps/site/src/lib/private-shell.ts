@@ -39,10 +39,14 @@ const COUNT_WORDS: Record<CountId, string> = {
 
 /** localStorage key of "Show planned". */
 export const PLANNED_KEY = "strm-private-planned"
-/** localStorage key of the theme in the Worker's pages, shared with the feedback panel. */
-export const THEME_KEY = "fr-theme"
-/** localStorage key of the theme in the site's pages (strm-ui's theme-init.js). */
-export const SITE_THEME_KEY = "strm-theme"
+/** localStorage key of the theme: one for the whole private part and the site (strm-ui's
+ *  theme-init.js and lib/prefs.ts read and write it). "light" or "dark"; no key: the system
+ *  decides. The Worker's pages and the built pages (the lab, /ui) share it. */
+export const THEME_KEY = "strm-theme"
+/** The same key, by the name the built pages import. */
+export const SITE_THEME_KEY = THEME_KEY
+/** Where the Worker's pages kept the theme before (#496): carried over once, then removed. */
+export const OLD_THEME_KEY = "fr-theme"
 
 export interface ShellOptions {
   /** The room this page is; null for a page that is no room. */
@@ -173,7 +177,9 @@ export function roomForPage(pathname: string, prefix: Prefix = ""): Room | null 
 }
 
 /** In the head, before paint: "Show planned" from this browser's storage, and the theme when
- *  `themeKey` is given (the site's pages have strm-ui's theme-init.js for that). */
+ *  `themeKey` is given (the site's pages have strm-ui's theme-init.js for that). On every page a
+ *  theme stored under the old key is carried over once, unless one is already stored under the
+ *  shared key, and the old key is removed. */
 export function headScript(themeKey: string | null): string {
   const theme = themeKey
     ? `
@@ -183,7 +189,15 @@ export function headScript(themeKey: string | null): string {
   return `{
   const root = document.documentElement
   root.classList.add("js")
-  try {${theme}
+  try {
+    const old = localStorage.getItem("${OLD_THEME_KEY}")
+    if (old !== null) {
+      if ((old === "light" || old === "dark") && localStorage.getItem("${THEME_KEY}") === null) {
+        localStorage.setItem("${THEME_KEY}", old)
+        root.dataset.theme = old
+      }
+      localStorage.removeItem("${OLD_THEME_KEY}")
+    }${theme}
     if (localStorage.getItem("${PLANNED_KEY}") === "on") root.setAttribute("data-show-planned", "")
   } catch {}
 }`
@@ -216,6 +230,15 @@ export function frameScript(themeKey: string): string {
       store("${themeKey}", next)
       sync()
     }
+  })
+  // The control stays true whoever changes the theme: a page's own switch (lib/prefs.ts writes
+  // the attribute), the system's scheme, or another tab (the storage event).
+  new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-theme"] })
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sync)
+  addEventListener("storage", (event) => {
+    if (event.key !== "${themeKey}") return
+    if (event.newValue === "light" || event.newValue === "dark") root.dataset.theme = event.newValue
+    else if (event.newValue === null) delete root.dataset.theme
   })
   sync()
 

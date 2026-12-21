@@ -69,10 +69,14 @@ html.pf-doc :focus-visible,
   outline-offset: 2px;
 }
 
-/* Phone first: the bar on top, the content, then (without JS) the rail. */
+/* Phone first: the bar on top, the content, then (without JS) the rail. The rows take their
+   content's height; the content's row takes a short page's spare height (shared out, it made
+   the bar 275px high on the lab at 390 and 74px on the Board). On a desktop the rail and the
+   content share the first row and the rail is the viewport's height. */
 .pf {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
   min-block-size: 100dvh;
 }
 .pf {
@@ -125,7 +129,7 @@ html.pf-doc :focus-visible,
 /* The page column: every room's head and body share one left edge and one widest measure. A
    room narrower than the measure starts at the same edge; none centres itself. */
 .pf {
-  --pf-column: 68rem;
+  --pf-column: 62rem;
 }
 .pf-main > * {
   max-inline-size: var(--pf-column);
@@ -141,7 +145,7 @@ html.pf-doc :focus-visible,
   min-block-size: 100%;
 }
 .pf-nav-gap {
-  block-size: var(--space-block);
+  block-size: var(--space-base);
 }
 .pf-brand {
   margin: 0 0 var(--space-base);
@@ -319,11 +323,14 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
   }
 }
 
-/* The Overview and the placeholder rooms share these. */
+/* The Overview and the placeholder rooms share these. They take the feedback panel's roles
+   (worker/feedback-page): its tiles' grid and gap, its section heading (`.fr-h2`), its line
+   (`.fr-meta`), its rhythm (a block's space between the head and the tiles, and between
+   sections). */
 .pf-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: var(--space-base);
+  gap: var(--space-snug);
   margin: 0 0 var(--space-block);
   padding: 0;
   list-style: none;
@@ -351,20 +358,28 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
 .pf-rooms p {
   margin: 0;
   color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  letter-spacing: var(--type-label-tracking);
 }
+/* A room's section heading: the panel's `.fr-h2`. */
 .pf-h2 {
   margin: var(--space-block) 0 var(--space-snug);
-  font-size: var(--type-label-size);
-  font-weight: 600;
-  letter-spacing: var(--type-label-tracking);
-  color: var(--ink-mute);
+  color: var(--ink);
+  font-size: var(--type-lead-size);
+  font-weight: 400;
+  line-height: var(--type-lead-leading);
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" 600;
 }
 .pf-lead {
   max-inline-size: 40rem;
-  margin: 0 0 var(--space-block);
+  margin: 0;
   font-size: var(--type-lead-size);
   line-height: var(--type-lead-leading);
 }
+/* A quiet line in a room's body: the panel's `.fr-meta`. */
 .pf-meta {
   display: flex;
   flex-wrap: wrap;
@@ -372,15 +387,17 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
   align-items: center;
   margin: 0 0 var(--space-base);
   color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  letter-spacing: var(--type-label-tracking);
 }
 
 @media (max-width: 520px) {
   .pf-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-snug);
   }
   .pf-tiles .ui-stat {
-    --stat-pad: var(--space-snug);
+    --stat-pad: 0 var(--space-snug) var(--space-snug);
   }
   .pf-rooms li {
     grid-template-columns: minmax(0, 1fr);

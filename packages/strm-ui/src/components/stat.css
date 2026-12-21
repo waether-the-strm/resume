@@ -1,85 +1,111 @@
 /*
- * Stat: a tile with one number. A link when it leads to a room, a plain block when it does not
- * (the planned one). The grid of tiles is the page's layout, not this file's.
+ * Stat: a tile with one number, in the feedback panel's tile language (#496): raised paper, no
+ * border, a small label on top (the room's name, with an arrow when the tile leads somewhere),
+ * the figure under it, then one quiet line saying what the figure counts. A link when it leads
+ * to a room, a plain block when it does not. The grid of tiles is the page's layout, not this
+ * file's.
  *
  *   <a class="ui-stat" href="/_/feedback/">
+ *     <span class="ui-stat__room">Notes</span>
  *     <span class="ui-stat__value">3</span>
  *     <span class="ui-stat__line">new notes since your last visit</span>
- *     <span class="ui-stat__room">Notes →</span>
  *   </a>
- *   <div class="ui-stat is-planned">
+ *   <a class="ui-stat is-soon" href="/_/usage/">
+ *     <span class="ui-stat__room">Usage <span class="ui-tag">soon</span></span>
  *     <span class="ui-stat__value">–</span>
  *     <span class="ui-stat__line">visits this week</span>
+ *   </a>
+ *   <div class="ui-stat is-planned">
  *     <span class="ui-stat__room">Usage <span class="ui-tag ui-tag--planned">planned</span></span>
+ *     <span class="ui-stat__value">–</span>
+ *     <span class="ui-stat__line">visits this week</span>
  *   </div>
  *
- * `is-planned`: a dashed border and a quiet value. The link lifts a little on hover.
- * `is-soon`: the room exists but has nothing to show yet. A solid border like a live tile, but
- * the value and the room line are quiet (no accent), and a `ui-tag` says "soon".
+ * A tile may have no label: a figure and its line only (`<div class="ui-stat">` with
+ * `ui-stat__value` first).
+ *
+ * The arrow after the label of a link is drawn by the CSS with empty alternative text, so a
+ * tile's name reads "Notes 3 new notes since your last visit". On hover the label takes the
+ * text's colour and the tile lifts a little.
+ * `is-soon`: the room exists but has nothing to show yet: the same surface, a quiet figure, and
+ * a `ui-tag` that says "soon".
+ * `is-planned`: no surface, a dashed outline, a quiet figure and a dashed `ui-tag` that says
+ * "planned": a room that does not exist yet never reads as a live one, in colour or without it.
  */
 .ui-stat {
   display: grid;
   align-content: start;
   gap: var(--space-tight);
   box-sizing: border-box;
+  min-inline-size: 0;
   padding: var(--stat-pad);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--radius-panel);
   background: var(--stat-fill);
   color: var(--ink);
   text-decoration: none;
-  transition:
-    translate var(--motion-micro) var(--ease-out),
-    border-color var(--motion-micro) var(--ease-out);
+  transition: translate var(--motion-micro) var(--ease-out);
 }
 
 a.ui-stat:hover {
   translate: 0 var(--stat-lift);
-  border-color: var(--ink-soft);
+}
+
+/* The label on top, as the panel's tile label: the label role, quiet, on a row of the touch
+   target's height that the figure overlaps a little. */
+.ui-stat__room {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+  min-block-size: var(--stat-label-row);
+  margin-block-end: calc(-1 * var(--space-snug));
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  letter-spacing: var(--type-label-tracking);
+  transition: color var(--motion-micro) var(--ease-out);
+}
+a.ui-stat .ui-stat__room::after {
+  content: "\2192" / "";
+  order: 1;
+}
+a.ui-stat .ui-stat__room > .ui-tag {
+  order: 2;
+}
+a.ui-stat:hover .ui-stat__room,
+a.ui-stat:focus-visible .ui-stat__room {
+  color: var(--ink);
 }
 
 .ui-stat__value {
   font-size: var(--stat-value-size);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: var(--type-display-tracking);
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" var(--stat-value-weight);
+}
+
+/* A tile without a label (a figure and its line only, as the Usage room's headline) starts with
+   the figure: it gets the space the label's row would have left above it. */
+.ui-stat__value:first-child {
+  margin-block-start: var(--space-base);
 }
 
 .ui-stat__line {
-  line-height: var(--type-body-leading);
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  letter-spacing: var(--type-label-tracking);
 }
 
-.ui-stat__room {
-  display: flex;
-  align-items: center;
-  gap: var(--space-tight);
-  margin-top: var(--space-hair);
-  color: var(--accent-text);
-  font-size: var(--type-micro-size);
-  font-weight: var(--type-micro-weight);
-  letter-spacing: var(--type-micro-tracking);
-  font-variation-settings: "MONO" var(--type-micro-voice);
+.ui-stat.is-soon .ui-stat__value,
+.ui-stat.is-planned .ui-stat__value {
+  color: var(--stat-soon-value);
 }
 
 .ui-stat.is-planned {
-  border-style: dashed;
+  border: 1px dashed var(--line);
   background: transparent;
-}
-.ui-stat.is-planned .ui-stat__value {
-  color: var(--ink-mute);
-}
-.ui-stat.is-planned .ui-stat__room {
-  color: var(--ink-mute);
-}
-
-.ui-stat.is-soon {
-  background: transparent;
-}
-.ui-stat.is-soon .ui-stat__value {
-  color: var(--stat-soon-value);
-}
-.ui-stat.is-soon .ui-stat__line,
-.ui-stat.is-soon .ui-stat__room {
-  color: var(--ink-mute);
 }

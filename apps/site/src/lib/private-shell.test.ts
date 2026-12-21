@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { ROOMS } from "./private-rooms.ts"
 import {
+  SITE_THEME_KEY,
+  THEME_KEY,
   headScript,
   renderCrumbs,
   renderFoot,
@@ -68,10 +70,44 @@ test("roomForPage finds the room of a built page, with or without the prefix", (
   assert.equal(roomForPage("/cv/"), null)
 })
 
-test("the head script reads the theme only when it is given a key", () => {
-  assert.match(headScript("fr-theme"), /getItem\("fr-theme"\)/)
-  assert.doesNotMatch(headScript(null), /theme/)
-  assert.match(headScript(null), /data-show-planned/)
+/** Runs a head script on a fake document and storage; returns the theme and the storage. */
+function runHead(script: string, stored: Record<string, string>) {
+  const store = new Map(Object.entries(stored))
+  const attrs = new Map<string, string>()
+  const root = {
+    dataset: {} as Record<string, string>,
+    classList: { add: () => {} },
+    setAttribute: (name: string, value: string) => attrs.set(name, value),
+  }
+  const localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+    removeItem: (key: string) => store.delete(key),
+  }
+  new Function("document", "localStorage", script)({ documentElement: root }, localStorage)
+  return { theme: root.dataset.theme, store: Object.fromEntries(store), attrs }
+}
+
+test("the head script reads the shared theme key only when it is given one", () => {
+  assert.equal(THEME_KEY, "strm-theme")
+  assert.equal(SITE_THEME_KEY, THEME_KEY)
+  assert.equal(runHead(headScript(THEME_KEY), { "strm-theme": "dark" }).theme, "dark")
+  assert.equal(runHead(headScript(null), { "strm-theme": "dark" }).theme, undefined)
+  assert.equal(
+    runHead(headScript(null), { "strm-private-planned": "on" }).attrs.has("data-show-planned"),
+    true
+  )
+})
+
+test("a theme stored under the old key is carried over once, and never over a stored one", () => {
+  for (const script of [headScript(THEME_KEY), headScript(null)]) {
+    const carried = runHead(script, { "fr-theme": "dark" })
+    assert.equal(carried.theme, "dark")
+    assert.deepEqual(carried.store, { "strm-theme": "dark" })
+    const kept = runHead(script, { "fr-theme": "dark", "strm-theme": "light" })
+    assert.deepEqual(kept.store, { "strm-theme": "light" })
+    assert.deepEqual(runHead(script, { "fr-theme": "nonsense" }).store, {})
+  }
 })
 
 test("the skip link points at the target", () => {

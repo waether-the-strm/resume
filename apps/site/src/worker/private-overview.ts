@@ -120,7 +120,13 @@ function tile(t: Tile, data: OverviewData, prefix: "" | "/_"): string {
   const line = t.count && !readable ? `${t.line}: could not read` : t.line
   const soon = t.room.status === "soon"
   const cls = `ui-stat${planned ? " is-planned" : soon ? " is-soon" : ""}`
-  return `<li${planned ? ` class="is-planned"` : ""}><a class="${cls}" href="${esc(roomHref(t.room, prefix))}"><span class="ui-stat__value"${t.count ? ` data-count-value="${t.count}"` : ""}>${shown}</span><span class="ui-stat__line"${t.count ? ` data-count-line="${t.count}" data-line="${esc(t.line)}"` : ""}>${esc(line)}</span><span class="ui-stat__room">${esc(t.room.title)} →${soon ? ` <span class="ui-tag">soon</span>` : ""}</span></a></li>`
+  const mark = planned
+    ? ` <span class="ui-tag ui-tag--planned">planned</span>`
+    : soon
+      ? ` <span class="ui-tag">soon</span>`
+      : ""
+  // The panel's order: the room's name on top (the CSS adds the arrow), the figure, the line.
+  return `<li${planned ? ` class="is-planned"` : ""}><a class="${cls}" href="${esc(roomHref(t.room, prefix))}"><span class="ui-stat__room">${esc(t.room.title)}${mark}</span><span class="ui-stat__value"${t.count ? ` data-count-value="${t.count}"` : ""}>${shown}</span><span class="ui-stat__line"${t.count ? ` data-count-line="${t.count}" data-line="${esc(t.line)}"` : ""}>${esc(line)}</span></a></li>`
 }
 
 export function renderOverview(

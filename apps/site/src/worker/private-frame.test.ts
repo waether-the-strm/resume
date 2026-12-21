@@ -80,7 +80,7 @@ test("the switch, the theme and the sheet exist, and the planned switch needs th
   // Without the script the Menu is a link to the rail.
   assert.match(html, /<a class="pf-menu" href="#pf-rail"/)
   // The head script reads the shared theme key and the planned key before paint.
-  assert.match(html, /localStorage\.getItem\("fr-theme"\)/)
+  assert.match(html, /localStorage\.getItem\("strm-theme"\)/)
   assert.match(html, /strm-private-planned/)
 })
 
