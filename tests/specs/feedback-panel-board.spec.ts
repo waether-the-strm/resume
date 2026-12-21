@@ -65,11 +65,16 @@ async function serve(page: Page, entries: BoardEntry[] | null): Promise<string[]
     }
     return null
   })
-  await page.route("**/_/feedback/**", (route: Route) =>
+  await page.route("**/_/game/board/", (route: Route) =>
     route.fulfill({
       status: 200,
       contentType: "text/html; charset=utf-8",
-      body: renderPage(report, { stylesheet, config: fixtureConfig, board: entries }),
+      body: renderPage(report, {
+        room: "board",
+        stylesheet,
+        config: fixtureConfig,
+        board: entries,
+      }),
     })
   )
   const deleted: string[] = []
@@ -77,15 +82,16 @@ async function serve(page: Page, entries: BoardEntry[] | null): Promise<string[]
     deleted.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`)
     return route.fulfill({ status: 200, contentType: "application/json", body: '{"hidden":true}' })
   })
-  await page.goto("/_/feedback/")
+  await page.goto("/_/game/board/")
   return deleted
 }
 
 test("the board lists every time, by stage, the hidden ones struck out", async ({ page }) => {
   await serve(page, board)
   const section = page.locator(".fr-board")
-  await expect(section.locator("summary")).toHaveText("The game's board: 3 times shown")
-  await section.locator("summary").click()
+  // The room is not a fold: the count is in the head's line under the title.
+  await expect(page.locator(".pf-head__meta")).toContainText("3 times shown")
+  await expect(page.locator("main details")).toHaveCount(0)
   await expect(section.locator(".fr-board-row")).toHaveCount(4)
   await expect(section.locator(".fr-board-row[data-hidden]")).toHaveCount(1)
   await expect(section.locator("[data-board-hide]")).toHaveCount(3)
@@ -96,7 +102,6 @@ test("the board lists every time, by stage, the hidden ones struck out", async (
 
 test("Hide asks first, then takes the time off the board", async ({ page }) => {
   const deleted = await serve(page, board)
-  await page.locator(".fr-board summary").click()
   const row = page.locator('[data-board="2"]')
   await row.hover()
   await row.locator("[data-board-hide]").click()
@@ -108,12 +113,11 @@ test("Hide asks first, then takes the time off the board", async ({ page }) => {
   expect(deleted).toEqual(["DELETE /_/api/board/2"])
 })
 
-test("without the table the section says so; with no times there is no section", async ({
-  page,
-}) => {
+test("without the table the section says so; with no times it says so", async ({ page }) => {
   await serve(page, null)
   await expect(page.locator(".fr-board")).toContainText("migrations 0004 and 0006")
   await page.unrouteAll()
   await serve(page, [])
-  await expect(page.locator(".fr-board")).toHaveCount(0)
+  // As a room of its own, an empty board says so.
+  await expect(page.locator(".fr-board")).toContainText("No times on the board yet.")
 })

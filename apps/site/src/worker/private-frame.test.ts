@@ -1,0 +1,131 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { ROOMS } from "../lib/private-rooms.ts"
+import { renderFrame, type FrameOptions } from "./private-frame.ts"
+
+const room = (id: string) => ROOMS.find((r) => r.id === id)!
+const frame = (over: Partial<FrameOptions> = {}): string =>
+  renderFrame({
+    url: new URL("https://strm.dev/_/feedback/"),
+    room: room("notes"),
+    title: "Notes",
+    body: "<p>BODY</p>",
+    stylesheet: "/_astro/x.css",
+    ...over,
+  })
+
+test("the frame has a skip link to the main column, one h1, lang and noindex", () => {
+  const html = frame()
+  assert.match(html, /<a class="pf-skip" href="#main">/)
+  assert.match(html, /<main[^>]*id="main"/)
+  assert.equal(html.match(/<h1\b/g)?.length, 1)
+  assert.match(html, /<html lang="en" class="pf-doc">/)
+  assert.match(html, /<meta name="robots" content="noindex, nofollow">/)
+  assert.match(html, /<link rel="stylesheet" href="\/_astro\/x.css">/)
+  assert.match(html, /<p>BODY<\/p>/)
+})
+
+test("only the current room has aria-current in the nav", () => {
+  const html = frame()
+  const nav = html.slice(
+    html.indexOf('<nav class="ui-nav"'),
+    html.indexOf("</nav>", html.indexOf('<nav class="ui-nav"'))
+  )
+  assert.equal(nav.match(/aria-current="page"/g)?.length, 1)
+  assert.match(nav, /href="\/_\/feedback\/" aria-current="page"/)
+})
+
+test("the breadcrumb is Private / group / room, the last one current", () => {
+  const html = frame()
+  const crumbs = html.slice(html.indexOf('aria-label="Breadcrumb"'), html.indexOf("</ol>"))
+  assert.match(crumbs, /<a href="\/_\/">Private<\/a>/)
+  assert.match(crumbs, /<li>Testing<\/li>/)
+  assert.match(crumbs, /<li aria-current="page">Notes<\/li>/)
+})
+
+test("soon and planned rooms carry their class and tag; planned groups are planned too", () => {
+  const html = frame()
+  assert.match(html, /class="ui-nav__item is-soon" href="\/_\/docs\/"/)
+  assert.match(html, /<span class="ui-tag">soon<\/span>/)
+  assert.match(
+    html,
+    /<li class="is-planned"><a class="ui-nav__item is-planned" href="\/_\/people\/"/
+  )
+  assert.match(html, /<span class="ui-tag ui-tag--planned">planned<\/span>/)
+  assert.match(
+    html,
+    /<div class="ui-nav__group is-planned"><p class="ui-nav__heading" id="nav-shipping">/
+  )
+  assert.doesNotMatch(
+    html,
+    /<div class="ui-nav__group is-planned"><p class="ui-nav__heading" id="nav-testing">/
+  )
+  // The foot's planned items.
+  assert.match(
+    html,
+    /<span class="ui-nav__item is-planned"[^>]*><span class="ui-nav__label">This browser/
+  )
+})
+
+test("Sign out is drawn only when the request came through Access", () => {
+  assert.doesNotMatch(frame(), /cdn-cgi\/access\/logout/)
+  assert.match(frame({ signOut: true }), /href="\/cdn-cgi\/access\/logout"/)
+})
+
+test("the switch, the theme and the sheet exist, and the planned switch needs the script", () => {
+  const html = frame()
+  assert.match(html, /class="ui-switch__input" data-pf-planned/)
+  assert.match(html, /class="pf-js-only"><label class="ui-switch">/)
+  assert.match(html, /<dialog class="ui-overlay ui-overlay--from-end pf-sheet"/)
+  // Without the script the Menu is a link to the rail.
+  assert.match(html, /<a class="pf-menu" href="#pf-rail"/)
+  // The head script reads the shared theme key and the planned key before paint.
+  assert.match(html, /localStorage\.getItem\("strm-theme"\)/)
+  assert.match(html, /strm-private-planned/)
+})
+
+test("counts become the rail's chips; a count that is zero or unreadable is hidden", () => {
+  const html = frame({ counts: { notesNew: 3, invitesOpen: 0, boardWeek: null } })
+  assert.match(
+    html,
+    /data-count="notesNew"><span data-n>3<\/span><span class="ui-visually-hidden"> new<\/span>/
+  )
+  assert.match(html, /data-count="invitesOpen" hidden/)
+  assert.match(html, /data-count="boardWeek" hidden/)
+})
+
+test("a built page's link gets the stage's prefix", () => {
+  assert.match(frame({ prefix: "/_" }), /href="\/_\/lab\/"/)
+  assert.match(frame({ prefix: "" }), /href="\/lab\/"/)
+})
+
+test("a page's title and own style and script are placed", () => {
+  const html = frame({ title: "A <b>", style: ".x{}", script: "window.x=1" })
+  assert.match(html, /<h1 class="pf-title">A &lt;b&gt;<\/h1>/)
+  assert.match(html, /\.x\{\}<\/style>/)
+  assert.match(html, /<script>window\.x=1<\/script>/)
+})
+
+test("the frame draws a room's head: its actions beside the title, one line under it", () => {
+  const html = renderFrame({
+    url: new URL("https://strm.dev/_/feedback/"),
+    room: null,
+    title: "Notes",
+    body: "<p>body</p>",
+    stylesheet: null,
+    meta: "Read today",
+    tools: `<a href="/x">Export</a>`,
+  })
+  assert.match(
+    html,
+    /<div class="pf-head__row"><h1 class="pf-title">Notes<\/h1><div class="pf-head__tools"><a href="\/x">Export<\/a><\/div><\/div>\n<p class="pf-head__meta">Read today<\/p>\n<\/header>\n<p>body<\/p>/
+  )
+  const bare = renderFrame({
+    url: new URL("https://strm.dev/_/"),
+    room: null,
+    title: "Overview",
+    body: "",
+    stylesheet: null,
+  })
+  assert.ok(!bare.includes("pf-head__tools") && !bare.includes("pf-head__meta"))
+})

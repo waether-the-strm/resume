@@ -1,0 +1,73 @@
+/* What only a built page (Astro: the lab, /ui) needs of the frame, #496. Imported by
+   components/PrivateFrame.astro after private-frame.css; the Worker's pages never need it, so it
+   is not in /_/app.css. The column, the head and the rail are the frame's own rules. */
+
+/* A room of several pages (the Design system: Tokens, Primitives): one quiet row of links under
+   the head, the current one underlined in the accent, as /ui's THEME and MOTION switches are. */
+.pf-tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-base);
+  margin: var(--space-snug) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pf-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
+  text-decoration: none;
+  border-block-end: 1px solid transparent;
+  transition:
+    color var(--motion-micro) var(--ease-out),
+    border-color var(--motion-micro) var(--ease-out);
+}
+.pf-tabs a:hover {
+  color: var(--ink);
+}
+.pf-tabs a[aria-current="page"] {
+  color: var(--ink);
+  border-block-end-color: var(--accent);
+}
+
+/* The bar of a page inside a room: the room is a link back. */
+.pf-bar__up {
+  color: var(--ink-mute);
+  font-weight: 400;
+}
+.pf-bar__sep {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+/* Compact (a full-screen lab): the bar on every width, no rail, no padding round the page. */
+.pf--compact .pf-main {
+  padding: 0;
+}
+.pf--compact .pf-main > * {
+  max-inline-size: none;
+}
+@media (min-width: 761px) {
+  .pf--compact {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .pf--compact .pf-bar {
+    display: flex;
+  }
+  .pf--compact .pf-sheet[open] {
+    display: flex;
+  }
+  .pf--compact .pf-rail,
+  html.js .pf--compact .pf-rail {
+    display: none;
+  }
+  .pf--compact .pf-main {
+    grid-column: 1;
+    grid-row: auto;
+    padding: 0;
+  }
+}

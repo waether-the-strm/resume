@@ -4,6 +4,7 @@ import { buildReport } from "../../apps/site/src/worker/feedback-data.ts"
 import { fixtureConfig, fixtureRows } from "../../apps/site/src/worker/feedback-fixture.ts"
 import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
 import type { InviteView } from "../../apps/site/src/worker/feedback.ts"
+import type { BoardEntry } from "../../apps/site/src/worker/board.ts"
 
 // The panel as one page (#365): axe over every fold open, over the delete confirmation, the
 // create dialog's footer on a phone, and the measurements the rebuild is judged by.
@@ -54,13 +55,19 @@ async function serve(page: Page, theme?: "light" | "dark"): Promise<void> {
   expect(href, "the built strm-ui stylesheet").toBeTruthy()
   await page.route("**/_/feedback/**", (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
+    const room = new URL(route.request().url()).pathname.includes("/invites/") ? "invites" : "notes"
     return route.fulfill({
       status: 200,
       contentType: "text/html; charset=utf-8",
-      body: renderPage(report, { stylesheet: href as string, config: fixtureConfig, invites }),
+      body: renderPage(report, {
+        room,
+        stylesheet: href as string,
+        config: fixtureConfig,
+        invites,
+      }),
     })
   })
-  if (theme) await page.addInitScript((value) => localStorage.setItem("fr-theme", value), theme)
+  if (theme) await page.addInitScript((value) => localStorage.setItem("strm-theme", value), theme)
   await page.goto("/_/feedback/")
 }
 
@@ -125,31 +132,39 @@ test.describe("without JavaScript", () => {
 test.describe("the head and the create dialog on a phone", () => {
   test.use({ viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true })
 
-  test("the theme button and both exports share one line; the count sits beside Invitations", async ({
+  test("both exports share one line and stay inside the page; the frame has the bar and Menu", async ({
     page,
   }) => {
     await serve(page)
-    // One line: the three overlap in height, and none runs past the page's edge.
-    const boxes = await page.locator("#fr-theme, #export-json, #export-md").evaluateAll((nodes) =>
+    const boxes = await page.locator("#export-json, #export-md").evaluateAll((nodes) =>
       nodes.map((n) => {
         const r = n.getBoundingClientRect()
         return { top: r.top, bottom: r.bottom, right: r.right }
       })
     )
-    const lowestTop = Math.max(...boxes.map((b) => b.top))
-    const highestBottom = Math.min(...boxes.map((b) => b.bottom))
-    expect(lowestTop, "the three share a line").toBeLessThan(highestBottom)
+    expect(Math.max(...boxes.map((b) => b.top)), "both share a line").toBeLessThan(
+      Math.min(...boxes.map((b) => b.bottom))
+    )
     expect(Math.max(...boxes.map((b) => b.right))).toBeLessThanOrEqual(390)
-    const heading = await page.locator("#inv-h").boundingBox()
-    const answer = await page.locator("#fr-inv-answer").boundingBox()
-    expect(Math.abs((answer?.y ?? 0) - (heading?.y ?? 99))).toBeLessThan(20)
+    await expect(page.locator(".pf-bar [data-pf-menu]")).toBeVisible()
+    await expect(page.locator("#fr-theme")).toHaveCount(0)
+  })
+
+  test("in the invitations room the count is in the head's line, not in a heading of its own", async ({
+    page,
+  }) => {
+    await serve(page)
+    await page.goto("/_/feedback/invites/")
+    await expect(page.locator(".pf-head__meta #fr-inv-answer")).toHaveText("4")
+    await expect(page.locator(".pf-head__meta")).toContainText("4 invitations")
+    await expect(page.locator("#inv-h")).toHaveCount(0)
   })
 
   test("the hints are gone on touch, and the result line and buttons stay in view with many rows", async ({
     page,
   }) => {
     await serve(page)
-    await page.locator("#fr-invites > details > summary").tap()
+    await page.goto("/_/feedback/invites/")
     await page.getByRole("button", { name: "Create invitations" }).first().tap()
     const dialog = page.locator("#fr-inv-dialog")
     await expect(dialog).toBeVisible()
@@ -241,3 +256,116 @@ test.describe("a return visit, with the script as the Worker's bundler leaves it
     expect(errors).toEqual([])
   })
 })
+
+// Series 4 (#496): each of the panel's three rooms is a room of the frame. The head is the
+// frame's, the body starts at its left edge, nothing overflows, one h1 and no heading or fold
+// that repeats it.
+const boardEntries: BoardEntry[] = [
+  {
+    id: 1,
+    name: "Ada",
+    ms: 24_300,
+    at: "2026-12-18 10:00:00",
+    stage: "production",
+    screen: "wide",
+    w: 1440,
+    h: 900,
+    hidden: false,
+  },
+  {
+    id: 2,
+    name: "Gone",
+    ms: 26_000,
+    at: "2026-12-18 10:06:00",
+    stage: "production",
+    screen: "narrow",
+    w: 390,
+    h: 844,
+    hidden: true,
+  },
+]
+
+async function serveRooms(page: Page): Promise<void> {
+  await page.goto("/")
+  const href = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => {
+    for (const link of links) {
+      const value = link.getAttribute("href")
+      if (value?.startsWith("/_astro/") && value.endsWith(".css")) return value
+    }
+    return null
+  })
+  await page.route(/\/_\/(feedback|game)\//, (route: Route) => {
+    if (route.request().resourceType() !== "document") return route.continue()
+    const path = new URL(route.request().url()).pathname
+    const room = path.includes("/invites/")
+      ? "invites"
+      : path.includes("/board/")
+        ? "board"
+        : "notes"
+    return route.fulfill({
+      status: 200,
+      contentType: "text/html; charset=utf-8",
+      body: renderPage(report, {
+        room,
+        stylesheet: href as string,
+        config: fixtureConfig,
+        invites,
+        board: boardEntries,
+      }),
+    })
+  })
+}
+
+const ROOMS = [
+  { path: "/_/feedback/", title: "Notes" },
+  { path: "/_/feedback/invites/", title: "Invitations" },
+  { path: "/_/game/board/", title: "Board" },
+] as const
+
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`the panel's rooms in the frame at ${viewport.width}`, () => {
+    test.use({ viewport })
+    for (const room of ROOMS) {
+      test(`${room.title}: the body starts at the head's edge, one h1, no fold or heading repeating it`, async ({
+        page,
+      }) => {
+        await serveRooms(page)
+        await page.goto(room.path)
+        const edges = await page.evaluate(() => {
+          const head = document.querySelector(".pf-head") as HTMLElement
+          const fr = document.querySelector(".pf-main > .fr") as HTMLElement
+          const first = fr.firstElementChild as HTMLElement
+          return {
+            head: head.getBoundingClientRect().left,
+            body: first.getBoundingClientRect().left,
+            scroll: document.documentElement.scrollWidth,
+            inner: window.innerWidth,
+          }
+        })
+        expect(edges.body, "the body's first block starts at the head's left edge").toBeCloseTo(
+          edges.head,
+          0
+        )
+        expect(edges.scroll, "no horizontal overflow").toBeLessThanOrEqual(edges.inner)
+        await expect(page.locator("h1")).toHaveCount(1)
+        await expect(page.locator("h1")).toHaveText(room.title)
+        const repeats = await page.locator("main :is(h2, h3, summary)").evaluateAll(
+          (nodes, title) =>
+            nodes.filter((n) => {
+              const text = (n.textContent ?? "").replace(/\s+/g, " ").trim().toLowerCase()
+              return new RegExp(`^${title}( \\d+)?$`).test(text) || text.includes("game's board")
+            }).length,
+          room.title.toLowerCase()
+        )
+        expect(repeats, "no heading repeats the room's title").toBe(0)
+        if (room.title !== "Notes") {
+          await expect(page.locator(".pf-main > .fr > section > details")).toHaveCount(0)
+          await expect(page.locator(".pf-main details")).toHaveCount(0)
+        }
+      })
+    }
+  })
+}

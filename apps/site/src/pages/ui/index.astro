@@ -1,11 +1,16 @@
 ---
 // strm-ui, first slice: the tokens, shown from the CSS they are written in (ADR 0005).
-import Base from "../../layouts/Base.astro"
+import Private from "../../layouts/Private.astro"
 import { privateHref } from "../../lib/stage"
 import primitivesCss from "@strm/ui/tokens/primitives.css?raw"
 import semanticCss from "@strm/ui/tokens/semantic.css?raw"
 import { contrast, parseTokens, resolve, type Scheme } from "../../lib/tokens"
 
+// The room's two pages, as the row of links under the head (the same list in primitives.astro).
+const tabs = [
+  { label: "Tokens", href: privateHref("/ui/") },
+  { label: "Primitives", href: privateHref("/ui/primitives/") },
+]
 const tokens = parseTokens(primitivesCss, semanticCss)
 const schemes: Scheme[] = ["light", "dark"]
 const value = (name: string, scheme: Scheme) => resolve(tokens.get(name) ?? "", tokens, scheme)
@@ -80,14 +85,10 @@ const failures = colourRows.flatMap((row) =>
 )
 ---
 
-<Base title="strm-ui">
-  <main>
-    <header class="top">
-      <p class="type-micro kicker">
-        strm-ui · tokens · <a href={privateHref("/ui/primitives/")}>primitives</a>
-      </p>
-      <h1 class="type-display">Tokens</h1>
-      <p class="type-lead intro">
+<Private title="strm-ui" heading="Tokens" tabs={tabs}>
+  <div class="ui-page">
+    <div class="top">
+      <p class="pf-lead">
         Three tiers: primitives, semantic roles, component tokens. This page reads the same CSS the
         site uses, so what you see here is what ships.
       </p>
@@ -105,7 +106,7 @@ const failures = colourRows.flatMap((row) =>
           <button type="button" data-value="reduced" aria-pressed="false">reduced</button>
         </fieldset>
       </div>
-    </header>
+    </div>
 
     <section aria-labelledby="h-colour">
       <h2 id="h-colour" class="type-title">Colour</h2>
@@ -245,8 +246,8 @@ const failures = colourRows.flatMap((row) =>
         }
       </ul>
     </section>
-  </main>
-</Base>
+  </div>
+</Private>
 
 <script>
   import { bindSwitches, createPrefs } from "../../lib/prefs"
@@ -260,11 +261,6 @@ const failures = colourRows.flatMap((row) =>
 </script>
 
 <style>
-  main {
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: var(--space-page) var(--space-loose) var(--space-stage);
-  }
   ul {
     list-style: none;
     margin: 0;
@@ -277,24 +273,19 @@ const failures = colourRows.flatMap((row) =>
     margin: 0;
   }
 
-  .top {
-    padding-bottom: var(--space-section);
-  }
-  .kicker {
-    color: var(--ink-mute);
-    text-transform: uppercase;
-    margin-bottom: var(--space-snug);
-  }
-  .intro {
-    max-width: 44ch;
-    margin-top: var(--space-base);
-    color: var(--ink-mute);
-  }
   .switches {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-loose);
-    margin-top: var(--space-block);
+  }
+  /* The lead, then the switches, one block apart: the gap is the column's, not the lead's. */
+  .top {
+    display: grid;
+    gap: var(--space-block);
+    padding-bottom: var(--space-section);
+  }
+  .top > .pf-lead {
+    margin: 0;
   }
   fieldset {
     border: 0;
@@ -489,9 +480,6 @@ const failures = colourRows.flatMap((row) =>
   }
 
   @media (max-width: 520px) {
-    main {
-      padding-inline: var(--space-base);
-    }
     .colours li {
       grid-template-columns: 20px 1fr auto;
     }

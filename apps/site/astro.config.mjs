@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import sitemap from "@astrojs/sitemap"
 import { defineConfig } from "astro/config"
 import { telemetryPreview } from "./preview-telemetry.mjs"
+import { inlineImports } from "./src/lib/app-css.ts"
 import { launched } from "./src/i18n/locales.ts"
 import { staysUnindexed } from "./src/lib/indexing.ts"
 import { buildStage, privatePrefix, showsCover } from "./src/lib/stage.ts"
@@ -41,6 +42,15 @@ function stageFiles() {
           mkdirSync(new URL("../", target), { recursive: true })
           renameSync(source, target)
         }
+        // The app layer of strm-ui and then the frame's layout, for the Worker's private pages,
+        // behind the gate (#496). The same two files are imported by components/PrivateFrame.astro.
+        mkdirSync(new URL("_/", dir), { recursive: true })
+        writeFileSync(
+          new URL("_/app.css", dir),
+          inlineImports(new URL(import.meta.resolve("@strm/ui/app.css"))) +
+            "\n" +
+            readFileSync(new URL("./src/styles/private-frame.css", import.meta.url), "utf8")
+        )
       },
     },
   }

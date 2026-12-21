@@ -60,15 +60,17 @@ async function serve(page: Page): Promise<void> {
     return route.fulfill({
       status: 200,
       contentType: "text/html; charset=utf-8",
-      body: renderPage(report, { stylesheet: href, config: fixtureConfig, invites }),
+      body: renderPage(report, {
+        room: "invites",
+        stylesheet: href,
+        config: fixtureConfig,
+        invites,
+      }),
     })
   })
-  await page.goto("/_/feedback/")
-  const details = page.locator("#fr-invites > details")
-  if (!(await details.evaluate((node: HTMLDetailsElement) => node.open))) {
-    await details.locator("> summary").click()
-  }
-  await expect(details).toHaveJSProperty("open", true)
+  await page.goto("/_/feedback/invites/")
+  // The room is the section itself: no fold to open first.
+  await expect(page.locator("#fr-invites")).toBeVisible()
 }
 
 type Body = { name: string; note: string; variant?: string }

@@ -100,7 +100,10 @@ test.describe("the status tiles", () => {
     await expect(body(page, "invitations").locator(".fr-keys > span")).toHaveCount(4)
     await expect(body(page, "invitations").locator(".fr-keys .is-void")).toHaveCount(1)
     // The labels link to their sections.
-    await expect(tile(page, "invitations").locator("a")).toHaveAttribute("href", "#fr-invites")
+    await expect(tile(page, "invitations").locator("a")).toHaveAttribute(
+      "href",
+      "/_/feedback/invites/"
+    )
     await expect(tile(page, "devices").locator("a")).toHaveCount(0)
   })
 
@@ -127,18 +130,6 @@ test.describe("the status tiles", () => {
     })
     await serve(page, { report: full, invites: four })
     await expect(body(page, "new").locator(".fr-fig small")).toHaveText("first visit here")
-  })
-
-  test("the Invitations tile follows a revoke", async ({ page }) => {
-    await serve(page, { report: full, invites: four })
-    await page.locator("#fr-invites > details > summary").click()
-    await page.route("**/_/api/invites/*", (r) =>
-      r.fulfill({ status: 200, contentType: "application/json", body: "{}" })
-    )
-    await page.locator('.fr-inv-row[data-key="K0"] [data-revoke]').click()
-    await page.getByRole("button", { name: "Revoke link" }).click()
-    await expect(page.locator('#fr-status-invitations [data-inv-n="revoked"]')).toHaveText("2")
-    await expect(page.locator('#fr-status-invitations [data-inv-n="created"]')).toHaveText("0")
   })
 
   test("a small set draws too", async ({ page }) => {

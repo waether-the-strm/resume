@@ -5,41 +5,46 @@
 // private headers. So an outsider gets the same answer from every address under /_/ and learns
 // nothing, not even which ones exist.
 //
-//   /_/                 the index: what is here
-//   /_/feedback/        the feedback panel (was /_feedback-review)
+//   /_/                 the Overview: a number for each room, the way into every one
+//   /_/usage/           the Usage room: the reading of this stage's usage rows (#415), ?days=
+//   /_/docs/ …         a room that is not built yet: the frame and a placeholder (private-rooms.ts)
+//   /_/feedback/        the notes (was /_feedback-review), in the frame
+//   /_/feedback/invites/, /_/game/board/  the invitations and the board, rooms of their own
 //   /_/api/...          the panel's API (feedback.ts, board.ts)
 //   /_/lab/, /_/ui/, /_/work/  the private pages a production build moves here (ADR 0025)
 //   anything else       a file of the build, or the 404 page, only after the gate
 
 import { HIDE_PREFIX, handleBoard, stageOf, type BoardEnv } from "./board.ts"
 import { privatePrefix } from "../lib/stage.ts"
+import { ROOMS, type Room } from "../lib/private-rooms.ts"
+import { accessConfigured } from "./access.ts"
 import { authorize, type AuthOptions, type FeedbackAuthEnv } from "./feedback-auth.ts"
-import { handleFeedback, isFeedbackPath, type FeedbackEnv } from "./feedback.ts"
+import { findStylesheet, handleFeedback, isFeedbackPath, type FeedbackEnv } from "./feedback.ts"
+import type { FeedbackReport } from "./feedback-data.ts"
+import type { InviteStore } from "./invites.ts"
+import type { BoardStore } from "./board.ts"
+import { renderFrame } from "./private-frame.ts"
+import { loadOverview, renderOverview } from "./private-overview.ts"
+import { PLACEHOLDER_STYLE, placeholderMeta, renderPlaceholder } from "./private-placeholder.ts"
+import { renderUsage, usagePeriod, type UsagePage } from "./private-usage.ts"
+import { readUsage, type UsageReading } from "./usage-reading.ts"
+import { READ_CAP, d1Usage, type UsageDb, type UsageStore } from "./usage.ts"
 import { handle, type Env as NotFoundEnv } from "./not-found.ts"
 
 export type PrivateEnv = FeedbackAuthEnv & FeedbackEnv & BoardEnv & NotFoundEnv
 
 export const PRIVATE_ROOT = "/_/"
-const LEGACY_PANEL = "/_feedback-review"
 
-/**
- * The rooms of /_/, in the order the index lists them. A new private page adds a row. A row with
- * `page` is a built page: under /_/ on production, at its own path elsewhere (`privatePrefix`).
- */
-export const ROOMS: ReadonlyArray<{ path: string; title: string; line: string; page?: true }> = [
-  {
-    path: "/_/feedback/",
-    title: "Feedback",
-    line: "Testers' notes, invitations, the game's board.",
-  },
-  { path: "/lab/", title: "Lab", line: "Experiments, each with a panel to tune it.", page: true },
-  { path: "/ui/", title: "strm-ui", line: "The design system: tokens and primitives.", page: true },
-]
-
-/** The index's link for a room on the host that asked. */
-export function roomHref(room: (typeof ROOMS)[number], url: URL): string {
-  return room.page ? `${privatePrefix(stageOf(url))}${room.path}` : room.path
+/** The gate's options, and where the Overview's numbers come from (tests pass memory stores). */
+export interface PrivateOptions extends AuthOptions {
+  invites?: InviteStore
+  board?: BoardStore
+  report?: () => Promise<FeedbackReport>
+  /** The usage rows the Usage room reads (tests pass a memory store), and its clock. */
+  usage?: UsageStore
+  now?: () => number
 }
+const LEGACY_PANEL = "/_feedback-review"
 
 /** True for every address this module answers: `/_`, all of `/_/` and the old panel's. */
 export function isPrivatePath(pathname: string): boolean {
@@ -49,7 +54,7 @@ export function isPrivatePath(pathname: string): boolean {
 export async function handlePrivate(
   request: Request,
   env: PrivateEnv,
-  options: AuthOptions = {}
+  options: PrivateOptions = {}
 ): Promise<Response> {
   try {
     return priv(await route(request, env, options))
@@ -63,7 +68,11 @@ export async function handlePrivate(
   }
 }
 
-async function route(request: Request, env: PrivateEnv, options: AuthOptions): Promise<Response> {
+async function route(
+  request: Request,
+  env: PrivateEnv,
+  options: PrivateOptions
+): Promise<Response> {
   const url = new URL(request.url)
   // The old address keeps working for links in old mails; it reveals nothing, so no gate.
   if (url.pathname === LEGACY_PANEL || url.pathname === `${LEGACY_PANEL}/`) {
@@ -74,16 +83,20 @@ async function route(request: Request, env: PrivateEnv, options: AuthOptions): P
   if (denied) return denied
   const passed = { ...options, passed: true }
 
-  if (url.pathname === "/_" || url.pathname === "/_/feedback") {
+  if (
+    url.pathname === "/_" ||
+    url.pathname === "/_/feedback" ||
+    url.pathname === "/_/feedback/invites" ||
+    url.pathname === "/_/game/board"
+  ) {
     return redirect(new URL(`${url.pathname}/${url.search}`, url))
   }
-  if (url.pathname === PRIVATE_ROOT) {
+  const room = pageRoom(url.pathname)
+  if (room) {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } })
     }
-    return new Response(renderIndex(url), {
-      headers: { "content-type": "text/html; charset=utf-8" },
-    })
+    return renderRoom(request, env, options, url, room)
   }
   if (isFeedbackPath(url.pathname)) return handleFeedback(request, env, passed)
   if (url.pathname.startsWith(HIDE_PREFIX)) return handleBoard(request, env, { passed: true })
@@ -104,31 +117,85 @@ function priv(response: Response): Response {
   return new Response(response.body, { status: response.status, headers })
 }
 
-function renderIndex(url: URL): string {
-  const rows = ROOMS.map(
-    (room) => `<li><a href="${roomHref(room, url)}">${room.title}</a><p>${room.line}</p></li>`
-  ).join("")
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<title>Private · strm.dev</title>
-<style>
-  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
-  body { max-width: 40rem; margin: 0 auto; padding: 4rem 1.5rem; }
-  h1 { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
-  ul { list-style: none; padding: 0; }
-  li { padding: 1rem 0; border-top: 1px solid color-mix(in oklab, currentColor 15%, transparent); }
-  a { font-size: 1.25rem; }
-  p { margin: 0.25rem 0 0; opacity: 0.7; }
-</style>
-</head>
-<body>
-<h1>Private</h1>
-<ul>${rows}</ul>
-</body>
-</html>
-`
+/** The rooms the Worker draws itself, besides those not built yet. */
+const WORKER_ROOMS = new Set(["overview", "usage"])
+
+/** The room a Worker page answers for: the Overview, Usage, and the rooms not built yet. */
+function pageRoom(pathname: string): Room | null {
+  const bare = pathname.replace(/\/$/, "")
+  const room = ROOMS.find(
+    (r) =>
+      !r.page &&
+      !r.path.includes("#") &&
+      (WORKER_ROOMS.has(r.id) || r.status !== "live") &&
+      r.path.replace(/\/$/, "") === bare
+  )
+  return room ?? null
+}
+
+async function renderRoom(
+  request: Request,
+  env: PrivateEnv,
+  options: PrivateOptions,
+  url: URL,
+  room: Room
+): Promise<Response> {
+  if (!url.pathname.endsWith("/")) {
+    return redirect(new URL(`${url.pathname}/${url.search}`, url))
+  }
+  const prefix = privatePrefix(stageOf(url))
+  const stage = stageOf(url)
+  const overview = room.id === "overview"
+  const data = await loadOverview({
+    tiles: overview,
+    usage: overview ? usageStoreOf(env, options) : undefined,
+    stage,
+    db: env.TELEMETRY_DB,
+    invites: options.invites,
+    board: options.board,
+    report: options.report,
+  })
+  const page =
+    room.id === "overview"
+      ? renderOverview(data, prefix)
+      : room.id === "usage"
+        ? await usagePage(env, options, url)
+        : { body: renderPlaceholder(room), meta: placeholderMeta(room), style: PLACEHOLDER_STYLE }
+  const html = renderFrame({
+    url,
+    room,
+    title: room.title,
+    ...page,
+    stylesheet: await findStylesheet(request, env),
+    counts: data.counts,
+    signOut: accessConfigured(env),
+    prefix,
+  })
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })
+}
+
+function usageStoreOf(env: PrivateEnv, options: PrivateOptions): UsageStore | null {
+  return (
+    options.usage ?? (env.TELEMETRY_DB ? d1Usage(env.TELEMETRY_DB as unknown as UsageDb) : null)
+  )
+}
+
+/** The Usage room: this stage's rows of the chosen period, read through the usage store. A read
+ *  that fails is "could not read", never a failed page. */
+async function usagePage(env: PrivateEnv, options: PrivateOptions, url: URL): Promise<UsagePage> {
+  const stage = stageOf(url)
+  const days = usagePeriod(url)
+  const store = usageStoreOf(env, options)
+  let reading: UsageReading | null = null
+  let capped = false
+  if (store) {
+    try {
+      const rows = await store.read({ stage, days })
+      capped = rows.length >= READ_CAP
+      reading = readUsage(rows, { days, now: (options.now ?? Date.now)() })
+    } catch {
+      reading = null
+    }
+  }
+  return renderUsage(reading, { days, stage, capped, cap: READ_CAP })
 }

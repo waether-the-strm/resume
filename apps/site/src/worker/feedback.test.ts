@@ -5,6 +5,9 @@ import { exportJson, exportMarkdown } from "./feedback-export.ts"
 import { handleFeedback, type FeedbackEnv } from "./feedback.ts"
 import { fixtureConfig, fixtureRows } from "./feedback-fixture.ts"
 import { renderPage } from "./feedback-page.ts"
+import { FALLBACK } from "./feedback-page/shared.ts"
+import { memoryInvites } from "./invites.ts"
+import { memoryBoard } from "./board.ts"
 
 const PASSWORD = "correct horse"
 const basic = (password: string, user = "jan"): string => `Basic ${btoa(`${user}:${password}`)}`
@@ -375,11 +378,10 @@ test("a missing stylesheet still closes a row, and loses to strm-ui when the lin
     config: fixtureConfig,
     stylesheet: "/_astro/Base.abc123.css",
   })
-  const fallback = html.indexOf("grid-template-rows:0fr")
-  const link = html.indexOf('href="/_astro/Base.abc123.css"')
-  assert.ok(fallback !== -1 && link !== -1 && fallback < link)
+  // With the stylesheet found, the page does not carry the fallback that would sit after it.
+  assert.ok(html.includes('href="/_astro/Base.abc123.css"') && !html.includes(FALLBACK))
   const bare = renderPage(report(), { config: fixtureConfig })
-  assert.ok(bare.includes("grid-template-rows:0fr") && !bare.includes('rel="stylesheet"'))
+  assert.ok(bare.includes("grid-template-rows:0fr") && !bare.includes("/_astro/"))
 })
 
 test("the stylesheet of the site is linked when the home page names it", async () => {
@@ -394,6 +396,55 @@ test("the stylesheet of the site is linked when the home page names it", async (
     opts()
   )
   assert.ok((await response.text()).includes('href="/_astro/Base.abc123.css"'))
+})
+
+test("the notes page sits in the private frame: rail, bar, crumbs, one h1 and one theme switch", async () => {
+  const response = await handleFeedback(get("/_/feedback/", basic(PASSWORD)), env(), opts())
+  const html = await response.text()
+  assert.ok(html.includes('class="pf-rail"') && html.includes('class="pf-bar"'))
+  assert.ok(html.includes('<li>Testing</li><li aria-current="page">Notes</li>'))
+  assert.equal((html.match(/<h1/g) ?? []).length, 1)
+  assert.ok(html.includes('<h1 class="pf-title">Notes</h1>'))
+  // The frame's switch replaces the panel's own; the exports and the line stay in the page.
+  assert.ok(!html.includes('id="fr-theme"') && html.includes("data-pf-theme"))
+  assert.ok(html.includes('id="export-json"') && html.includes("(Oslo)"))
+  // The rail carries the counts read for the page, without a second read.
+  assert.ok(html.includes('data-count="notesNew"'))
+  assert.ok(html.includes('aria-current="page"><span class="ui-nav__label">Notes'))
+})
+
+test("the invitations and the board are rooms of their own, and the notes page has neither", async () => {
+  const store = memoryInvites()
+  await store.create({ name: "Room Tester", variant: "b", note: "" })
+  const page = async (path: string) =>
+    (
+      await handleFeedback(get(path, basic(PASSWORD)), env(), {
+        ...opts(),
+        invites: store,
+        board: memoryBoard(),
+      })
+    ).text()
+  const notes = await page("/_/feedback/")
+  assert.ok(!notes.includes('id="fr-invites"') && !notes.includes('id="board-h"'))
+  assert.ok(notes.includes("location.replace(to + hash)"))
+  const invites = await page("/_/feedback/invites/")
+  assert.ok(invites.includes('<h1 class="pf-title">Invitations</h1>'))
+  assert.ok(invites.includes("Room Tester") && invites.includes('id="fr-invites"'))
+  assert.ok(invites.includes('<li>Testing</li><li aria-current="page">Invitations</li>'))
+  assert.ok(!invites.includes('id="notes-h"'))
+  const board = await page("/_/game/board/")
+  assert.ok(board.includes('<h1 class="pf-title">Board</h1>'))
+  assert.ok(board.includes('<li>Game</li><li aria-current="page">Board</li>'))
+  assert.ok(!board.includes('id="notes-h"'))
+  const post = await handleFeedback(
+    new Request("https://strm.dev/_/feedback/invites/", {
+      method: "POST",
+      headers: { authorization: basic(PASSWORD) },
+    }),
+    env(),
+    opts()
+  )
+  assert.equal(post.status, 405)
 })
 
 test("delete removes one session and only that", async () => {

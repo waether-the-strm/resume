@@ -1,7 +1,7 @@
 ---
 // strm-ui primitives, assembled by the same components the home page uses, with its real
 // content. The layout around the primitives belongs to those components.
-import Base from "../../layouts/Base.astro"
+import Private from "../../layouts/Private.astro"
 import { privateHref } from "../../lib/stage"
 import Blob from "../../components/Blob.astro"
 import Card from "../../components/Card.astro"
@@ -11,16 +11,19 @@ import Work from "../../components/Work.astro"
 import { coverCopy } from "../../i18n/cover"
 import "@strm/ui/utilities/nest.css"
 import "@strm/ui/components/keys-podium.css"
+import "@strm/ui/app.css"
+
+// The room's two pages, as the row of links under the head (the same list in index.astro).
+const tabs = [
+  { label: "Tokens", href: privateHref("/ui/") },
+  { label: "Primitives", href: privateHref("/ui/primitives/") },
+]
 ---
 
-<Base title="strm-ui primitives">
-  <main>
-    <header class="top">
-      <p class="type-micro kicker-nav">
-        <a href={privateHref("/ui/")}>strm-ui · tokens</a> · primitives
-      </p>
-      <h1 class="type-display">Primitives</h1>
-      <p class="type-lead intro">
+<Private title="strm-ui primitives" heading="Primitives" tabs={tabs}>
+  <div class="ui-page">
+    <div class="top">
+      <p class="pf-lead">
         The few parts the home page is made of, put together roughly the way it will use them. Token
         values are tuned here, on the assembled thing.
       </p>
@@ -38,7 +41,7 @@ import "@strm/ui/components/keys-podium.css"
           <button type="button" data-value="reduced" aria-pressed="false">reduced</button>
         </fieldset>
       </div>
-    </header>
+    </div>
 
     <section aria-labelledby="h-message">
       <h2 id="h-message" class="type-micro part">
@@ -602,6 +605,113 @@ import "@strm/ui/components/keys-podium.css"
       </ul>
     </section>
 
+    <section aria-labelledby="h-dash">
+      <h2 id="h-dash" class="type-micro part">
+        Private dashboard · ui-nav · ui-count · ui-tag · ui-stat · ui-switch
+      </h2>
+      <p class="type-lead intro">
+        The frame of the private pages: a list of rooms, a number per room, and a switch that shows
+        the rooms that are only planned. A room that is not built is dashed and tagged, so it never
+        reads as a live one.
+      </p>
+      <div class="dash">
+        <nav class="ui-nav" aria-label="Private (example)">
+          <ul class="ui-nav__list">
+            <li>
+              <a class="ui-nav__item" href="#h-dash" aria-current="page"
+                ><span class="ui-nav__label">Overview</span></a
+              >
+            </li>
+          </ul>
+          <div class="ui-nav__group">
+            <p class="ui-nav__heading" id="nav-testing">Testing</p>
+            <ul class="ui-nav__list" aria-labelledby="nav-testing">
+              <li>
+                <a class="ui-nav__item" href="#h-dash"
+                  ><span class="ui-nav__label">Notes</span><span class="ui-count"
+                    >3<span class="ui-visually-hidden"> new</span></span
+                  ></a
+                >
+              </li>
+              <li>
+                <a class="ui-nav__item" href="#h-dash"
+                  ><span class="ui-nav__label">Invitations</span></a
+                >
+              </li>
+            </ul>
+          </div>
+          <div class="ui-nav__group">
+            <p class="ui-nav__heading" id="nav-reading">Reading</p>
+            <ul class="ui-nav__list" aria-labelledby="nav-reading">
+              <li>
+                <a class="ui-nav__item is-soon" href="#h-dash"
+                  ><span class="ui-nav__label">Usage</span><span class="ui-tag">soon</span></a
+                >
+              </li>
+            </ul>
+          </div>
+          <div class="ui-nav__group">
+            <p class="ui-nav__heading" id="nav-making">Making</p>
+            <ul class="ui-nav__list" aria-labelledby="nav-making">
+              <li>
+                <a class="ui-nav__item" href="#h-dash"><span class="ui-nav__label">Lab</span></a>
+              </li>
+              <li>
+                <a class="ui-nav__item" href="#h-dash"
+                  ><span class="ui-nav__label">Design system</span></a
+                >
+              </li>
+              <li>
+                <a class="ui-nav__item is-soon" href="#h-dash"
+                  ><span class="ui-nav__label">Docs</span><span class="ui-tag">soon</span></a
+                >
+              </li>
+              <li data-planned hidden>
+                <a class="ui-nav__item is-planned" href="#h-dash"
+                  ><span class="ui-nav__label">Releases</span><span class="ui-tag ui-tag--planned"
+                    >planned</span
+                  ></a
+                >
+              </li>
+            </ul>
+          </div>
+          <label class="ui-switch">
+            <input type="checkbox" role="switch" class="ui-switch__input" data-show-planned />
+            <span class="ui-switch__track" aria-hidden="true"></span>
+            <span class="ui-switch__label">Show planned</span>
+          </label>
+        </nav>
+        <div class="dash__stats">
+          <a class="ui-stat" href="#h-dash">
+            <span class="ui-stat__room">Notes</span>
+            <span class="ui-stat__value">3</span>
+            <span class="ui-stat__line">new notes since your last visit</span>
+          </a>
+          <a class="ui-stat" href="#h-dash">
+            <span class="ui-stat__room">Invitations</span>
+            <span class="ui-stat__value">2</span>
+            <span class="ui-stat__line">invitations open</span>
+          </a>
+          <div class="ui-stat">
+            <span class="ui-stat__value">200</span>
+            <span class="ui-stat__line">visits</span>
+          </div>
+          <a class="ui-stat is-soon" href="#h-dash">
+            <span class="ui-stat__room">Usage <span class="ui-tag">soon</span></span>
+            <span class="ui-stat__value">–</span>
+            <span class="ui-stat__line">visits this week</span>
+          </a>
+          <div class="ui-stat is-planned">
+            <span class="ui-stat__room"
+              >Plan <span class="ui-tag ui-tag--planned">planned</span></span
+            >
+            <span class="ui-stat__value">–</span>
+            <span class="ui-stat__line">days to the premiere</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section aria-labelledby="h-spark">
       <h2 id="h-spark" class="type-micro part">The spark · ui-spark</h2>
       <p class="type-lead intro">
@@ -716,13 +826,20 @@ import "@strm/ui/components/keys-podium.css"
         </div>
       </div>
     </section>
-  </main>
-</Base>
+  </div>
+</Private>
 
 <script>
   import { bindSwitches, createPrefs } from "../../lib/prefs"
 
   bindSwitches(createPrefs())
+
+  const showPlanned = document.querySelector<HTMLInputElement>("[data-show-planned]")
+  showPlanned?.addEventListener("change", () => {
+    document.querySelectorAll<HTMLElement>("[data-planned]").forEach((el) => {
+      el.hidden = !showPlanned.checked
+    })
+  })
 
   const padRange = document.querySelector<HTMLInputElement>("#nest-pad-range")
   const padReadout = document.querySelector(".nest-pad-readout")
@@ -832,25 +949,12 @@ import "@strm/ui/components/keys-podium.css"
   .keys-row .state {
     margin-bottom: var(--space-snug);
   }
-  main {
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: var(--space-page) var(--space-loose) var(--space-stage);
-  }
   h1,
   h2,
   p {
     margin: 0;
   }
 
-  .top {
-    padding-bottom: var(--space-section);
-  }
-  .kicker-nav {
-    color: var(--ink-mute);
-    text-transform: uppercase;
-    margin-bottom: var(--space-snug);
-  }
   .intro {
     max-width: 44ch;
     margin-top: var(--space-base);
@@ -860,7 +964,15 @@ import "@strm/ui/components/keys-podium.css"
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-loose);
-    margin-top: var(--space-block);
+  }
+  /* The lead, then the switches, one block apart: the gap is the column's, not the lead's. */
+  .top {
+    display: grid;
+    gap: var(--space-block);
+    padding-bottom: var(--space-section);
+  }
+  .top > .pf-lead {
+    margin: 0;
   }
   fieldset {
     border: 0;
@@ -933,6 +1045,29 @@ import "@strm/ui/components/keys-podium.css"
   .spec code {
     font: inherit;
     white-space: nowrap;
+  }
+  .dash {
+    display: grid;
+    grid-template-columns: minmax(200px, 260px) 1fr;
+    gap: var(--space-block);
+    align-items: start;
+    margin-top: var(--space-block);
+  }
+  .dash .ui-nav {
+    gap: var(--space-loose);
+  }
+  .dash__stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-snug);
+  }
+  .dash [data-planned][hidden] {
+    display: none;
+  }
+  @media (max-width: 760px) {
+    .dash {
+      grid-template-columns: 1fr;
+    }
   }
   .badges {
     list-style: none;
@@ -1119,9 +1254,6 @@ import "@strm/ui/components/keys-podium.css"
   }
 
   @media (max-width: 760px) {
-    main {
-      padding-inline: var(--space-base);
-    }
     [popover].ui-overlay.motion-menu {
       margin-inline: var(--space-tight);
     }

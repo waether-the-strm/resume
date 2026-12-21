@@ -15,6 +15,7 @@ import { exportJson, exportMarkdown } from "./feedback-export.ts"
 import { personaName } from "./feedback-labels.ts"
 import type { InviteView } from "./feedback.ts"
 import {
+  INVITE_CREATE_SLOT,
   invitesScript,
   invitesStyle,
   invitesStyleWide,
@@ -43,10 +44,8 @@ import {
   formatDate,
   noteId,
   renderFilters,
-  sharedScriptFolds,
   sharedScriptHead,
   sharedScriptMotion,
-  sharedScriptTheme,
   sharedStyleBase,
   sharedStyleButtons,
   sharedStyleFields,
@@ -65,12 +64,25 @@ import {
 import { renderMatrix, variantsScript, variantsStyle } from "./feedback-page/variants.ts"
 import { boardScript, boardStyle, renderBoard } from "./feedback-page/board.ts"
 import type { BoardEntry } from "./board.ts"
+import { ROOMS } from "../lib/private-rooms.ts"
+import { renderFrame, type Counts } from "./private-frame.ts"
 
 // What other files import from here. The code lives in ./feedback-page/, one file for each section.
 export { esc, formatDate, formatDuration } from "./feedback-page/shared.ts"
 export { inviteHref } from "./feedback-page/invites.ts"
 
+/** The three pages of the panel: the notes, and the two rooms that were once its sections. */
+export type PanelRoom = "notes" | "invites" | "board"
+
+const ROOM_ID: Record<PanelRoom, string> = {
+  notes: "notes",
+  invites: "invitations",
+  board: "board",
+}
+
 export interface PageOptions {
+  /** Which page: the notes (default), the invitations room or the board room. */
+  room?: PanelRoom
   /** Href of the built strm-ui stylesheet, when the Worker found it. */
   stylesheet?: string | null
   /** The persona the page is filtered to (an id from the config), or null for everyone. */
@@ -83,53 +95,115 @@ export interface PageOptions {
   invites?: InviteView[] | null | undefined
   /** The game's board, every stage, hidden too. `null` when it could not be read. */
   board?: BoardEntry[] | null | undefined
+  /** The rail's numbers. */
+  counts?: Counts
+  /** The request's address (the frame's breadcrumb and prefix); defaults to the room's own. */
+  url?: URL
+  signOut?: boolean
+  prefix?: "" | "/_"
 }
+
+/** The start of the line under a room's title (the frame draws it): when the data was read. */
+function readAt(report: FeedbackReport): string {
+  return `Read ${esc(formatDate(report.generatedAt))} (Oslo)`
+}
+
+const plural = (n: number, one: string, other: string): string => `${n} ${n === 1 ? one : other}`
+
+const CONFIRM_DIALOG = `<dialog class="fr-dialog ui-overlay" id="confirm" aria-labelledby="confirm-h">
+  <form method="dialog">
+    <h2 id="confirm-h" class="fr-h2">Delete this session?</h2>
+    <p id="confirm-text" class="fr-meta"></p>
+    <div class="fr-actions">
+      <button class="fr-button" value="cancel">Keep it</button>
+      <button class="fr-button fr-danger" value="delete">Delete session</button>
+    </div>
+  </form>
+</dialog>`
+
+/** Old links: the invitations and the board were sections of the notes page, with anchors. A
+ *  script on the notes page sends such a hash to the room that has the section now. */
+const HASH_SCRIPT = `{
+  const toRoom = () => {
+    const hash = location.hash
+    const to = /^#(fr-invites|inv-h|fr-inv-)/.test(hash) ? "/_/feedback/invites/" : /^#(board-h|fr-board)/.test(hash) ? "/_/game/board/" : null
+    if (to) location.replace(to + hash)
+  }
+  toRoom()
+  window.addEventListener("hashchange", toRoom)
+}`
 
 export function renderPage(report: FeedbackReport, options: PageOptions = {}): string {
   const config = options.config ?? feedbackConfig
+  const room = options.room ?? "notes"
+  const roomModel = ROOMS.find((r) => r.id === ROOM_ID[room]) ?? null
+  const invites = options.invites === undefined ? [] : options.invites
+  const url = options.url ?? new URL(roomModel?.path ?? "/_/feedback/", "https://strm.dev")
+  const common = {
+    url,
+    room: roomModel,
+    title: roomModel?.title ?? "Notes",
+    stylesheet: options.stylesheet ?? null,
+    counts: options.counts ?? {},
+    signOut: options.signOut ?? false,
+    prefix: options.prefix ?? "",
+    style: `${options.stylesheet ? "" : FALLBACK}\n${STYLE}`,
+  }
+
+  if (room === "invites") {
+    const count =
+      invites === null
+        ? ""
+        : ` · <span id="fr-inv-answer">${invites.length}</span> <span id="fr-inv-answer-word">${invites.length === 1 ? "invitation" : "invitations"}</span>`
+    return renderFrame({
+      ...common,
+      meta: `${readAt(report)}${count}`,
+      // The creation dialog's opener is the room's action; the script puts it here (none without JavaScript).
+      tools: invites === null ? "" : INVITE_CREATE_SLOT,
+      body: `<div class="fr">
+${renderInvites(report, config, invites, options.persona ?? null)}
+${CONFIRM_DIALOG}
+</div>`,
+      script: `${SCRIPT_HEAD}\n${invitesScript}\n\n${sharedScriptMotion}`,
+    })
+  }
+  if (room === "board") {
+    const board = options.board === undefined ? null : options.board
+    const shown =
+      board === null
+        ? ""
+        : ` · ${plural(board.filter((e) => !e.hidden).length, "time", "times")} shown`
+    return renderFrame({
+      ...common,
+      meta: `${readAt(report)}${shown}`,
+      body: `<div class="fr">
+${renderBoard(board)}
+${CONFIRM_DIALOG}
+</div>`,
+      script: `${SCRIPT_HEAD}\n${sharedScriptMotion}\n\n${boardScript}`,
+    })
+  }
+
   const focused = report.notes.some((n) => n.submissionId === options.focus)
   const persona = focused ? null : (options.persona ?? null)
   const shown = persona === null ? report.notes : report.notes.filter((n) => n.persona === persona)
-  const link = options.stylesheet ? `<link rel="stylesheet" href="${esc(options.stylesheet)}">` : ""
-  const stamp = formatDate(report.generatedAt)
   const exportOptions = { generatedAt: report.generatedAt, persona, config }
   const slug = `${persona ?? "all"}-${report.generatedAt.slice(0, 10)}`
   const dataUrl = (type: string, text: string): string =>
     `data:${type};charset=utf-8,${encodeURIComponent(text)}`
-  const invites = options.invites === undefined ? [] : options.invites
   const heading =
     persona === null
       ? "Notes, newest first"
       : `Notes, persona: ${esc(personaName(config, persona))}`
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<meta name="referrer" content="no-referrer">
-<title>Feedback review</title>
-<script>document.documentElement.classList.add("js")</script>
-<style>${FALLBACK}</style>
-${link}
-<style>${STYLE}</style>
-</head>
-<body>
-<main class="fr">
-<header class="fr-head">
-  <div>
-    <p class="fr-eyebrow">Testing notes, private</p>
-    <h1 class="fr-title">Feedback review</h1>
-    <p class="fr-meta">Read ${esc(stamp)} (Oslo) · ${report.summary.notes} ${report.summary.notes === 1 ? "note" : "notes"}, ${report.summary.sessions} ${report.summary.sessions === 1 ? "session" : "sessions"}</p>
-  </div>
-  <div class="fr-head-tools">
-    <button type="button" class="fr-theme" id="fr-theme" aria-label="Switch to the dark theme"><svg class="fr-sun" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg><svg class="fr-moon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></svg></button>
-  <div class="fr-export" role="group" aria-label="Export the notes shown${persona === null ? "" : ` (${esc(personaName(config, persona))})`}">
+  const exportsHtml = `<div class="fr-export" role="group" aria-label="Export the notes shown${persona === null ? "" : ` (${esc(personaName(config, persona))})`}">
     <a class="fr-button" id="export-json" href="${esc(dataUrl("application/json", exportJson(shown, exportOptions)))}" download="feedback-${esc(slug)}.json">Export JSON</a>
     <a class="fr-button" id="export-md" href="${esc(dataUrl("text/markdown", exportMarkdown(shown, exportOptions)))}" download="feedback-${esc(slug)}.md">Export Markdown</a>
-  </div>
-  </div>
-</header>
+  </div>`
+  return renderFrame({
+    ...common,
+    meta: `${readAt(report)} · ${plural(report.summary.notes, "note", "notes")}, ${plural(report.summary.sessions, "session", "sessions")}`,
+    tools: exportsHtml,
+    body: `<div class="fr">
 ${renderStatus(shown, persona === null ? report.silent : [], invites, config)}
 ${renderFilters(report, config, persona)}
 ${renderMatrix(shown, config)}
@@ -140,27 +214,14 @@ ${renderMatrix(shown, config)}
   </div>
   ${shown.length === 0 ? `<p class="fr-empty">${report.notes.length === 0 ? "No notes yet." : "No notes from this persona."}</p>` : `<div class="fr-notes" id="notes" data-mode="list">\n${shown.map((note, index) => renderNote(note, noteId(shown, index), config)).join("\n")}\n</div>${shown.length > 1 ? PAGER(shown.length) : ""}`}
 </section>
-${renderInvites(report, config, invites, persona)}
-${options.board === undefined ? "" : renderBoard(options.board)}
 ${renderSilent(report.silent)}
 ${renderLegacy(report.legacy)}
 <p class="fr-meta fr-foot"><a href="/_/api/feedback-list" download="feedback-raw-${esc(report.generatedAt.slice(0, 10))}.json">All stored data as raw JSON</a> · <a href="/_/api/usage.json">Usage rows as JSON</a></p>
 <p class="fr-meta fr-measure-off">Opening this page turns measuring off in this browser.</p>
-<dialog class="fr-dialog ui-overlay" id="confirm" aria-labelledby="confirm-h">
-  <form method="dialog">
-    <h2 id="confirm-h" class="fr-h2">Delete this session?</h2>
-    <p id="confirm-text" class="fr-meta"></p>
-    <div class="fr-actions">
-      <button class="fr-button" value="cancel">Keep it</button>
-      <button class="fr-button fr-danger" value="delete">Delete session</button>
-    </div>
-  </form>
-</dialog>
-</main>
-<script>${SCRIPT}</script>
-</body>
-</html>
-`
+${CONFIRM_DIALOG}
+</div>`,
+    script: `${HASH_SCRIPT}\n${SCRIPT_NOTES}`,
+  })
 }
 
 // The sheet and the script are the sections' slices in the order the original single string had
@@ -198,17 +259,12 @@ ${[
 // and that call travels inside the source text: without the first line below the page threw
 // "__name is not defined" the first time such a function ran (a return visit), and every script
 // after it, the notes' rows included, never started.
-const SCRIPT = `
-const __name = (fn) => fn
-${[
-  sharedScriptHead,
-  invitesScript,
-  sharedScriptMotion,
-  sharedScriptFolds,
-  sharedScriptTheme,
-  statusScript,
-  variantsScript,
-  notesScript,
-  boardScript,
-].join("\n\n")}
+//
+// The theme switch is the frame's (one stored theme for the whole private part), so the panel has none of its own.
+const SCRIPT_HEAD = `const __name = (fn) => fn
+${sharedScriptHead}`
+
+const SCRIPT_NOTES = `${SCRIPT_HEAD}
+
+${[sharedScriptMotion, statusScript, variantsScript, notesScript].join("\n\n")}
 `

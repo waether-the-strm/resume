@@ -2,7 +2,7 @@
 // Lab: the pill that splits (ADR 0016). The bench around the pill the cover uses: the same
 // markup, the same strm-ui component (ui-split) and the same script (scripts/split-pill), with a
 // panel to tune it. On production it lives under /_/lab/, behind the gate (ADR 0025).
-import Base from "../../layouts/Base.astro"
+import Private from "../../layouts/Private.astro"
 import { coverCopy } from "../../i18n/cover"
 
 const copy = coverCopy("en")
@@ -10,7 +10,7 @@ const copy = coverCopy("en")
 const fun = "#fun"
 ---
 
-<Base title="Lab · the pill that splits" locale="en">
+<Private title="Lab · the pill that splits" heading="The pill that splits" compact>
   <div class="lab">
     <main class="lab__stage">
       <div class="lab__head">
@@ -35,7 +35,7 @@ const fun = "#fun"
     </main>
     <aside class="lab__panel" data-lab-panel aria-label="Settings"></aside>
   </div>
-</Base>
+</Private>
 
 <script>
   import "../../lab/split-pill/lab.ts"
@@ -46,12 +46,12 @@ const fun = "#fun"
   .lab {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
-    min-height: 100svh;
+    min-height: calc(100svh - var(--pf-bar, 0px));
   }
   .lab__stage {
     position: sticky;
-    top: 0;
-    height: 100svh;
+    top: var(--pf-bar, 0px);
+    height: calc(100svh - var(--pf-bar, 0px));
     display: grid;
     grid-template-rows: auto 1fr auto;
     justify-items: center;
@@ -106,7 +106,7 @@ const fun = "#fun"
   }
   .lab__transport {
     position: sticky;
-    top: 0;
+    top: var(--pf-bar, 0px);
     z-index: 1;
     display: grid;
     gap: var(--space-tight);
@@ -660,7 +660,7 @@ const fun = "#fun"
       border-inline-start: 0;
     }
     .lab[data-show] .lab__stage {
-      height: 100svh;
+      height: calc(100svh - var(--pf-bar, 0px));
       border-bottom: 0;
     }
     /* On a phone the bar is three lines: the motion and Panel, the play controls, the line. */
