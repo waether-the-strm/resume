@@ -1,6 +1,6 @@
 # NOW
 
-Updated 20 Dec 2026. **This file is the state, not the history: at most 100 lines.** Rewrite it; a
+Updated 21 Dec 2026. **This file is the state, not the history: at most 100 lines.** Rewrite it; a
 line added is a line removed. One line per thing, with its issue or ADR. How a thing was built and
 checked goes in `docs/log/`, a decision in `docs/adr/`.
 
@@ -43,8 +43,9 @@ same step.
 - **Branches.** `rebuild` is v2, the default branch, protected. `main` is the released line and
   carries `a3374fb`, tagged `v2.0.5` (20 Dec). **A release, only on Jan's word** (ADR 0023; #47):
   (1) `git push origin origin/rebuild:main`; (2) wait for CI on `main` to be green; (3) start the
-  Release workflow with the version (`release.yml`, #482): it checks CI on `main`, tags it and
-  deploys. A session cannot push a tag itself; a tag pushed by hand still deploys too.
+  Release workflow with the version (`release.yml`, #482; `dry_run` first): it checks CI on `main`,
+  tags it and deploys. A tag pushed by hand deploys too. `deploy.yml` then makes the GitHub Release
+  (#485; `v2.0.0` to `v2.0.5` have theirs; the job's first real run is `v2.0.6`).
 - **Live on strm.dev:** the cover (ADR 0015) with the pill that splits, strains under a mouse, a pen
   or a finger, and hints (ADR 0016, 0018); the game behind it, with its stones and its shared board
   (ADR 0021); the site measuring its own use, anonymously (ADR 0022); the share image (#156).
@@ -70,8 +71,8 @@ same step.
 - **#462, two tests the retry named** (#440 is closed: e2e in 4 minutes, a pull request keeps the
   whole suite, ADR 0023). Open: a first sign of a person the test did not make (`usage.spec.ts:47`)
   and A13's lost spark, which may be the page's; the first step of each is on the issue.
+- **#487:** one release run and a ruleset on `main`; three decisions wait for Jan; before 11 Jan.
 - **Parked:** #467, where a card's actions go (strm-ui), until Jan has used the end card.
-- **#441 then #415:** production's data apart, then the reading of the usage in the private part.
 - **The weekly usage analysis** (Jan, 19 Dec): due 26 and 31 Dec; reports and rows stay local.
 - **Open pull requests:** #342 (#242; needs the lead's review and Jan's thumb on a phone, before 8
   Jan); #410 (#409, `changes requested`); #427 (conflicting; its content is in the roadmap).
@@ -91,7 +92,7 @@ same step.
 
 ## Next step
 
-1. #441: the three options to Jan on one screen. The first usage rows with a country: read them.
+1. #441 and #487: the options to Jan on one screen. The first usage rows with a country: read them.
 2. #462, when a CI run names one of its two tests again; the runner (#420) after the premiere.
 3. Reviews: #342, then #410 when it comes back. A Cursor batch on #96 (#151 first). #415 after #441.
 4. The welcome line and #249 as a `v2.0.x`; then the tester invitations, from the panel on strm.dev.
