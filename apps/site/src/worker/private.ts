@@ -24,7 +24,7 @@ import type { InviteStore } from "./invites.ts"
 import type { BoardStore } from "./board.ts"
 import { renderFrame } from "./private-frame.ts"
 import { loadOverview, renderOverview } from "./private-overview.ts"
-import { renderPlaceholder } from "./private-placeholder.ts"
+import { PLACEHOLDER_STYLE, renderPlaceholder } from "./private-placeholder.ts"
 import { handle, type Env as NotFoundEnv } from "./not-found.ts"
 
 export type PrivateEnv = FeedbackAuthEnv & FeedbackEnv & BoardEnv & NotFoundEnv
@@ -146,7 +146,7 @@ async function renderRoom(
     room,
     title: room.title,
     body: page ? page.body : renderPlaceholder(room),
-    ...(page ? { script: page.script } : {}),
+    ...(page ? { script: page.script } : { style: PLACEHOLDER_STYLE }),
     stylesheet: await findStylesheet(request, env),
     counts: data.counts,
     signOut: accessConfigured(env),
