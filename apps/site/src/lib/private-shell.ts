@@ -14,6 +14,7 @@ import {
   type CountId,
   type Room,
 } from "./private-rooms.ts"
+import { icon, roomIcon } from "./private-icons.ts"
 
 /** The numbers of the rail. `null` is a number that could not be read. */
 export type Counts = Partial<Record<CountId, number | null>>
@@ -76,7 +77,7 @@ function countChip(room: Room, counts: Counts): string {
 
 function navItem(room: Room, current: Room | null, counts: Counts, prefix: Prefix): string {
   const here = current?.id === room.id
-  return `<li${room.status === "planned" ? ` class="is-planned"` : ""}><a class="ui-nav__item${stateClass(room.status)}" href="${esc(roomHref(room, prefix))}"${here ? ` aria-current="page"` : ""}><span class="ui-nav__label">${esc(room.title)}</span>${tag(room)}${countChip(room, counts)}</a></li>`
+  return `<li${room.status === "planned" ? ` class="is-planned"` : ""}><a class="ui-nav__item${stateClass(room.status)}" href="${esc(roomHref(room, prefix))}"${here ? ` aria-current="page"` : ""}>${roomIcon(room.id, "ui-nav__icon")}<span class="ui-nav__label">${esc(room.title)}</span>${tag(room)}${countChip(room, counts)}</a></li>`
 }
 
 /** The nav: the Overview, then each group. `ids` keeps the heading ids of two copies apart. */
@@ -94,23 +95,30 @@ function renderNav(ids: string, current: Room | null, counts: Counts, prefix: Pr
   return `<nav class="ui-nav" aria-label="Private"><div class="ui-nav__group"><ul class="ui-nav__list">${top}</ul></div>${groups}</nav>`
 }
 
-const SUN = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>`
-
+/**
+ * The rail's foot, pinned to its bottom: the planned foot items, then one module of controls
+ * (#496, Jan 21 Dec): "Show planned" on its own row, then a row of buttons that act on this
+ * browser or lead out (the theme, Sign out where Access is the gate, back to strm.dev). Each
+ * button has its icon and a short word; the theme's word and icon say the theme in use.
+ */
 export function renderFoot(options: Pick<ShellOptions, "signOut">): string {
   const planned = FOOT.map(
     (item) =>
-      `<li class="is-planned"><span class="ui-nav__item is-planned" title="${esc(item.line)} (${esc(item.ref)})"><span class="ui-nav__label">${esc(item.title)}</span>${tag(item)}</span></li>`
+      `<li class="is-planned"><span class="ui-nav__item is-planned" title="${esc(item.line)} (${esc(item.ref)})">${roomIcon(item.id, "ui-nav__icon")}<span class="ui-nav__label">${esc(item.title)}</span>${tag(item)}</span></li>`
   ).join("")
   const signOut = options.signOut
-    ? `<li><a class="ui-nav__item" href="/cdn-cgi/access/logout"><span class="ui-nav__label">Sign out</span></a></li>`
+    ? `<a class="pf-controls__btn" href="/cdn-cgi/access/logout">${icon("sign-out")}<span>Sign out</span></a>`
     : ""
   return `<div class="pf-foot">
-<ul class="ui-nav__list">${planned}
-<li class="pf-js-only"><label class="ui-switch"><input type="checkbox" role="switch" class="ui-switch__input" data-pf-planned><span class="ui-switch__track" aria-hidden="true"></span><span class="ui-switch__label">Show planned</span></label></li>
-<li class="pf-js-only"><button type="button" class="ui-nav__item pf-theme" data-pf-theme>${SUN}<span class="ui-nav__label" data-pf-theme-label>Theme</span></button></li>
+<ul class="ui-nav__list pf-foot__planned">${planned}</ul>
+<div class="pf-controls">
+<label class="ui-switch pf-controls__switch pf-js-only"><input type="checkbox" role="switch" class="ui-switch__input" data-pf-planned><span class="ui-switch__track" aria-hidden="true"></span><span class="ui-switch__label">Show planned</span></label>
+<div class="pf-controls__row">
+<button type="button" class="pf-controls__btn pf-theme pf-js-only" data-pf-theme>${icon("sun", "pf-ico pf-ico--light")}${icon("moon", "pf-ico pf-ico--dark")}<span class="ui-visually-hidden">Theme: </span><span data-pf-theme-label>Theme</span></button>
 ${signOut}
-<li><a class="ui-nav__item" href="/"><span class="ui-nav__label">← strm.dev</span></a></li>
-</ul>
+<a class="pf-controls__btn" href="/">${icon("back")}<span>strm.dev</span></a>
+</div>
+</div>
 </div>`
 }
 
@@ -152,7 +160,7 @@ export function renderBar(where: string, parent?: { title: string; href: string 
     : ""
   return `<header class="pf-bar">
   <p class="pf-bar__title"><span class="pf-bar__brand">private · </span>${up}${esc(where)}</p>
-  <a class="pf-menu" href="#pf-rail" data-pf-menu aria-haspopup="dialog" aria-expanded="false">Menu</a>
+  <a class="pf-menu" href="#pf-rail" data-pf-menu aria-haspopup="dialog" aria-expanded="false">${icon("menu")}<span>Menu</span></a>
 </header>`
 }
 
@@ -171,7 +179,7 @@ ${renderFoot(options)}
 
 /** The menu sheet: an empty dialog; the script fills it from the rail when first opened. */
 export function renderSheet(): string {
-  return `<dialog class="ui-overlay ui-overlay--from-end pf-sheet" id="pf-sheet" aria-label="Menu"><div class="pf-sheet__close"><button type="button" data-pf-close>Close</button></div><div class="pf-sheet__body"></div></dialog>`
+  return `<dialog class="ui-overlay ui-overlay--from-start pf-sheet" id="pf-sheet" aria-label="Menu"><div class="pf-sheet__close"><button type="button" data-pf-close>Close</button></div><div class="pf-sheet__body"></div></dialog>`
 }
 
 /** A built page's own path: without the stage's prefix, with a trailing slash. A production
@@ -231,7 +239,8 @@ export function frameScript(themeKey: string): string {
   const dark = () => root.dataset.theme === "dark" || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches)
   const sync = () => {
     for (const box of document.querySelectorAll("[data-pf-planned]")) box.checked = planned()
-    for (const label of document.querySelectorAll("[data-pf-theme-label]")) label.textContent = dark() ? "Theme: dark" : "Theme: light"
+    for (const label of document.querySelectorAll("[data-pf-theme-label]")) label.textContent = dark() ? "Dark" : "Light"
+    for (const button of document.querySelectorAll("[data-pf-theme]")) button.dataset.mode = dark() ? "dark" : "light"
   }
   document.addEventListener("change", (event) => {
     if (!(event.target instanceof Element) || !event.target.matches("[data-pf-planned]")) return

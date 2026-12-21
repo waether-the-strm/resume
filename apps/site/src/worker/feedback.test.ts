@@ -410,7 +410,7 @@ test("the notes page sits in the private frame: rail, bar, crumbs, one h1 and on
   assert.ok(html.includes('id="export-json"') && html.includes("(Oslo)"))
   // The rail carries the counts read for the page, without a second read.
   assert.ok(html.includes('data-count="notesNew"'))
-  assert.ok(html.includes('aria-current="page"><span class="ui-nav__label">Notes'))
+  assert.ok(html.includes('aria-current="page"><svg class="ui-nav__icon"'))
 })
 
 test("the invitations and the board are rooms of their own, and the notes page has neither", async () => {

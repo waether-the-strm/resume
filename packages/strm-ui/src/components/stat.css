@@ -66,6 +66,12 @@ a.ui-stat:hover {
   letter-spacing: var(--type-label-tracking);
   transition: color var(--motion-micro) var(--ease-out);
 }
+/* The room's icon, when the label has one (`<svg class="ui-stat__icon" aria-hidden="true">`). */
+.ui-stat__icon {
+  flex: none;
+  inline-size: var(--stat-icon);
+  block-size: var(--stat-icon);
+}
 a.ui-stat .ui-stat__room::after {
   content: "\2192" / "";
   order: 1;

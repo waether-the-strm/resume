@@ -169,42 +169,122 @@ html.pf-doc :focus-visible,
 .pf-foot {
   margin-block-start: auto;
   padding-block-start: var(--space-base);
-  border-block-start: 1px solid var(--line);
 }
-.pf-foot ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.pf-foot__planned:not(:has(> li)) {
+  display: none;
 }
-/* Every foot row has the nav item's height and the same left edge as its icon or label. */
-.pf-foot .ui-switch {
+.pf-foot__planned {
+  margin-block-end: var(--space-snug);
+}
+/* The controls: one module at the rail's foot (#496, Jan 21 Dec). A raised surface with two
+   rows: the planned switch, then the buttons that act on this browser or lead out. The corner is
+   computed from the buttons' radius, the inset and the border (strm-ui, "Radii and nesting"). */
+.pf-controls {
+  min-inline-size: 0;
+  --pf-ctl-inset: var(--space-hair);
+  --pf-ctl-r: var(--radius-control);
+  display: grid;
+  gap: var(--pf-ctl-inset);
+  padding: var(--pf-ctl-inset);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--pf-ctl-r) + var(--pf-ctl-inset) + 1px);
+  background: var(--paper-raised);
+  font-size: var(--type-label-size);
+}
+.pf-controls__switch {
   display: flex;
   inline-size: 100%;
   box-sizing: border-box;
-  min-block-size: var(--nav-hit);
-  padding: var(--nav-pad);
-  border: 1px solid transparent;
-}
-.pf-theme {
-  justify-content: flex-start;
-  inline-size: 100%;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-snug);
+  min-block-size: var(--nav-hit);
+  padding: 0 var(--space-snug);
+  border-radius: var(--pf-ctl-r);
+  cursor: pointer;
+  transition: background-color var(--motion-micro) var(--ease-out);
 }
-.pf-theme .ui-nav__label {
-  margin: 0;
+.pf-controls__switch:hover {
+  background: var(--nav-hover);
+}
+/* strm-ui's switch, its word moved first, so the track lines up at the module's end. */
+.pf-controls__switch .ui-switch__label {
+  order: -1;
+}
+.pf-controls__switch .ui-switch__track {
   flex: none;
 }
-.pf-theme svg {
-  inline-size: 1.1rem;
-  block-size: 1.1rem;
+.pf-controls__switch:has(.ui-switch__input:focus-visible) .ui-switch__track {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.pf-controls__row {
+  display: flex;
+  gap: var(--pf-ctl-inset);
+  padding-block-start: var(--pf-ctl-inset);
+  border-block-start: 1px solid var(--line);
+}
+html:not(.js) .pf-controls__row {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+/* A button is its icon over its word, so three fit the rail's width and read at a glance. */
+.pf-controls__btn {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-hair);
+  min-inline-size: 0;
+  min-block-size: calc(var(--nav-hit) + var(--space-snug));
+  padding: var(--space-tight) var(--space-hair);
+  font-size: var(--type-micro-size);
+  letter-spacing: var(--type-label-tracking);
+  border: 0;
+  border-radius: var(--pf-ctl-r);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--motion-micro) var(--ease-out);
+}
+.pf-controls__btn:hover {
+  background: var(--nav-hover);
+}
+.pf-controls__btn .pf-ico {
+  color: var(--ink-mute);
+}
+/* The theme's icon says the theme in use; before the script runs, the sun. */
+.pf-theme .pf-ico--dark,
+.pf-theme[data-mode="dark"] .pf-ico--light {
+  display: none;
+}
+.pf-theme[data-mode="dark"] .pf-ico--dark {
+  display: block;
+}
+.pf-ico {
   flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.pf-menu {
+  gap: var(--space-tight);
+}
+.pf-rooms li > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+.pf-rooms__icon {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--ink-mute);
+  translate: 0 0.0625rem;
 }
 html:not(.js) .pf-js-only {
   display: none;
@@ -268,28 +348,33 @@ html.js .pf-rail {
   letter-spacing: var(--type-title-tracking);
 }
 
-/* The sheet: from the end edge, over the page. */
+/* The sheet: from the start edge, where the rail is on a desktop, over the page. */
 .pf-sheet {
   margin: 0;
-  margin-inline-start: auto;
+  margin-inline-end: auto;
   inline-size: min(20rem, 88vw);
   max-inline-size: none;
   block-size: 100dvh;
   max-block-size: none;
   background: var(--paper);
   color: var(--ink);
-  border-inline-start: 1px solid var(--line);
+  border-inline-end: 1px solid var(--line);
 }
 .pf-sheet[open] {
   display: flex;
   flex-direction: column;
 }
 .pf-sheet__body {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 var(--space-base) var(--space-base);
+}
+.pf-sheet__body > .pf-rail__inner {
+  flex: 1 0 auto;
 }
 .pf-sheet__close {
   display: flex;

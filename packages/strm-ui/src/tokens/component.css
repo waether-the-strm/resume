@@ -116,6 +116,8 @@
   --nav-heading-pad: 0 var(--space-snug);
   --nav-hover: color-mix(in oklab, var(--ink) 6%, transparent);
   --nav-current: var(--paper-raised);
+  --nav-icon: 16px;
+  --nav-icon-ink: var(--ink-mute);
 
   /* stat: one number and where it leads, in the feedback panel's tile language */
   --stat-pad: 0 var(--space-base) var(--space-base);
@@ -125,6 +127,7 @@
   --stat-value-weight: 650;
   --stat-lift: -2px;
   --stat-soon-value: var(--ink-mute);
+  --stat-icon: 16px;
 
   /* switch: a native checkbox drawn as a track and a thumb */
   --switch-w: 40px;

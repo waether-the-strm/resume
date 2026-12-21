@@ -283,7 +283,7 @@ for (const viewport of viewports) {
       const dark = page.locator("[data-switch='theme'] button[data-value='dark']")
       await dark.click()
       await expect(html).toHaveAttribute("data-theme", "dark")
-      await expect(label).toHaveText("Theme: dark")
+      await expect(label).toHaveText("Dark")
       if (!phone) {
         await page.locator("#pf-rail [data-pf-theme]").click()
         await expect(html).toHaveAttribute("data-theme", "light")

@@ -12,6 +12,7 @@ import { coverCopy } from "../../i18n/cover"
 import "@strm/ui/utilities/nest.css"
 import "@strm/ui/components/keys-podium.css"
 import "@strm/ui/app.css"
+import { roomIcon } from "../../lib/private-icons"
 
 // The room's two pages, as the row of links under the head (the same list in index.astro).
 const tabs = [
@@ -619,7 +620,9 @@ const tabs = [
           <ul class="ui-nav__list">
             <li>
               <a class="ui-nav__item" href="#h-dash" aria-current="page"
-                ><span class="ui-nav__label">Overview</span></a
+                ><Fragment set:html={roomIcon("overview", "ui-nav__icon")} /><span
+                  class="ui-nav__label">Overview</span
+                ></a
               >
             </li>
           </ul>
@@ -628,14 +631,16 @@ const tabs = [
             <ul class="ui-nav__list" aria-labelledby="nav-testing">
               <li>
                 <a class="ui-nav__item" href="#h-dash"
-                  ><span class="ui-nav__label">Notes</span><span class="ui-count"
-                    >3<span class="ui-visually-hidden"> new</span></span
-                  ></a
+                  ><Fragment set:html={roomIcon("notes", "ui-nav__icon")} /><span
+                    class="ui-nav__label">Notes</span
+                  ><span class="ui-count">3<span class="ui-visually-hidden"> new</span></span></a
                 >
               </li>
               <li>
                 <a class="ui-nav__item" href="#h-dash"
-                  ><span class="ui-nav__label">Invitations</span></a
+                  ><Fragment set:html={roomIcon("invitations", "ui-nav__icon")} /><span
+                    class="ui-nav__label">Invitations</span
+                  ></a
                 >
               </li>
             </ul>
@@ -645,7 +650,9 @@ const tabs = [
             <ul class="ui-nav__list" aria-labelledby="nav-reading">
               <li>
                 <a class="ui-nav__item is-soon" href="#h-dash"
-                  ><span class="ui-nav__label">Usage</span><span class="ui-tag">soon</span></a
+                  ><Fragment set:html={roomIcon("usage", "ui-nav__icon")} /><span
+                    class="ui-nav__label">Usage</span
+                  ><span class="ui-tag">soon</span></a
                 >
               </li>
             </ul>
@@ -654,23 +661,31 @@ const tabs = [
             <p class="ui-nav__heading" id="nav-making">Making</p>
             <ul class="ui-nav__list" aria-labelledby="nav-making">
               <li>
-                <a class="ui-nav__item" href="#h-dash"><span class="ui-nav__label">Lab</span></a>
+                <a class="ui-nav__item" href="#h-dash"
+                  ><Fragment set:html={roomIcon("lab", "ui-nav__icon")} /><span
+                    class="ui-nav__label">Lab</span
+                  ></a
+                >
               </li>
               <li>
                 <a class="ui-nav__item" href="#h-dash"
-                  ><span class="ui-nav__label">Design system</span></a
+                  ><Fragment set:html={roomIcon("design-system", "ui-nav__icon")} /><span
+                    class="ui-nav__label">Design system</span
+                  ></a
                 >
               </li>
               <li>
                 <a class="ui-nav__item is-soon" href="#h-dash"
-                  ><span class="ui-nav__label">Docs</span><span class="ui-tag">soon</span></a
+                  ><Fragment set:html={roomIcon("docs", "ui-nav__icon")} /><span
+                    class="ui-nav__label">Docs</span
+                  ><span class="ui-tag">soon</span></a
                 >
               </li>
               <li data-planned hidden>
                 <a class="ui-nav__item is-planned" href="#h-dash"
-                  ><span class="ui-nav__label">Releases</span><span class="ui-tag ui-tag--planned"
-                    >planned</span
-                  ></a
+                  ><Fragment set:html={roomIcon("releases", "ui-nav__icon")} /><span
+                    class="ui-nav__label">Releases</span
+                  ><span class="ui-tag ui-tag--planned">planned</span></a
                 >
               </li>
             </ul>

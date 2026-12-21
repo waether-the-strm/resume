@@ -2,6 +2,7 @@
 // (hidden until "Show planned"), then every room with its line. `loadOverview` reads D1 with the
 // panel's readers; a read that fails is a "–" and "could not read", never a failed page.
 
+import { roomIcon } from "../lib/private-icons.ts"
 import { ROOMS, roomHref, type Room } from "../lib/private-rooms.ts"
 import { d1Board, type BoardDb, type BoardStore } from "./board.ts"
 import { loadReport, type FeedbackDb, type FeedbackReport } from "./feedback-data.ts"
@@ -148,7 +149,7 @@ function tile(t: Tile, data: OverviewData, prefix: "" | "/_"): string {
       ? ` <span class="ui-tag">soon</span>`
       : ""
   // The panel's order: the room's name on top (the CSS adds the arrow), the figure, the line.
-  return `<li${planned ? ` class="is-planned"` : ""}><a class="${cls}" href="${esc(roomHref(t.room, prefix))}"><span class="ui-stat__room">${esc(t.room.title)}${mark}</span><span class="ui-stat__value"${t.count ? ` data-count-value="${t.count}"` : ""}>${shown}</span><span class="ui-stat__line"${t.count ? ` data-count-line="${t.count}" data-line="${esc(t.line)}"` : ""}>${esc(line)}</span></a></li>`
+  return `<li${planned ? ` class="is-planned"` : ""}><a class="${cls}" href="${esc(roomHref(t.room, prefix))}"><span class="ui-stat__room">${roomIcon(t.room.id, "ui-stat__icon")}${esc(t.room.title)}${mark}</span><span class="ui-stat__value"${t.count ? ` data-count-value="${t.count}"` : ""}>${shown}</span><span class="ui-stat__line"${t.count ? ` data-count-line="${t.count}" data-line="${esc(t.line)}"` : ""}>${esc(line)}</span></a></li>`
 }
 
 export function renderOverview(
@@ -174,7 +175,7 @@ export function renderOverview(
         room.status === "live"
           ? `<a href="${esc(roomHref(room, prefix))}">${esc(room.title)}</a>`
           : esc(room.title)
-      return `<li${cls}><span>${title}${mark}</span><p>${esc(room.line)}</p></li>`
+      return `<li${cls}><span>${roomIcon(room.id, "pf-rooms__icon")}${title}${mark}</span><p>${esc(room.line)}</p></li>`
     })
     .join("")
   const body = `<ul class="pf-tiles" aria-label="Rooms with a number">${tiles}</ul>
