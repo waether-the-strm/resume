@@ -109,6 +109,32 @@ jobs:
           git push --dry-run origin "refs/tags/$VERSION"
           echo "Rehearsed: main and $VERSION can be pushed to $SHA." >> "$GITHUB_STEP_SUMMARY"
 
+  # Jan's phone: when promote starts waiting for him, a comment on the pinned issue "Releases"
+  # (label `releases`, #493) mentions him with the run's link, so the push notification leads
+  # straight to the approval. The GitHub app can only cancel a run; the link opens in the browser.
+  ask:
+    needs: [ci, rehearse]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Ask Jan on the Releases issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.triggering_actor }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          issue=$(gh issue list --label releases --state open --json number --jq '.[0].number // empty')
+          [ -n "$issue" ] || { echo "::warning::No open issue with the label releases: nobody was asked."; exit 0; }
+          gh issue comment "$issue" --body "@waether-the-strm **$VERSION** waits for your approval: $URL
+          Commit \`${SHA:0:7}\`, started by $ACTOR. Open the link in the browser, then Review deployments, \`production\`, Approve and deploy."
+
   promote:
     needs: [ci, rehearse]
     if: ${{ !inputs.dry_run }}
