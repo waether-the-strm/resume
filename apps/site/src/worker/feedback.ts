@@ -7,7 +7,10 @@
 import { cleanName, nextVariant, readText, type FeedbackConfig } from "@strm/feedback"
 import { authorize, type AuthOptions, type FeedbackAuthEnv } from "./feedback-auth.ts"
 import { deleteSession, loadReport, type FeedbackDb, type FeedbackReport } from "./feedback-data.ts"
-import { renderPage } from "./feedback-page.ts"
+import { renderPage, type PanelRoom } from "./feedback-page.ts"
+import { accessConfigured } from "./access.ts"
+import { countsOf } from "./private-overview.ts"
+import { privatePrefix } from "../lib/stage.ts"
 import {
   d1Invites,
   inviteStatus,
@@ -18,7 +21,7 @@ import {
   type InviteStore,
 } from "./invites.ts"
 import type { Assets } from "./not-found.ts"
-import { d1Board, type BoardDb, type BoardStore } from "./board.ts"
+import { d1Board, stageOf, type BoardDb, type BoardStore } from "./board.ts"
 import { feedbackConfig } from "../testing/config.ts"
 import {
   d1Usage,
@@ -34,6 +37,14 @@ export interface FeedbackEnv extends FeedbackAuthEnv {
 }
 
 export const PAGE_PATH = "/_/feedback/"
+/** The rooms that were sections of the notes page (#496). */
+export const INVITES_PAGE_PATH = "/_/feedback/invites/"
+export const BOARD_PAGE_PATH = "/_/game/board/"
+const PAGES: Record<string, PanelRoom> = {
+  [PAGE_PATH]: "notes",
+  [INVITES_PAGE_PATH]: "invites",
+  [BOARD_PAGE_PATH]: "board",
+}
 export const LIST_PATH = "/_/api/feedback-list"
 const DELETE_PREFIX = "/_/api/feedback/"
 export const INVITES_PATH = "/_/api/invites"
@@ -47,7 +58,7 @@ export type InviteView = Invite & { status: InviteStatus; feedbackAt: string | n
 /** True for the addresses this module answers. Used by the Worker entry to route. */
 export function isFeedbackPath(pathname: string): boolean {
   return (
-    pathname === PAGE_PATH ||
+    pathname in PAGES ||
     pathname === LIST_PATH ||
     pathname === INVITES_PATH ||
     pathname.startsWith(DELETE_PREFIX) ||
@@ -93,20 +104,36 @@ async function route(
   const db = env.TELEMETRY_DB
   if (!db) return json(503, { error: "no database" })
 
-  if (url.pathname === PAGE_PATH) {
+  const room = PAGES[url.pathname]
+  if (room) {
     if (request.method !== "GET" && request.method !== "HEAD") return json(405, { error: "method" })
     // An unknown persona is no filter, so a stale link still shows the notes.
     const raw = url.searchParams.get("persona")
     const config: FeedbackConfig = options.config ?? feedbackConfig
     const persona = config.personas.find((p) => p.id === raw)?.id ?? null
-    const report = await loadReport(db, new Date(), config)
+    const now = new Date()
+    const report = await loadReport(db, now, config)
     const store = options.invites ?? d1Invites(db as unknown as InviteDb)
+    const invites = await loadInviteViews(store, report)
+    const board = await (options.board ?? d1Board(db as unknown as BoardDb))
+      .all(50)
+      .catch(() => null)
+    // The rail's numbers come from what this page has read: nothing is read twice.
+    const counts = countsOf(
+      { noteTimes: report.notes.map((note) => note.receivedAt), invites, board },
+      now
+    )
     const html = renderPage(report, {
+      room,
       persona,
       focus: url.searchParams.get("note"),
       config,
-      invites: await loadInviteViews(store, report),
-      board: await (options.board ?? d1Board(db as unknown as BoardDb)).all(50).catch(() => null),
+      invites,
+      board,
+      counts,
+      url,
+      signOut: accessConfigured(env),
+      prefix: privatePrefix(stageOf(url)),
       stylesheet: await findStylesheet(request, env),
     })
     return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })
@@ -268,7 +295,7 @@ async function readCreate(request: Request, config: FeedbackConfig): Promise<Cre
 }
 
 /** The built strm-ui stylesheet, found in the home page's `<link>` (its name has a hash). */
-async function findStylesheet(request: Request, env: FeedbackEnv): Promise<string | null> {
+export async function findStylesheet(request: Request, env: FeedbackEnv): Promise<string | null> {
   if (!env.ASSETS) return null
   try {
     const home = await env.ASSETS.fetch(new URL("/", request.url).href)

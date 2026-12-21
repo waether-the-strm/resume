@@ -1,0 +1,102 @@
+---
+// The frame of the private part on the Astro pages of the lab and /ui (#496): the same shell as
+// the Worker's (lib/private-shell.ts), so a lab page is one more room of /_/. Its CSS is
+// imported here, so it ships with these pages only, never with the public ones.
+//
+// The head is the frame's, drawn with the same markup as worker/private-frame.ts (`renderFrame`):
+// the crumbs, the title's row (`h1.pf-title`), one line under it, and for a room of several
+// pages a row of links to them (`tabs`). The page's body follows in the same `main`, so head
+// and body share one left edge and one measure (`--pf-column`).
+//
+// `compact` is for a full-screen experiment: the bar on every width, no rail, no head; the bar
+// says where you are and links back to the room.
+//
+// Sign out: production's gate is Cloudflare Access (ADR 0025; `/_/` answers with an Access login),
+// so a production build draws it. Elsewhere the gate is the password, and there is nothing to
+// sign out of.
+import "@strm/ui/app.css"
+import "../styles/private-frame.css"
+import "../styles/private-page.css"
+import { buildStage, privatePrefix } from "../lib/stage"
+import {
+  SITE_THEME_KEY,
+  frameScript,
+  headScript,
+  renderBar,
+  renderCrumbs,
+  renderRail,
+  renderSheet,
+  renderSkip,
+  roomForPage,
+} from "../lib/private-shell"
+import { roomHref } from "../lib/private-rooms"
+
+export interface Tab {
+  label: string
+  href: string
+}
+
+interface Props {
+  /** The page's h1, and its last crumb when the page is inside a room. */
+  title: string
+  /** The line under the title. */
+  meta?: string | undefined
+  /** The pages of a room of several pages; the one at this address is marked current. */
+  tabs?: Tab[] | undefined
+  compact?: boolean
+}
+const { title, meta, tabs, compact = false } = Astro.props
+const stage = buildStage()
+const prefix = privatePrefix(stage)
+const room = roomForPage(Astro.url.pathname, prefix)
+const here = Astro.url.pathname.replace(/\/?$/, "/")
+// A page of a room of several pages is a leaf too, the room's own address included: the crumb
+// then names the room and the page, as on every other page of it.
+const inside = room !== null && (Astro.url.pathname.replace(prefix, "") !== room.path || !!tabs)
+const crumbs = renderCrumbs(room, title, { leaf: inside ? title : undefined, prefix })
+const parent =
+  compact && room && inside ? { title: room.title, href: roomHref(room, prefix) } : undefined
+const bar = renderBar(parent ? title : (room?.title ?? title), parent)
+const signOut = stage === "production"
+const current = (href: string) => href.replace(/\/?$/, "/") === here
+---
+
+<script is:inline set:html={headScript(null)} />
+<Fragment set:html={renderSkip("pf-content")} />
+<div class:list={["pf", "pf--page", { "pf--compact": compact }]}>
+  <Fragment set:html={bar} />
+  {
+    compact ? (
+      <div class="pf-main" id="pf-content" tabindex="-1">
+        <slot />
+      </div>
+    ) : (
+      <main class="pf-main" id="pf-content" tabindex="-1">
+        <header class="pf-head">
+          <Fragment set:html={crumbs} />
+          <div class="pf-head__row">
+            <h1 class="pf-title">{title}</h1>
+          </div>
+          {meta && <p class="pf-head__meta">{meta}</p>}
+          {tabs && (
+            <nav class="pf-tabs" aria-label={`${room?.title ?? title} pages`}>
+              <ul>
+                {tabs.map((tab) => (
+                  <li>
+                    <a href={tab.href} aria-current={current(tab.href) ? "page" : undefined}>
+                      {tab.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+        </header>
+        <slot />
+      </main>
+    )
+  }
+  <Fragment set:html={renderRail({ room, prefix, signOut })} />
+</div>
+<Fragment set:html={renderSheet()} />
+<script is:inline set:html={frameScript(SITE_THEME_KEY)} />

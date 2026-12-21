@@ -2,7 +2,7 @@
 // The lab (ADR 0017): Jan's experiments, each a bench on the real tokens with a panel to tune
 // it. Never indexed; on production it lives under /_/lab/, behind the gate (ADR 0025). A new experiment adds a row here.
 // The words are a working draft for Jan.
-import Base from "../../layouts/Base.astro"
+import Private from "../../layouts/Private.astro"
 import { privateHref } from "../../lib/stage"
 
 const experiments = [
@@ -14,50 +14,34 @@ const experiments = [
 ]
 ---
 
-<Base title="Lab" locale="en">
-  <main class="lab-index">
-    <h1 class="type-micro lab-index__title">Lab</h1>
-    <p class="type-lead lab-index__line">Things I am trying out. Every setting has a slider.</p>
-    <ul class="lab-index__list">
-      {
-        experiments.map((experiment) => (
-          <li>
-            <a href={experiment.href}>{experiment.title}</a>
-            <p class="lab-index__about">{experiment.line}</p>
-          </li>
-        ))
-      }
-    </ul>
-  </main>
-</Base>
+<Private title="Lab">
+  <p class="pf-lead">Things I am trying out. Every setting has a slider.</p>
+  <ul class="pf-rooms">
+    {
+      experiments.map((experiment) => (
+        <li>
+          <a href={experiment.href}>{experiment.title}</a>
+          <p>{experiment.line}</p>
+        </li>
+      ))
+    }
+  </ul>
+</Private>
 
 <style>
-  .lab-index {
-    max-width: 720px;
-    margin: 0 auto;
-    padding: var(--space-section) var(--space-loose) var(--space-page);
-  }
-  .lab-index__title {
-    margin: 0;
-    color: var(--ink-mute);
-    text-transform: uppercase;
-  }
-  .lab-index__line {
-    margin: var(--space-base) 0 0;
-    color: var(--ink-mute);
-  }
-  .lab-index__list {
-    list-style: none;
-    margin: var(--space-block) 0 0;
-    padding: 0;
-    display: grid;
-    gap: var(--space-loose);
-  }
-  .lab-index__list a {
+  /* The list is the Overview's "All rooms" (.pf-rooms, private-frame.css). Its links get the
+     Worker's quiet underline there from html.pf-doc, which a built page is not; the same here. */
+  .pf-rooms a {
     color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.2em;
+    transition:
+      color var(--motion-micro) var(--ease-out),
+      text-decoration-color var(--motion-micro) var(--ease-out);
   }
-  .lab-index__about {
-    margin: var(--space-snug) 0 0;
-    color: var(--ink-mute);
+  .pf-rooms a:hover {
+    color: var(--accent-text);
+    text-decoration-color: currentColor;
   }
 </style>

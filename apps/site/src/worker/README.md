@@ -5,14 +5,21 @@ The review panel is `/_/feedback/` (`feedback.ts` handler, `feedback-data.ts` re
 line under each note). `feedback-fixture.ts` holds fake rows for tests and local screenshots; the
 page is rendered from them with `renderPage(buildReport(fixtureRows(), now, fixtureConfig))`.
 
-The page is one calm page (#338, ADRs 0019 and 0020): the header (a theme switch and the exports), a
-status block of five tiles (New, Variants, Flags, Devices, Invitations), the persona filter, the
-variants (one row of cards beside a rail of labels; with no note at all, one calm line), the notes
-(one line each), the invitations (folded: a grid of cards, a filter that dims, a dialog to create
-them), sessions without a note, legacy notes. `feedback-status.ts` counts the status lines as data
-(the tiles also keep them as hidden text); `feedback-labels.ts` holds their words. A folded section
-is a native `details` (it opens with a click and no script); the script opens one that the address
-names and remembers each in `localStorage` (`fr-fold`). "New since the last visit" is script only:
+The panel is drawn inside the private frame (#496, `private-frame.ts`): the rail, the phone's bar
+and Menu, the breadcrumb and the frame's own theme switch (the same `fr-theme` key), and the rail's
+numbers come from what the page has read (`countsOf` in `private-overview.ts`). The page has three
+parts, each its own room: `/_/feedback/` (the notes), `/_/feedback/invites/` and `/_/game/board/`
+(the sections that used to be folded at the end of the notes page). `renderPage(report, {room})`
+draws one of them; the notes page sends an old `#fr-invites` or `#board-h` hash to its room.
+
+The notes page is one calm page (#338, ADRs 0019 and 0020): the header (the exports), a status block
+of five tiles (New, Variants, Flags, Devices, Invitations), the persona filter, the variants (one
+row of cards beside a rail of labels; with no note at all, one calm line), the notes (one line
+each), the invitations (folded: a grid of cards, a filter that dims, a dialog to create them),
+sessions without a note, legacy notes. `feedback-status.ts` counts the status lines as data (the
+tiles also keep them as hidden text); `feedback-labels.ts` holds their words. A folded section is a
+native `details` (it opens with a click and no script); the script opens one that the address names
+and remembers each in `localStorage` (`fr-fold`). "New since the last visit" is script only:
 `fr-seen` in `localStorage`, copied to `sessionStorage` (`fr-since`) so a reload in the tab keeps
 the marks. Nothing is recorded on the server. Controls that need the script are not drawn without
 it.
@@ -84,11 +91,13 @@ server). Whatever the page sends for these three is dropped. `Sec-GPC: 1` and `D
 is missing until the migration is applied) is logged as `store_failed`. Rows older than 180 days are
 swept by one request in fifty.
 
-The rows are read as an export, not yet as a tab in the panel:
-`GET /_/api/usage.json?stage=production&days=30`, behind the panel's password. `stage` is
-`production` (the default), `preview` or `local`; `days` is 1 to 180, 30 by default. The answer is
-`{ stage, days, rows }` oldest first, at most 20 000. When migration 0005 is not applied the export
-answers 503 in JSON. The panel's footer links to it.
+The rows are read in the Usage room, `/_/usage/` (#415): `private-usage.ts` draws the reading of
+`usage-reading.ts` (the funnel, the hint, the animations, device and control, friction, visits per
+day and by country), from this stage's rows only, over `?days=7`, `30` (the default) or `all` (180).
+They are also read as an export: `GET /_/api/usage.json?stage=production&days=30`, behind the
+panel's password. `stage` is `production` (the default), `preview` or `local`; `days` is 1 to 180,
+30 by default. The answer is `{ stage, days, rows }` oldest first, at most 20 000. When migration
+0005 is not applied the export answers 503 in JSON. The panel's footer links to it.
 
 Reading the rows: a visit may have several `leave` rows (a tab hidden and shown again). `activeMs`
 is cumulative, so the last one (the largest `atMs`) is the visit's end; its `atMs` counts the time
@@ -106,11 +115,12 @@ off first (`tests/specs/usage.spec.ts`).
 
 ## The private part, `/_/`, and its gate (ADR 0025)
 
-Everything private is under `/_/`: the index, the panel at `/_/feedback/`, its API under `/_/api/`.
-The old `/_feedback-review` redirects. `handlePrivate` (`private.ts`) is the one way in: every
-request under `/_` asks `authorize` (`feedback-auth.ts`) before its address is looked at, and every
-answer, refusals and misses included, carries `private, no-store`, `noindex, nofollow`,
-`x-frame-options: DENY` and `no-referrer`. The gate:
+Everything private is under `/_/`: the index, the panel at `/_/feedback/`, its API under `/_/api/`,
+the Usage room at `/_/usage/`, and a placeholder page for each room not built yet
+(`private-rooms.ts`). The old `/_feedback-review` redirects. `handlePrivate` (`private.ts`) is the
+one way in: every request under `/_` asks `authorize` (`feedback-auth.ts`) before its address is
+looked at, and every answer, refusals and misses included, carries `private, no-store`,
+`noindex, nofollow`, `x-frame-options: DENY` and `no-referrer`. The gate:
 
 - with `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ACCESS_EMAIL` set (production), only a valid
   Cloudflare Access token for that one address opens it (`access.ts`); the password does not;

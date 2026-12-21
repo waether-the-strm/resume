@@ -1,0 +1,101 @@
+/*
+ * Nav: a vertical, grouped list of rooms. The dashboard's rail and the phone's menu sheet use the
+ * same markup; the page decides where it sits. The row is a link: label on the left, a count or a
+ * tag on the right.
+ *
+ *   <nav class="ui-nav" aria-label="Private">
+ *     <ul class="ui-nav__list">
+ *       <li><a class="ui-nav__item" href="/_/" aria-current="page"><span class="ui-nav__label">Overview</span></a></li>
+ *     </ul>
+ *     <div class="ui-nav__group">
+ *       <p class="ui-nav__heading" id="nav-testing">Testing</p>
+ *       <ul class="ui-nav__list" aria-labelledby="nav-testing">
+ *         <li><a class="ui-nav__item" href="/_/feedback/"><span class="ui-nav__label">Notes</span><span class="ui-count">3</span></a></li>
+ *         <li><a class="ui-nav__item is-soon" href="/_/usage/"><span class="ui-nav__label">Usage</span><span class="ui-tag">soon</span></a></li>
+ *         <li><a class="ui-nav__item is-planned" href="/_/releases/"><span class="ui-nav__label">Releases</span><span class="ui-tag ui-tag--planned">planned</span></a></li>
+ *       </ul>
+ *     </div>
+ *   </nav>
+ *
+ * `aria-current="page"` is the room on show: a soft filled row. `is-soon` is a link to a
+ * placeholder: the label is still text colour, the tag says why. `is-planned` has a dashed
+ * outline, so a room that does not exist yet never reads as a live one.
+ */
+.ui-nav {
+  display: grid;
+  gap: var(--nav-group-gap);
+  font-size: var(--nav-size);
+}
+
+.ui-nav__list {
+  display: grid;
+  gap: var(--nav-row-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-nav__group {
+  display: grid;
+  gap: var(--space-hair);
+}
+
+.ui-nav__heading {
+  margin: 0;
+  padding: var(--nav-heading-pad);
+  color: var(--ink-mute);
+  font-size: var(--type-micro-size);
+  font-weight: var(--type-micro-weight);
+  line-height: var(--type-micro-leading);
+  letter-spacing: var(--type-micro-tracking);
+  text-transform: uppercase;
+  font-variation-settings: "MONO" var(--type-micro-voice);
+}
+
+.ui-nav__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-snug);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--nav-hit);
+  padding: var(--nav-pad);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  text-decoration: none;
+  line-height: var(--type-body-leading);
+  transition:
+    background-color var(--motion-micro) var(--ease-out),
+    color var(--motion-micro) var(--ease-out);
+}
+
+.ui-nav__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-nav__item:hover {
+  background: var(--nav-hover);
+}
+
+.ui-nav__item[aria-current="page"] {
+  background: var(--nav-current);
+  font-weight: 600;
+}
+
+/* Not built yet: the label stays text, the quiet weight and the tag carry the meaning. */
+.ui-nav__item.is-soon .ui-nav__label {
+  color: var(--ink-mute);
+}
+
+/* Planned: a dashed outline. The row keeps its box: every row has a transparent border. */
+.ui-nav__item.is-planned {
+  border-style: dashed;
+  border-color: var(--line);
+}
+.ui-nav__item.is-planned .ui-nav__label {
+  color: var(--ink-mute);
+}

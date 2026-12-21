@@ -217,7 +217,7 @@ export function statusLines(input: StatusInput): StatusLine[] {
       id: "invitations",
       label: W.labels.invitations,
       text: invites,
-      href: "#fr-invites",
+      href: "/_/feedback/invites/",
       hidden: false,
     },
   ]

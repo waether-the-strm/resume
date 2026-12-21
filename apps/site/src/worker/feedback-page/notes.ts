@@ -185,7 +185,7 @@ export const notesStyleCards = `.fr-card{background:var(--paper-raised);border-r
 .fr-row[aria-expanded="true"] .fr-note-meta{max-inline-size:26rem;opacity:1}
 .fr-row[aria-expanded="true"] :is(.fr-note-nums,.fr-note-persona,.fr-snippet){display:none}
 .fr-row[aria-expanded="true"] :is(.fr-mini,.fr-note-flags){opacity:0;visibility:hidden}
-@media (max-width:47.99rem){
+@container (max-width:47.99rem){
   .fr-row{block-size:auto;min-block-size:2.75rem;grid-template-columns:auto 2.25rem minmax(0,1fr) auto auto 1rem;grid-template-areas:"chev var name scores flags dev" "chev snip snip snip snip snip"}
   .fr-note-meta{display:none}
   .fr-row[aria-expanded="true"] .fr-note-meta{display:inline-flex;grid-area:snip}
@@ -236,7 +236,7 @@ html:not(.js) .fr-card>.ui-expand__panel>.ui-expand__content{opacity:1}
 .fr-ctx{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:var(--space-snug) var(--space-base);padding-block-start:var(--space-tight)}
 .fr-card-foot{display:flex;justify-content:flex-end}
 html:not(.js) .fr-note-meta{display:inline-flex;max-inline-size:26rem;opacity:1}
-@media (max-width:47.99rem){html:not(.js) .fr-card-head{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:baseline;justify-content:space-between;padding-block-start:var(--space-base)}}`
+@container (max-width:47.99rem){html:not(.js) .fr-card-head{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:baseline;justify-content:space-between;padding-block-start:var(--space-base)}}`
 
 /** Style: flags in a note, its friction and its follow-up. */
 export const notesStyleDetail = `.fr-flags{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base)}
@@ -372,6 +372,8 @@ if (notes) {
   function pinScroll(top) {
     window.scrollTo({ top: Math.max(0, top), behavior: "instant" })
   }
+  // The frame's sticky top bar on a phone (0 where it is not drawn): a step lands the notes below it.
+  const barGap = () => { const bar = document.querySelector(".pf-bar"); return bar ? bar.getBoundingClientRect().height : 0 }
   // Where the page may sit once the notes are at the new height and the spacer is gone.
   function scrollTarget(locked, to) {
     const rect = notes.getBoundingClientRect()
@@ -380,8 +382,9 @@ if (notes) {
     const spacerNow = spacer ? spacer.getBoundingClientRect().height : 0
     const finalHeight = document.documentElement.scrollHeight - locked + to - spacerNow
     const max = Math.max(0, finalHeight - window.innerHeight)
-    const docTop = Math.max(0, rect.top + startY)
-    if (rect.top >= -1) return { startY, target: Math.min(startY, max) }
+    const gap = barGap()
+    const docTop = Math.max(0, rect.top + startY - gap)
+    if (rect.top >= gap - 1) return { startY, target: Math.min(startY, max) }
     return { startY, target: Math.min(docTop, max) }
   }
   function settleNow() {
@@ -392,8 +395,9 @@ if (notes) {
     notes.style.transition = ""
     const rect = notes.getBoundingClientRect()
     const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-    const docTop = Math.max(0, rect.top + window.scrollY)
-    if (rect.top < -1) pinScroll(Math.min(docTop, max))
+    const gap = barGap()
+    const docTop = Math.max(0, rect.top + window.scrollY - gap)
+    if (rect.top < gap - 1) pinScroll(Math.min(docTop, max))
     else pinScroll(Math.min(window.scrollY, max))
   }
   // One eased scroll on --motion-move / --ease-out, the same interval as the height glide.
@@ -478,8 +482,9 @@ if (notes) {
         if (!cancelled && distance >= 1) {
           const rect = notes.getBoundingClientRect()
           const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-          const docTop = Math.max(0, rect.top + window.scrollY)
-          if (rect.top < -1) pinScroll(Math.min(docTop, max))
+          const bar = barGap()
+          const docTop = Math.max(0, rect.top + window.scrollY - bar)
+          if (rect.top < bar - 1) pinScroll(Math.min(docTop, max))
           else if (window.scrollY > max) pinScroll(max)
         }
         if (cancelled) {

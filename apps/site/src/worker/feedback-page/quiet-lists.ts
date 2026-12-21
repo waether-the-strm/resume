@@ -88,7 +88,7 @@ export const quietListsStyleSilent = `.fr-silent{color:var(--ink-mute)}
 .fr-quiet-date{grid-area:date}
 .fr-button.fr-quiet-del{grid-area:act;min-block-size:2.25rem;min-inline-size:0;padding-block:0;padding-inline:var(--space-snug);font-size:var(--type-label-size);transition:opacity var(--motion-micro) var(--ease-out),color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out)}
 @media (hover:hover){.fr-quiet-row>.fr-quiet-del{opacity:0}.fr-quiet-row:hover>.fr-quiet-del,.fr-quiet-row:focus-within>.fr-quiet-del{opacity:1}}
-@media (max-width:47.99rem){.fr-quiet-row{block-size:auto;min-block-size:2.75rem;grid-template-columns:2.25rem minmax(0,1fr) auto auto auto;grid-template-areas:"var name scores dev act" "var snip snip fav date"}.fr-quiet-date{justify-self:end}}`
+@container (max-width:47.99rem){.fr-quiet-row{block-size:auto;min-block-size:2.75rem;grid-template-columns:2.25rem minmax(0,1fr) auto auto auto;grid-template-areas:"var name scores dev act" "var snip snip fav date"}.fr-quiet-date{justify-self:end}}`
 
 /** Style: the first form's notes. */
 export const quietListsStyleLegacy = `.fr-legacy-text{overflow-wrap:anywhere}`

@@ -54,6 +54,8 @@ export interface UsageStore {
    * When more match, the newest `READ_CAP` are kept and then listed oldest first.
    */
   read(query: UsageRead): Promise<StoredUsageRow[]>
+  /** The number of distinct visits of one stage with a row received in the last `days` days. */
+  visits(query: UsageRead): Promise<number>
 }
 
 export interface UsageStatement {
@@ -201,6 +203,9 @@ export const SQL = {
     WHERE stage = ? AND received_at >= datetime('now', ?)
     ORDER BY received_at DESC, id DESC
     LIMIT ?`,
+  visits: `SELECT COUNT(DISTINCT visit) AS visits
+    FROM usage_events
+    WHERE stage = ? AND received_at >= datetime('now', ?)`,
 }
 
 export function d1Usage(db: UsageDb): UsageStore {
@@ -229,6 +234,13 @@ export function d1Usage(db: UsageDb): UsageStore {
         .bind(stage, `-${days} days`, READ_CAP)
         .all<D1UsageRow>()
       return results.map(fromD1).reverse()
+    },
+    async visits({ stage, days }) {
+      const { results } = await db
+        .prepare(SQL.visits)
+        .bind(stage, `-${days} days`)
+        .all<{ visits: number }>()
+      return Number(results[0]?.visits ?? 0)
     },
   }
 }
@@ -290,6 +302,12 @@ export function memoryUsage(): UsageStore & { rows: StoredUsageRow[] } {
         a.receivedAt === b.receivedAt ? a.id - b.id : a.receivedAt < b.receivedAt ? -1 : 1
       )
       return matched.length > READ_CAP ? matched.slice(-READ_CAP) : matched
+    },
+    async visits({ stage, days }) {
+      const before = stamp(Date.now() - days * 86_400_000)
+      return new Set(
+        rows.filter((row) => row.stage === stage && row.receivedAt >= before).map((r) => r.visit)
+      ).size
     },
   }
 }
