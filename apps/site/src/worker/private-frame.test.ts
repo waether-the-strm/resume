@@ -105,3 +105,27 @@ test("a page's title and own style and script are placed", () => {
   assert.match(html, /\.x\{\}<\/style>/)
   assert.match(html, /<script>window\.x=1<\/script>/)
 })
+
+test("the frame draws a room's head: its actions beside the title, one line under it", () => {
+  const html = renderFrame({
+    url: new URL("https://strm.dev/_/feedback/"),
+    room: null,
+    title: "Notes",
+    body: "<p>body</p>",
+    stylesheet: null,
+    meta: "Read today",
+    tools: `<a href="/x">Export</a>`,
+  })
+  assert.match(
+    html,
+    /<div class="pf-head__row"><h1 class="pf-title">Notes<\/h1><div class="pf-head__tools"><a href="\/x">Export<\/a><\/div><\/div>\n<p class="pf-head__meta">Read today<\/p>\n<\/header>\n<p>body<\/p>/
+  )
+  const bare = renderFrame({
+    url: new URL("https://strm.dev/_/"),
+    room: null,
+    title: "Overview",
+    body: "",
+    stylesheet: null,
+  })
+  assert.ok(!bare.includes("pf-head__tools") && !bare.includes("pf-head__meta"))
+})
