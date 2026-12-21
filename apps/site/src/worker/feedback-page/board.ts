@@ -15,13 +15,20 @@ const screenOf = (e: BoardEntry): string => {
 }
 
 /** `null` when the board could not be read (the table is missing): the section says so. */
-export function renderBoard(entries: BoardEntry[] | null): string {
+export function renderBoard(entries: BoardEntry[] | null, open = false): string {
   if (entries === null) {
     return `<section class="fr-silent fr-board" aria-labelledby="board-h">
   <p class="fr-meta" id="board-h">The game's board could not be read (are migrations 0004 and 0006 applied?).</p>
 </section>`
   }
-  if (entries.length === 0) return ""
+  if (entries.length === 0) {
+    // Inside a page of other sections an empty board is no section; as a room it says so.
+    return open
+      ? `<section class="fr-silent fr-board" aria-labelledby="board-h">
+  <p class="fr-empty" id="board-h">No times on the board yet.</p>
+</section>`
+      : ""
+  }
   const shown = entries.filter((e) => !e.hidden).length
   const rows = entries
     .map(
@@ -37,7 +44,7 @@ export function renderBoard(entries: BoardEntry[] | null): string {
     )
     .join("")
   return `<section class="fr-silent fr-board" aria-labelledby="board-h">
-  <details class="ui-expand">
+  <details class="ui-expand"${open ? " open" : ""}>
     <summary class="ui-expand__trigger" id="board-h">The game's board: ${shown} ${shown === 1 ? "time" : "times"} shown</summary>
     <div class="ui-expand__panel"><div class="ui-expand__content">
     <p class="fr-meta">Every saved time, fastest first, by stage and by board (narrow or wide screens, with the size it was played at). Hide takes one off the board and keeps it on record.</p>
@@ -53,7 +60,7 @@ export const boardStyle = `.fr-board-row{grid-template-columns:minmax(0,1fr) aut
 .fr-board-time{grid-area:time;font-variant-numeric:tabular-nums;color:var(--ink)}
 .fr-board-row[data-hidden]{background:color-mix(in oklab,var(--paper-raised) 45%,transparent)}
 .fr-board-row[data-hidden] .fr-name{color:var(--ink-mute);text-decoration:line-through}
-@media (max-width:47.99rem){.fr-board-row{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name name time" "fav date act"}}`
+@media (max-width:47.99rem){.fr-board-row{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name name time" "fav date act"}.fr-board-row .fr-quiet-fav{min-inline-size:0;white-space:normal;overflow-wrap:anywhere}}`
 
 /** Script: Hide, after the one confirm dialog. */
 export const boardScript = `document.addEventListener("click", (event) => {

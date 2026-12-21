@@ -22,7 +22,7 @@ test("the lines come in order, the first hidden for the script to fill", () => {
   assert.equal(all[0]?.hidden, true)
   assert.deepEqual(
     all.map((line) => line.href),
-    [null, "#variants", "#notes-h", null, "#fr-invites"]
+    [null, "#variants", "#notes-h", null, "/_/feedback/invites/"]
   )
 })
 

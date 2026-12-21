@@ -63,3 +63,9 @@ test("a reference is split, and an issue is a link", () => {
   ])
   assert.equal(refLinks("milestone 6")[0]?.url, null)
 })
+
+test("the invitations and the board are rooms with a path of their own, not anchors", () => {
+  assert.equal(roomByPath("/_/feedback/invites/")?.id, "invitations")
+  assert.equal(roomByPath("/_/game/board/")?.id, "board")
+  assert.equal(roomByPath("/_/feedback/")?.id, "notes")
+})

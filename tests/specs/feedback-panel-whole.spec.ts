@@ -54,10 +54,16 @@ async function serve(page: Page, theme?: "light" | "dark"): Promise<void> {
   expect(href, "the built strm-ui stylesheet").toBeTruthy()
   await page.route("**/_/feedback/**", (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
+    const room = new URL(route.request().url()).pathname.includes("/invites/") ? "invites" : "notes"
     return route.fulfill({
       status: 200,
       contentType: "text/html; charset=utf-8",
-      body: renderPage(report, { stylesheet: href as string, config: fixtureConfig, invites }),
+      body: renderPage(report, {
+        room,
+        stylesheet: href as string,
+        config: fixtureConfig,
+        invites,
+      }),
     })
   })
   if (theme) await page.addInitScript((value) => localStorage.setItem("fr-theme", value), theme)
@@ -125,21 +131,27 @@ test.describe("without JavaScript", () => {
 test.describe("the head and the create dialog on a phone", () => {
   test.use({ viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true })
 
-  test("the theme button and both exports share one line; the count sits beside Invitations", async ({
+  test("both exports share one line and stay inside the page; the frame has the bar and Menu", async ({
     page,
   }) => {
     await serve(page)
-    // One line: the three overlap in height, and none runs past the page's edge.
-    const boxes = await page.locator("#fr-theme, #export-json, #export-md").evaluateAll((nodes) =>
+    const boxes = await page.locator("#export-json, #export-md").evaluateAll((nodes) =>
       nodes.map((n) => {
         const r = n.getBoundingClientRect()
         return { top: r.top, bottom: r.bottom, right: r.right }
       })
     )
-    const lowestTop = Math.max(...boxes.map((b) => b.top))
-    const highestBottom = Math.min(...boxes.map((b) => b.bottom))
-    expect(lowestTop, "the three share a line").toBeLessThan(highestBottom)
+    expect(Math.max(...boxes.map((b) => b.top)), "both share a line").toBeLessThan(
+      Math.min(...boxes.map((b) => b.bottom))
+    )
     expect(Math.max(...boxes.map((b) => b.right))).toBeLessThanOrEqual(390)
+    await expect(page.locator(".pf-bar [data-pf-menu]")).toBeVisible()
+    await expect(page.locator("#fr-theme")).toHaveCount(0)
+  })
+
+  test("in the invitations room the count sits beside the heading", async ({ page }) => {
+    await serve(page)
+    await page.goto("/_/feedback/invites/")
     const heading = await page.locator("#inv-h").boundingBox()
     const answer = await page.locator("#fr-inv-answer").boundingBox()
     expect(Math.abs((answer?.y ?? 0) - (heading?.y ?? 99))).toBeLessThan(20)
@@ -149,7 +161,7 @@ test.describe("the head and the create dialog on a phone", () => {
     page,
   }) => {
     await serve(page)
-    await page.locator("#fr-invites > details > summary").tap()
+    await page.goto("/_/feedback/invites/")
     await page.getByRole("button", { name: "Create invitations" }).first().tap()
     const dialog = page.locator("#fr-inv-dialog")
     await expect(dialog).toBeVisible()

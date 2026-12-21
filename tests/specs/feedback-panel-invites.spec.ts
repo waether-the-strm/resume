@@ -73,10 +73,15 @@ async function serve(page: Page): Promise<void> {
     return route.fulfill({
       status: 200,
       contentType: "text/html; charset=utf-8",
-      body: renderPage(report, { stylesheet: href, config: fixtureConfig, invites }),
+      body: renderPage(report, {
+        room: "invites",
+        stylesheet: href,
+        config: fixtureConfig,
+        invites,
+      }),
     })
   })
-  await page.goto("/_/feedback/")
+  await page.goto("/_/feedback/invites/")
   const details = page.locator("#fr-invites > details")
   if (!(await details.evaluate((node: HTMLDetailsElement) => node.open))) {
     await details.locator("> summary").click()

@@ -33,19 +33,43 @@ export function storedTime(value: string): Date {
   return new Date(text)
 }
 
+/** The rail's numbers from what a page has already read. A source that is `null` is a number that
+ *  could not be read. The panel's pages use this with their own reads; the Overview reads first. */
+export function countsOf(
+  read: {
+    noteTimes: string[] | null
+    invites: { status: string }[] | null
+    board: { hidden: boolean; at: string }[] | null
+  },
+  now: Date = new Date()
+): Counts {
+  const since = now.getTime() - WEEK_MS
+  return {
+    notesNew: read.noteTimes
+      ? read.noteTimes.filter((at) => storedTime(at).getTime() >= since).length
+      : null,
+    // Open: a link in the field, not revoked and with no note yet.
+    invitesOpen: read.invites
+      ? read.invites.filter((v) => v.status === "created" || v.status === "opened").length
+      : null,
+    boardWeek: read.board
+      ? read.board.filter((e) => !e.hidden && storedTime(e.at).getTime() >= since).length
+      : null,
+  }
+}
+
 /** Reads what the rail and the tiles count. Each number fails on its own. */
 export async function loadOverview(sources: OverviewSources): Promise<OverviewData> {
   const now = sources.now ?? new Date()
-  const since = now.getTime() - WEEK_MS
-  const counts: Counts = { notesNew: null, invitesOpen: null, boardWeek: null }
   let noteTimes: string[] | null = null
   let report: FeedbackReport | null = null
+  let invites: { status: string }[] | null = null
+  let board: { hidden: boolean; at: string }[] | null = null
   try {
     const read = sources.report ?? (sources.db ? () => loadReport(sources.db!, now) : null)
     if (read) {
       report = await read()
       noteTimes = report.notes.map((note) => note.receivedAt)
-      counts.notesNew = noteTimes.filter((at) => storedTime(at).getTime() >= since).length
     }
   } catch {
     report = null
@@ -53,30 +77,17 @@ export async function loadOverview(sources: OverviewSources): Promise<OverviewDa
   try {
     const store =
       sources.invites ?? (sources.db ? d1Invites(sources.db as unknown as InviteDb) : null)
-    if (store && report) {
-      const views = await loadInviteViews(store, report)
-      // Open: a link in the field, not revoked and with no note yet.
-      if (views) {
-        counts.invitesOpen = views.filter(
-          (v) => v.status === "created" || v.status === "opened"
-        ).length
-      }
-    }
+    if (store && report) invites = await loadInviteViews(store, report)
   } catch {
-    counts.invitesOpen = null
+    invites = null
   }
   try {
     const store = sources.board ?? (sources.db ? d1Board(sources.db as unknown as BoardDb) : null)
-    if (store) {
-      const entries = await store.all(50)
-      counts.boardWeek = entries.filter(
-        (e) => !e.hidden && storedTime(e.at).getTime() >= since
-      ).length
-    }
+    if (store) board = await store.all(50)
   } catch {
-    counts.boardWeek = null
+    board = null
   }
-  return { counts, noteTimes }
+  return { counts: countsOf({ noteTimes, invites, board }, now), noteTimes }
 }
 
 interface Tile {
