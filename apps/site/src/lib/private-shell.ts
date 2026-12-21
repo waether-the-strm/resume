@@ -174,10 +174,23 @@ export function renderSheet(): string {
   return `<dialog class="ui-overlay ui-overlay--from-end pf-sheet" id="pf-sheet" aria-label="Menu"><div class="pf-sheet__close"><button type="button" data-pf-close>Close</button></div><div class="pf-sheet__body"></div></dialog>`
 }
 
-/** The room a built page (`/lab/…`, `/ui/…`, with the stage's prefix) belongs to. */
-export function roomForPage(pathname: string, prefix: Prefix = ""): Room | null {
+/** A built page's own path: without the stage's prefix, with a trailing slash. A production
+ *  build renders `/ui/…` and moves it under `/_/` afterwards, while the links it draws already
+ *  carry the prefix: compare two addresses only through this. */
+export function pagePath(pathname: string, prefix: Prefix = ""): string {
   const bare =
     prefix && pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname
+  return bare.replace(/\/?$/, "/")
+}
+
+/** True when a link drawn on a built page leads to the page itself. */
+export function isSamePage(href: string, pathname: string, prefix: Prefix = ""): boolean {
+  return pagePath(href, prefix) === pagePath(pathname, prefix)
+}
+
+/** The room a built page (`/lab/…`, `/ui/…`, with the stage's prefix) belongs to. */
+export function roomForPage(pathname: string, prefix: Prefix = ""): Room | null {
+  const bare = pagePath(pathname, prefix)
   return ROOMS.find((room) => room.page && bare.startsWith(room.path)) ?? null
 }
 

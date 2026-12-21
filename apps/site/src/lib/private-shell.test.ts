@@ -5,6 +5,8 @@ import {
   SITE_THEME_KEY,
   THEME_KEY,
   headScript,
+  isSamePage,
+  pagePath,
   renderBar,
   renderCrumbs,
   renderFoot,
@@ -125,4 +127,18 @@ test("the bar names the room; with a parent it links back to it", () => {
     inside,
     /<\/a><span class="pf-bar__sep" aria-hidden="true"> \/ <\/span>The pill that splits<\/p>/
   )
+})
+
+test("a built page knows its own links on every stage: the prefix is left out of the comparison", () => {
+  // Production renders /ui/… and serves it under /_/; the tab's link already has the prefix.
+  assert.equal(isSamePage("/_/ui/primitives/", "/ui/primitives/", "/_"), true)
+  assert.equal(isSamePage("/_/ui/", "/ui/primitives/", "/_"), false)
+  assert.equal(isSamePage("/_/ui/", "/ui", "/_"), true)
+  // A page already under the prefix, and a stage without one.
+  assert.equal(isSamePage("/_/ui/", "/_/ui/", "/_"), true)
+  assert.equal(isSamePage("/ui/primitives/", "/ui/primitives", ""), true)
+  assert.equal(isSamePage("/ui/", "/ui/primitives/", ""), false)
+  assert.equal(pagePath("/_/lab/split-pill", "/_"), "/lab/split-pill/")
+  assert.equal(roomForPage("/ui/primitives/", "/_")?.id, "design-system")
+  assert.equal(roomForPage("/_/lab/split-pill/", "/_")?.id, "lab")
 })

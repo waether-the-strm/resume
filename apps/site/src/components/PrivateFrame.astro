@@ -27,6 +27,8 @@ import {
   renderRail,
   renderSheet,
   renderSkip,
+  isSamePage,
+  pagePath,
   roomForPage,
 } from "../lib/private-shell"
 import { roomHref } from "../lib/private-rooms"
@@ -49,16 +51,17 @@ const { title, meta, tabs, compact = false } = Astro.props
 const stage = buildStage()
 const prefix = privatePrefix(stage)
 const room = roomForPage(Astro.url.pathname, prefix)
-const here = Astro.url.pathname.replace(/\/?$/, "/")
 // A page of a room of several pages is a leaf too, the room's own address included: the crumb
 // then names the room and the page, as on every other page of it.
-const inside = room !== null && (Astro.url.pathname.replace(prefix, "") !== room.path || !!tabs)
+const inside = room !== null && (pagePath(Astro.url.pathname, prefix) !== room.path || !!tabs)
 const crumbs = renderCrumbs(room, title, { leaf: inside ? title : undefined, prefix })
 const parent =
   compact && room && inside ? { title: room.title, href: roomHref(room, prefix) } : undefined
 const bar = renderBar(parent ? title : (room?.title ?? title), parent)
 const signOut = stage === "production"
-const current = (href: string) => href.replace(/\/?$/, "/") === here
+// The page is rendered at its own path and its links carry the stage's prefix (on production
+// `/ui/` against `/_/ui/`): the two are compared without it.
+const current = (href: string) => isSamePage(href, Astro.url.pathname, prefix)
 ---
 
 <script is:inline set:html={headScript(null)} />
