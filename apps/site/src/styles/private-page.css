@@ -1,10 +1,56 @@
-/* The frame round a built page (Astro: the lab, /ui), #496: the page column of
-   components/PrivateFrame.astro and the compact frame of a full-screen experiment. Imported
-   there after private-frame.css; the Worker's pages never need it, so it is not in /_/app.css. */
-/* Compact (a full-screen lab): the bar on every width, no rail, no padding round the page. */
-.pf--compact {
-  grid-template-columns: minmax(0, 1fr);
+/* What only a built page (Astro: the lab, /ui) needs of the frame, #496. Imported by
+   components/PrivateFrame.astro after private-frame.css; the Worker's pages never need it, so it
+   is not in /_/app.css. The column, the head and the rail are the frame's own rules. */
+
+/* A room of several pages (the Design system: Tokens, Primitives): one quiet row of links under
+   the head, the current one underlined in the accent, as /ui's THEME and MOTION switches are. */
+.pf-tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-base);
+  margin: var(--space-snug) 0 0;
+  padding: 0;
+  list-style: none;
 }
+.pf-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
+  text-decoration: none;
+  border-block-end: 1px solid transparent;
+  transition:
+    color var(--motion-micro) var(--ease-out),
+    border-color var(--motion-micro) var(--ease-out);
+}
+.pf-tabs a:hover {
+  color: var(--ink);
+}
+.pf-tabs a[aria-current="page"] {
+  color: var(--ink);
+  border-block-end-color: var(--accent);
+}
+
+/* The bar of a page inside a room: the room is a link back. */
+.pf-bar__up {
+  color: var(--ink-mute);
+  font-weight: 400;
+}
+.pf-bar__sep {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+/* Belongs in the frame (private-frame.css), here until it takes it: --pf-bar (3.75rem) is not the bar's height. The bar is the Menu's
+   2.75rem, its padding and its hairline (69px at 390), so a piece sticky at --pf-bar slid 9px
+   under it. The full-screen lab's stage and transport are sticky at --pf-bar. */
+.pf--compact {
+  --pf-bar: calc(2.75rem + 2 * var(--space-snug) + 1px);
+}
+
+/* Compact (a full-screen lab): the bar on every width, no rail, no padding round the page. */
 .pf--compact .pf-main {
   padding: 0;
 }
@@ -29,37 +75,6 @@
   .pf--compact .pf-main {
     grid-column: 1;
     grid-row: auto;
-    padding: 0;
-  }
-}
-/* A built page (Astro) is a column of its own: the crumbs sit above it. */
-.pf-page {
-  min-inline-size: 0;
-}
-.pf-main--page > .pf-page__crumbs {
-  max-inline-size: var(--pf-measure, 1040px);
-  margin-inline: auto;
-  padding: var(--space-base) var(--space-loose) 0;
-}
-.pf-page__crumbs .pf-crumbs ol {
-  margin: 0;
-}
-/* The page's own top padding is large; with the crumb above it, less. */
-.pf-main--page > .pf-page__crumbs + * {
-  padding-block-start: var(--space-block);
-}
-.pf--compact .pf-page__crumbs {
-  display: none;
-}
-/* A built page brings its own padding. */
-.pf-main--page {
-  padding: 0;
-}
-.pf-main--page > * {
-  max-inline-size: none;
-}
-@media (min-width: 761px) {
-  .pf-main--page {
     padding: 0;
   }
 }

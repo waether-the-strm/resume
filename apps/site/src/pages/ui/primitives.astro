@@ -12,16 +12,18 @@ import { coverCopy } from "../../i18n/cover"
 import "@strm/ui/utilities/nest.css"
 import "@strm/ui/components/keys-podium.css"
 import "@strm/ui/app.css"
+
+// The room's two pages, as the row of links under the head (the same list in index.astro).
+const tabs = [
+  { label: "Tokens", href: privateHref("/ui/") },
+  { label: "Primitives", href: privateHref("/ui/primitives/") },
+]
 ---
 
-<Private title="strm-ui primitives" crumb="Primitives">
-  <main>
-    <header class="top">
-      <p class="type-micro kicker-nav">
-        <a href={privateHref("/ui/")}>strm-ui · tokens</a> · primitives
-      </p>
-      <h1 class="type-display">Primitives</h1>
-      <p class="type-lead intro">
+<Private title="strm-ui primitives" heading="Primitives" tabs={tabs}>
+  <div class="ui-page">
+    <div class="top">
+      <p class="pf-lead">
         The few parts the home page is made of, put together roughly the way it will use them. Token
         values are tuned here, on the assembled thing.
       </p>
@@ -39,7 +41,7 @@ import "@strm/ui/app.css"
           <button type="button" data-value="reduced" aria-pressed="false">reduced</button>
         </fieldset>
       </div>
-    </header>
+    </div>
 
     <section aria-labelledby="h-message">
       <h2 id="h-message" class="type-micro part">
@@ -824,7 +826,7 @@ import "@strm/ui/app.css"
         </div>
       </div>
     </section>
-  </main>
+  </div>
 </Private>
 
 <script>
@@ -947,25 +949,12 @@ import "@strm/ui/app.css"
   .keys-row .state {
     margin-bottom: var(--space-snug);
   }
-  main {
-    max-width: 1040px;
-    margin: 0 auto;
-    padding: var(--space-page) var(--space-loose) var(--space-stage);
-  }
   h1,
   h2,
   p {
     margin: 0;
   }
 
-  .top {
-    padding-bottom: var(--space-section);
-  }
-  .kicker-nav {
-    color: var(--ink-mute);
-    text-transform: uppercase;
-    margin-bottom: var(--space-snug);
-  }
   .intro {
     max-width: 44ch;
     margin-top: var(--space-base);
@@ -975,7 +964,15 @@ import "@strm/ui/app.css"
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-loose);
-    margin-top: var(--space-block);
+  }
+  /* The lead, then the switches, one block apart: the gap is the column's, not the lead's. */
+  .top {
+    display: grid;
+    gap: var(--space-block);
+    padding-bottom: var(--space-section);
+  }
+  .top > .pf-lead {
+    margin: 0;
   }
   fieldset {
     border: 0;
@@ -1257,9 +1254,6 @@ import "@strm/ui/app.css"
   }
 
   @media (max-width: 760px) {
-    main {
-      padding-inline: var(--space-base);
-    }
     [popover].ui-overlay.motion-menu {
       margin-inline: var(--space-tight);
     }

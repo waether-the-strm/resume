@@ -1,23 +1,28 @@
 ---
 // A built page of the private part (the lab, /ui): the site's Base inside the private frame
-// (#496). One layout, so every page under src/pages/lab and src/pages/ui gets the same frame.
+// (#496). One layout, so every page under src/pages/lab and src/pages/ui gets the same frame and
+// the same head as the Worker's rooms. The page's own markup is the body under the head: no
+// title, no outer padding, no centring of its own.
 import Base from "./Base.astro"
-import PrivateFrame from "../components/PrivateFrame.astro"
+import PrivateFrame, { type Tab } from "../components/PrivateFrame.astro"
 
 interface Props {
+  /** The document title. */
   title: string
-  /** The page's name in the breadcrumb; the document title when left out. */
-  crumb?: string
+  /** The page's h1 (and its last crumb inside a room); the document title when left out. */
+  heading?: string
+  /** The line under the title. */
+  meta?: string
+  /** The pages of a room of several pages, as a row of links under the head. */
+  tabs?: Tab[]
   /** A full-screen experiment: the frame shrinks to the top bar on every width. */
   compact?: boolean
-  /** The page's own column width, so the crumb lines up with its content (default 1040px). */
-  measure?: string | undefined
 }
-const { title, crumb, compact = false, measure } = Astro.props
+const { title, heading, meta, tabs, compact = false } = Astro.props
 ---
 
 <Base title={title} locale="en">
-  <PrivateFrame title={crumb ?? title} compact={compact} measure={measure}>
+  <PrivateFrame title={heading ?? title} meta={meta} tabs={tabs} compact={compact}>
     <slot />
   </PrivateFrame>
 </Base>

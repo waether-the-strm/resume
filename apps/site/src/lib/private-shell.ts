@@ -143,10 +143,15 @@ export function renderSkip(target = "main"): string {
   return `<a class="pf-skip" href="#${esc(target)}">Skip to the content</a>`
 }
 
-/** The top bar: the room's name and the Menu button (a link to the rail without JavaScript). */
-export function renderBar(where: string): string {
+/** The top bar: the room's name and the Menu button (a link to the rail without JavaScript).
+ *  `parent` is the room a page inside it belongs to (a full-screen lab): the bar then reads
+ *  "Lab / The pill that splits", with the room a link back. */
+export function renderBar(where: string, parent?: { title: string; href: string }): string {
+  const up = parent
+    ? `<a class="pf-bar__up" href="${esc(parent.href)}">${esc(parent.title)}</a><span class="pf-bar__sep" aria-hidden="true"> / </span>`
+    : ""
   return `<header class="pf-bar">
-  <p class="pf-bar__title"><span class="pf-bar__brand">private · </span>${esc(where)}</p>
+  <p class="pf-bar__title"><span class="pf-bar__brand">private · </span>${up}${esc(where)}</p>
   <a class="pf-menu" href="#pf-rail" data-pf-menu aria-haspopup="dialog" aria-expanded="false">Menu</a>
 </header>`
 }
