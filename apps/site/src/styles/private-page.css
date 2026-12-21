@@ -1,0 +1,65 @@
+/* The frame round a built page (Astro: the lab, /ui), #496: the page column of
+   components/PrivateFrame.astro and the compact frame of a full-screen experiment. Imported
+   there after private-frame.css; the Worker's pages never need it, so it is not in /_/app.css. */
+/* Compact (a full-screen lab): the bar on every width, no rail, no padding round the page. */
+.pf--compact {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pf--compact .pf-main {
+  padding: 0;
+}
+.pf--compact .pf-main > * {
+  max-inline-size: none;
+}
+@media (min-width: 761px) {
+  .pf--compact {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .pf--compact .pf-bar {
+    display: flex;
+  }
+  .pf--compact .pf-sheet[open] {
+    display: flex;
+  }
+  .pf--compact .pf-rail,
+  html.js .pf--compact .pf-rail {
+    display: none;
+  }
+  .pf--compact .pf-main {
+    grid-column: 1;
+    grid-row: auto;
+    padding: 0;
+  }
+}
+/* A built page (Astro) is a column of its own: the crumbs sit above it. */
+.pf-page {
+  min-inline-size: 0;
+}
+.pf-main--page > .pf-page__crumbs {
+  max-inline-size: var(--pf-measure, 1040px);
+  margin-inline: auto;
+  padding: var(--space-base) var(--space-loose) 0;
+}
+.pf-page__crumbs .pf-crumbs ol {
+  margin: 0;
+}
+/* The page's own top padding is large; with the crumb above it, less. */
+.pf-main--page > .pf-page__crumbs + * {
+  padding-block-start: var(--space-block);
+}
+.pf--compact .pf-page__crumbs {
+  display: none;
+}
+/* A built page brings its own padding. */
+.pf-main--page {
+  padding: 0;
+}
+.pf-main--page > * {
+  max-inline-size: none;
+}
+@media (min-width: 761px) {
+  .pf-main--page {
+    padding: 0;
+  }
+}

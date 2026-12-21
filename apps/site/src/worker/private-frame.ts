@@ -4,6 +4,10 @@
 // with the Astro pages of the lab and /ui); the layout is styles/private-frame.css, appended to
 // /_/app.css by the build and linked here. This file is the document around them.
 //
+// The head of every room is drawn here, never by the room: the breadcrumb, the title, then
+// (when the room gives them) its actions at the end of the title's row and one line under it.
+// A room's body starts at the same place on every page, and shares the head's left edge.
+//
 // Without JavaScript: the rail is plain links (on a phone it is below the content, and the Menu
 // is a link to it), planned rooms stay hidden, the theme follows the system.
 
@@ -30,8 +34,13 @@ export interface FrameOptions {
   room: Room | null
   /** The page's h1 (and the document title). */
   title: string
-  /** The main column, below the h1. */
+  /** The main column, below the head. */
   body: string
+  /** The line under the title: what was read, and when. HTML, already escaped by the caller. */
+  meta?: string
+  /** The room's own actions (an export, a create button), at the end of the title's row. HTML,
+   *  already escaped by the caller. */
+  tools?: string
   /** A page's own CSS, after the frame's. */
   style?: string
   /** A page's own script, at the end of the body. */
@@ -70,8 +79,10 @@ ${renderSkip("main")}
 <div class="pf">
 ${renderBar(where)}
 <main class="pf-main" id="main" tabindex="-1">
+<header class="pf-head">
 ${renderCrumbs(room, options.title)}
-<h1 class="pf-title">${esc(options.title)}</h1>
+<div class="pf-head__row"><h1 class="pf-title">${esc(options.title)}</h1>${options.tools ? `<div class="pf-head__tools">${options.tools}</div>` : ""}</div>${options.meta ? `\n<p class="pf-head__meta">${options.meta}</p>` : ""}
+</header>
 ${options.body}
 </main>
 ${renderRail(shell)}

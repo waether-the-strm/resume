@@ -122,8 +122,13 @@ html.pf-doc :focus-visible,
   min-inline-size: 0;
   padding: var(--space-block) var(--space-base) var(--space-section);
 }
+/* The page column: every room's head and body share one left edge and one widest measure. A
+   room narrower than the measure starts at the same edge; none centres itself. */
+.pf {
+  --pf-column: 68rem;
+}
 .pf-main > * {
-  max-inline-size: 68rem;
+  max-inline-size: var(--pf-column);
 }
 .pf-rail {
   order: 3;
@@ -216,6 +221,33 @@ html.js .pf-rail {
 }
 .pf-crumbs a {
   color: inherit;
+}
+/* The head of a room (worker/private-frame.ts): crumbs, the title's row, one line under it. */
+.pf-head {
+  margin: 0 0 var(--space-block);
+}
+.pf-head__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-snug) var(--space-base);
+}
+.pf-head .pf-title {
+  margin: 0;
+}
+.pf-head__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-snug);
+}
+.pf-head__meta {
+  margin: var(--space-snug) 0 0;
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  letter-spacing: var(--type-label-tracking);
 }
 .pf-title {
   margin: 0 0 var(--space-block);
@@ -384,67 +416,5 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
     grid-column: 2;
     grid-row: 1;
     padding: var(--space-section) var(--space-block) var(--space-stage);
-  }
-}
-/* Compact (a full-screen lab): the bar on every width, no rail, no padding round the page. */
-.pf--compact {
-  grid-template-columns: minmax(0, 1fr);
-}
-.pf--compact .pf-main {
-  padding: 0;
-}
-.pf--compact .pf-main > * {
-  max-inline-size: none;
-}
-@media (min-width: 761px) {
-  .pf--compact {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
-  }
-  .pf--compact .pf-bar {
-    display: flex;
-  }
-  .pf--compact .pf-sheet[open] {
-    display: flex;
-  }
-  .pf--compact .pf-rail,
-  html.js .pf--compact .pf-rail {
-    display: none;
-  }
-  .pf--compact .pf-main {
-    grid-column: 1;
-    grid-row: auto;
-    padding: 0;
-  }
-}
-/* A built page (Astro) is a column of its own: the crumbs sit above it. */
-.pf-page {
-  min-inline-size: 0;
-}
-.pf-main--page > .pf-page__crumbs {
-  max-inline-size: var(--pf-measure, 1040px);
-  margin-inline: auto;
-  padding: var(--space-base) var(--space-loose) 0;
-}
-.pf-page__crumbs .pf-crumbs ol {
-  margin: 0;
-}
-/* The page's own top padding is large; with the crumb above it, less. */
-.pf-main--page > .pf-page__crumbs + * {
-  padding-block-start: var(--space-block);
-}
-.pf--compact .pf-page__crumbs {
-  display: none;
-}
-/* A built page brings its own padding. */
-.pf-main--page {
-  padding: 0;
-}
-.pf-main--page > * {
-  max-inline-size: none;
-}
-@media (min-width: 761px) {
-  .pf-main--page {
-    padding: 0;
   }
 }
