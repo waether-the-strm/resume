@@ -45,7 +45,7 @@ test("the breadcrumb is Private / group / room, the last one current", () => {
 
 test("soon and planned rooms carry their class and tag; planned groups are planned too", () => {
   const html = frame()
-  assert.match(html, /class="ui-nav__item is-soon" href="\/_\/usage\/"/)
+  assert.match(html, /class="ui-nav__item is-soon" href="\/_\/docs\/"/)
   assert.match(html, /<span class="ui-tag">soon<\/span>/)
   assert.match(
     html,

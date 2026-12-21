@@ -106,20 +106,9 @@ export const ROOMS: readonly Room[] = [
     path: "/_/usage/",
     title: "Usage",
     group: "reading",
-    status: "soon",
+    status: "live",
     line: "How the site is used: visits and the paths through it, read from the usage rows.",
     ref: "#415",
-    will: [
-      "The funnel: arrived, pressed the pill, chose, started the game, launched, moved, finished, saved.",
-      "Whether visitors waited for the hint or pressed before it.",
-      "Which animations are played.",
-      "Phone or desktop, and which control, in the same funnel.",
-      "A short list of frictions: games never launched, scripts that failed, low frame rates.",
-    ],
-    sketch: {
-      stats: ["arrived", "pressed the pill", "game started", "saved"],
-      columns: ["Step", "Phone", "Desktop"],
-    },
   },
   {
     id: "lab",

@@ -10,6 +10,8 @@ import {
   type UsageType,
   type UsageValue,
 } from "../lib/usage.ts"
+import type { Stage } from "./board.ts"
+import type { StoredUsageRow } from "./usage.ts"
 
 const VISITS = 200
 const DAYS = 14
@@ -497,3 +499,31 @@ export function usageFixture(): SampleVisit[] {
   }
   return visits
 }
+
+/**
+ * The sample visits as stored rows of one stage, as the store reads them back: for the Usage
+ * room's tests and renders. Ids count from 1; every row of a visit has the visit's time.
+ */
+export function usageFixtureRows(stage: Stage = "production"): StoredUsageRow[] {
+  const rows: StoredUsageRow[] = []
+  for (const visit of usageFixture()) {
+    for (const batch of visit.batches) {
+      for (const e of batch.events) {
+        rows.push({
+          id: rows.length + 1,
+          receivedAt: visit.receivedAt,
+          stage,
+          visit: batch.visit,
+          page: batch.page,
+          type: e.t,
+          atMs: e.at,
+          payload: { ...e.f },
+        })
+      }
+    }
+  }
+  return rows
+}
+
+/** The fixture's last instant: a period that ends here holds every sample visit. */
+export const FIXTURE_END = END
