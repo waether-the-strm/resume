@@ -41,9 +41,14 @@ async function serve(
   await page.goto(room === "invites" ? "/_/feedback/invites/" : "/_/feedback/")
 }
 
-/** Opens a folded section (#338) the way a reader does: a click on its summary, once. */
+/** Opens a folded section (#338) the way a reader does: a click on its summary, once. A room
+ *  that is the section (Invitations, #496) has no fold: it only has to be there. */
 async function openFold(page: Page, id: string): Promise<void> {
   const details = page.locator(`${id} > details`)
+  if ((await details.count()) === 0) {
+    await expect(page.locator(id)).toBeVisible()
+    return
+  }
   if (!(await details.evaluate((node: HTMLDetailsElement) => node.open))) {
     await details.locator("> summary").click()
   }
@@ -554,7 +559,8 @@ test.describe("one calm page", () => {
   test("the sections come in order, from the general to the particular", async ({ page }) => {
     await serve(page, four)
     const order = [
-      ".fr-head",
+      // The head is the frame's now (#496): the room's line under the title, then the status.
+      ".pf-head",
       ".fr-status",
       ".fr-filters",
       "#variants",

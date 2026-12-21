@@ -127,14 +127,12 @@ export function renderInvites(
   report: FeedbackReport,
   config: FeedbackConfig,
   invites: InviteView[] | null,
-  persona: string | null,
-  open = false
+  persona: string | null
 ): string {
   const w = INVITE_WORDS
   const D = DIALOG_WORDS
   if (invites === null) {
-    return `<section class="fr-fold fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
-  <h2 id="inv-h" class="fr-h2">${w.heading}</h2>
+    return `<section class="fr-room fr-gen fr-inv" id="fr-invites">
   <p class="fr-empty" id="fr-inv-unreadable">${w.unreadable}</p>
 </section>`
   }
@@ -206,15 +204,11 @@ export function renderInvites(
   }
   const letters = Object.fromEntries(order.map((id) => [id, variantLetter(names[id] ?? id)]))
   const data = { order, names, letters, words: w, dialog: DIALOG_WORDS, states: STATE_CARD }
-  const answer = String(invites.length)
-  return `<section class="fr-fold fr-gen fr-inv" id="fr-invites" aria-labelledby="inv-h">
-<details class="ui-expand" data-fold="invites"${open ? " open" : ""}>
-  <summary class="ui-expand__trigger"><h2 id="inv-h" class="fr-h2">${w.heading}</h2><span class="fr-answer fr-count" id="fr-inv-answer">${esc(answer)}</span></summary>
-  <div class="ui-expand__panel"><div class="ui-expand__content"><div class="fr-fold-body">
+  // The room is the section: no fold, no heading repeating the title (the count is in the head's line).
+  return `<section class="fr-room fr-gen fr-inv" id="fr-invites">
   <div class="fr-inv-barline" id="fr-inv-bar">
     <div class="fr-mode fr-inv-filter fr-inv-segs" id="fr-inv-filter" role="group" aria-label="Show invitations"${invites.length === 0 ? " hidden" : ""}>${segs}</div>
     <label class="fr-inv-hideswitch" id="fr-inv-hide" data-idle${invites.length === 0 ? " hidden" : ""}><input type="checkbox" id="fr-inv-hide-box">Hide dimmed</label>
-    <div class="fr-inv-create" id="fr-inv-create-slot"></div>
   </div>
   <p class="fr-empty" id="fr-inv-empty"${invites.length === 0 ? "" : " hidden"}>${w.empty}</p>
   <p class="fr-empty" id="fr-inv-none" hidden>${w.none}</p>
@@ -248,10 +242,11 @@ ${rows}
   <ul class="fr-gen-counts" id="fr-inv-counts" aria-label="${w.split}">${counts}</ul>
   <template id="fr-inv-tpl">${renderInviteRow(blank, null)}</template>
   <script type="application/json" id="fr-inv-data">${jsonForScript(data)}</script>
-  </div></div></div>
-</details>
 </section>`
 }
+
+/** Where the script puts the creation dialog's opener: the room's action, in the frame's head. */
+export const INVITE_CREATE_SLOT = `<div class="fr-inv-create" id="fr-inv-create-slot"></div>`
 
 /** Style: the invitations list and its form. */
 export const invitesStyle = `.fr-inv-dlg{inline-size:min(46rem,calc(100vw - 2 * var(--space-base)));max-block-size:calc(100dvh - 2 * var(--space-base));padding:0;border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);box-shadow:var(--shadow-raised);box-sizing:border-box}
@@ -303,7 +298,7 @@ html:not(.js) .fr-inv-barline{display:none}
 .fr-inv-segs .fr-seg[aria-pressed="true"] .fr-sw.fr-tone{background:color-mix(in oklab,var(--on-accent) var(--tone,100%),transparent)}
 .fr-inv-segs .fr-seg[aria-pressed="true"] .fr-sw.is-void{background:repeating-linear-gradient(135deg,var(--on-accent) 0 2px,transparent 2px 5px)}
 .fr-inv-create:empty{display:none}
-@media (max-width:47.99rem){.fr-inv-segs{flex-wrap:wrap;white-space:normal}.fr-inv-hideswitch[data-idle]{display:none}}
+@container (max-width:47.99rem){.fr-inv-segs{flex-wrap:wrap;white-space:normal}.fr-inv-hideswitch[data-idle]{display:none}}
 .fr-inv-hideswitch{display:inline-flex;align-items:center;gap:var(--space-tight);min-block-size:2.75rem;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);cursor:pointer;margin-inline-end:auto}
 .fr-inv-hideswitch[data-idle]{visibility:hidden}
 .fr-inv-hideswitch input{appearance:none;inline-size:2rem;block-size:1.125rem;margin:0;border-radius:var(--radius-pill);background:var(--line);position:relative;cursor:pointer;transition:background var(--motion-micro) var(--ease-out)}
@@ -463,8 +458,11 @@ export const invitesScript = `// The invitations. The list and the links are alr
         seg.querySelector(".fr-count").textContent = String(counts[seg.dataset.filter])
       }
       const line = inviteLine({ created: counts.created, opened: counts.opened, feedback: counts.feedback, revoked: counts.revoked }, W.summary)
+      // The count in the head's line under the title (the frame draws it; the room fills the number).
       const head = document.getElementById("fr-inv-answer")
       if (head) head.textContent = String(all.length)
+      const headWord = document.getElementById("fr-inv-answer-word")
+      if (headWord) headWord.textContent = all.length === 1 ? "invitation" : "invitations"
       const tile = document.querySelector("#fr-status-invitations .fr-status-text")
       if (tile) tile.textContent = line
       filterBar.hidden = all.length === 0

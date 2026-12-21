@@ -15,6 +15,7 @@ import { exportJson, exportMarkdown } from "./feedback-export.ts"
 import { personaName } from "./feedback-labels.ts"
 import type { InviteView } from "./feedback.ts"
 import {
+  INVITE_CREATE_SLOT,
   invitesScript,
   invitesStyle,
   invitesStyleWide,
@@ -43,7 +44,6 @@ import {
   formatDate,
   noteId,
   renderFilters,
-  sharedScriptFolds,
   sharedScriptHead,
   sharedScriptMotion,
   sharedStyleBase,
@@ -103,13 +103,12 @@ export interface PageOptions {
   prefix?: "" | "/_"
 }
 
-/** The head of a panel page: the line under the title, and (notes only) the exports. */
-function renderHead(report: FeedbackReport, exportsHtml: string): string {
-  const stamp = formatDate(report.generatedAt)
-  return `<header class="fr-head">
-  <p class="fr-meta">Read ${esc(stamp)} (Oslo) · ${report.summary.notes} ${report.summary.notes === 1 ? "note" : "notes"}, ${report.summary.sessions} ${report.summary.sessions === 1 ? "session" : "sessions"}</p>${exportsHtml}
-</header>`
+/** The start of the line under a room's title (the frame draws it): when the data was read. */
+function readAt(report: FeedbackReport): string {
+  return `Read ${esc(formatDate(report.generatedAt))} (Oslo)`
 }
+
+const plural = (n: number, one: string, other: string): string => `${n} ${n === 1 ? one : other}`
 
 const CONFIRM_DIALOG = `<dialog class="fr-dialog ui-overlay" id="confirm" aria-labelledby="confirm-h">
   <form method="dialog">
@@ -152,25 +151,36 @@ export function renderPage(report: FeedbackReport, options: PageOptions = {}): s
   }
 
   if (room === "invites") {
+    const count =
+      invites === null
+        ? ""
+        : ` · <span id="fr-inv-answer">${invites.length}</span> <span id="fr-inv-answer-word">${invites.length === 1 ? "invitation" : "invitations"}</span>`
     return renderFrame({
       ...common,
+      meta: `${readAt(report)}${count}`,
+      // The creation dialog's opener is the room's action; the script puts it here (none without JavaScript).
+      tools: invites === null ? "" : INVITE_CREATE_SLOT,
       body: `<div class="fr">
-${renderHead(report, "")}
-${renderInvites(report, config, invites, options.persona ?? null, true)}
+${renderInvites(report, config, invites, options.persona ?? null)}
 ${CONFIRM_DIALOG}
 </div>`,
-      script: `${SCRIPT_HEAD}\n${invitesScript}\n\n${sharedScriptMotion}\n\n${sharedScriptFolds}`,
+      script: `${SCRIPT_HEAD}\n${invitesScript}\n\n${sharedScriptMotion}`,
     })
   }
   if (room === "board") {
+    const board = options.board === undefined ? null : options.board
+    const shown =
+      board === null
+        ? ""
+        : ` · ${plural(board.filter((e) => !e.hidden).length, "time", "times")} shown`
     return renderFrame({
       ...common,
+      meta: `${readAt(report)}${shown}`,
       body: `<div class="fr">
-${renderHead(report, "")}
-${renderBoard(options.board === undefined ? null : options.board, true)}
+${renderBoard(board)}
 ${CONFIRM_DIALOG}
 </div>`,
-      script: `${SCRIPT_HEAD}\n${sharedScriptMotion}\n\n${sharedScriptFolds}\n\n${boardScript}`,
+      script: `${SCRIPT_HEAD}\n${sharedScriptMotion}\n\n${boardScript}`,
     })
   }
 
@@ -185,15 +195,15 @@ ${CONFIRM_DIALOG}
     persona === null
       ? "Notes, newest first"
       : `Notes, persona: ${esc(personaName(config, persona))}`
-  const exportsHtml = `
-  <div class="fr-head-tools"><div class="fr-export" role="group" aria-label="Export the notes shown${persona === null ? "" : ` (${esc(personaName(config, persona))})`}">
+  const exportsHtml = `<div class="fr-export" role="group" aria-label="Export the notes shown${persona === null ? "" : ` (${esc(personaName(config, persona))})`}">
     <a class="fr-button" id="export-json" href="${esc(dataUrl("application/json", exportJson(shown, exportOptions)))}" download="feedback-${esc(slug)}.json">Export JSON</a>
     <a class="fr-button" id="export-md" href="${esc(dataUrl("text/markdown", exportMarkdown(shown, exportOptions)))}" download="feedback-${esc(slug)}.md">Export Markdown</a>
-  </div></div>`
+  </div>`
   return renderFrame({
     ...common,
+    meta: `${readAt(report)} · ${plural(report.summary.notes, "note", "notes")}, ${plural(report.summary.sessions, "session", "sessions")}`,
+    tools: exportsHtml,
     body: `<div class="fr">
-${renderHead(report, exportsHtml)}
 ${renderStatus(shown, persona === null ? report.silent : [], invites, config)}
 ${renderFilters(report, config, persona)}
 ${renderMatrix(shown, config)}
@@ -250,11 +260,11 @@ ${[
 // "__name is not defined" the first time such a function ran (a return visit), and every script
 // after it, the notes' rows included, never started.
 //
-// The theme switch is the frame's now (the same `fr-theme` key), so the panel has none of its own.
+// The theme switch is the frame's (one stored theme for the whole private part), so the panel has none of its own.
 const SCRIPT_HEAD = `const __name = (fn) => fn
 ${sharedScriptHead}`
 
 const SCRIPT_NOTES = `${SCRIPT_HEAD}
 
-${[sharedScriptMotion, sharedScriptFolds, statusScript, variantsScript, notesScript].join("\n\n")}
+${[sharedScriptMotion, statusScript, variantsScript, notesScript].join("\n\n")}
 `
