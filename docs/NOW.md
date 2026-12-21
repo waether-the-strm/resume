@@ -1,8 +1,8 @@
 # NOW
 
-Updated 21 Dec 2026. **This file is the state, not the history: at most 100 lines.** Rewrite it; a
-line added is a line removed. One line per thing, with its issue or ADR. How a thing was built and
-checked goes in `docs/log/`, a decision in `docs/adr/`.
+Updated 21 Dec 2026. **This file is the state, not the history: about 100 lines, at most 150.**
+Rewrite it; a line added is a line removed. One line per thing, with its issue or ADR. How a thing
+was built and checked goes in `docs/log/`, a decision in `docs/adr/`.
 
 ## Goal
 

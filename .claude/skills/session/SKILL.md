@@ -57,11 +57,11 @@ lost when the session ends. Everything here is public: no private notes, no empl
 2. **Close what is finished**, with a sentence of evidence in the closing comment. `rebuild` is the
    default branch, so `Closes #n` in a pull request closes the issue on merge and links the two.
 3. **`docs/NOW.md`**: rewrite, do not append. The goal of the phase, the state, what is in progress,
-   the next step. **At most 100 lines** (`wc -l docs/NOW.md`): it is read first by every session,
-   and several sessions edit it. A line added is a line removed. One line per thing, with its issue
-   or ADR; how it was built, what was checked and what went wrong go in the log. Something that is
-   done and released leaves "In progress". It grew to 384 lines in a month by being used as a second
-   log (cut on 20 Dec 2026).
+   the next step. **About 100 lines, at most 150** (Jan, 21 Dec 2026; `wc -l docs/NOW.md`): it is
+   read first by every session, and several sessions edit it. A line added is a line removed. One
+   line per thing, with its issue or ADR; how it was built, what was checked and what went wrong go
+   in the log. Something that is done and released leaves "In progress". It grew to 384 lines in a
+   month by being used as a second log (cut on 20 Dec 2026).
 4. **`docs/log/YYYY-MM-DD.md`**: add to today's file or create it. Sections: Planned, What happened,
    Decided (who decided, link to the ADR), Open, Next. Write for a reader who was not there. Include
    what went wrong and what it taught; that is the useful part.
