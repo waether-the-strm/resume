@@ -154,6 +154,9 @@ Stop and ask on the issue instead:
   `.claude/skills/interaction-coherence/SKILL.md`: one object in several states, close folds rather
   than closes, copy that names a place is true, screenshots of every state in the PR; every change
   of state has a subtle transition timed by `--motion-*` tokens (Motion in the strm-ui skill).
+- The private part (`/_/`: the Overview, the panel's rooms, Usage, the lab's and `/ui`'s frame)
+  follows `.claude/skills/private-dashboard/SKILL.md`: the frame draws every room's head, one
+  column, the panel's look, and a room's numbers are read for the request's stage.
 - Any Polish text (UI, microcopy, testing layer, content) follows `.claude/skills/pl-copy/SKILL.md`;
   agent-written Polish is a draft for Jan until he reviews it.
 - The server renders the finished page in every language. It must stay complete without JavaScript

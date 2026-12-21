@@ -16,7 +16,8 @@ Details: the `session` skill (`.claude/skills/session`).
 
 Before touching `packages/strm-ui` or writing styles in the site: the `strm-ui` skill. Before
 changing copy, content files or schemas: the `content-and-facts` skill. Before trying out an
-animated interaction, or building a panel to tune one: the `motion-lab` skill.
+animated interaction, or building a panel to tune one: the `motion-lab` skill. Before adding a room,
+a tile or a page under `/_/`, or changing its frame: the `private-dashboard` skill.
 
 Other agents work here too, on issues labelled `delegable`. Their contract is `AGENTS.md`; the lead
 session reviews and merges (see the `session` skill, "Delegated work").
