@@ -18,6 +18,16 @@ on:
         description: "Jobs the functional suite is split over. Empty: the variable E2E_SHARDS, else one job."
         required: false
         type: string
+  # The Release workflow tests the commit it is about to release here, before main moves to it
+  # (release.yml). In a called workflow the event is the caller's, workflow_dispatch: so the
+  # input, not the event, says "a release" below.
+  workflow_call:
+    inputs:
+      release:
+        description: "Called by release.yml: e2e unless these files passed it; no ci-broken issue."
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -52,8 +62,8 @@ jobs:
         run: pnpm build
 
   # Decides whether e2e runs, and over how many jobs. A pull request runs it unless every
-  # changed file is docs-only; a manual run always runs it; a push to main runs it unless these
-  # very files have passed it already; the nightly run only when rebuild moved in the last day,
+  # changed file is docs-only; a manual run always runs it; a push to main, and a release run
+  # (release.yml), run it unless these very files have passed it already; the nightly run only when rebuild moved in the last day,
   # and with the same exception; a push to rebuild never does. When in doubt it says "run".
   #
   # "These very files": the tree of the commit, the hash of every file in it. A run that passed
@@ -70,7 +80,7 @@ jobs:
       # To look for the artifact of a run that tested this tree.
       actions: read
     outputs:
-      e2e: ${{ (github.event_name == 'push' && github.ref != 'refs/heads/rebuild' && steps.tree.outputs.tested != 'true') || (steps.nightly.outputs.e2e == 'true' && steps.tree.outputs.tested != 'true') || github.event_name == 'workflow_dispatch' || steps.filter.outputs.e2e == 'true' }}
+      e2e: ${{ (github.event_name == 'push' && github.ref != 'refs/heads/rebuild' && steps.tree.outputs.tested != 'true') || (steps.nightly.outputs.e2e == 'true' && steps.tree.outputs.tested != 'true') || (inputs.release && steps.tree.outputs.tested != 'true') || (github.event_name == 'workflow_dispatch' && !inputs.release) || steps.filter.outputs.e2e == 'true' }}
       tree: ${{ steps.tree.outputs.tree }}
       matrix: ${{ steps.shards.outputs.matrix }}
       sharded: ${{ steps.shards.outputs.sharded }}
@@ -108,12 +118,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY_ID: ${{ github.repository_id }}
           EVENT: ${{ github.event_name }}
+          RELEASE: ${{ inputs.release && 'true' || '' }}
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          # Only a release and the nightly run may skip. A run from a fork does not count, and a
+          # Only a release (a push to main, or a run of release.yml) and the nightly run may skip. A run from a fork does not count, and a
           # lookup that fails counts as "not tested".
-          if [ "$EVENT" = "push" ] || [ "$EVENT" = "schedule" ]; then
+          if [ "$EVENT" = "push" ] || [ "$EVENT" = "schedule" ] || [ "$RELEASE" = "true" ]; then
             run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=e2e-passed-$tree&per_page=30" \
               --jq "[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $REPOSITORY_ID)][0].workflow_run.id // empty" || true)
             if [ -n "$run" ]; then
@@ -316,10 +327,11 @@ jobs:
           path: e2e-passed.txt
           retention-days: 14
 
-  # A red nightly run on rebuild, or a red verify after a merge, opens an issue.
+  # A red nightly run on rebuild, or a red verify after a merge, opens an issue. Not a release
+  # run: it runs on rebuild too, but a red one stops the release and says so itself.
   ci-broken:
     needs: [verify, playwright]
-    if: always() && (needs.verify.result == 'failure' || needs.playwright.result == 'failure') && github.event_name != 'pull_request' && github.ref == 'refs/heads/rebuild'
+    if: always() && (needs.verify.result == 'failure' || needs.playwright.result == 'failure') && github.event_name != 'pull_request' && github.ref == 'refs/heads/rebuild' && !inputs.release
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
