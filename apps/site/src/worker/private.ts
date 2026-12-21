@@ -25,7 +25,7 @@ import type { InviteStore } from "./invites.ts"
 import type { BoardStore } from "./board.ts"
 import { renderFrame } from "./private-frame.ts"
 import { loadOverview, renderOverview } from "./private-overview.ts"
-import { PLACEHOLDER_STYLE, renderPlaceholder } from "./private-placeholder.ts"
+import { PLACEHOLDER_STYLE, placeholderMeta, renderPlaceholder } from "./private-placeholder.ts"
 import { renderUsage, usagePeriod, type UsagePage } from "./private-usage.ts"
 import { readUsage, type UsageReading } from "./usage-reading.ts"
 import { READ_CAP, d1Usage, type UsageDb, type UsageStore } from "./usage.ts"
@@ -155,7 +155,7 @@ async function renderRoom(
       ? renderOverview(data, prefix)
       : room.id === "usage"
         ? await usagePage(env, options, url)
-        : { body: renderPlaceholder(room), style: PLACEHOLDER_STYLE }
+        : { body: renderPlaceholder(room), meta: placeholderMeta(room), style: PLACEHOLDER_STYLE }
   const html = renderFrame({
     url,
     room,

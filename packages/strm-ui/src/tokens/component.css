@@ -112,15 +112,17 @@
   --nav-hit: 36px;
   --nav-pad: var(--space-tight) var(--space-snug);
   --nav-row-gap: 2px;
-  --nav-group-gap: var(--space-loose);
+  --nav-group-gap: var(--space-base);
   --nav-heading-pad: 0 var(--space-snug);
   --nav-hover: color-mix(in oklab, var(--ink) 6%, transparent);
   --nav-current: var(--paper-raised);
 
-  /* stat: one number and where it leads */
-  --stat-pad: var(--space-base) var(--space-base) var(--space-snug);
+  /* stat: one number and where it leads, in the feedback panel's tile language */
+  --stat-pad: 0 var(--space-base) var(--space-base);
   --stat-fill: var(--paper-raised);
-  --stat-value-size: 40px;
+  --stat-label-row: 44px;
+  --stat-value-size: var(--type-title-size);
+  --stat-value-weight: 650;
   --stat-lift: -2px;
   --stat-soon-value: var(--ink-mute);
 
@@ -327,7 +329,6 @@
     --nav-hit: 44px;
     --nav-size: 16px;
     --switch-hit: 44px;
-    --stat-value-size: 34px;
 
     /* phone: ticks only, in a 44px gutter on the right */
     --rail-inset: 0px;

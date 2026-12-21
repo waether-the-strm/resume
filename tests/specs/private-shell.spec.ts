@@ -3,7 +3,11 @@ import { expect, test, type Browser, type Page, type Route } from "@playwright/t
 import { ROOMS } from "../../apps/site/src/lib/private-rooms.ts"
 import { renderFrame } from "../../apps/site/src/worker/private-frame.ts"
 import { renderOverview } from "../../apps/site/src/worker/private-overview.ts"
-import { renderPlaceholder } from "../../apps/site/src/worker/private-placeholder.ts"
+import {
+  PLACEHOLDER_STYLE,
+  placeholderMeta,
+  renderPlaceholder,
+} from "../../apps/site/src/worker/private-placeholder.ts"
 
 // The frame of the private part (/_/, #496): navigation and accessibility. The Worker is not in
 // the static preview, so the pages are drawn by the same renderers the Worker calls and served
@@ -42,6 +46,7 @@ function pageFor(path: string, stylesheet: string): string {
     room,
     title: room.title,
     body: overview ? overview.body : renderPlaceholder(room),
+    ...(overview ? {} : { meta: placeholderMeta(room), style: PLACEHOLDER_STYLE }),
     stylesheet,
     counts,
     signOut: true,
@@ -96,7 +101,7 @@ for (const viewport of viewports) {
     for (const room of rooms) {
       for (const theme of themes) {
         test(`axe: ${room.path} ${theme}`, async ({ page }) => {
-          await page.addInitScript((value) => localStorage.setItem("fr-theme", value), theme)
+          await page.addInitScript((value) => localStorage.setItem("strm-theme", value), theme)
           await open(page, room.path)
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme)
           const results = await new AxeBuilder({ page }).analyze()
@@ -194,7 +199,97 @@ for (const viewport of viewports) {
       await expect(html).toHaveAttribute("data-theme", "light")
       await page.reload()
       await expect(html).toHaveAttribute("data-theme", "light")
+      expect(await page.evaluate(() => localStorage.getItem("strm-theme"))).toBe("light")
     })
+
+    test("a theme kept under the old key is carried over to the shared one once", async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        if (!sessionStorage.getItem("seeded")) {
+          sessionStorage.setItem("seeded", "1")
+          localStorage.setItem("fr-theme", "dark")
+        }
+      })
+      await open(page, "/_/")
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+      const stored = await page.evaluate(() => [
+        localStorage.getItem("strm-theme"),
+        localStorage.getItem("fr-theme"),
+      ])
+      expect(stored).toEqual(["dark", null])
+    })
+
+    test("a built page's frame control follows a theme set by the page itself", async ({
+      page,
+    }) => {
+      await page.goto("/lab/")
+      await expect(page.locator("html.js")).toBeAttached()
+      const nav = await visibleNav(page)
+      const label = nav.locator("[data-pf-theme-label]")
+      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"))
+      await expect(label).toHaveText("Theme: dark")
+      await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"))
+      await expect(label).toHaveText("Theme: light")
+    })
+
+    // Point 3 of the room's contract (series 4): every room's head and body in the same place.
+    for (const room of rooms) {
+      test(`the head and the body share one place and one left edge: ${room.path}`, async ({
+        page,
+      }) => {
+        await open(page, room.path)
+        const box = async (selector: string) => {
+          const b = await page.locator(selector).first().boundingBox()
+          expect(b, selector).not.toBeNull()
+          return b as { x: number; y: number; width: number; height: number }
+        }
+        const crumbs = await box(".pf-crumbs")
+        const head = await box(".pf-head")
+        const first = await box(".pf-head + *")
+        expect(first.x).toBe(head.x)
+        expect(crumbs.x).toBe(head.x)
+        if (phone) {
+          expect((await box(".pf-bar")).height).toBe(69)
+          expect(head.x).toBe(16)
+          expect(crumbs.y).toBe(101)
+        } else {
+          expect(head.x).toBe(280)
+          expect(crumbs.y).toBe(48)
+        }
+        expect(Math.abs((await box("h1.pf-title")).y - (phone ? 132 : 79))).toBeLessThan(1)
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth
+        )
+        expect(overflow, "no horizontal overflow").toBe(false)
+      })
+    }
+
+    test("a tile reads its room, its number, then its line", async ({ page }) => {
+      await open(page, "/_/")
+      await expect(
+        page.getByRole("link", { name: "Notes 3 notes in the last 7 days" })
+      ).toBeVisible()
+      const usage = page.locator(".pf-tiles a.ui-stat", { hasText: "Usage" })
+      await expect(usage).toHaveAccessibleName(/^Usage\b.*–.*visits this week$/)
+    })
+
+    test("the bar is one height on a short built page too", async ({ page }) => {
+      await page.goto("/lab/")
+      const bar = page.locator(".pf-bar")
+      if (phone) expect((await bar.boundingBox())?.height).toBe(69)
+      else await expect(bar).toBeHidden()
+    })
+
+    if (!phone) {
+      test("the rail's foot is not cut at the fold, with Sign out drawn", async ({ page }) => {
+        await open(page, "/_/")
+        const last = page.locator("#pf-rail .pf-foot li").last()
+        await expect(last).toContainText("strm.dev")
+        const b = await last.boundingBox()
+        expect((b?.y ?? 0) + (b?.height ?? 0)).toBeLessThanOrEqual(viewport.height)
+      })
+    }
   })
 }
 

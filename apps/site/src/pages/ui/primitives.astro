@@ -681,31 +681,30 @@ import "@strm/ui/app.css"
         </nav>
         <div class="dash__stats">
           <a class="ui-stat" href="#h-dash">
+            <span class="ui-stat__room">Notes</span>
             <span class="ui-stat__value">3</span>
             <span class="ui-stat__line">new notes since your last visit</span>
-            <span class="ui-stat__room">Notes →</span>
           </a>
           <a class="ui-stat" href="#h-dash">
+            <span class="ui-stat__room">Invitations</span>
             <span class="ui-stat__value">2</span>
             <span class="ui-stat__line">invitations open</span>
-            <span class="ui-stat__room">Invitations →</span>
           </a>
-          <a class="ui-stat" href="#h-dash">
-            <span class="ui-stat__value">5</span>
-            <span class="ui-stat__line">board times this week</span>
-            <span class="ui-stat__room">Board →</span>
-          </a>
+          <div class="ui-stat">
+            <span class="ui-stat__value">200</span>
+            <span class="ui-stat__line">visits</span>
+          </div>
           <a class="ui-stat is-soon" href="#h-dash">
+            <span class="ui-stat__room">Usage <span class="ui-tag">soon</span></span>
             <span class="ui-stat__value">–</span>
             <span class="ui-stat__line">visits this week</span>
-            <span class="ui-stat__room">Usage <span class="ui-tag">soon</span></span>
           </a>
           <div class="ui-stat is-planned">
-            <span class="ui-stat__value">–</span>
-            <span class="ui-stat__line">visits this week</span>
             <span class="ui-stat__room"
-              >Usage <span class="ui-tag ui-tag--planned">planned</span></span
+              >Plan <span class="ui-tag ui-tag--planned">planned</span></span
             >
+            <span class="ui-stat__value">–</span>
+            <span class="ui-stat__line">days to the premiere</span>
           </div>
         </div>
       </div>
@@ -1063,7 +1062,7 @@ import "@strm/ui/app.css"
   .dash__stats {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--space-base);
+    gap: var(--space-snug);
   }
   .dash [data-planned][hidden] {
     display: none;

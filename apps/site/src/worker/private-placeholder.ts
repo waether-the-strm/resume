@@ -1,5 +1,7 @@
 // A room that is not built yet (`soon`, `planned`): the frame, the room's title, what will be
-// here, a sketch of its layout and where it is tracked (#496). Nothing here is invented: the
+// here, a sketch of its layout and where it is tracked (#496). The status, "Not built yet." and
+// where it is tracked are the head's line (`placeholderMeta`, the frame's `meta`); the body
+// (`renderPlaceholder`) is the room's line, what will be here and the sketch. Nothing here is invented: the
 // line, the items, the sketch and the reference come from the model (lib/private-rooms.ts).
 // The sketch is drawn empty: every value is "–", the rows are skeleton bars.
 
@@ -12,7 +14,7 @@ export const PLACEHOLDER_STYLE = `
 .ph-will li { margin-block-end: var(--space-tight); line-height: var(--type-body-leading); }
 .ph-sketch { display: grid; gap: var(--space-base); margin: 0 0 var(--space-block); padding: var(--space-base); border: 1px dashed var(--line); border-radius: var(--radius-panel); }
 .ph-sketch .pf-meta, .ph-sketch .pf-tiles { margin: 0; }
-.ph-sketch .ui-stat { border-style: dashed; color: var(--ink-mute); }
+.ph-sketch .ui-stat { border: 1px dashed var(--line); background: transparent; }
 .ph-table { inline-size: 100%; border-collapse: collapse; }
 .ph-table th { padding: var(--space-snug) var(--space-snug) var(--space-snug) 0; text-align: start; font-size: var(--type-label-size); font-weight: 600; letter-spacing: var(--type-label-tracking); color: var(--ink-mute); border-block-end: 1px solid var(--line); }
 .ph-table td { padding: var(--space-snug) var(--space-snug) var(--space-snug) 0; border-block-end: 1px solid var(--line); }
@@ -25,11 +27,13 @@ export const PLACEHOLDER_STYLE = `
 function sketch(room: Room): string {
   const { stats = [], columns = [] } = room.sketch ?? {}
   if (!stats.length && !columns.length) return ""
+  // A sketch tile in the tiles' order: what it will count as the label on top, then an empty
+  // figure.
   const tiles = stats.length
     ? `<ul class="pf-tiles">${stats
         .map(
           (line) =>
-            `<li><div class="ui-stat"><span class="ui-stat__value">–</span><span class="ui-stat__line">${esc(line)}</span></div></li>`
+            `<li><div class="ui-stat"><span class="ui-stat__room">${esc(line)}</span><span class="ui-stat__value">–</span></div></li>`
         )
         .join("")}</ul>`
     : ""
@@ -48,7 +52,9 @@ ${tiles}${table}
 </section>`
 }
 
-export function renderPlaceholder(room: Room): string {
+/** The head's line of a placeholder room: its status, that it is not built, where it is tracked.
+ *  HTML, escaped here; `worker/private.ts` passes it to the frame as `meta`. */
+export function placeholderMeta(room: Room): string {
   const mark =
     room.status === "planned"
       ? `<span class="ui-tag ui-tag--planned">planned</span>`
@@ -60,13 +66,16 @@ export function renderPlaceholder(room: Room): string {
         )
         .join(", ")
     : ""
+  return `${mark} Not built yet.${tracked ? ` Tracked in ${tracked}.` : ""}`
+}
+
+/** The body of a placeholder room: the room's line, what will be here, the sketch. */
+export function renderPlaceholder(room: Room): string {
   const will = room.will?.length
     ? `<h2 class="pf-h2">What will be here</h2>
 <ul class="ph-will">${room.will.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`
     : ""
-  return `<p class="pf-meta">${mark}<span>Not built yet.</span></p>
-<p class="pf-lead">${esc(room.line)}</p>
+  return `<p class="pf-lead">${esc(room.line)}</p>
 ${will}
-${sketch(room)}
-${tracked ? `<p class="pf-meta">Tracked in ${tracked}</p>` : ""}`
+${sketch(room)}`
 }
