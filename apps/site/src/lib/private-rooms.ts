@@ -41,6 +41,12 @@ export interface Room {
   /** A built Astro page (the lab, /ui): under /_/ on production, at its own path elsewhere. */
   page?: true
   count?: CountId
+  /** A soon/planned room: what will be here, 3 to 5 short items, each from the issue or the
+   *  roadmap it is tracked in. Facts only. */
+  will?: string[]
+  /** The room's future layout drawn empty: `stats` are the lines of the tiles (their values are
+   *  "–"), `columns` the headers of a table (its rows are skeleton bars). No numbers, ever. */
+  sketch?: { stats?: string[]; columns?: string[] }
 }
 
 export const ROOMS: readonly Room[] = [
@@ -78,6 +84,13 @@ export const ROOMS: readonly Room[] = [
     status: "planned",
     line: "The notes seen by person: everything one tester said, in one place.",
     ref: "#346",
+    will: [
+      "Everything one tester said, in one place.",
+      "A list of people in three states: invited, opened, answered.",
+      "Invitations joined to sessions by the invitation key.",
+      "Parked until real opinions are in: Jan chooses views or people.",
+    ],
+    sketch: { stats: ["invited", "opened", "answered"], columns: ["Person", "State", "Notes"] },
   },
   {
     id: "board",
@@ -96,6 +109,17 @@ export const ROOMS: readonly Room[] = [
     status: "soon",
     line: "How the site is used: visits and the paths through it, read from the usage rows.",
     ref: "#415",
+    will: [
+      "The funnel: arrived, pressed the pill, chose, started the game, launched, moved, finished, saved.",
+      "Whether visitors waited for the hint or pressed before it.",
+      "Which animations are played.",
+      "Phone or desktop, and which control, in the same funnel.",
+      "A short list of frictions: games never launched, scripts that failed, low frame rates.",
+    ],
+    sketch: {
+      stats: ["arrived", "pressed the pill", "game started", "saved"],
+      columns: ["Step", "Phone", "Desktop"],
+    },
   },
   {
     id: "lab",
@@ -123,6 +147,13 @@ export const ROOMS: readonly Room[] = [
     status: "soon",
     line: "The project's documents, read where the work is.",
     ref: "#486",
+    will: [
+      "Private documents kept outside the repository, which is public.",
+      "A list, then one document, behind the same gate as this room.",
+      "Storage: an R2 bucket or a D1 table, Jan's choice.",
+      "Uploads by the command line at first; a form is a later step.",
+    ],
+    sketch: { columns: ["Document", "Kind", "Updated"] },
   },
   {
     id: "share-cards",
@@ -132,6 +163,13 @@ export const ROOMS: readonly Room[] = [
     status: "planned",
     line: "The rotating share cards, shown as they will be shared.",
     ref: "#434",
+    will: [
+      "Three share cards: The break (the default), The seed, The crack at night.",
+      "A bare link always shows the default card.",
+      "The site's own share button adds the card to the address.",
+      "The night card is for the evening and the night, by the sharer's local time.",
+    ],
+    sketch: { stats: ["The break", "The seed", "The crack at night"] },
   },
   {
     id: "skins",
@@ -141,6 +179,11 @@ export const ROOMS: readonly Room[] = [
     status: "planned",
     line: "The page restyled through design tokens, side by side.",
     ref: "milestone 6",
+    will: [
+      "Roadmap milestone 6: the browser's built-in AI restyles the page through design tokens.",
+      "The page restyled, shown side by side.",
+    ],
+    sketch: { stats: ["current theme", "a restyled page"] },
   },
   {
     id: "releases",
@@ -150,6 +193,16 @@ export const ROOMS: readonly Room[] = [
     status: "planned",
     line: "What is on main and what is only on rebuild, and a release waiting for approval.",
     ref: "ADR 0023, #487",
+    will: [
+      "What is on main and what is only on rebuild.",
+      "A release waiting for Jan's approval.",
+      "What a release run does: test, move main, tag, deploy, GitHub Release, check the site.",
+      "A dry run first, then the real run.",
+    ],
+    sketch: {
+      stats: ["on main", "only on rebuild", "waiting for approval"],
+      columns: ["Step", "Status"],
+    },
   },
   {
     id: "plan",
@@ -159,6 +212,15 @@ export const ROOMS: readonly Room[] = [
     status: "planned",
     line: "The premiere countdown and Jan's queue on the board.",
     ref: "#234",
+    will: [
+      "The countdown to the premiere, v2.1.0, on 11 January 2027.",
+      "Jan's queue on the board.",
+      "The board's fields: Status, Who, Horizon, Start, Target.",
+    ],
+    sketch: {
+      stats: ["days to the premiere", "in Jan's queue"],
+      columns: ["Item", "Status", "Target"],
+    },
   },
 ]
 
