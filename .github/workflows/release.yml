@@ -15,7 +15,8 @@ name: Release
 # CI before main moves, and calls deploy.yml after the tag. The suite is not run a second time
 # on files that passed it already (ci.yml, "These very files").
 #
-# dry_run: the checks and CI run; nothing is moved, tagged or deployed, and no approval is asked.
+# dry_run: the checks, CI and the rehearsal of the pushes run; nothing is moved, tagged or deployed,
+# and no approval is asked.
 # If a later job fails, use "Re-run failed jobs": "Re-run all jobs" stops at "exists already" once
 # the tag is made.
 #
@@ -80,8 +81,36 @@ jobs:
       actions: read
       issues: write
 
+  # The pushes of promote, rehearsed with --dry-run before Jan is asked: the same checkout, the
+  # same commands, nothing written. A dry run of the whole workflow runs this too, so what fails
+  # after the approval fails here first (the shallow clone of v2.0.6, #487).
+  rehearse:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # git asks for the right to push even for --dry-run.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Rehearse moving main and pushing the tag
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git push --dry-run origin "$SHA:refs/heads/main"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" -m "$VERSION" "$SHA"
+          git push --dry-run origin "refs/tags/$VERSION"
+          echo "Rehearsed: main and $VERSION can be pushed to $SHA." >> "$GITHUB_STEP_SUMMARY"
+
   promote:
-    needs: ci
+    needs: [ci, rehearse]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
