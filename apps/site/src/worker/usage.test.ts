@@ -12,7 +12,9 @@ import {
   rowsOf,
   SQL,
   type StoredUsageRow,
+  type UsageDb,
   type UsageOptions,
+  type UsageStatement,
 } from "./usage.ts"
 
 const PREVIEW = "https://pr-1-strm-dev.example.workers.dev"
@@ -215,6 +217,7 @@ test("a failed write is dropped quietly: the page is told nothing went wrong", a
     },
     sweep: async () => undefined,
     read: async () => [],
+    visits: async () => 0,
   }
   assert.equal((await call(batch(), {}, { store: failing })).status, 204)
   assert.match(logs.join("\n"), /store_failed/)
@@ -373,4 +376,42 @@ test("the D1 store reads one stage, newest first under the cap, then oldest firs
       { id: 2, type: "leave", payload: { acted: true } },
     ]
   )
+})
+
+test("visits counts distinct visits of one stage inside the window, in memory", async () => {
+  const store = memoryUsage()
+  store.rows.push(
+    stored({ id: 1, stage: "production", receivedAt: stampAgo(1), visit: "a" }),
+    stored({ id: 2, stage: "production", receivedAt: stampAgo(2), visit: "a", type: "leave" }),
+    stored({ id: 3, stage: "production", receivedAt: stampAgo(3), visit: "b" }),
+    stored({ id: 4, stage: "production", receivedAt: stampAgo(20), visit: "c" }),
+    stored({ id: 5, stage: "preview", receivedAt: stampAgo(1), visit: "d" }),
+    stored({ id: 6, stage: "preview", receivedAt: stampAgo(1), visit: "e" })
+  )
+  assert.equal(await store.visits({ stage: "production", days: 7 }), 2)
+  assert.equal(await store.visits({ stage: "production", days: 30 }), 3)
+  assert.equal(await store.visits({ stage: "preview", days: 7 }), 2)
+  assert.equal(await store.visits({ stage: "local", days: 7 }), 0)
+})
+
+test("the D1 store counts visits with one statement bound to the stage and the window", async () => {
+  const bound: unknown[][] = []
+  const db = (results: unknown[]): UsageDb => ({
+    prepare: (sql) => {
+      const statement: UsageStatement = {
+        bind(...values) {
+          bound.push([sql, ...values])
+          return statement
+        },
+        run: async () => undefined,
+        all: async <T>() => ({ results: results as T[] }),
+      }
+      return statement
+    },
+    batch: async () => undefined,
+  })
+  assert.equal(await d1Usage(db([{ visits: 4 }])).visits({ stage: "preview", days: 7 }), 4)
+  assert.deepEqual(bound, [[SQL.visits, "preview", "-7 days"]])
+  assert.match(SQL.visits, /COUNT\(DISTINCT visit\)/)
+  assert.equal(await d1Usage(db([])).visits({ stage: "preview", days: 7 }), 0)
 })

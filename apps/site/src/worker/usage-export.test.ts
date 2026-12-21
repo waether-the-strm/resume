@@ -93,6 +93,7 @@ test("a missing usage table is a 503 in JSON, not a stack", async () => {
     read: async () => {
       throw new Error("D1_ERROR: no such table: usage_events")
     },
+    visits: async () => 0,
   }
   const response = await handleFeedback(
     get(USAGE_EXPORT_PATH, basic(PASSWORD)),

@@ -144,7 +144,12 @@ async function renderRoom(
     return redirect(new URL(`${url.pathname}/${url.search}`, url))
   }
   const prefix = privatePrefix(stageOf(url))
+  const stage = stageOf(url)
+  const overview = room.id === "overview"
   const data = await loadOverview({
+    tiles: overview,
+    usage: overview ? usageStoreOf(env, options) : undefined,
+    stage,
     db: env.TELEMETRY_DB,
     invites: options.invites,
     board: options.board,
@@ -169,13 +174,18 @@ async function renderRoom(
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })
 }
 
+function usageStoreOf(env: PrivateEnv, options: PrivateOptions): UsageStore | null {
+  return (
+    options.usage ?? (env.TELEMETRY_DB ? d1Usage(env.TELEMETRY_DB as unknown as UsageDb) : null)
+  )
+}
+
 /** The Usage room: this stage's rows of the chosen period, read through the usage store. A read
  *  that fails is "could not read", never a failed page. */
 async function usagePage(env: PrivateEnv, options: PrivateOptions, url: URL): Promise<UsagePage> {
   const stage = stageOf(url)
   const days = usagePeriod(url)
-  const store =
-    options.usage ?? (env.TELEMETRY_DB ? d1Usage(env.TELEMETRY_DB as unknown as UsageDb) : null)
+  const store = usageStoreOf(env, options)
   let reading: UsageReading | null = null
   let capped = false
   if (store) {

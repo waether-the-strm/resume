@@ -40,7 +40,10 @@ async function stylesheetOf(page: Page): Promise<string> {
 function pageFor(path: string, stylesheet: string): string {
   const room = ROOMS.find((r) => r.path === path)
   if (!room) throw new Error(`no room at ${path}`)
-  const overview = room.id === "overview" ? renderOverview({ counts, noteTimes: null }) : null
+  const overview =
+    room.id === "overview"
+      ? renderOverview({ counts, noteTimes: null, visitsWeek: undefined })
+      : null
   return renderFrame({
     url: new URL(path, "http://localhost"),
     room,

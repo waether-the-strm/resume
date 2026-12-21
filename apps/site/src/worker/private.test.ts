@@ -149,3 +149,34 @@ test("Usage: no store or a failed read is 'could not read'; an empty period says
   assert.match(empty, /No visits in this period\./)
   assert.ok(READ_CAP > 0)
 })
+
+test("the Overview's Usage tile counts this stage's visits of the week", async () => {
+  const store = memoryUsage()
+  const at = new Date().toISOString().slice(0, 19).replace("T", " ")
+  const row = (stage: "preview" | "production", visit: string, id: number): StoredUsageRow => ({
+    id,
+    receivedAt: at,
+    stage,
+    visit,
+    page: "cover",
+    type: "visit",
+    atMs: 1,
+    payload: {},
+  })
+  store.rows.push(
+    row("preview", "a", 1),
+    row("preview", "a", 2),
+    row("preview", "b", 3),
+    row("production", "c", 4)
+  )
+  const html = await (await handlePrivate(basic("/_/"), ENV, { usage: store })).text()
+  assert.match(html, /ui-stat__value">2<\/span><span class="ui-stat__line">visits this week</)
+  // A room page does not read it.
+  const never = {
+    ...store,
+    visits: async (): Promise<number> => {
+      throw new Error("read")
+    },
+  }
+  assert.equal((await handlePrivate(basic("/_/usage/"), ENV, { usage: never })).status, 200)
+})
