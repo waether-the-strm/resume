@@ -23,8 +23,10 @@ interface Props {
   /** The page's own name, shown as the last crumb when the page is inside a room. */
   title?: string
   compact?: boolean
+  /** The page column's width, for the crumb to line up with the page. */
+  measure?: string | undefined
 }
-const { title, compact = false } = Astro.props
+const { title, compact = false, measure = "1040px" } = Astro.props
 const prefix = privatePrefix(buildStage())
 const room = roomForPage(Astro.url.pathname, prefix)
 const inside = room !== null && Astro.url.pathname.replace(prefix, "") !== room.path
@@ -39,7 +41,7 @@ const crumbs = renderCrumbs(room, title ?? room?.title ?? "", {
 <div class:list={["pf", { "pf--compact": compact }]}>
   <Fragment set:html={renderBar(room?.title ?? title ?? "")} />
   <div class="pf-main pf-main--page" id="pf-content" tabindex="-1">
-    <div class="pf-page__crumbs" set:html={crumbs} />
+    <div class="pf-page__crumbs" style={`--pf-measure: ${measure}`} set:html={crumbs} />
     <slot />
   </div>
   <Fragment set:html={renderRail({ room, prefix })} />

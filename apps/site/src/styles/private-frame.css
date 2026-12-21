@@ -29,6 +29,22 @@ html.pf-doc body {
 :where(html.pf-doc) a {
   color: var(--link);
 }
+/* A link in the page column of the Worker's pages: the text's colour, a quiet underline, the accent
+   on hover. Primitives (tiles, tags, nav) have classes and keep their own colour; the crumbs
+   have theirs below. Astro pages (the lab, /ui) are not .pf-doc and keep their own. */
+html.pf-doc .pf-main a:not([class]):not(.pf-crumbs a) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.2em;
+  transition:
+    color var(--motion-micro) var(--ease-out),
+    text-decoration-color var(--motion-micro) var(--ease-out);
+}
+html.pf-doc .pf-main a:not([class]):not(.pf-crumbs a):hover {
+  color: var(--accent-text);
+  text-decoration-color: currentColor;
+}
 .pf-skip {
   position: absolute;
   inset-inline-start: var(--space-snug);
@@ -146,7 +162,17 @@ html.pf-doc :focus-visible,
   padding: 0;
   list-style: none;
 }
+/* Every foot row has the nav item's height and the same left edge as its icon or label. */
+.pf-foot .ui-switch {
+  display: flex;
+  inline-size: 100%;
+  box-sizing: border-box;
+  min-block-size: var(--nav-hit);
+  padding: var(--nav-pad);
+  border: 1px solid transparent;
+}
 .pf-theme {
+  justify-content: flex-start;
   inline-size: 100%;
   border: 0;
   background: transparent;
@@ -317,6 +343,13 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
 }
 
 @media (max-width: 520px) {
+  .pf-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-snug);
+  }
+  .pf-tiles .ui-stat {
+    --stat-pad: var(--space-snug);
+  }
   .pf-rooms li {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -388,16 +421,17 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
 .pf-page {
   min-inline-size: 0;
 }
-.pf-page__crumbs {
-  padding: var(--space-base) var(--space-base) 0;
+.pf-main--page > .pf-page__crumbs {
+  max-inline-size: var(--pf-measure, 1040px);
+  margin-inline: auto;
+  padding: var(--space-base) var(--space-loose) 0;
 }
 .pf-page__crumbs .pf-crumbs ol {
   margin: 0;
 }
-@media (min-width: 761px) {
-  .pf-page__crumbs {
-    padding: var(--space-base) var(--space-block) 0;
-  }
+/* The page's own top padding is large; with the crumb above it, less. */
+.pf-main--page > .pf-page__crumbs + * {
+  padding-block-start: var(--space-block);
 }
 .pf--compact .pf-page__crumbs {
   display: none;

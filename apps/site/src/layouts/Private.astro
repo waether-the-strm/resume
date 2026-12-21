@@ -10,12 +10,14 @@ interface Props {
   crumb?: string
   /** A full-screen experiment: the frame shrinks to the top bar on every width. */
   compact?: boolean
+  /** The page's own column width, so the crumb lines up with its content (default 1040px). */
+  measure?: string | undefined
 }
-const { title, crumb, compact = false } = Astro.props
+const { title, crumb, compact = false, measure } = Astro.props
 ---
 
 <Base title={title} locale="en">
-  <PrivateFrame title={crumb ?? title} compact={compact}>
+  <PrivateFrame title={crumb ?? title} compact={compact} measure={measure}>
     <slot />
   </PrivateFrame>
 </Base>
