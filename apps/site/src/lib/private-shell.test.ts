@@ -5,6 +5,7 @@ import {
   SITE_THEME_KEY,
   THEME_KEY,
   headScript,
+  renderBar,
   renderCrumbs,
   renderFoot,
   renderRail,
@@ -112,4 +113,16 @@ test("a theme stored under the old key is carried over once, and never over a st
 
 test("the skip link points at the target", () => {
   assert.match(renderSkip("pf-content"), /href="#pf-content"/)
+})
+
+test("the bar names the room; with a parent it links back to it", () => {
+  const plain = renderBar("Lab")
+  assert.match(plain, /<span class="pf-bar__brand">private · <\/span>Lab<\/p>/)
+  assert.doesNotMatch(plain, /pf-bar__up/)
+  const inside = renderBar("The pill that splits", { title: "Lab", href: "/_/lab/" })
+  assert.match(inside, /<a class="pf-bar__up" href="\/_\/lab\/">Lab<\/a>/)
+  assert.match(
+    inside,
+    /<\/a><span class="pf-bar__sep" aria-hidden="true"> \/ <\/span>The pill that splits<\/p>/
+  )
 })
