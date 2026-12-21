@@ -30,10 +30,12 @@ on the same code.
    suite runs at 03:17 UTC when `rebuild` moved in the last day, and on a push to `main` (a release)
    and by hand. A red nightly run, or a red `verify` after a merge, opens the `ci-broken` issue, as
    a red push did before. What it costs:
-   - **a release waits for CI on `main`**, because the tag deploys at once. The steps: (1)
-     `git push origin origin/rebuild:main`, which runs the full suite on `main`; (2) wait for CI on
-     `main` to be green; (3) only then `git tag -a vX.Y.Z` on `origin/main` and push it. A release
-     is still made whenever Jan wants; the night's run is the net, not the moment;
+   - **a release waits for CI**, because the tag deploys at once. Since 21 Dec the Release workflow
+     does the waiting before it moves `main` (see "Amended, 21 Dec 2026: one release run"). By hand,
+     the steps stay: (1) `git push origin origin/rebuild:main`, which runs the full suite on `main`;
+     (2) wait for CI on `main` to be green; (3) only then `git tag -a vX.Y.Z` on `origin/main` and
+     push it. A release is still made whenever Jan wants; the night's run is the net, not the
+     moment;
    - two pull requests that break only together are found by the night's run or by the wait before
      the tag;
    - a red night names a day's merges, not one pull request;
@@ -149,14 +151,14 @@ let a change that breaks a walk at 390 or 1440 wide reach `rebuild` and be found
 question comes back with the runner (#420): one job runs everything in a row, and there the walks
 are a quarter of the time.
 
-**Step 3 can run in Actions** (20 Dec, after #480; Jan's decision is the merge of #482). Agents may
-tag a v2 release on Jan's word, but a cloud session's tag write is refused (403 on git, 403 at the
-proxy for the REST call). The Release workflow (`release.yml`) is started by hand or by a session
-through `workflow_dispatch`, with the version. It checks that the version is new and that the CI run
-on the head of `main` is green, tags that commit and calls `deploy.yml` with the tag. A tag pushed
-with `GITHUB_TOKEN` starts no workflow, so the deploy runs once. Steps 1 and 2 stay as they are.
-Rejected: a personal access token stored for the session, which would give it more than this one
-write.
+**Step 3 can run in Actions** (20 Dec; replaced on 21 Dec by one run, below; after #480; Jan's
+decision is the merge of #482). Agents may tag a v2 release on Jan's word, but a cloud session's tag
+write is refused (403 on git, 403 at the proxy for the REST call). The Release workflow
+(`release.yml`) is started by hand or by a session through `workflow_dispatch`, with the version. It
+checks that the version is new and that the CI run on the head of `main` is green, tags that commit
+and calls `deploy.yml` with the tag. A tag pushed with `GITHUB_TOKEN` starts no workflow, so the
+deploy runs once. Steps 1 and 2 stay as they are. Rejected: a personal access token stored for the
+session, which would give it more than this one write.
 
 ## Amended, 21 Dec 2026: the GitHub Release, and a dry run (#485)
 
@@ -169,3 +171,44 @@ more than its caller gives.
 
 `release.yml` has a `dry_run` input: every check runs, nothing is written, and `deploy` does not
 run.
+
+## Amended, 21 Dec 2026: one release run, Jan's approval, and main protected (#487)
+
+Jan decided on 21 Dec, on the lead's recommendations. The three steps (push `main`, wait for its CI,
+tag) were three moments, each a place to forget one. A red commit could also reach `main` and wait
+there. Now a release is one run of the Release workflow (`release.yml`), started on `rebuild` with
+the version, and the order is: test, then move.
+
+1. **Checks.** The branch is `rebuild`, the version has the form `vX.Y.Z`, the tag does not exist,
+   and `main` is behind or equal to the commit.
+2. **CI on that commit**, called as a workflow (`workflow_call`, `release: true`). If the tree has
+   passed e2e already, e2e is skipped, as above.
+3. **Approval.** The job `promote` waits for Jan in the environment `production`. He is the only
+   required reviewer, and "prevent self-review" is off, so a session may start the run and only Jan
+   approves it. This is his word, enforced by GitHub.
+4. **Promote.** `promote` pushes `main` to the commit (fast-forward only), tags it and calls
+   `deploy.yml`.
+5. **Deploy.** `deploy.yml` writes the tag to `/version.txt` in the build, deploys, makes the GitHub
+   Release (#485), and a job `live` checks that strm.dev/version.txt says the tag.
+
+`dry_run` runs steps 1 and 2 only and asks for no approval. The hand path stays as the fallback:
+push `main`, wait for its CI, push the tag.
+
+**A ruleset on `main`** (active, no bypass): no force push, no deletion. Moving `main` forward and
+tagging stay open to `GITHUB_TOKEN`.
+
+Options rejected:
+
+- **Lock `main` fully, so that only the workflow can write to it.** It needs a bypass actor for the
+  workflow. On a repository owned by a user, `GITHUB_TOKEN` cannot be one: GitHub answered 422
+  "Actor GitHub Actions integration must be part of the ruleset source or owner organization". A
+  GitHub App or a deploy key would do, but a push made with an App token starts workflows, so the
+  tag would deploy twice, and the key is one more secret to keep.
+- **No protection on `main` at all.** The only thing between a mistake and the live line would be
+  care.
+
+Open: whether required reviewers keep working on a private repository on GitHub Pro. The documents
+say some environment features are limited for private repositories. To check at #420, before the
+repository goes private.
+
+Not yet verified: a real run. The first is a dry run, then `v2.0.6`.

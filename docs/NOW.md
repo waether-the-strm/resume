@@ -40,19 +40,17 @@ same step. A session reads and sets it with `scripts/board.sh` (needs the secret
 
 ## State
 
-- **Branches.** `rebuild` is v2, the default branch, protected. `main` is the released line and
-  carries `a3374fb`, tagged `v2.0.5` (20 Dec). **A release, only on Jan's word** (ADR 0023; #47):
-  (1) `git push origin origin/rebuild:main`; (2) wait for CI on `main` to be green; (3) start the
-  Release workflow with the version (`release.yml`, #482; `dry_run` first): it checks CI on `main`,
-  tags it and deploys. A tag pushed by hand deploys too. `deploy.yml` then makes the GitHub Release
-  (#485; `v2.0.0` to `v2.0.5` have theirs; the job's first real run is `v2.0.6`).
+- **Branches.** `rebuild` is v2, the default branch, protected. `main` is the released line at
+  `a3374fb`, tagged `v2.0.5`. **A release, only on Jan's word** (ADR 0023; #47): one run of
+  `release.yml` with the version, `dry_run` first: tests the commit, waits for Jan's approval in
+  GitHub, moves `main`, tags, deploys, makes the Release (#485), checks /version.txt (#487). By hand
+  is the fallback.
 - **Live on strm.dev:** the cover (ADR 0015) with the pill that splits, strains under a mouse, a pen
   or a finger, and hints (ADR 0016, 0018); the game behind it, with its stones and its shared board
   (ADR 0021); the site measuring its own use, anonymously (ADR 0022); the share image (#156).
-- **In `v2.0.5`** (20 Dec, live): Start over after a resize fits the stones to the new window
-  (#476); the boards as Narrow | Wide tabs, and the menu's board as the end card (#477); the card
-  opening smoothly on an iPhone (#478). Since `v2.0.4`: two boards (ADR 0024), the end card's row
-  and Remove (#471), a resized window pausing the game (ADR 0025).
+- **In `v2.0.5`** (20 Dec, live): Start over after a resize fits the stones (#476); the boards as
+  Narrow | Wide tabs, the menu's board as the end card (#477); the card opening smoothly on an
+  iPhone (#478). Earlier, since `v2.0.4`: ADR 0024, #471, ADR 0025.
 - **The full page**, public from the premiere, at `/t/` for testers with an invitation until then
   (ADR 0013, 0015): the tour (`packages/narrative`, ADR 0009), the blob with the settings (ADR
   0012), the notation (ADR 0011), `/cv`. English only in production. The panel `/_feedback-review`
@@ -71,12 +69,12 @@ same step. A session reads and sets it with `scripts/board.sh` (needs the secret
 - **#462, two tests the retry named** (#440 is closed: e2e in 4 minutes, a pull request keeps the
   whole suite, ADR 0023). Open: a first sign of a person the test did not make (`usage.spec.ts:47`)
   and A13's lost spark, which may be the page's; the first step of each is on the issue.
-- **#487:** one release run and a ruleset on `main`; three decisions wait for Jan; before 11 Jan.
-- **Parked:** #467, where a card's actions go (strm-ui), until Jan has used the end card.
-- **The weekly usage analysis** (Jan, 19 Dec): due 26 and 31 Dec; reports and rows stay local.
-- **Open pull requests:** #342 (#242; needs the lead's review and Jan's thumb on a phone, before 8
-  Jan); #410 (#409, back for review on 20 Dec: the private pages under `/_/` on production; #409
-  stays open for #424, Jan's Access setup, and #486, private documents outside the repository); #427
+- **#487:** one release run with Jan's approval, a ruleset on `main` (ADR 0023). Built; waiting for
+  the first run (a dry run, then `v2.0.6`); reviewers on a private repository: #420.
+- **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**
+  (19 Dec): due 26 and 31 Dec; reports and rows stay local.
+- **Open pull requests:** #342 (#242; the lead's review and Jan's thumb on a phone, before 8 Jan);
+  #410 (#409, for review: private pages under `/_/`; #409 stays open for #424 and #486); #427
   (conflicting; its content is in the roadmap).
 
 ## Waiting for Jan
@@ -87,16 +85,16 @@ same step. A session reads and sets it with `scripts/board.sh` (needs the secret
   "Remove", and the two lines of #455.
 - **The pair stays pressable while the game loads** (#450): whether it shows it was pressed.
 - **Before the first invitation:** the welcome line (wrong for an English-only production), #249.
-- **His checks:** the pill under a finger on his phone (2 min, strm.dev); #324 and #366 (25 min
-  each); #46; #345; the lab's panel and the hint on the `rebuild` preview.
-- **Words and open choices:** `/lab/`, `/play/`, the share card's alt text and a Polish line for
-  `pl.png`; #316 where effects live; where the pill lives once the cover is gone.
+- **His checks:** the pill under a finger on his phone (2 min); #324 and #366 (25 min each); #46;
+  #345; the lab's panel and the hint on the `rebuild` preview.
+- **Open choices:** `/lab/`, `/play/`, the share card's alt text and a Polish line for `pl.png`;
+  #316 where effects live; where the pill lives once the cover is gone.
 
 ## Next step
 
-1. #441 and #487: the options to Jan on one screen. The first usage rows with a country: read them.
-2. #462, when a CI run names one of its two tests again; the runner (#420) after the premiere.
+1. #441: the options to Jan. #487: a dry run, then `v2.0.6`. The first usage rows with a country.
+2. #462, when a run names one of its two tests again; the runner (#420) after the premiere.
 3. Reviews: #342, then #410 when it comes back. A Cursor batch on #96 (#151 first). #415 after #441.
-4. The welcome line and #249 as a `v2.0.x`; then the tester invitations, from the panel on strm.dev.
+4. The welcome line and #249 as a `v2.0.x`; then the tester invitations.
 5. **On Mon 11 Jan 2027** the cover's flag is deleted and `v2.1.0` is tagged (the last section of
    #47); by Fri 8 Jan the board's items with a Target up to then are done, or moved by Jan.
