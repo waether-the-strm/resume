@@ -208,11 +208,11 @@ export const variantsStyle = `.fr-matrix{border-block-start:1px solid var(--line
 .fr-vall{font:inherit;color:var(--ink);background:none;border:0;padding:var(--space-tight) 0;min-block-size:2.75rem;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
 html:not(.js) .fr-vall,html:not(.js) .fr-vfold{display:none}
 .fr-vall:focus-visible,.fr-vfold:focus-visible,.fr-vstrip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-/* The row spans the main column edge to edge, into its padding (--fr-gutter, shared.ts); its first column starts at the column's left edge. */
-.fr-vscroll{position:relative;inline-size:calc(100cqw + 2 * var(--fr-gutter,var(--space-base)));margin-inline-start:calc(-1 * var(--fr-gutter,var(--space-base)));box-sizing:border-box;overflow-x:auto;padding:var(--space-tight) var(--fr-gutter,var(--space-base)) var(--space-snug);scroll-padding-inline-start:calc(var(--fr-gutter,var(--space-base)) + 5.25rem + var(--space-snug))}
+/* The row spans the main column edge to edge, into its padding (--pf-gutter, the frame's); its first column starts at the column's left edge. */
+.fr-vscroll{position:relative;inline-size:calc(100cqw + 2 * var(--pf-gutter,var(--space-base)));margin-inline-start:calc(-1 * var(--pf-gutter,var(--space-base)));box-sizing:border-box;overflow-x:auto;padding:var(--space-tight) var(--pf-gutter,var(--space-base)) var(--space-snug);scroll-padding-inline-start:calc(var(--pf-gutter,var(--space-base)) + 5.25rem + var(--space-snug))}
 .fr-vrow{--fr-vcol:13.5rem;--fr-vrail:12.5rem;display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--fr-vrows,6),auto);grid-template-columns:var(--fr-vrail);grid-auto-columns:auto;gap:var(--space-snug);inline-size:max-content;margin-inline:0}
 @container (max-width:47.99rem){.fr-vrow{--fr-vcol:11rem;--fr-vrail:5.25rem}}
-.fr-vrail{display:grid;grid-row:1/-1;grid-template-rows:subgrid;position:sticky;inset-inline-start:0;z-index:1;box-sizing:border-box;padding:var(--space-base) var(--space-snug) var(--space-base) 0;background:var(--paper);box-shadow:calc(var(--fr-gutter,var(--space-base)) * -1) 0 0 var(--paper);font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink)}
+.fr-vrail{display:grid;grid-row:1/-1;grid-template-rows:subgrid;position:sticky;inset-inline-start:0;z-index:1;box-sizing:border-box;padding:var(--space-base) var(--space-snug) var(--space-base) 0;background:var(--paper);box-shadow:calc(var(--pf-gutter,var(--space-base)) * -1) 0 0 var(--paper);font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink)}
 .fr-vrail>span{display:grid;align-content:end}
 .fr-vrail>.fr-vrail-key,.fr-vrail>.fr-vrail-fav{align-content:start}
 .fr-vrail>.fr-vrail-fr{align-content:start;padding-block-start:var(--space-snug)}

@@ -79,11 +79,16 @@ html.pf-doc :focus-visible,
   grid-template-rows: auto 1fr auto;
   min-block-size: 100dvh;
 }
+/* --pf-bar is the bar's whole height (the Menu's 2.75rem, its padding, its hairline): what is
+   sticky or scrolled to under the bar reads it. --pf-gutter is the main column's inline padding:
+   what bleeds to the column's edges (the panel's variants row) reads it. */
 .pf {
-  --pf-bar: 3.75rem;
+  --pf-bar: calc(2.75rem + 2 * var(--space-snug) + 1px);
+  --pf-gutter: var(--space-base);
 }
 .pf-bar {
   position: sticky;
+  box-sizing: border-box;
   min-block-size: var(--pf-bar);
   inset-block-start: 0;
   z-index: 10;
@@ -124,7 +129,7 @@ html.pf-doc :focus-visible,
 }
 .pf-main {
   min-inline-size: 0;
-  padding: var(--space-block) var(--space-base) var(--space-section);
+  padding: var(--space-block) var(--pf-gutter) var(--space-section);
 }
 /* The page column: every room's head and body share one left edge and one widest measure. A
    room narrower than the measure starts at the same edge; none centres itself. */
@@ -230,10 +235,12 @@ html.js .pf-rail {
 .pf-head {
   margin: 0 0 var(--space-block);
 }
+/* The row starts at the title's top, so the title is at the same height in every room, with
+   or without actions beside it. */
 .pf-head__row {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: start;
   justify-content: space-between;
   gap: var(--space-snug) var(--space-base);
 }
@@ -379,6 +386,10 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
   font-size: var(--type-lead-size);
   line-height: var(--type-lead-leading);
 }
+/* A lead straight above a list of rows (the Lab's experiments) keeps a gap from its first rule. */
+.pf-lead + .pf-rooms {
+  margin-block-start: var(--space-block);
+}
 /* A quiet line in a room's body: the panel's `.fr-meta`. */
 .pf-meta {
   display: flex;
@@ -408,6 +419,7 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
 /* Desktop: the rail on the left, sticky; the bar and the sheet are not drawn. */
 @media (min-width: 761px) {
   .pf {
+    --pf-gutter: var(--space-block);
     grid-template-columns: 15.5rem minmax(0, 1fr);
     align-items: start;
   }
@@ -432,6 +444,6 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
   .pf-main {
     grid-column: 2;
     grid-row: 1;
-    padding: var(--space-section) var(--space-block) var(--space-stage);
+    padding: var(--space-section) var(--pf-gutter) var(--space-stage);
   }
 }
