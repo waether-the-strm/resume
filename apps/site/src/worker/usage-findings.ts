@@ -221,6 +221,11 @@ export interface Count {
   y: number
 }
 
+/** This period's count, with the affected visits by device: aggregates only. */
+export interface NowCount extends Count {
+  byDevice: Record<Device, number>
+}
+
 export interface Friction {
   id: string
   label: string
@@ -229,7 +234,7 @@ export interface Friction {
   /** False for a friction that is never a card. */
   card: boolean
   sentence: string
-  now: Count
+  now: NowCount
   /** The period before; null when there is none to compare with. */
   before: Count | null
   trend: TrendWord
@@ -416,7 +421,9 @@ export function findUsage(
   const measure = (f: Catalogued): Friction => {
     const n = countOf(f, visits)
     const b = compare ? countOf(f, before) : null
-    const counts = { x: n.x, y: n.y }
+    const byDevice: Record<Device, number> = { phone: 0, desktop: 0, other: 0 }
+    for (const v of n.hits) byDevice[v.device]++
+    const counts = { x: n.x, y: n.y, byDevice }
     const earlier = b ? { x: b.x, y: b.y } : null
     return {
       id: f.id,

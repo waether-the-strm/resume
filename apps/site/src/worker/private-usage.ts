@@ -22,6 +22,7 @@ import {
   TREND_WORDS,
   type DeviceFilter,
   type Friction,
+  type NowCount,
   type UsageFindings,
 } from "./usage-findings.ts"
 
@@ -29,7 +30,7 @@ import {
 export const PERIODS = [
   { value: "7", days: 7, label: "7 days" },
   { value: "30", days: 30, label: "30 days" },
-  { value: "all", days: DAYS_MAX, label: `All (${DAYS_MAX} days)` },
+  { value: "all", days: DAYS_MAX, label: `${DAYS_MAX} days` },
 ] as const
 
 /** Below this many visits that did anything, the page says the shares are of a small number. */
@@ -370,7 +371,7 @@ ${tallyBars(reading.countries, "Visits by country")}`
 
 /** The words of the device switch. */
 const DEVICE_LABELS: Record<DeviceFilter, string> = {
-  all: "All",
+  all: "All devices",
   phone: "Phone",
   desktop: "Desktop",
 }
@@ -386,7 +387,7 @@ function deviceSwitch(days: number, device: DeviceFilter): string {
 }
 
 // The sketches: schematic screens, in two frames. Shapes only; the sentence carries the meaning.
-type Frame = "phone" | "desktop"
+export type Frame = "phone" | "desktop"
 const FRAMES: Record<Frame, { w: number; h: number }> = {
   phone: { w: 120, h: 220 },
   desktop: { w: 220, h: 140 },
@@ -577,8 +578,7 @@ function deadMarks(frame: Frame, targets: { key: string; count: number }[]): str
 }
 
 /** The sketch of a friction's screen with its spot marked. Decorative: the sentence says it. */
-export function sketchOf(f: Friction, device: DeviceFilter): string {
-  const frame: Frame = device === "desktop" ? "desktop" : "phone"
+export function sketchOf(f: Friction, frame: Frame): string {
   const { w, h } = FRAMES[frame]
   let inner = ""
   if (f.sketch === "game") inner = game(frame, f.spot)
@@ -623,8 +623,47 @@ function trend(f: Friction): string {
   return `<div class="us-trend"><p class="us-trend__word">${esc(f.trend)}</p><dl class="us-trend__marks">${before}${mark("now", f.now)}</dl></div>`
 }
 
+/** The frame a card draws with all devices: the device most affected visits used. A tie, or
+ *  a majority of other devices, draws a phone. */
+export function frameOf(byDevice: NowCount["byDevice"]): Frame {
+  return byDevice.desktop > byDevice.phone && byDevice.desktop > byDevice.other
+    ? "desktop"
+    : "phone"
+}
+
+const DEVICE_SIDES = [
+  { key: "phone", one: "on a phone", many: "on phones" },
+  { key: "desktop", one: "on a desktop", many: "on desktops" },
+  { key: "other", one: "on another device", many: "on other devices" },
+] as const
+
+/** Where the affected visits were, in plain words: "10 on phones, 1 on a desktop". */
+export function deviceSplit(now: NowCount): string {
+  const sides = DEVICE_SIDES.map((d) => ({ ...d, count: now.byDevice[d.key] }))
+    .filter((d) => d.count > 0)
+    .sort((a, b) => b.count - a.count)
+  if (sides.length === 0) return ""
+  if (sides.length === 1) {
+    const only = sides[0]!
+    return only.count === 1
+      ? `${only.one[0]!.toUpperCase()}${only.one.slice(1)}`
+      : `All ${only.many}`
+  }
+  // Beside the others, other devices are said short ("1 other"), so the line fits a card.
+  const text = sides
+    .map((d) => `${n(d.count)} ${d.key === "other" ? "other" : d.count === 1 ? d.one : d.many}`)
+    .join(", ")
+  return text
+}
+
 function card(f: Friction, device: DeviceFilter): string {
-  return `<li class="us-card"><p class="us-card__say">${esc(f.sentence)}</p><div class="us-card__body${device === "desktop" ? " is-wide" : ""}">${sketchOf(f, device)}<div class="us-card__side">${dotsOf(f.now.x, f.now.y)}${trend(f)}</div></div></li>`
+  const frame: Frame = device === "all" ? frameOf(f.now.byDevice) : device
+  // With all devices, the sketch says which device it draws, from the rows.
+  const where =
+    device === "all" && f.now.x > 0
+      ? `<p class="us-card__where">${esc(deviceSplit(f.now))}</p>`
+      : ""
+  return `<li class="us-card"><p class="us-card__say">${esc(f.sentence)}</p><div class="us-card__figure"><div class="us-card__body${frame === "desktop" ? " is-wide" : ""}">${sketchOf(f, frame)}<div class="us-card__side">${dotsOf(f.now.x, f.now.y)}${trend(f)}</div></div>${where}</div></li>`
 }
 
 function path(findings: UsageFindings): string {
@@ -687,10 +726,13 @@ export const SIMPLE_STYLE = `
    height, so the figures (sketch, dots, trend) of the cards in a row start on one line. */
 .us-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: var(--space-base); padding: var(--space-base); border-radius: var(--radius-panel); background: var(--paper-raised); min-inline-size: 0; }
 .us-card__say { margin: 0; font-size: var(--type-lead-size); line-height: var(--type-lead-leading); font-weight: 500; text-wrap: pretty; }
-.us-card__body { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: flex-start; align-self: start; }
+/* The figure: the sketch beside its dots and trend, then the device line across the card. */
+.us-card__figure { display: grid; gap: var(--space-snug); align-self: start; min-inline-size: 0; }
+.us-card__body { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: flex-start; }
 /* The desktop frame is wide: the dots and the trend go under it, on purpose. */
 .us-card__body.is-wide { flex-direction: column; }
 .us-card__side { display: flex; flex-direction: column; gap: var(--space-base); min-inline-size: 0; }
+.us-card__where { margin: 0; color: var(--ink-mute); font-size: var(--type-micro-size); line-height: 1.35; }
 .us-sk { flex: none; block-size: auto; }
 .us-sk--phone { inline-size: 6rem; }
 .us-sk--desktop { inline-size: 10rem; }
@@ -765,7 +807,7 @@ export function renderUsage(findings: UsageFindings | null, options: SimplePageO
   const { days, device } = options
   const tools = `${periods(days, { device })}${deviceSwitch(days, device)}`
   const stage = `stage ${esc(options.stage)}`
-  const all = `<p class="us-all"><a href="${esc(query({ days, view: "numbers" }))}">All the numbers</a></p>`
+  const all = `<p class="us-all"><a href="${esc(query({ days, view: "numbers" }))}">Every count</a></p>`
   const page = (meta: string, inner: string): UsagePage => ({
     meta,
     tools,

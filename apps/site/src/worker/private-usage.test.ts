@@ -2,7 +2,9 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   DOTS_MAX,
+  deviceSplit,
   dotsOf,
+  frameOf,
   renderUsage,
   renderUsageNumbers,
   usagePeriod,
@@ -45,7 +47,7 @@ test("what to look at: cards, the path, the brief, the switches", () => {
   assert.match(tools, /<nav aria-label="Period">/)
   assert.match(tools, /<nav class="us-device" aria-label="Device">/)
   assert.match(tools, /href="\?" aria-current="page">7 days</)
-  assert.match(tools, /href="\?" aria-current="page">All</)
+  assert.match(tools, /href="\?" aria-current="page">All devices</)
   assert.match(tools, /href="\?device=phone">Phone</)
   const phone = simple("phone")
   assert.match(phone.tools, /href="\?days=30&amp;device=phone">30 days</)
@@ -54,7 +56,10 @@ test("what to look at: cards, the path, the brief, the switches", () => {
 
   const cards = body.match(/<li class="us-card">/g) ?? []
   assert.ok(cards.length >= 1 && cards.length <= 3, String(cards.length))
-  assert.equal((body.match(/<svg class="us-sk us-sk--phone"/g) ?? []).length, cards.length)
+  assert.equal(
+    (body.match(/<svg class="us-sk us-sk--(phone|desktop)"/g) ?? []).length,
+    cards.length
+  )
   const words = [...body.matchAll(/<p class="us-trend__word">([^<]+)<\/p>/g)].map((m) => m[1])
   assert.equal(words.length, cards.length)
   for (const w of words) assert.ok((TREND_WORDS as readonly string[]).includes(w!), w)
@@ -66,7 +71,7 @@ test("what to look at: cards, the path, the brief, the switches", () => {
     body,
     /<button type="button" class="us-copy" data-us-copy hidden>Copy for AI<\/button>/
   )
-  assert.match(body, /href="\?view=numbers">All the numbers</)
+  assert.match(body, /href="\?view=numbers">Every count</)
   assert.match(script ?? "", /navigator\.clipboard\.writeText/)
   assert.doesNotMatch(body, /samplevisit/)
   assert.doesNotMatch(style, /#[0-9a-f]{3,8}\b|rgb\(|hsl\(|--p-/i)
@@ -93,6 +98,30 @@ test("a card says before only when the period before had visits in the base", ()
   assert.doesNotMatch(slow, /<dt>before<\/dt>/)
   assert.doesNotMatch(slow, /0 of 0/)
   assert.match(slow, /<dt>now<\/dt>/)
+})
+
+test("with all devices, the sketch is the device most affected visits used, and says so", () => {
+  const now = (phone: number, desktop: number, other = 0) => ({
+    x: phone + desktop + other,
+    y: 20,
+    byDevice: { phone, desktop, other },
+  })
+  assert.equal(frameOf(now(10, 1).byDevice), "phone")
+  assert.equal(frameOf(now(1, 10).byDevice), "desktop")
+  assert.equal(frameOf(now(3, 3).byDevice), "phone") // a tie
+  assert.equal(frameOf(now(1, 2, 5).byDevice), "phone") // mostly other
+  assert.equal(deviceSplit(now(10, 1)), "10 on phones, 1 on a desktop")
+  assert.equal(deviceSplit(now(2, 7, 1)), "7 on desktops, 2 on phones, 1 other")
+  assert.equal(deviceSplit(now(4, 0)), "All on phones")
+  assert.equal(deviceSplit(now(0, 1)), "On a desktop")
+  assert.equal(deviceSplit(now(0, 0, 3)), "All on other devices")
+
+  // In the page: a caption under each sketch with all devices, none with a device chosen.
+  const all = simple("all").body
+  const cards = all.match(/<li class="us-card">/g)!.length
+  assert.equal((all.match(/<p class="us-card__where">/g) ?? []).length, cards)
+  assert.doesNotMatch(simple("phone").body, /us-card__where/)
+  assert.doesNotMatch(simple("desktop").body, /us-card__where/)
 })
 
 test("dots: one per visit up to a hundred, then one per percent with a caption", () => {
