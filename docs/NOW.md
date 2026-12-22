@@ -75,12 +75,11 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
   (`usage.spec.ts:47`) and A13's lost spark, which may be the page's; first steps on the issue.
 - **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**
   (19 Dec): due 26 and 31 Dec; reports and rows stay local.
-- **The Usage room** (#415, ADR 0027, #527): at most three findings as sentences on a sketch of the
-  screen with a trend word, the path, "Copy for AI", a switch all / phone / desktop; the old
-  sections under "All the numbers". Left: Jan's look, a `v2.0.x`; later the divided view with
-  filters; #508.
+- **The Usage room** (#415; ADR 0027, 0028): three findings on a sketch of the screen, the path,
+  "Copy for AI", a switch by device; "Every count" in four tabs with a code for good and bad. On
+  `rebuild`, not released. Left: a `v2.0.x`, Jan's look (#542); later the filters (#539); #508.
 - **Traffic, before the premiere** (#516, Jan's pick): Umami through the site's own address (#528,
-  after his accounts, #529), Search Console, tagged links (#530). Then the built-in model (#517).
+  after his accounts, #529), Search Console, tagged links (#530). Then #538 and the model (#517).
 - **Open pull requests:** #342 (#242; the lead's review and Jan's thumb on a phone, before 8 Jan);
   #427 (conflicting; its content is in the roadmap); #409 stays open for #424 (Access on `/_/`, Jan;
   the Worker's secrets are not known from outside) and #486.
@@ -93,9 +92,9 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
   "Remove", and the two lines of #455.
 - **The pair stays pressable while the game loads** (#450): whether it shows it was pressed.
 - **Before the first invitation:** the welcome line (wrong for an English-only production), #249.
-- **His checks:** the Usage room's render (#415, 5 min); #529 (10 min); the dashboard on strm.dev
-  (what to look at: #496); the pill under a finger on his phone (2 min); #324 and #366 (25 min
-  each); #46; #345; the lab's panel and the hint on the `rebuild` preview.
+- **His checks:** #529 (10 min); #540 before the mailing; #542 after the release; the dashboard on
+  strm.dev (what to look at: #496); the pill under a finger on his phone (2 min); #324 and #366 (25
+  min each); #46; #345; the lab's panel and the hint on the `rebuild` preview.
 - **Open choices:** `/lab/`, `/play/`, the share card's alt text and a Polish line for `pl.png`;
   #316 where effects live; where the pill lives once the cover is gone.
 
