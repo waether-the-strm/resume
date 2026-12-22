@@ -20,9 +20,9 @@ he will do the deeper analysis in conversation with a model.
 
 ## Decision
 
-1. **The room's first screen is at most three findings.** Each is a plain sentence with its count
-   as "x of y", a small sketch of the screen with the spot marked, one dot per visit, and one word
-   for the trend: better, worse, the same, too early to say. Nothing else is on a card.
+1. **The room's first screen is at most three findings.** Each is a plain sentence with its count as
+   "x of y", a small sketch of the screen with the spot marked, one dot per visit, and one word for
+   the trend: better, worse, the same, too early to say. Nothing else is on a card.
 2. **Findings come from a catalogue of frictions, by fixed rules** (`usage-findings.ts`): each
    friction names its screen, who could have met it and who did. They are ranked by visits affected,
    one per spot, never under a minimum. The page interprets nothing beyond the catalogue's sentence.
