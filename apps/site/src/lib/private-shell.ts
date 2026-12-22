@@ -14,6 +14,7 @@ import {
   type FreshId,
   type Room,
 } from "./private-rooms.ts"
+import { segs } from "@strm/ui/segs.js"
 import { icon, roomIcon } from "./private-icons.ts"
 
 /**
@@ -457,60 +458,8 @@ ${freshScript()}
   }
   watchFoot(document.getElementById("pf-rail"))
 
-  // Segments (strm-ui ui-segs): one row that scrolls sideways when the column is narrow. The
-  // track says which edge has more behind it (the CSS fades that edge), the chosen option is
-  // scrolled into view, and its fill is one shape (the thumb) that slides to a new choice. The
-  // page's own script marks the choice (aria-pressed or aria-current); the thumb follows that
-  // mark, so a page needs nothing more. On load and on a resize it is placed without motion.
-  const still = () => root.dataset.motion === "reduced" || (root.dataset.motion !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches)
-  const chosen = (track) => track.querySelector('[aria-pressed="true"],[aria-current]:not([aria-current="false"])')
-  const more = (track) => {
-    const end = track.scrollWidth - track.clientWidth
-    const left = Math.abs(track.scrollLeft)
-    const value = end < 1 ? "" : left < 1 ? "end" : left > end - 1 ? "start" : "both"
-    if (value) track.dataset.more = value
-    else delete track.dataset.more
-  }
-  const reveal = (track, item, smooth) => {
-    if (!item) return
-    const fade = parseFloat(getComputedStyle(track).scrollPaddingInlineStart) || 0
-    const box = track.getBoundingClientRect()
-    const at = item.getBoundingClientRect()
-    let by = 0
-    if (at.left < box.left + fade) by = at.left - box.left - fade
-    else if (at.right > box.right - fade) by = at.right - box.right + fade
-    if (by) track.scrollBy({ left: by, behavior: smooth && !still() ? "smooth" : "instant" })
-  }
-  const place = (track, thumb, moving) => {
-    const item = chosen(track)
-    thumb.hidden = !item
-    if (!item) return
-    if (!moving) track.dataset.thumb = "still"
-    // Each label's start, so its text can split its colour at the thumb's edges.
-    for (const each of track.querySelectorAll(".ui-segs__item")) each.style.setProperty("--segs-at", each.offsetLeft + "px")
-    track.style.setProperty("--segs-x", item.offsetLeft + "px")
-    track.style.setProperty("--segs-w", item.offsetWidth + "px")
-    thumb.style.setProperty("--segs-y", item.offsetTop + "px")
-    thumb.style.setProperty("--segs-h", item.offsetHeight + "px")
-    if (!moving) requestAnimationFrame(() => requestAnimationFrame(() => delete track.dataset.thumb))
-  }
-  for (const track of document.querySelectorAll(".ui-segs__track")) {
-    const thumb = document.createElement("span")
-    thumb.className = "ui-segs__thumb"
-    thumb.setAttribute("aria-hidden", "true")
-    track.prepend(thumb)
-    place(track, thumb, false)
-    reveal(track, chosen(track), false)
-    more(track)
-    track.addEventListener("scroll", () => more(track), { passive: true })
-    if (typeof ResizeObserver === "function") new ResizeObserver(() => { place(track, thumb, false); more(track) }).observe(track)
-    // A new choice, by a click or by the page's own script: the thumb slides, the row follows.
-    // A count that changes an option's width moves it too.
-    new MutationObserver((records) => {
-      place(track, thumb, true)
-      if (records.some((record) => record.type === "attributes")) reveal(track, chosen(track), true)
-    }).observe(track, { subtree: true, attributes: true, attributeFilter: ["aria-pressed", "aria-current"], childList: true, characterData: true })
-  }
+  // Segments (strm-ui ui-segs): the module's own source, inlined; it reads nothing outside itself.
+  ;(${segs.toString()})()
 
   // The sheet: a copy of the rail, built when first opened, closed by Escape (the dialog does),
   // a link, or the backdrop.
