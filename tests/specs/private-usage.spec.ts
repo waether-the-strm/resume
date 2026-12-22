@@ -226,13 +226,21 @@ for (const viewport of viewports) {
     test("the device switch changes the cards and the counts", async ({ page }) => {
       await open(page)
       const device = page.getByRole("navigation", { name: "Device" })
-      await expect(device.locator('[aria-current="page"]')).toHaveText("All")
+      await expect(device.locator('[aria-current="page"]')).toHaveText("All devices")
       const sentences = () => page.locator(".us-card__say").allTextContents()
       const all = await sentences()
       const allMeta = await page.locator(".pf-head__meta").textContent()
 
+      // With all devices each sketch says where the affected visits were; not with a device.
+      const where = page.locator(".us-card__where")
+      await expect(where).toHaveCount(await cards(page).count())
+      for (const text of await where.allTextContents()) {
+        expect(text).toMatch(/^(\d+ on (a |another )?\w+( devices?)?(, )?)+$|^(All|On) /)
+      }
+
       await device.getByRole("link", { name: "Phone" }).click()
       await expect(page).toHaveURL(/\?device=phone$/)
+      await expect(where).toHaveCount(0)
       await expect(device.locator('[aria-current="page"]')).toHaveText("Phone")
       await expect(page.locator(".pf-head__meta")).toContainText("phone visits")
       await expect(page.locator("svg.us-sk--phone").first()).toBeVisible()
@@ -283,7 +291,7 @@ for (const viewport of viewports) {
 
     test("all the numbers: the old sections, the period, a way back", async ({ page }) => {
       await open(page)
-      await page.getByRole("link", { name: "All the numbers" }).click()
+      await page.getByRole("link", { name: "Every count" }).click()
       await expect(page).toHaveURL(/\?view=numbers$/)
       const funnel = page.getByRole("list", { name: "The funnel" })
       const first = funnel.locator("li").first().locator(".us-bars__n")
@@ -296,7 +304,7 @@ for (const viewport of viewports) {
       await periods.getByRole("link", { name: "30 days" }).click()
       await expect(page).toHaveURL(/\?days=30&view=numbers$/)
       await expect(first).toHaveText(String(visitsIn(30)))
-      await periods.getByRole("link", { name: /^All/ }).click()
+      await periods.getByRole("link", { name: "180 days" }).click()
       await expect(first).toHaveText(String(visitsIn(180)))
       await page.getByRole("link", { name: "Back to what to look at" }).click()
       await expect(page).toHaveURL(/\?days=all$/)
@@ -331,7 +339,7 @@ test.describe("without JavaScript", () => {
       await expect(page.getByRole("button", { name: "Copy for AI" })).toBeHidden()
       await page.getByText("What will be copied").click()
       await expect(page.locator("#us-brief")).toBeVisible()
-      await expect(page.getByRole("link", { name: "All the numbers" })).toBeVisible()
+      await expect(page.getByRole("link", { name: "Every count" })).toBeVisible()
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       )

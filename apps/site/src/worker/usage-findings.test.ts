@@ -155,6 +155,18 @@ test("never touched and a game cut short are counted, never cards", () => {
   assert.ok(!f.cards.some((c) => c.id === "never-touched" || c.id === "game-cut-short"))
 })
 
+test("this period's affected visits are counted by device", () => {
+  const rows = [
+    ...many(5, () => visit(1, [acted, press, split, fold], "phone")),
+    ...many(2, () => visit(1, [acted, press, split, fold], "desktop")),
+    ...many(3, () => visit(1, [acted, press, split, cv], "desktop")),
+  ]
+  const folded = friction(find(rows), "pair-folded")
+  assert.deepEqual(folded.now, { x: 7, y: 10, byDevice: { phone: 5, desktop: 2, other: 0 } })
+  const desktop = friction(find(rows, "desktop"), "pair-folded")
+  assert.deepEqual(desktop.now.byDevice, { phone: 0, desktop: 2, other: 0 })
+})
+
 test("the trend word: too early, the same, better, worse", () => {
   assert.equal(trendOf({ x: 4, y: 10 }, null), "too early to say")
   assert.equal(trendOf({ x: 4, y: 10 }, { x: 1, y: 7 }), "too early to say")
@@ -173,7 +185,7 @@ test("the trend word: too early, the same, better, worse", () => {
   const f = find(rows)
   const folded = friction(f, "pair-folded")
   assert.deepEqual(folded.before, { x: 0, y: 8 })
-  assert.deepEqual(folded.now, { x: 8, y: 8 })
+  assert.deepEqual(folded.now, { x: 8, y: 8, byDevice: { phone: 8, desktop: 0, other: 0 } })
   assert.equal(folded.trend, "worse")
   for (const x of f.frictions) assert.ok(TREND_WORDS.includes(x.trend), x.trend)
   // No period before: too early.

@@ -95,9 +95,11 @@ The rows are read in the Usage room, `/_/usage/` (#415), from this stage's rows 
 (the default), `30` or `all` (180). By default `private-usage.ts` draws what to look at from
 `usage-findings.ts`: at most three frictions, the path in five steps and a text to copy for an AI,
 each friction against the period before (so twice the period is read), for `?device=phone`,
-`desktop` or all. `?view=numbers` draws every count of `usage-reading.ts` (the funnel, the hint, the
-animations, device and control, friction, visits per day and by country). They are also read as an
-export: `GET /_/api/usage.json?stage=production&days=30`, behind the panel's password. `stage` is
+`desktop` or all devices (with all devices, a card's sketch is the device most of its affected
+visits used, and a line under it says the split). `?view=numbers`, the link "Every count", draws
+every count of `usage-reading.ts` (the funnel, the hint, the animations, device and control,
+friction, visits per day and by country). They are also read as an export:
+`GET /_/api/usage.json?stage=production&days=30`, behind the panel's password. `stage` is
 `production` (the default), `preview` or `local`; `days` is 1 to 180, 30 by default. The answer is
 `{ stage, days, rows }` oldest first, at most 20 000. When migration 0005 is not applied the export
 answers 503 in JSON. The panel's footer links to it.
