@@ -649,7 +649,10 @@ export function deviceSplit(now: NowCount): string {
       ? `${only.one[0]!.toUpperCase()}${only.one.slice(1)}`
       : `All ${only.many}`
   }
-  const text = sides.map((d) => `${n(d.count)} ${d.count === 1 ? d.one : d.many}`).join(", ")
+  // Beside the others, other devices are said short ("1 other"), so the line fits a card.
+  const text = sides
+    .map((d) => `${n(d.count)} ${d.key === "other" ? "other" : d.count === 1 ? d.one : d.many}`)
+    .join(", ")
   return text
 }
 
@@ -660,7 +663,7 @@ function card(f: Friction, device: DeviceFilter): string {
     device === "all" && f.now.x > 0
       ? `<p class="us-card__where">${esc(deviceSplit(f.now))}</p>`
       : ""
-  return `<li class="us-card"><p class="us-card__say">${esc(f.sentence)}</p><div class="us-card__body${frame === "desktop" ? " is-wide" : ""}"><div class="us-card__fig">${sketchOf(f, frame)}${where}</div><div class="us-card__side">${dotsOf(f.now.x, f.now.y)}${trend(f)}</div></div></li>`
+  return `<li class="us-card"><p class="us-card__say">${esc(f.sentence)}</p><div class="us-card__figure"><div class="us-card__body${frame === "desktop" ? " is-wide" : ""}">${sketchOf(f, frame)}<div class="us-card__side">${dotsOf(f.now.x, f.now.y)}${trend(f)}</div></div>${where}</div></li>`
 }
 
 function path(findings: UsageFindings): string {
@@ -723,12 +726,12 @@ export const SIMPLE_STYLE = `
    height, so the figures (sketch, dots, trend) of the cards in a row start on one line. */
 .us-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: var(--space-base); padding: var(--space-base); border-radius: var(--radius-panel); background: var(--paper-raised); min-inline-size: 0; }
 .us-card__say { margin: 0; font-size: var(--type-lead-size); line-height: var(--type-lead-leading); font-weight: 500; text-wrap: pretty; }
-.us-card__body { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: flex-start; align-self: start; }
+/* The figure: the sketch beside its dots and trend, then the device line across the card. */
+.us-card__figure { display: grid; gap: var(--space-snug); align-self: start; min-inline-size: 0; }
+.us-card__body { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: flex-start; }
 /* The desktop frame is wide: the dots and the trend go under it, on purpose. */
 .us-card__body.is-wide { flex-direction: column; }
 .us-card__side { display: flex; flex-direction: column; gap: var(--space-base); min-inline-size: 0; }
-/* As wide as the sketch: the caption wraps under it. */
-.us-card__fig { flex: none; display: grid; gap: var(--space-tight); justify-items: start; inline-size: min-content; }
 .us-card__where { margin: 0; color: var(--ink-mute); font-size: var(--type-micro-size); line-height: 1.35; }
 .us-sk { flex: none; block-size: auto; }
 .us-sk--phone { inline-size: 6rem; }

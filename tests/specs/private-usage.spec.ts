@@ -223,6 +223,19 @@ for (const viewport of viewports) {
       })
     }
 
+    test("the device line under each sketch is one line", async ({ page }) => {
+      await open(page)
+      const where = page.locator(".us-card__where")
+      await expect(where).toHaveCount(await cards(page).count())
+      const lines = await where.evaluateAll((els) =>
+        els.map((el) => ({
+          h: el.getBoundingClientRect().height,
+          line: parseFloat(getComputedStyle(el).lineHeight),
+        }))
+      )
+      for (const { h, line } of lines) expect(Math.abs(h - line)).toBeLessThan(1)
+    })
+
     test("the device switch changes the cards and the counts", async ({ page }) => {
       await open(page)
       const device = page.getByRole("navigation", { name: "Device" })
@@ -235,7 +248,7 @@ for (const viewport of viewports) {
       const where = page.locator(".us-card__where")
       await expect(where).toHaveCount(await cards(page).count())
       for (const text of await where.allTextContents()) {
-        expect(text).toMatch(/^(\d+ on (a |another )?\w+( devices?)?(, )?)+$|^(All|On) /)
+        expect(text).toMatch(/^(\d+ (on (a )?\w+|other)(, )?)+$|^(All|On) /)
       }
 
       await device.getByRole("link", { name: "Phone" }).click()

@@ -111,9 +111,10 @@ test("with all devices, the sketch is the device most affected visits used, and 
   assert.equal(frameOf(now(3, 3).byDevice), "phone") // a tie
   assert.equal(frameOf(now(1, 2, 5).byDevice), "phone") // mostly other
   assert.equal(deviceSplit(now(10, 1)), "10 on phones, 1 on a desktop")
-  assert.equal(deviceSplit(now(2, 7, 1)), "7 on desktops, 2 on phones, 1 on another device")
+  assert.equal(deviceSplit(now(2, 7, 1)), "7 on desktops, 2 on phones, 1 other")
   assert.equal(deviceSplit(now(4, 0)), "All on phones")
   assert.equal(deviceSplit(now(0, 1)), "On a desktop")
+  assert.equal(deviceSplit(now(0, 0, 3)), "All on other devices")
 
   // In the page: a caption under each sketch with all devices, none with a device chosen.
   const all = simple("all").body
