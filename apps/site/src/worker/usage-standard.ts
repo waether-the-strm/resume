@@ -101,17 +101,17 @@ function grade(m: Measure, value: number): Judgement {
 }
 
 export interface TrendMark {
-  arrow: "↑" | "↓" | "→"
-  /** Percentage points for a share, the difference for a count; null with "→". */
-  by: number | null
+  arrow: "↑" | "↓"
+  /** Percentage points for a share, the difference for a count. */
+  by: number
   /** Whether the move is good for the measure; "ink" when it is neither or has no direction. */
   tone: "good" | "bad" | "ink"
 }
 
 /**
  * The move of a share since the period before. Null when there is no period before or either
- * base is under TREND_MIN_BASE. A move under TREND_MARGIN points is "→". `measure` null: a share
- * with no direction, drawn in ink.
+ * base is under TREND_MIN_BASE, and when the move is under TREND_MARGIN points: a mark always
+ * means something moved. `measure` null: a share with no direction, drawn in ink.
  */
 export function shareTrend(
   measure: Measure | null,
@@ -120,22 +120,24 @@ export function shareTrend(
 ): TrendMark | null {
   if (!before || now.y < TREND_MIN_BASE || before.y < TREND_MIN_BASE) return null
   const points = Math.round((now.x / now.y - before.x / before.y) * 100)
-  if (Math.abs(points) < TREND_MARGIN) return { arrow: "→", by: null, tone: "ink" }
+  if (Math.abs(points) < TREND_MARGIN) return null
   return { arrow: points > 0 ? "↑" : "↓", by: Math.abs(points), tone: toneOf(measure, points) }
 }
 
 /**
  * The move of a plain count (visits, games started, visits with an error) since the period
- * before. Null when there is no period before. `measure` null: a count with no direction, in ink.
+ * before. Null when there is no period before or nothing moved; for a count with no direction
+ * (`measure` null, drawn in ink), also when the count before was 0: a move from nothing says
+ * only that the rows began. A judged count (script errors) moves from 0 too.
  */
 export function countTrend(
   measure: Measure | null,
   now: number,
   before: number | null
 ): TrendMark | null {
-  if (before === null) return null
+  if (before === null || (!measure && before <= 0)) return null
   const by = now - before
-  if (by === 0) return { arrow: "→", by: null, tone: "ink" }
+  if (by === 0) return null
   return { arrow: by > 0 ? "↑" : "↓", by: Math.abs(by), tone: toneOf(measure, by) }
 }
 

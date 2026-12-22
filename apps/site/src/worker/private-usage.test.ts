@@ -212,7 +212,13 @@ test("all the numbers: four tabs, one drawn; links keep the tab, the period and 
   assert.doesNotMatch(body, /id="us-hint"|id="us-days"/)
   // "did anything" is the base; a later step is judged on the step before.
   assert.match(body, /did anything<small>[^<]+<\/small><\/span><span class="us-bars__n">168</)
-  assert.match(body, /pressed the pill<small>[^<]+the share is of “did anything”<\/small>/)
+  // One row, one share: the bar is the percent, of the row above.
+  assert.match(
+    body,
+    /pressed the pill<small>a pill_press<\/small><\/span><span class="us-bars__n">117 <small>of 168<\/small><\/span><span class="us-bars__pct">70%<\/span>[\s\S]*?inline-size: 69\.6%/
+  )
+  assert.match(body, /the game started<small>[^<]+; of the visits that chose fun</)
+  assert.match(body, /did anything<small>[^<]+<\/small>[\s\S]*?inline-size: 100\.0%/)
   assertTier2(style)
 
   const game = numbers("game", "phone")
@@ -275,7 +281,7 @@ test("all the numbers: a judged row carries its mark and words; too few carries 
 
 test("all the numbers: moves since the period before, and none without one", () => {
   const body = numbers("path", "all", 7).body
-  assert.match(body, /<span class="us-move[^"]*"><span aria-hidden="true">[↑↓→]/)
+  assert.match(body, /<span class="us-move[^"]*"><span aria-hidden="true">[↑↓]/)
   const alone = renderUsageNumbers(readUsage(usageFixtureRows(), { days: 7, now: NOW }), {
     days: 7,
     stage: "production",

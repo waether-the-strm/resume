@@ -241,16 +241,13 @@ function flag(state: Judgement | undefined): string {
     : `<span class="us-flag"></span>`
 }
 
-const MOVE_WORDS: Record<TrendMark["arrow"], string> = { "↑": "up", "↓": "down", "→": "" }
+const MOVE_WORDS: Record<TrendMark["arrow"], string> = { "↑": "up", "↓": "down" }
 
-/** The move since the period before: "↑ 12", "↓ 7" or "→"; nothing with no period to compare. */
+/** The move since the period before: "↑ 12" or "↓ 7"; nothing when nothing moved. */
 function move(t: TrendMark | null, unit: "points" | "count"): string {
   if (!t) return `<span class="us-move"></span>`
-  const seen = t.by === null ? t.arrow : `${t.arrow} ${n(t.by)}`
-  const said =
-    t.by === null
-      ? "about the same as the period before"
-      : `${MOVE_WORDS[t.arrow]} ${n(t.by)}${unit === "points" ? " points" : ""} since the period before${t.tone === "ink" ? "" : t.tone === "good" ? ", better" : ", worse"}`
+  const seen = `${t.arrow} ${n(t.by)}`
+  const said = `${MOVE_WORDS[t.arrow]} ${n(t.by)}${unit === "points" ? " points" : ""} since the period before${t.tone === "ink" ? "" : t.tone === "good" ? ", better" : ", worse"}`
   return `<span class="us-move${t.tone === "ink" ? "" : ` is-${t.tone}`}"><span aria-hidden="true">${esc(seen)}</span><span class="ui-visually-hidden">${esc(said)}</span></span>`
 }
 
@@ -449,27 +446,26 @@ function pathTab(reading: UsageReading, before: UsageReading | null): string {
   const m = measureOf("path-step")
   const rows: JudgedRow[] = reading.funnel.map((s) => {
     const from = stepBefore(reading, s.id)
-    const width = base > 0 ? (s.count / base) * 100 : 0
-    if (!from) {
-      return { label: s.label, caption: s.definition, x: s.count, trend: null, fill: width }
-    }
+    // "arrived" and "did anything" are the ground: a full bar, no share.
+    if (!from) return { label: s.label, caption: s.definition, x: s.count, trend: null, fill: 100 }
     const prior = before ? stepBefore(before, s.id) : null
     const now = { x: s.count, y: from.count }
     const earlier = before && prior ? { x: step(before, s.id), y: prior.count } : null
     return {
       label: s.label,
-      caption: `${s.definition}; the share is of “${from.name}”`,
+      // "x of y" says the base when it is the row above; "the game started" is of the fun choices.
+      caption: s.id === "started" ? `${s.definition}; of the visits that chose fun` : s.definition,
       x: s.count,
       of: from.count,
       state: judge(m, now.x, now.y),
       trend: shareTrend(m, now, earlier),
-      fill: width,
+      fill: from.count > 0 ? (s.count / from.count) * 100 : 0,
     }
   })
   const funnel = section(
     "funnel",
     "The funnel",
-    `<p class="us-note">Counted in visits, each visit once per step. Each step is judged on the share of the step before that went on. The bar is of the visits that did anything (${n(base)}).</p>
+    `<p class="us-note">Counted in visits, each visit once per step; each step shows the share of the step before that went on.</p>
 ${few}
 ${judgedRows(rows, "The funnel")}
 <p class="us-note">Chose: fun ${n(reading.choices.fun)}, cv ${n(reading.choices.cv)} (visits).</p>`

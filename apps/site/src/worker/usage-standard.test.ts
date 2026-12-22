@@ -59,11 +59,8 @@ test("a share's trend: points, the margin, and a colour by the measure's directi
     tone: "good",
   })
   assert.deepEqual(shareTrend(step, { x: 6, y: 10 }, { x: 9, y: 10 })?.tone, "bad")
-  assert.deepEqual(shareTrend(folded, { x: 3, y: 10 }, { x: 2, y: 10 }), {
-    arrow: "→",
-    by: null,
-    tone: "ink",
-  })
+  // Under the margin: no mark.
+  assert.equal(shareTrend(folded, { x: 3, y: 10 }, { x: 2, y: 10 }), null)
   assert.equal(shareTrend(null, { x: 9, y: 10 }, { x: 1, y: 10 })?.tone, "ink")
 })
 
@@ -74,9 +71,11 @@ test("no trend with no period before or a base too small on either side", () => 
   assert.equal(countTrend(null, 5, null), null)
 })
 
-test("a count's trend: the difference, in ink with no direction", () => {
+test("a count's trend: the difference, in ink with no direction; none from 0 or unmoved", () => {
   assert.deepEqual(countTrend(null, 12, 5), { arrow: "↑", by: 7, tone: "ink" })
-  assert.deepEqual(countTrend(null, 5, 5), { arrow: "→", by: null, tone: "ink" })
+  assert.equal(countTrend(null, 5, 5), null)
+  // A plain count from nothing: no mark; a judged count from nothing moves.
+  assert.equal(countTrend(null, 57, 0), null)
   assert.deepEqual(countTrend(errors, 0, 2), { arrow: "↓", by: 2, tone: "good" })
   assert.deepEqual(countTrend(errors, 2, 0), { arrow: "↑", by: 2, tone: "bad" })
 })
