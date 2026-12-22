@@ -59,7 +59,11 @@ const invites: InviteView[] = [
   }),
 ]
 
-async function serve(page: Page, address = "/_/feedback/invites/"): Promise<void> {
+async function serve(
+  page: Page,
+  address = "/_/feedback/invites/",
+  list: InviteView[] = invites
+): Promise<void> {
   await page.goto("/")
   const href = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => {
     for (const link of links) {
@@ -78,7 +82,7 @@ async function serve(page: Page, address = "/_/feedback/invites/"): Promise<void
         room: "invites",
         stylesheet: href,
         config: fixtureConfig,
-        invites,
+        invites: list,
         url: new URL(route.request().url()),
       }),
     })
@@ -389,3 +393,35 @@ test.describe("the invitation cards at 390", () => {
     ).toBe(true)
   })
 })
+
+// The selection bar is sticky at the window's foot. Tab must never land behind it (#534 review).
+const many: InviteView[] = Array.from({ length: 40 }, (_, i) =>
+  invite({ key: `T${String(i).padStart(5, "0")}`, name: `Tester ${i}` })
+)
+for (const viewport of [
+  { width: 390, height: 664 },
+  { width: 1280, height: 720 },
+]) {
+  test(`at ${viewport.width}, Tab never lands behind the selection bar`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await serve(page, "/_/feedback/invites/", many)
+    await pick(page, "Tester 0").check()
+    await expect(bar(page)).toBeVisible()
+    await pick(page, "Tester 0").focus()
+    const hidden: string[] = []
+    for (let step = 0; step < 60; step++) {
+      await page.keyboard.press("Tab")
+      const covered = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null
+        const bar = document.getElementById("fr-inv-pickbar")
+        if (!el || !bar || bar.hidden || bar.contains(el)) return null
+        const box = el.getBoundingClientRect()
+        const top = bar.getBoundingClientRect().top
+        if (box.height === 0 || box.bottom <= top) return null
+        return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+      })
+      if (covered) hidden.push(covered)
+    }
+    expect(hidden, "controls focused behind the bar").toEqual([])
+  })
+}
