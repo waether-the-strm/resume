@@ -727,6 +727,65 @@ const tabs = [
       </div>
     </section>
 
+    <section aria-labelledby="h-segs">
+      <h2 id="h-segs" class="type-micro part">Segments · ui-segs</h2>
+      <p class="type-lead intro">
+        One choice out of a few, side by side in one frame. Always one row: on a narrow column the
+        options scroll sideways, the edge with more behind it fades, and the chosen one is brought
+        into view. Its fill slides to a new choice as one shape.
+      </p>
+      <div class="segs-demo" data-segs-demo>
+        <div>
+          <p class="state">A view toggle · buttons, aria-pressed</p>
+          <div class="ui-segs" role="group" aria-label="View">
+            <div class="ui-segs__track">
+              <button type="button" class="ui-segs__item" aria-pressed="true">List</button>
+              <button type="button" class="ui-segs__item" aria-pressed="false">One by one</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <p class="state">A filter in a narrow column · links, aria-current</p>
+          <div class="segs-demo__narrow">
+            <div class="ui-segs" role="group" aria-label="State">
+              <div class="ui-segs__track">
+                <a class="ui-segs__item" href="#h-segs" aria-current="true">All 6</a>
+                <a class="ui-segs__item" href="#h-segs">answered 2</a>
+                <a class="ui-segs__item" href="#h-segs">opened 3</a>
+                <a class="ui-segs__item" href="#h-segs">not opened 1</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <dl class="spec type-micro">
+        <dt>Row</dt>
+        <dd>never wraps; the track scrolls inside the frame</dd>
+        <dt>Option</dt>
+        <dd>a soft rectangle: <code>--segs-radius</code> → <code>--radius-control</code></dd>
+        <dd><code>--segs-hit</code> high, <code>--segs-item-pad</code> at the sides</dd>
+        <dt>Frame</dt>
+        <dd>
+          computed: <code>--segs-radius</code> + <code>--segs-pad</code> + <code>--segs-border</code
+          >
+        </dd>
+        <dt>More to the side</dt>
+        <dd>the edge fades over <code>--segs-fade</code>; the cut option is the hint too</dd>
+        <dt>Chosen</dt>
+        <dd><code>--accent-fill</code>, label <code>--on-accent</code></dd>
+        <dd>one thumb slides over <code>--segs-slide</code> → <code>--motion-move</code></dd>
+        <dd>a label is lit exactly where the thumb covers it</dd>
+        <dt>Script</dt>
+        <dd>
+          <code>segs()</code> from <code>@strm/ui/segs.js</code>; the page only sets the mark
+        </dd>
+        <dt>Without it</dt>
+        <dd>the chosen option fills itself; no fade, no slide</dd>
+        <dt>Reduced motion</dt>
+        <dd>the thumb jumps, the row scrolls at once</dd>
+      </dl>
+    </section>
+
     <section aria-labelledby="h-spark">
       <h2 id="h-spark" class="type-micro part">The spark · ui-spark</h2>
       <p class="type-lead intro">
@@ -905,6 +964,22 @@ const tabs = [
     })
   }
 
+  // Segments: the demo makes the choice the way a page does, by the mark; the frame's script
+  // (segs() from @strm/ui/segs.js) slides the thumb after it.
+  for (const group of document.querySelectorAll<HTMLElement>("[data-segs-demo] .ui-segs")) {
+    group.addEventListener("click", (event) => {
+      const item = event.target instanceof Element ? event.target.closest(".ui-segs__item") : null
+      if (!item) return
+      event.preventDefault()
+      for (const each of group.querySelectorAll(".ui-segs__item")) {
+        if (each.tagName === "A") {
+          if (each === item) each.setAttribute("aria-current", "true")
+          else each.removeAttribute("aria-current")
+        } else each.setAttribute("aria-pressed", String(each === item))
+      }
+    })
+  }
+
   // Replay an entrance on the two titles. The second press while one runs replaces it.
   import "@strm/ui/components/entrance.css"
   import { enter } from "@strm/ui/text-entrance.js"
@@ -1075,6 +1150,16 @@ const tabs = [
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: var(--space-snug);
+  }
+  .segs-demo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-block);
+    margin-top: var(--space-block);
+  }
+  /* A column narrower than the options: the filter keeps one row and scrolls. */
+  .segs-demo__narrow {
+    max-inline-size: 16rem;
   }
   .dash [data-planned][hidden] {
     display: none;

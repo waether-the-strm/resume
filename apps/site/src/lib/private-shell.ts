@@ -14,6 +14,7 @@ import {
   type FreshId,
   type Room,
 } from "./private-rooms.ts"
+import { segs } from "@strm/ui/segs.js"
 import { icon, roomIcon } from "./private-icons.ts"
 
 /**
@@ -456,6 +457,9 @@ ${freshScript()}
     new ResizeObserver(() => scroller.style.setProperty("--pf-foot-block", foot.offsetHeight + "px")).observe(foot)
   }
   watchFoot(document.getElementById("pf-rail"))
+
+  // Segments (strm-ui ui-segs): the module's own source, inlined; it reads nothing outside itself.
+  ;(${segs.toString()})()
 
   // The sheet: a copy of the rail, built when first opened, closed by Escape (the dialog does),
   // a link, or the backdrop.

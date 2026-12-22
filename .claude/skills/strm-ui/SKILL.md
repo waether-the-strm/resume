@@ -97,6 +97,8 @@ Jan, 11 Dec 2026 (the feedback button, `docs/design/testing-flow/`):
 - **No pill inside a pill.** A control that sits in the middle of a bar is a soft rectangle (a small
   radius such as 6–8px), not a fully rounded pill nested in a rounded container. Icon buttons in a
   panel's title bar are soft squares, and the panel's corner is computed from them.
+- **A choice of a few is `ui-segs`** (ADR 0030): soft-rectangle options, the frame computed from
+  them, one row that scrolls, a sliding fill. Do not write another segmented control in a page.
 - **Balance the space.** Equal insets where the eye compares them (an icon in a card: the same
   distance from the top and from the side; align it to the top when the text runs several lines).
 
