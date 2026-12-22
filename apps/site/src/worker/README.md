@@ -91,9 +91,12 @@ server). Whatever the page sends for these three is dropped. `Sec-GPC: 1` and `D
 is missing until the migration is applied) is logged as `store_failed`. Rows older than 180 days are
 swept by one request in fifty.
 
-The rows are read in the Usage room, `/_/usage/` (#415): `private-usage.ts` draws the reading of
-`usage-reading.ts` (the funnel, the hint, the animations, device and control, friction, visits per
-day and by country), from this stage's rows only, over `?days=7`, `30` (the default) or `all` (180).
+The rows are read in the Usage room, `/_/usage/` (#415), from this stage's rows only, over
+`?days=7` (the default), `30` or `all` (180). By default `private-usage.ts` draws what to look at
+from `usage-findings.ts`: at most three frictions, the path in five steps and a text to copy for an
+AI, each friction against the period before (so twice the period is read), for `?device=phone`,
+`desktop` or all. `?view=numbers` draws every count of `usage-reading.ts` (the funnel, the hint, the
+animations, device and control, friction, visits per day and by country).
 They are also read as an export: `GET /_/api/usage.json?stage=production&days=30`, behind the
 panel's password. `stage` is `production` (the default), `preview` or `local`; `days` is 1 to 180,
 30 by default. The answer is `{ stage, days, rows }` oldest first, at most 20 000. When migration

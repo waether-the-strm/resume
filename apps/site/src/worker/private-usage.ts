@@ -1,6 +1,9 @@
-// The Usage room of /_/ (#415, ADR 0022): the reading of the cover's and the game's usage rows
-// (`usage-reading.ts`) drawn as HTML for the frame. Counts first; a share only beside its count,
-// and only of the base it says. No chart library, no script: bars are plain CSS widths.
+// The Usage room of /_/ (#415, ADR 0022), drawn as HTML for the frame. Two views:
+//   - the default (`renderUsage`): what to look at. At most three frictions from
+//     `usage-findings.ts`, each a sentence, a sketch of the screen with the spot marked, one dot
+//     per visit and a trend word; the path in five steps; the text copied for an AI.
+//   - `?view=numbers` (`renderUsageNumbers`): every count of `usage-reading.ts`, in sections.
+// No chart library; the page is complete without script (the copy button is the one addition).
 // Every number comes from the rows. No names, no visit ids, nothing that joins two visits.
 
 import { esc } from "./feedback-page/shared.ts"
@@ -13,7 +16,14 @@ import {
   type Tally,
   type UsageReading,
 } from "./usage-reading.ts"
-import { DAYS_DEFAULT, DAYS_MAX } from "./usage.ts"
+import { DAYS_MAX } from "./usage.ts"
+import {
+  DEVICE_FILTERS,
+  TREND_WORDS,
+  type DeviceFilter,
+  type Friction,
+  type UsageFindings,
+} from "./usage-findings.ts"
 
 /** The periods the room offers, as `?days=`. "all" is the store's whole window. */
 export const PERIODS = [
@@ -25,11 +35,20 @@ export const PERIODS = [
 /** Below this many visits that did anything, the page says the shares are of a small number. */
 export const FEW = 30
 
-/** The period of a request: `?days=7`, `30` or `all`; anything else is the default, 30. */
+/** The room's period when the address names none: a week, to follow a trend. */
+export const ROOM_DAYS_DEFAULT = 7
+
+/** The period of a request: `?days=7`, `30` or `all`; anything else is the default, 7. */
 export function usagePeriod(url: URL): number {
   const raw = url.searchParams.get("days")
   const found = PERIODS.find((p) => p.value === raw)
-  return found ? found.days : DAYS_DEFAULT
+  return found ? found.days : ROOM_DAYS_DEFAULT
+}
+
+/** The view of a request: `?view=numbers` is every count; anything else is the default. */
+export type UsageView = "simple" | "numbers"
+export function usageView(url: URL): UsageView {
+  return url.searchParams.get("view") === "numbers" ? "numbers" : "simple"
 }
 
 export interface UsagePageOptions {
@@ -68,6 +87,7 @@ export const USAGE_STYLE = `
 .us-days { display: flex; align-items: flex-end; gap: 2px; block-size: 6rem; margin: 0; padding: 0; list-style: none; border-block-end: 1px solid var(--line); max-inline-size: 48rem; }
 .us-days li { flex: 1 1 0; display: flex; align-items: flex-end; block-size: 100%; min-inline-size: 0; }
 .us-days span[aria-hidden] { display: block; inline-size: 100%; border-radius: var(--radius-mark) var(--radius-mark) 0 0; background: var(--ink-soft); }
+.us-back { margin: 0 0 var(--space-base); }
 .us-days-ends { display: flex; justify-content: space-between; max-inline-size: 48rem; margin: var(--space-tight) 0 var(--space-base); color: var(--ink-mute); font-size: var(--type-micro-size); }
 `
 
@@ -105,10 +125,21 @@ function section(id: string, title: string, body: string): string {
   return `<section aria-labelledby="us-${id}"><h2 class="pf-h2" id="us-${id}">${esc(title)}</h2>${body}</section>`
 }
 
-function periods(days: number): string {
+/** A query string for the room: only what differs from the defaults, `?` included. */
+function query(q: { days: number; device?: DeviceFilter; view?: UsageView }): string {
+  const params = new URLSearchParams()
+  const period = PERIODS.find((p) => p.days === q.days)
+  if (period && period.days !== ROOM_DAYS_DEFAULT) params.set("days", period.value)
+  if (q.device && q.device !== "all") params.set("device", q.device)
+  if (q.view === "numbers") params.set("view", "numbers")
+  const s = params.toString()
+  return s ? `?${s}` : "?"
+}
+
+function periods(days: number, keep: { device?: DeviceFilter; view?: UsageView } = {}): string {
   return `<nav aria-label="Period"><ul class="us-periods">${PERIODS.map(
     (p) =>
-      `<li><a href="?days=${p.value}"${p.days === days ? ` aria-current="page"` : ""}>${esc(p.label)}</a></li>`
+      `<li><a href="${esc(query({ days: p.days, ...keep }))}"${p.days === days ? ` aria-current="page"` : ""}>${esc(p.label)}</a></li>`
   ).join("")}</ul></nav>`
 }
 
@@ -136,17 +167,23 @@ export interface UsagePage {
   meta: string
   /** The period links, at the end of the title's row (the frame's `tools`). */
   tools: string
+  /** The page's own script (the frame's `script`): only the copy button needs one. */
+  script?: string
 }
 
-/** The room for the frame. `reading` null: the rows could not be read. */
-export function renderUsage(reading: UsageReading | null, options: UsagePageOptions): UsagePage {
-  const tools = periods(options.days)
+/** Every count, in sections (`?view=numbers`). `reading` null: the rows could not be read. */
+export function renderUsageNumbers(
+  reading: UsageReading | null,
+  options: UsagePageOptions
+): UsagePage {
+  const tools = periods(options.days, { view: "numbers" })
   const stage = `stage ${esc(options.stage)}`
+  const back = `<p class="us-back"><a href="${esc(query({ days: options.days }))}">Back to what to look at</a></p>`
   if (!reading) {
     return {
       meta: `Usage: could not read · ${stage}`,
       tools,
-      body: `<p class="pf-lead">Usage: could not read.</p>`,
+      body: `<p class="pf-lead">Usage: could not read.</p>${back}`,
       style: USAGE_STYLE,
     }
   }
@@ -157,7 +194,7 @@ export function renderUsage(reading: UsageReading | null, options: UsagePageOpti
     return {
       meta,
       tools,
-      body: `<p class="pf-lead">No visits in this period.</p>`,
+      body: `<p class="pf-lead">No visits in this period.</p>${back}`,
       style: USAGE_STYLE,
     }
   }
@@ -324,7 +361,429 @@ ${tallyBars(reading.countries, "Visits by country")}`
   return {
     meta,
     tools,
-    body: `${tiles}${funnel}${device}${hint}${animations}${friction}${perDay}${countries}`,
+    body: `${back}${tiles}${funnel}${device}${hint}${animations}${friction}${perDay}${countries}`,
     style: USAGE_STYLE,
   }
+}
+
+// ---- What to look at: the default view -------------------------------------------------------
+
+/** The words of the device switch. */
+const DEVICE_LABELS: Record<DeviceFilter, string> = {
+  all: "All",
+  phone: "Phone",
+  desktop: "Desktop",
+}
+
+/** Up to this many dots, one per visit; beyond it, a hundred dots, each one percent. */
+export const DOTS_MAX = 100
+
+function deviceSwitch(days: number, device: DeviceFilter): string {
+  return `<nav class="us-device" aria-label="Device"><ul class="us-periods">${DEVICE_FILTERS.map(
+    (d) =>
+      `<li><a href="${esc(query({ days, device: d }))}"${d === device ? ` aria-current="page"` : ""}>${esc(DEVICE_LABELS[d])}</a></li>`
+  ).join("")}</ul></nav>`
+}
+
+// The sketches: schematic screens, in two frames. Shapes only; the sentence carries the meaning.
+type Frame = "phone" | "desktop"
+const FRAMES: Record<Frame, { w: number; h: number }> = {
+  phone: { w: 120, h: 220 },
+  desktop: { w: 220, h: 140 },
+}
+const rect = (x: number, y: number, w: number, h: number, cls: string, r = 0): string =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}"${r ? ` rx="${r}"` : ""} class="${cls}"/>`
+const ring = (cx: number, cy: number, rx: number, ry: number): string =>
+  `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" class="us-sk-spot"/>`
+const label = (x: number, y: number, text: string): string =>
+  `<text x="${x}" y="${y}" class="us-sk-label">${esc(text)}</text>`
+
+/** Where each part of the cover sits in a frame, and where a press on nothing is drawn. */
+const COVER: Record<
+  Frame,
+  {
+    stars: [number, number][]
+    title: [number, number, number, number][]
+    line: [number, number, number, number][]
+    when: [number, number, number, number][]
+    pill: [number, number, number, number]
+    /** fun, then cv. */
+    pair: [[number, number, number, number], [number, number, number, number]]
+    blob: [number, number, number, number]
+    targets: Record<string, [number, number]>
+  }
+> = {
+  phone: {
+    stars: [
+      [14, 22],
+      [96, 18],
+      [30, 50],
+      [104, 60],
+      [18, 120],
+      [100, 132],
+      [60, 14],
+      [86, 196],
+      [26, 180],
+    ],
+    title: [
+      [22, 62, 76, 9],
+      [30, 75, 60, 9],
+    ],
+    line: [
+      [26, 92, 68, 3],
+      [34, 98, 52, 3],
+    ],
+    when: [
+      [44, 110, 14, 8],
+      [61, 112, 18, 4],
+      [46, 122, 28, 3],
+    ],
+    pill: [32, 138, 56, 14],
+    pair: [
+      [22, 136, 76, 13],
+      [22, 153, 76, 13],
+    ],
+    blob: [38, 200, 44, 9],
+    targets: {
+      title: [60, 72],
+      line: [60, 96],
+      days: [51, 114],
+      when: [60, 123],
+      sky: [100, 40],
+      other: [24, 150],
+    },
+  },
+  desktop: {
+    stars: [
+      [16, 16],
+      [200, 20],
+      [40, 44],
+      [190, 60],
+      [24, 104],
+      [204, 110],
+      [110, 10],
+      [170, 128],
+      [56, 126],
+    ],
+    title: [
+      [60, 30, 100, 9],
+      [74, 42, 72, 9],
+    ],
+    line: [
+      [66, 57, 88, 3],
+      [78, 63, 64, 3],
+    ],
+    when: [
+      [92, 72, 14, 8],
+      [109, 74, 20, 4],
+      [94, 84, 32, 3],
+    ],
+    pill: [86, 96, 48, 12],
+    pair: [
+      [66, 96, 42, 12],
+      [112, 96, 42, 12],
+    ],
+    blob: [92, 124, 36, 8],
+    targets: {
+      title: [110, 40],
+      line: [110, 60],
+      days: [99, 76],
+      when: [110, 85],
+      sky: [186, 34],
+      other: [34, 80],
+    },
+  },
+}
+
+function cover(frame: Frame, middle: string, marks = ""): string {
+  const c = COVER[frame]
+  return [
+    ...c.stars.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.2" class="us-sk-star"/>`),
+    ...c.title.map(([x, y, w, h]) => rect(x, y, w, h, "us-sk-ink")),
+    ...c.line.map(([x, y, w, h]) => rect(x, y, w, h, "us-sk-soft")),
+    rect(...c.when[0]!, "us-sk-ink"),
+    ...c.when.slice(1).map(([x, y, w, h]) => rect(x, y, w, h, "us-sk-soft")),
+    middle,
+    rect(...c.blob, "us-sk-ui", c.blob[3] / 2),
+    marks,
+  ].join("")
+}
+
+function pill(frame: Frame): string {
+  const [x, y, w, h] = COVER[frame].pill
+  return rect(x, y, w, h, "us-sk-ui", h / 2)
+}
+
+function pair(frame: Frame): string {
+  return COVER[frame].pair
+    .map(([x, y, w, h], i) => {
+      const cls = i === 0 ? "us-sk-ui us-sk-fill" : "us-sk-ui"
+      return `${rect(x, y, w, h, cls, h / 2)}${label(x + w / 2, y + h / 2 + 2.5, i === 0 ? "fun" : "cv")}`
+    })
+    .join("")
+}
+
+/** A ring round a box, a little larger than it. */
+function ringRound([x, y, w, h]: [number, number, number, number], pad = 6): string {
+  return ring(x + w / 2, y + h / 2, w / 2 + pad, h / 2 + pad)
+}
+
+function game(frame: Frame, spot: Friction["spot"]): string {
+  const { w } = FRAMES[frame]
+  const cols = frame === "phone" ? 4 : 7
+  const bw = frame === "phone" ? 20 : 22
+  const left = (w - (cols * bw + (cols - 1) * 3)) / 2
+  const top = frame === "phone" ? 34 : 32
+  const bricks = Array.from({ length: cols * 3 }, (_, i) =>
+    rect(
+      left + (i % cols) * (bw + 3),
+      top + Math.floor(i / cols) * 12,
+      bw,
+      9,
+      "us-sk-ui us-sk-fill"
+    )
+  ).join("")
+  const ballY = frame === "phone" ? 150 : 100
+  const paddleY = frame === "phone" ? 188 : 120
+  const paddle: [number, number, number, number] = [w / 2 - 16, paddleY, 32, 5]
+  const mark =
+    spot === "game-load"
+      ? ring(w / 2, top + 15, (cols * (bw + 3)) / 2 + 8, 21)
+      : ring(w / 2, (ballY + paddleY + 5) / 2, 30, (paddleY - ballY) / 2 + 12)
+  return `${label(w / 2, top - 10, "the game")}${bricks}<circle cx="${w / 2 + 4}" cy="${ballY}" r="3.5" class="us-sk-ink"/>${rect(...paddle, "us-sk-ink")}${mark}`
+}
+
+function endCard(frame: Frame): string {
+  const { w, h } = FRAMES[frame]
+  const cw = frame === "phone" ? 92 : 120
+  const ch = frame === "phone" ? 100 : 92
+  const x = (w - cw) / 2
+  const y = (h - ch) / 2
+  const field: [number, number, number, number] = [x + 12, y + 36, cw - 24, 12]
+  const button: [number, number, number, number] = [x + 12, y + 58, 40, 12]
+  return `${rect(x, y, cw, ch, "us-sk-ui", 6)}${label(w / 2, y + 20, "end card")}${rect(...field, "us-sk-ui")}${rect(...button, "us-sk-ui us-sk-fill", 6)}${ringRound([field[0], field[1], field[2], button[1] + button[3] - field[1]], 7)}`
+}
+
+/** Presses on nothing, as rings at their targets; the area grows with the presses. */
+function deadMarks(frame: Frame, targets: { key: string; count: number }[]): string {
+  const max = Math.max(1, ...targets.map((t) => t.count))
+  return targets
+    .map((t) => {
+      const [x, y] = COVER[frame].targets[t.key] ?? COVER[frame].targets.other!
+      const r = 3 + 8 * Math.sqrt(t.count / max)
+      return `<circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" class="us-sk-hit"/>`
+    })
+    .join("")
+}
+
+/** The sketch of a friction's screen with its spot marked. Decorative: the sentence says it. */
+export function sketchOf(f: Friction, device: DeviceFilter): string {
+  const frame: Frame = device === "desktop" ? "desktop" : "phone"
+  const { w, h } = FRAMES[frame]
+  let inner = ""
+  if (f.sketch === "game") inner = game(frame, f.spot)
+  else if (f.sketch === "end") inner = endCard(frame)
+  else if (f.sketch === "pair") {
+    const [fun, cv] = COVER[frame].pair
+    const spot =
+      f.spot === "fun"
+        ? ringRound(fun, 5)
+        : ringRound([fun[0], fun[1], cv[0] + cv[2] - fun[0], cv[1] + cv[3] - fun[1]], 6)
+    inner = cover(frame, pair(frame), spot)
+  } else if (f.spot === "pill") inner = cover(frame, pill(frame), ringRound(COVER[frame].pill, 6))
+  else inner = cover(frame, pill(frame), deadMarks(frame, f.targets ?? []))
+  return `<svg class="us-sk us-sk--${frame}" viewBox="0 0 ${w} ${h}" aria-hidden="true" focusable="false">${rect(1, 1, w - 2, h - 2, "us-sk-dev", frame === "phone" ? 14 : 8)}${inner}</svg>`
+}
+
+/** One dot per visit of the base, the affected ones filled; past DOTS_MAX, one dot per percent. */
+export function dotsOf(x: number, y: number): string {
+  if (y === 0) return ""
+  const scaled = y > DOTS_MAX
+  const total = scaled ? DOTS_MAX : y
+  const filled = scaled ? Math.round((x / y) * DOTS_MAX) : x
+  const dots = Array.from(
+    { length: total },
+    (_, i) => `<i${i < filled ? ` class="is-hit"` : ""}></i>`
+  ).join("")
+  const caption = scaled
+    ? `<p class="us-dots__caption">Each dot is 1% of the ${n(y)} visits.</p>`
+    : ""
+  return `<div class="us-dots" aria-hidden="true">${dots}</div>${caption}`
+}
+
+function mark(name: string, c: { x: number; y: number } | null): string {
+  const width = c && c.y > 0 ? (c.x / c.y) * 100 : 0
+  return `<div class="us-mark"><dt>${name}</dt><dd><span class="us-mark__bar" aria-hidden="true"><i style="inline-size: ${width.toFixed(1)}%"></i></span><span>${c ? `${n(c.x)} of ${n(c.y)}` : "none"}</span></dd></div>`
+}
+
+function trend(f: Friction): string {
+  if (!TREND_WORDS.includes(f.trend)) throw new Error(`not a trend word: ${f.trend}`)
+  return `<div class="us-trend"><p class="us-trend__word">${esc(f.trend)}</p><dl class="us-trend__marks">${mark("before", f.before)}${mark("now", f.now)}</dl></div>`
+}
+
+function card(f: Friction, device: DeviceFilter): string {
+  return `<li class="us-card"><p class="us-card__say">${esc(f.sentence)}</p><div class="us-card__body">${sketchOf(f, device)}<div class="us-card__side">${dotsOf(f.now.x, f.now.y)}${trend(f)}</div></div></li>`
+}
+
+function path(findings: UsageFindings): string {
+  return `<ol class="us-path">${findings.path
+    .map((p, i) => {
+      const loss = i === findings.lossAt
+      const gap =
+        i === 0
+          ? ""
+          : loss
+            ? `<span class="us-path__gap is-loss">most leave here</span>`
+            : `<span class="us-path__gap" aria-hidden="true"></span>`
+      return `<li class="us-path__step${loss ? " is-loss" : ""}">${gap}<span class="us-path__block"><b>${n(p.count)}</b> <span>${esc(p.label)}</span></span></li>`
+    })
+    .join("")}</ol>`
+}
+
+const COPY_SCRIPT = `(() => {
+  const button = document.querySelector("[data-us-copy]")
+  const text = document.getElementById("us-brief")
+  const said = document.querySelector("[data-us-copied]")
+  if (!button || !text || !said) return
+  button.hidden = false
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(text.textContent || "")
+      said.textContent = "Copied"
+      button.classList.add("is-done")
+    } catch {
+      const details = text.closest("details")
+      if (details) details.open = true
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const selection = getSelection()
+      selection?.removeAllRanges()
+      selection?.addRange(range)
+      said.textContent = "Selected: copy it with the keyboard"
+    }
+  })
+})()`
+
+function aiPart(brief: string): string {
+  return `<section class="us-ai" aria-label="Copy for AI"><div class="us-ai__row"><button type="button" class="us-copy" data-us-copy hidden>Copy for AI</button><span class="us-copied" data-us-copied role="status"></span></div><details class="ui-expand us-brief"><summary class="ui-expand__trigger">What will be copied</summary><div class="ui-expand__panel"><div class="ui-expand__content"><pre id="us-brief" tabindex="0">${esc(brief)}</pre></div></div></details></section>`
+}
+
+/** The default view's rules, after the frame's. Tier-2 tokens only. The accent marks where to
+ *  look (the affected visits, the spot, the biggest loss), never danger; each mark has a shape
+ *  too: a filled dot against a hollow one, a ring, words. */
+export const SIMPLE_STYLE = `
+.pf-main:has(> .us) { container-type: inline-size; }
+.us-periods { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-snug); margin: 0; padding: 0; list-style: none; }
+.us-periods a { display: inline-block; padding: var(--space-tight) var(--space-snug); border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--ink); text-decoration: none; transition: border-color var(--motion-micro) var(--ease-out); }
+.us-periods a:hover { border-color: var(--ink-soft); }
+.us-periods a[aria-current] { border-color: var(--ink); font-weight: 600; }
+@container (min-width: 40rem) { .us-device { margin-inline-start: var(--space-base); } }
+.us > .pf-h2:first-child { margin-block-start: 0; }
+.us-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-base); margin: 0; padding: 0; list-style: none; }
+@container (min-width: 52rem) { .us-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.us-card { display: flex; flex-direction: column; gap: var(--space-base); padding: var(--space-base); border-radius: var(--radius-panel); background: var(--paper-raised); min-inline-size: 0; }
+.us-card__say { margin: 0; font-size: var(--type-lead-size); line-height: var(--type-lead-leading); font-weight: 500; text-wrap: pretty; }
+.us-card__body { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: flex-start; }
+.us-card__side { display: flex; flex-direction: column; gap: var(--space-base); min-inline-size: 0; }
+.us-sk { flex: none; block-size: auto; }
+.us-sk--phone { inline-size: 6rem; }
+.us-sk--desktop { inline-size: 10rem; }
+.us-sk .us-sk-dev { fill: var(--paper); stroke: var(--ink-mute); stroke-width: 1.5; }
+.us-sk .us-sk-ink { fill: var(--ink-soft); }
+.us-sk .us-sk-soft { fill: var(--line); }
+.us-sk .us-sk-star { fill: var(--ink-soft); }
+.us-sk .us-sk-ui { fill: none; stroke: var(--ink-soft); stroke-width: 1.2; }
+.us-sk .us-sk-ui.us-sk-fill { fill: var(--line); }
+.us-sk .us-sk-label { fill: var(--ink-mute); font-size: 7.5px; text-anchor: middle; font-family: inherit; }
+.us-sk .us-sk-spot { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-dasharray: 4 2.5; }
+.us-sk .us-sk-hit { fill: color-mix(in oklab, var(--accent) 30%, transparent); stroke: var(--accent); stroke-width: 1.4; }
+.us-dots { display: grid; grid-template-columns: repeat(10, 0.625rem); gap: 0.1875rem; }
+.us-dots i { display: block; inline-size: 0.625rem; block-size: 0.625rem; box-sizing: border-box; border: 1.5px solid var(--ink-soft); border-radius: 50%; }
+.us-dots i.is-hit { border-color: var(--accent); background: var(--accent); }
+.us-dots__caption { margin: calc(var(--space-snug) * -1) 0 0; color: var(--ink-mute); font-size: var(--type-micro-size); }
+.us-trend { display: grid; gap: var(--space-tight); }
+.us-trend__word { margin: 0; font-weight: 600; }
+.us-trend__marks { display: grid; gap: var(--space-hair); margin: 0; font-size: var(--type-label-size); }
+.us-mark { display: grid; grid-template-columns: 2.75rem 2.5rem auto; gap: var(--space-tight); align-items: center; }
+.us-mark dt { color: var(--ink-mute); }
+.us-mark dd { display: contents; margin: 0; }
+.us-mark__bar { display: block; block-size: 0.375rem; border-radius: var(--radius-mark); background: var(--line); overflow: hidden; }
+.us-mark__bar i { display: block; block-size: 100%; background: var(--ink-mute); }
+.us-mark:last-child .us-mark__bar i { background: var(--ink); }
+.us-mark dd > span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.us-path { display: flex; flex-wrap: wrap; gap: var(--space-snug) 0; margin: 0; padding: 0; list-style: none; }
+.us-path__step { display: flex; flex: 1 1 0; min-inline-size: 0; }
+/* The basis is the gap before the block, so every block gets the same share of the rest. */
+.us-path__step:has(> .us-path__gap) { flex-basis: 2rem; }
+.us-path__step:has(> .us-path__gap.is-loss) { flex-basis: 6rem; }
+.us-path__gap { flex: 0 0 2rem; display: flex; align-items: center; justify-content: center; color: var(--ink-soft); font-size: var(--type-label-size); }
+.us-path__gap::before { content: "→"; }
+.us-path__gap.is-loss { flex: 0 0 6rem; flex-direction: column; gap: var(--space-hair); padding-inline: var(--space-tight); border-block-end: 3px solid var(--accent); color: var(--accent-text); font-weight: 600; line-height: 1.15; text-align: center; }
+.us-path__gap.is-loss::before { content: "↓"; }
+.us-path__block { flex: 1 1 auto; display: flex; flex-direction: column; min-inline-size: 0; padding: var(--space-snug) var(--space-base); border-radius: var(--radius-control); background: var(--paper-raised); }
+.us-path__block b { font-size: var(--type-lead-size); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.us-path__block span { color: var(--ink-mute); font-size: var(--type-label-size); }
+@container (max-width: 47.99rem) {
+  .us-path__step, .us-path__step:has(> .us-path__gap) { flex: 1 1 30%; }
+  .us-path__step:first-child { flex-basis: 100%; }
+  .us-path__gap { display: none; }
+  .us-path__step.is-loss { flex-wrap: wrap; flex-basis: 100%; }
+  .us-path__gap.is-loss { display: flex; flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: var(--space-tight); padding: 0 0 var(--space-tight); border: 0; }
+}
+.us-ai { margin-block-start: var(--space-block); }
+.us-ai__row { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: center; }
+.us-copy { min-block-size: 2.5rem; padding: var(--space-snug) var(--space-base); border: 1px solid var(--ink); border-radius: var(--radius-control); background: var(--ink); color: var(--paper); font: inherit; font-weight: 600; cursor: pointer; transition: background-color var(--motion-micro) var(--ease-out), color var(--motion-micro) var(--ease-out); }
+.us-copy:hover { background: var(--ink-mute); border-color: var(--ink-mute); }
+.us-copy:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.us-copy.is-done { background: transparent; color: var(--ink); }
+.us-copied { color: var(--ink-mute); font-size: var(--type-label-size); }
+.us-brief { margin-block-start: var(--space-snug); color: var(--ink-mute); font-size: var(--type-label-size); }
+.us-brief pre { max-block-size: 22rem; overflow: auto; margin: var(--space-snug) 0 0; padding: var(--space-base); border-radius: var(--radius-control); background: var(--paper-raised); color: var(--ink); font-variation-settings: "MONO" var(--voice-mono); font-size: var(--type-micro-size); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.us-all { margin: var(--space-block) 0 0; font-size: var(--type-label-size); }
+`
+
+export interface SimplePageOptions extends UsagePageOptions {
+  device: DeviceFilter
+  /** The text copied for an AI (`usageBrief`). */
+  brief: string
+}
+
+const DEVICE_NOUN: Record<DeviceFilter, string> = { all: "", phone: "phone ", desktop: "desktop " }
+
+/** What to look at. `findings` null: the rows could not be read. */
+export function renderUsage(findings: UsageFindings | null, options: SimplePageOptions): UsagePage {
+  const { days, device } = options
+  const tools = `${periods(days, { device })}${deviceSwitch(days, device)}`
+  const stage = `stage ${esc(options.stage)}`
+  const all = `<p class="us-all"><a href="${esc(query({ days, view: "numbers" }))}">All the numbers</a></p>`
+  const page = (meta: string, inner: string): UsagePage => ({
+    meta,
+    tools,
+    body: `<div class="us">${inner}${all}</div>`,
+    style: SIMPLE_STYLE,
+    script: COPY_SCRIPT,
+  })
+  if (!findings) {
+    return page(`Usage: could not read · ${stage}`, `<p class="pf-lead">Usage: could not read.</p>`)
+  }
+  const meta = `Read ${esc(readTime(findings.end))} (Oslo) · ${n(findings.visits)} ${DEVICE_NOUN[device]}visits in the last ${n(days)} days · ${stage}${
+    options.capped ? ` · only the newest ${n(options.cap ?? 0)} rows were read` : ""
+  }`
+  if (findings.visits === 0) {
+    return page(meta, `<p class="pf-lead">No ${DEVICE_NOUN[device]}visits in this period.</p>`)
+  }
+  const pathPart = `<h2 class="pf-h2">The path</h2>${path(findings)}`
+  if (findings.tooFew) {
+    return page(
+      meta,
+      `<p class="pf-lead">Only ${n(findings.acted)} ${findings.acted === 1 ? "visit" : "visits"} did anything in this period: too few to say what to look at.</p>${pathPart}${aiPart(options.brief)}`
+    )
+  }
+  const cards = findings.cards.length
+    ? `<ol class="us-cards">${findings.cards.map((f) => card(f, device)).join("")}</ol>`
+    : `<p class="pf-lead">Nothing stands out in this period.</p>`
+  return page(
+    meta,
+    `<h2 class="pf-h2">Look at these</h2>${cards}${pathPart}${aiPart(options.brief)}`
+  )
 }

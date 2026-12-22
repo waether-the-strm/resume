@@ -122,15 +122,36 @@ test("Usage reads this stage's rows only, over the chosen period", async () => {
   Date.now = now
   try {
     const html = await (
-      await handlePrivate(basic("/_/usage/?days=all"), ENV, { usage: usageStore(rows), now })
+      await handlePrivate(basic("/_/usage/?days=all&view=numbers"), ENV, {
+        usage: usageStore(rows),
+        now,
+      })
     ).text()
     assert.match(html, /<h1 class="pf-title">Usage<\/h1>/)
     assert.match(html, /stage preview/)
-    // The preview rows' visits, not the 200 of production.
+    // The preview rows' visits, not the production ones.
     const visits =
       /<span class="ui-stat__value">(\d+)<\/span><span class="ui-stat__line">visits</.exec(html)
     assert.equal(Number(visits?.[1]), new Set(preview.map((r) => r.visit)).size)
-    assert.match(html, /href="\?days=all" aria-current="page"/)
+    assert.match(html, /href="\?days=all&amp;view=numbers" aria-current="page"/)
+
+    // The default view reads twice the period (never past the store's window), this stage only.
+    const asked: number[] = []
+    const store = usageStore([...usageFixtureRows("production"), ...usageFixtureRows("preview")])
+    const read = store.read.bind(store)
+    store.read = async (query) => {
+      asked.push(query.days)
+      assert.equal(query.stage, "preview")
+      return read(query)
+    }
+    const simple = await (
+      await handlePrivate(basic("/_/usage/?device=phone"), ENV, { usage: store, now })
+    ).text()
+    assert.match(simple, /[1-9]\d* phone visits in the last 7 days · stage preview/)
+    assert.match(simple, /<nav class="us-device" aria-label="Device">/)
+    assert.match(simple, /<pre id="us-brief"/)
+    await handlePrivate(basic("/_/usage/?days=all"), ENV, { usage: store, now })
+    assert.deepEqual(asked, [14, 180])
   } finally {
     Date.now = realNow
   }
