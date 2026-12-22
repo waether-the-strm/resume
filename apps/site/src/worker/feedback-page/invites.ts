@@ -596,10 +596,23 @@ export const invitesScript = `// The invitations. The views, the list and the li
     const pickOf = (row) => row.querySelector("[data-pick]")
     const picked = () => lit().filter((row) => pickOf(row).checked)
     const plural = (forms, n) => (n === 1 ? forms.one : forms.other).replace("{n}", String(n))
+    // The bar sits sticky at the window's foot, so the page keeps that much room at its end
+    // when it scrolls a focused control into view (scroll-padding), or Tab lands behind the bar.
+    const root = document.documentElement
+    function keepFocusClear() {
+      if (pickbar.hidden) {
+        root.style.removeProperty("scroll-padding-block-end")
+        return
+      }
+      const gap = parseFloat(getComputedStyle(pickbar).insetBlockEnd) || 0
+      root.style.scrollPaddingBlockEnd = Math.ceil(pickbar.offsetHeight + 2 * gap) + "px"
+    }
+    if ("ResizeObserver" in window) new ResizeObserver(keepFocusClear).observe(pickbar)
     function paintPicked() {
       const n = picked().length
       const of = lit().length
       pickbar.hidden = n === 0
+      keepFocusClear()
       if (n) pickedNode.textContent = W.selected.replace("{n}", String(n))
       allLabel.hidden = of === 0
       allBox.checked = n > 0 && n === of
