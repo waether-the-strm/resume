@@ -16,7 +16,10 @@ test("turning motion on: confirmed, changed behind the notice, and kept", async 
   await page.goto(PATH)
   await expect(page.locator("h1")).toBeVisible()
   await expect(notice(page)).toBeVisible()
+  const cover = page.locator(".cover")
+  await expect(cover).toHaveCSS("filter", "blur(4px)")
   await turnOn(page).click()
+  await expect(cover).toHaveCSS("filter", "blur(16px)")
   await expect(page.getByRole("status")).toHaveText(/Motion is on for this site/)
   await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
   // The page has changed and come to rest while the notice still stands over it.
@@ -31,6 +34,7 @@ test("turning motion on: confirmed, changed behind the notice, and kept", async 
     )
     .toEqual({ moving: false, open: true })
   await expect(notice(page)).toBeHidden()
+  await expect(cover).toHaveCSS("filter", "none")
   await expect(whole(page)).toBeVisible()
   await expect(pair(page)).toBeHidden()
 

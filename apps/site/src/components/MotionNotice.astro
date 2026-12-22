@@ -64,25 +64,19 @@ const { copy } = Astro.props
   }
   .notice::backdrop {
     background: color-mix(in oklab, var(--paper) 30%, transparent);
-    -webkit-backdrop-filter: blur(5px);
-    backdrop-filter: blur(5px);
     opacity: 0;
     transition:
       opacity 350ms ease-out,
       background-color 350ms ease-out,
-      -webkit-backdrop-filter 350ms ease-out,
-      backdrop-filter 350ms ease-out,
       overlay 350ms allow-discrete,
       display 350ms allow-discrete;
   }
   .notice[open]::backdrop {
     opacity: 1;
   }
-  /* The page changes under this one: thick enough to hide the change. */
+  /* The page changes under this one, with the thicker blur below: together they hide the change. */
   .notice[data-step="on"]::backdrop {
     background: color-mix(in oklab, var(--paper) 72%, transparent);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
   }
   @starting-style {
     .notice[open],
@@ -172,5 +166,30 @@ const { copy } = Astro.props
       top: max(14px, calc(env(safe-area-inset-top, 0px) + var(--space-tight)));
       bottom: auto;
     }
+  }
+</style>
+
+<style is:global>
+  /*
+   * The page behind the notice is blurred itself, not through the dialog's backdrop: a filter is
+   * drawn by every engine the same way, and the tests can see it in WebKit. On the two parts of the
+   * cover, not on the page: a filter on a parent would unpin the blob.
+   */
+  .cover {
+    transition: filter 350ms ease-out;
+  }
+  /* The blob's own transitions (strm-ui, blob.css), and the filter after them. */
+  .blob .ui-blob {
+    transition:
+      box-shadow var(--motion-enter) var(--ease-out),
+      border-radius var(--motion-move) var(--ease-out),
+      translate var(--motion-enter) var(--ease-out),
+      filter 350ms ease-out;
+  }
+  html:has([data-motion-notice][open]) :is(.cover, .blob .ui-blob) {
+    filter: blur(4px);
+  }
+  html:has([data-motion-notice][open][data-step="on"]) :is(.cover, .blob .ui-blob) {
+    filter: blur(16px);
   }
 </style>
