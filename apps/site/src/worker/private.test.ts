@@ -4,7 +4,9 @@ import { memoryBoard } from "./board.ts"
 import { fixtureConfig, fixtureRows } from "./feedback-fixture.ts"
 import { buildReport } from "./feedback-data.ts"
 import { memoryInvites } from "./invites.ts"
-import { handlePrivate, type PrivateEnv } from "./private.ts"
+import { APP_CSS_PATH } from "../lib/private-rooms.ts"
+import { TOO_MANY } from "./feedback-auth.ts"
+import { APP_CSS_CACHE, handlePrivate, type PrivateEnv } from "./private.ts"
 import { memoryUsage, READ_CAP, type StoredUsageRow } from "./usage.ts"
 import { FIXTURE_END, usageFixtureRows } from "./usage-fixture.ts"
 
@@ -216,4 +218,44 @@ test("the Overview's Usage tile counts this stage's visits of the week", async (
     },
   }
   assert.equal((await handlePrivate(basic("/_/usage/"), ENV, { usage: never })).status, 200)
+})
+
+test("the app stylesheet answers before the gate and is cached a minute; the room does not", async () => {
+  const served: string[] = []
+  const env: PrivateEnv = {
+    FEEDBACK_PASSWORD: "pw",
+    ASSETS: {
+      fetch: async (request: Request | string) => {
+        served.push(new URL(typeof request === "string" ? request : request.url).pathname)
+        return new Response(".ui-segs{}", { headers: { "content-type": "text/css" } })
+      },
+    },
+  }
+  const hits = new Map<string, number[]>()
+  const bare = (path: string) => new Request(`https://pr-1-strm-dev.example.workers.dev${path}`)
+  const css = await handlePrivate(bare(APP_CSS_PATH), env, { hits, limit: 1 })
+  assert.equal(css.status, 200)
+  assert.equal(css.headers.get("cache-control"), APP_CSS_CACHE)
+  assert.equal(await css.text(), ".ui-segs{}")
+  assert.deepEqual(served, [APP_CSS_PATH])
+  // Not counted: with a limit of one, the stylesheet many times and then the room still pass.
+  for (let i = 0; i < 5; i++) await handlePrivate(basic(APP_CSS_PATH), env, { hits, limit: 1 })
+  assert.equal((await handlePrivate(bare("/_/usage/"), env, { hits, limit: 1 })).status, 401)
+  assert.equal((await handlePrivate(basic("/_/usage/"), env, { hits, limit: 1 })).status, 200)
+  // One page load is one count: the next is over a limit of one.
+  const over = await handlePrivate(basic("/_/usage/"), env, { hits, limit: 1 })
+  assert.equal(over.status, 429)
+  assert.equal(over.headers.get("retry-after"), "60")
+  assert.equal(await over.text(), TOO_MANY)
+  // Anything else under /_/ is still behind the gate.
+  assert.equal((await handlePrivate(bare("/_/app.css.map"), env)).status, 401)
+  assert.equal(
+    (
+      await handlePrivate(
+        new Request(`https://pr-1-strm-dev.example.workers.dev${APP_CSS_PATH}`, { method: "POST" }),
+        env
+      )
+    ).status,
+    401
+  )
 })

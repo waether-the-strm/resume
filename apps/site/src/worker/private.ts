@@ -17,7 +17,7 @@
 
 import { HIDE_PREFIX, handleBoard, stageOf, type BoardEnv } from "./board.ts"
 import { privatePrefix } from "../lib/stage.ts"
-import { ROOMS, type Room } from "../lib/private-rooms.ts"
+import { APP_CSS_PATH, ROOMS, type Room } from "../lib/private-rooms.ts"
 import { accessConfigured } from "./access.ts"
 import { authorize, type AuthOptions, type FeedbackAuthEnv } from "./feedback-auth.ts"
 import { findStylesheet, handleFeedback, isFeedbackPath, type FeedbackEnv } from "./feedback.ts"
@@ -72,6 +72,14 @@ export async function handlePrivate(
   env: PrivateEnv,
   options: PrivateOptions = {}
 ): Promise<Response> {
+  // The app layer of strm-ui is served before the gate (#415): it is built from the public
+  // repository and holds nothing private. Behind the gate, every page load counted twice
+  // against FEEDBACK_LIMIT (the page and this), and a refused stylesheet was a page without
+  // its layout.
+  const path = new URL(request.url).pathname
+  if (path === APP_CSS_PATH && (request.method === "GET" || request.method === "HEAD")) {
+    return appCss(request, env)
+  }
   try {
     return priv(await route(request, env, options))
   } catch (error) {
@@ -122,6 +130,21 @@ async function route(
 function redirect(to: URL): Response {
   return new Response(null, { status: 301, headers: { location: to.toString() } })
 }
+
+/**
+ * The stylesheet, from the built assets. Its name has no content hash, so it is cached for a
+ * minute only: the clicks of one visit reuse it, and a deploy shows within a minute.
+ */
+async function appCss(request: Request, env: PrivateEnv): Promise<Response> {
+  const response = await handle(request, env)
+  if (response.status !== 200 && response.status !== 304) return response
+  const headers = new Headers(response.headers)
+  headers.set("cache-control", APP_CSS_CACHE)
+  headers.set("x-robots-tag", "noindex, nofollow")
+  return new Response(response.body, { status: response.status, headers })
+}
+
+export const APP_CSS_CACHE = "public, max-age=60"
 
 /** Never cached by anyone else, never indexed, never framed. */
 function priv(response: Response): Response {
