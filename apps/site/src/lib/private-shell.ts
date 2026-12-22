@@ -160,7 +160,7 @@ export function renderBar(where: string, parent?: { title: string; href: string 
     : ""
   return `<header class="pf-bar">
   <p class="pf-bar__title"><span class="pf-bar__brand">private · </span>${up}${esc(where)}</p>
-  <a class="pf-menu" href="#pf-rail" data-pf-menu aria-haspopup="dialog" aria-expanded="false">${icon("menu")}<span>Menu</span></a>
+  <a class="pf-menu" href="#pf-rail" data-pf-menu aria-haspopup="dialog" aria-expanded="false" aria-label="Menu" title="Menu">${icon("menu")}</a>
 </header>`
 }
 
@@ -179,7 +179,7 @@ ${renderFoot(options)}
 
 /** The menu sheet: an empty dialog; the script fills it from the rail when first opened. */
 export function renderSheet(): string {
-  return `<dialog class="ui-overlay ui-overlay--from-start pf-sheet" id="pf-sheet" aria-label="Menu"><div class="pf-sheet__close"><button type="button" data-pf-close>Close</button></div><div class="pf-sheet__body"></div></dialog>`
+  return `<dialog class="ui-overlay ui-overlay--from-start pf-sheet" id="pf-sheet" aria-label="Menu"><div class="pf-sheet__close"><button type="button" data-pf-close aria-label="Close" title="Close">${icon("close")}</button></div><div class="pf-sheet__body"></div></dialog>`
 }
 
 /** A built page's own path: without the stage's prefix, with a trailing slash. A production

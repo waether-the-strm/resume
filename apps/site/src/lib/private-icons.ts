@@ -25,6 +25,7 @@ const PATHS = {
   "sign-out": `<path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M10 5l3 3-3 3M13 8H6"/>`,
   back: `<path d="M13 8H3M7 4 3 8l4 4"/>`,
   menu: `<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>`,
+  close: `<path d="m4 4 8 8M12 4l-8 8"/>`,
 } as const
 
 export type IconName = keyof typeof PATHS

@@ -113,7 +113,10 @@ html.pf-doc :focus-visible,
 .pf-menu {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  box-sizing: border-box;
   padding-inline: var(--space-base);
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
@@ -271,7 +274,12 @@ html:not(.js) .pf-controls__row {
   block-size: 1rem;
 }
 .pf-menu {
-  gap: var(--space-tight);
+  padding-inline: 0;
+}
+.pf-menu .pf-ico,
+.pf-sheet__close .pf-ico {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
 }
 .pf-rooms li > span {
   display: inline-flex;
@@ -382,8 +390,12 @@ html.js .pf-rail {
   padding: var(--space-snug) var(--space-base);
 }
 .pf-sheet__close button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-block-size: 2.75rem;
-  padding-inline: var(--space-base);
+  min-inline-size: 2.75rem;
+  padding-inline: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: transparent;
