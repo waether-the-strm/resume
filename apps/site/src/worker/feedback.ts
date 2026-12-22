@@ -1,6 +1,8 @@
 // The private review of testing notes (#174): GET /_/feedback/, GET /_/api/feedback-list,
 // DELETE /_/api/feedback/<sessionId>. The invitations for testers (#291): GET and POST
-// /_/api/invites, DELETE /_/api/invites/<key>. The usage rows (#414): GET /_/api/usage.json.
+// /_/api/invites, DELETE /_/api/invites/<key> (revoke), POST /_/api/invites/<key>/restore, and
+// POST /_/api/invites/revoke|restore with `{ keys }` for many at once (#532). The usage rows
+// (#414): GET /_/api/usage.json.
 // Everything goes through `authorize` first, and every answer, errors included, carries the
 // private headers.
 
@@ -51,6 +53,11 @@ export const INVITES_PATH = "/_/api/invites"
 const INVITES_PREFIX = "/_/api/invites/"
 const MAX_INVITE_NOTE = 200
 const MAX_BODY = 4_000
+/** How many invitations one bulk request may name; the body limit follows from it. */
+const MAX_KEYS = 500
+const MAX_KEYS_BODY = 10_000
+const BULK_ACTIONS = ["revoke", "restore"] as const
+type BulkAction = (typeof BULK_ACTIONS)[number]
 
 /** An invitation as the panel reads it: the row, its status and the time of its newest note. */
 export type InviteView = Invite & { status: InviteStatus; feedbackAt: string | null }
@@ -196,17 +203,71 @@ async function invitesRoute(
     return json(201, { invite: view(invite, feedback) })
   }
 
-  if (request.method !== "DELETE") return json(405, { error: "method" })
+  const [raw = "", action, ...rest] = url.pathname.slice(INVITES_PREFIX.length).split("/")
+  if (rest.length > 0) return json(404, { error: "not found" })
+
+  const bulk = BULK_ACTIONS.find((name) => name === raw)
+  if (bulk && action === undefined) {
+    if (request.method !== "POST") return json(405, { error: "method" })
+    if (foreignOrigin(request, url)) return json(403, { error: "origin" })
+    return bulkRoute(request, store, bulk)
+  }
+
+  if (action !== undefined && action !== "restore") return json(404, { error: "not found" })
+  if (request.method !== (action === undefined ? "DELETE" : "POST")) {
+    return json(405, { error: "method" })
+  }
   if (foreignOrigin(request, url)) return json(403, { error: "origin" })
-  let raw = ""
+  let decoded = ""
   try {
-    raw = decodeURIComponent(url.pathname.slice(INVITES_PREFIX.length))
+    decoded = decodeURIComponent(raw)
   } catch {
     // A malformed escape is an unknown key.
   }
-  const key = readKey(raw)
-  if (!key || !(await store.revoke(key))) return json(404, { error: "not found" })
-  return json(200, { revoked: true })
+  const key = readKey(decoded)
+  const act = action === undefined ? "revoke" : "restore"
+  if (!key || !(await store[act](key))) return json(404, { error: "not found" })
+  return json(200, act === "revoke" ? { revoked: true } : { restored: true })
+}
+
+/** One request for many invitations. Answers which keys were done and which were not. */
+async function bulkRoute(
+  request: Request,
+  store: InviteStore,
+  action: BulkAction
+): Promise<Response> {
+  const keys = await readKeys(request)
+  if (!keys) return json(400, { error: "invalid" })
+  const done: string[] = []
+  const failed: string[] = []
+  for (const given of keys) {
+    const key = readKey(given)
+    let ok = false
+    try {
+      ok = key !== "" && (await store[action](key))
+    } catch {
+      console.log(JSON.stringify({ error: `invite_${action}_failed` }))
+    }
+    if (ok) done.push(key)
+    else failed.push(given)
+  }
+  return json(200, { done, failed })
+}
+
+/** `{ keys: [...] }`, or null when the body is anything else. */
+async function readKeys(request: Request): Promise<string[] | null> {
+  let body: unknown
+  try {
+    const text = await request.text()
+    if (text.length > MAX_KEYS_BODY) return null
+    body = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const keys = (body as { keys?: unknown } | null)?.keys
+  if (!Array.isArray(keys) || keys.length === 0 || keys.length > MAX_KEYS) return null
+  if (!keys.every((key) => typeof key === "string")) return null
+  return [...new Set(keys as string[])]
 }
 
 /** A browser sends Origin on a cross-site write; refuse it. */

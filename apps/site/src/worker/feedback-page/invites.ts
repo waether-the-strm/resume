@@ -1,11 +1,12 @@
-// The invitations: who has a link, who opened it, who answered. The list and each link are
-// plain HTML; the script creates, copies and revokes.
+// The invitations: who has a link, who opened it, who answered. Two views in the address,
+// Active and Revoked, and a state filter inside Active; the views, the filter, the list and each
+// link are plain HTML. The script creates, copies, revokes, restores and acts on many at once.
 
 import { nextVariant, type FeedbackConfig } from "@strm/feedback"
 import type { FeedbackReport } from "../feedback-data.ts"
 import { INVITE_WORDS, variantName } from "../feedback-labels.ts"
 import type { InviteView } from "../feedback.ts"
-import type { Invite } from "../invites.ts"
+import { inviteStatus, type Invite } from "../invites.ts"
 import { letterMark, shortDay, variantLetter } from "./codes.ts"
 import { esc, formatDate, isoAt, noteId } from "./shared.ts"
 
@@ -29,6 +30,23 @@ export function inviteHref(invite: Pick<Invite, "key" | "name" | "variant">): st
 }
 
 const OPEN: ReadonlySet<string> = new Set(["created", "opened"])
+
+const PATH = "/_/feedback/invites/"
+/** The states of a live invitation, as the filter lists them. */
+const STATES = ["feedback", "opened", "created"] as const
+type State = (typeof STATES)[number]
+export type InviteViewName = "active" | "revoked"
+
+/** The view and the state filter the address asks for; anything unknown is the default. */
+export function inviteAddress(params: URLSearchParams): {
+  view: InviteViewName
+  state: State | ""
+} {
+  const view = params.get("view") === "revoked" ? "revoked" : "active"
+  const raw = params.get("state")
+  const state = view === "active" ? (STATES.find((id) => id === raw) ?? "") : ""
+  return { view, state }
+}
 
 /** The words of the creation dialog (#364); the sentences with a number carry `{n}`. */
 const DIALOG_WORDS = {
@@ -74,7 +92,7 @@ function stateSwatch(status: string): string {
     : `<i class="fr-sw fr-tone" style="--tone:${tone}" aria-hidden="true"></i>`
 }
 
-function renderInviteRow(invite: InviteView, noteHref: string | null): string {
+function renderInviteRow(invite: InviteView, noteHref: string | null, off = false): string {
   const w = INVITE_WORDS
   const revoked = invite.status === "revoked"
   const href = inviteHref(invite)
@@ -98,8 +116,17 @@ function renderInviteRow(invite: InviteView, noteHref: string | null): string {
         ? invite.feedbackAt
         : storedTime(invite.lastSeenAt ?? invite.firstSeenAt ?? invite.createdAt)
   const card = STATE_CARD[invite.status] ?? { word: invite.status, tone: "" }
+  // The state a revoked invitation would go back to.
+  const was = revoked
+    ? inviteStatus({ ...invite, revokedAt: null }, invite.feedbackAt)
+    : invite.status
   const tools = revoked
-    ? ""
+    ? `
+  <div class="fr-inv-tools">
+    <div class="fr-inv-actions">
+      <button type="button" class="fr-button" data-restore aria-label="${w.restore} the link for ${esc(invite.name)}">${w.restore}</button>
+    </div>
+  </div>`
     : `
   <div class="fr-inv-tools">
     <p class="fr-inv-link"><a class="fr-inv-href" data-slot="link" href="${esc(href)}">${esc(href)}</a></p>
@@ -109,17 +136,18 @@ function renderInviteRow(invite: InviteView, noteHref: string | null): string {
     </div>
   </div>`
   const opened = invite.firstSeenAt === null ? "" : isoAt(storedTime(invite.firstSeenAt))
-  return `<li class="fr-inv-row" tabindex="-1"${opened ? ` data-at="${opened}"` : ""} data-key="${esc(invite.key)}" data-status="${invite.status}" data-variant="${esc(invite.variant)}">
+  return `<li class="fr-inv-row${off ? " is-off" : ""}" tabindex="-1"${opened ? ` data-at="${opened}"` : ""} data-key="${esc(invite.key)}" data-name="${esc(invite.name)}" data-status="${invite.status}" data-was="${was}" data-variant="${esc(invite.variant)}">
+  <label class="fr-inv-pick"><input type="checkbox" data-pick><span class="fr-sr">${esc(w.select.replace("{name}", invite.name))}</span></label>
   <div class="fr-inv-head" data-slot="variant">${letterMark(variantName(invite.variant))}<span class="fr-name" data-slot="name">${esc(invite.name)}</span></div>
   ${invite.note ? `<p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>` : `<p class="fr-inv-note" data-slot="note" hidden></p>`}
-  <div class="fr-inv-foot" data-slot="dates" title="${esc(dates.join(" · "))}"><span class="fr-inv-state">${stateSwatch(invite.status)}<span data-slot="status">${esc(card.word)}</span></span><span class="fr-inv-date" data-slot="last">${shortDay(last)}</span></div>
+  <div class="fr-inv-foot" data-slot="dates" title="${esc(dates.join(" · "))}"><span class="fr-inv-state">${stateSwatch(invite.status)}<span data-slot="status">${esc(card.word)}</span>${revoked ? `<span class="fr-inv-was" data-slot="was">· ${esc(STATE_CARD[was]?.word ?? was)}</span>` : ""}</span><span class="fr-inv-date" data-slot="last">${shortDay(last)}</span></div>
   ${noteHref ? `<p class="fr-meta fr-inv-seenote"><a class="fr-inv-notelink" href="${esc(noteHref)}">${w.seeNote}</a></p>` : ""}${tools}
 </li>`
 }
 
 /**
  * The Invitations view (#291): who has a link, who opened it, who answered. The list and each
- * link are plain HTML; the script adds creating, copying and revoking. The split between
+ * link are plain HTML; the script adds creating, copying, revoking and restoring. The split between
  * variants is counted here: rated notes plus open invitations, the rule the API uses to
  * choose a variant.
  */
@@ -127,7 +155,8 @@ export function renderInvites(
   report: FeedbackReport,
   config: FeedbackConfig,
   invites: InviteView[] | null,
-  persona: string | null
+  persona: string | null,
+  address: URLSearchParams = new URLSearchParams()
 ): string {
   const w = INVITE_WORDS
   const D = DIALOG_WORDS
@@ -173,23 +202,41 @@ export function renderInvites(
     .filter((id) => id !== "") // "" is "auto" in the API; the default copy only comes from auto
     .map((id) => `<option value="${esc(id)}">${esc(names[id])}</option>`)
     .join("")
-  const count = (match: (status: string) => boolean): number =>
-    invites.filter((invite) => match(invite.status)).length
-  const filters: [string, string, number][] = [
-    ["all", w.filters.all, invites.length],
-    ...(["feedback", "opened", "created", "revoked"] as const).map(
-      (id): [string, string, number] => [id, STATE_CARD[id]?.word ?? id, count((s) => s === id)]
-    ),
-  ]
-  const segs = filters
+  const { view, state } = inviteAddress(address)
+  const byState = { feedback: 0, opened: 0, created: 0, revoked: 0 }
+  for (const invite of invites) byState[invite.status] += 1
+  const active = invites.length - byState.revoked
+  const views = (
+    [
+      ["active", PATH, active],
+      ["revoked", `${PATH}?view=revoked`, byState.revoked],
+    ] as const
+  )
     .map(
-      ([id, label, n]) =>
-        `<button type="button" class="fr-seg" data-filter="${id}" aria-pressed="${id === "all"}">${id === "all" ? "" : stateSwatch(id)}${esc(label)} <span class="fr-count">${n}</span></button>`
+      ([id, href, n]) =>
+        `<a href="${href}" data-view="${id}"${id === view ? ' aria-current="page"' : ""}>${w.views[id]} <span class="fr-count">${n}</span></a>`
     )
     .join("")
-  const rows = invites
-    .map((invite) => renderInviteRow(invite, noteHrefs.get(invite.key) ?? null))
+  const segs = (["", ...STATES] as const)
+    .map((id) => {
+      const href = id === "" ? PATH : `${PATH}?state=${id}`
+      const label = id === "" ? w.anyState : (STATE_CARD[id]?.word ?? id)
+      const n = id === "" ? active : byState[id]
+      return `<a class="fr-seg" data-filter="${id || "any"}" href="${href}"${id === state ? ' aria-current="true"' : ""}>${id === "" ? "" : stateSwatch(id)}${esc(label)} <span class="fr-count">${n}</span></a>`
+    })
+    .join("")
+  const shown = invites.filter((invite) => (invite.status === "revoked") === (view === "revoked"))
+  const rows = shown
+    .map((invite) =>
+      renderInviteRow(
+        invite,
+        noteHrefs.get(invite.key) ?? null,
+        state !== "" && invite.status !== state
+      )
+    )
     .join("\n")
+  const noneLit = state !== "" && shown.length > 0 && byState[state] === 0
+  const bulk = `<button type="button" class="fr-button fr-quiet fr-danger-quiet" data-bulk="revoke"${view === "active" ? "" : " hidden"}>${w.revoke}</button><button type="button" class="fr-button" data-bulk="restore"${view === "revoked" ? "" : " hidden"}>${w.restore}</button>`
   const blank: InviteView = {
     key: "",
     name: "",
@@ -203,18 +250,38 @@ export function renderInvites(
     feedbackAt: null,
   }
   const letters = Object.fromEntries(order.map((id) => [id, variantLetter(names[id] ?? id)]))
-  const data = { order, names, letters, words: w, dialog: DIALOG_WORDS, states: STATE_CARD }
+  const data = {
+    order,
+    names,
+    letters,
+    words: w,
+    dialog: DIALOG_WORDS,
+    states: STATE_CARD,
+    view,
+    state,
+    counts: byState,
+    path: PATH,
+  }
   // The room is the section: no fold, no heading repeating the title (the count is in the head's line).
   return `<section class="fr-room fr-gen fr-inv" id="fr-invites">
-  <div class="fr-inv-barline" id="fr-inv-bar">
-    <div class="fr-mode fr-inv-filter fr-inv-segs" id="fr-inv-filter" role="group" aria-label="Show invitations"${invites.length === 0 ? " hidden" : ""}>${segs}</div>
-    <label class="fr-inv-hideswitch" id="fr-inv-hide" data-idle${invites.length === 0 ? " hidden" : ""}><input type="checkbox" id="fr-inv-hide-box">Hide dimmed</label>
+  <div class="fr-inv-barline" id="fr-inv-bar"${invites.length === 0 ? " hidden" : ""}>
+    <nav class="fr-inv-views" aria-label="${w.views.label}">${views}</nav>
+    ${view === "active" ? `<div class="fr-mode fr-inv-filter fr-inv-segs" id="fr-inv-filter" role="group" aria-label="${w.filterLabel}">${segs}</div>` : ""}
+    ${view === "active" ? `<label class="fr-inv-hideswitch" id="fr-inv-hide"${state === "" || byState[state] === active ? " data-idle" : ""}><input type="checkbox" id="fr-inv-hide-box">Hide dimmed</label>` : ""}
   </div>
   <p class="fr-empty" id="fr-inv-empty"${invites.length === 0 ? "" : " hidden"}>${w.empty}</p>
-  <p class="fr-empty" id="fr-inv-none" hidden>${w.none}</p>
+  <p class="fr-empty" id="fr-inv-viewempty"${invites.length > 0 && shown.length === 0 ? "" : " hidden"}>${w.viewEmpty[view]}</p>
+  <p class="fr-empty" id="fr-inv-none"${noneLit ? "" : " hidden"}>${w.none}</p>
+  <div class="fr-inv-body">
+  <label class="fr-inv-all" id="fr-inv-all"${shown.length === 0 || noneLit ? " hidden" : ""}><input type="checkbox" id="fr-inv-all-box">${w.selectEvery}</label>
   <ul class="fr-inv-list fr-inv-grid" id="fr-inv-list">
 ${rows}
   </ul>
+  <div class="fr-inv-pickbar" id="fr-inv-pickbar" role="group" aria-label="${w.selectedBar}" hidden>
+    <p class="fr-inv-picked" id="fr-inv-picked" role="status"></p>
+    <div class="fr-inv-pickacts">${bulk}<button type="button" class="fr-button fr-quiet" data-bulk="clear">${w.clear}</button></div>
+  </div>
+  </div>
   <dialog class="fr-inv-dlg" id="fr-inv-dialog" aria-labelledby="fr-inv-dlg-h">
     <div class="fr-inv-dlg-in">
       <div class="fr-inv-dlg-head">
@@ -289,14 +356,32 @@ export const invitesStyle = `.fr-inv-dlg{inline-size:min(46rem,calc(100vw - 2 * 
 .fr-inv-x,.fr-inv-dlg-actions .fr-button{transition:color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
 html.js #fr-inv-next,html.js #fr-inv-counts{display:none}
 .fr-inv [hidden]{display:none}
-html:not(.js) .fr-inv-barline{display:none}
+html:not(.js) .fr-inv-hideswitch,html:not(.js) .fr-inv-all,html:not(.js) .fr-inv-pick{display:none}
 .fr-inv-barline{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base);align-items:center;justify-content:space-between;margin-block-end:var(--space-snug)}
 .fr-inv-barline>*{flex:none;inline-size:auto;max-inline-size:100%;margin:0}
 .fr-inv-barline,.fr-inv-barline .fr-button,.fr-inv-hideswitch{white-space:nowrap}
-.fr-inv-segs .fr-seg{display:inline-flex;align-items:center;gap:var(--space-tight);white-space:nowrap;padding-inline:var(--space-snug)}
-.fr-inv-segs .fr-seg[aria-pressed="true"] .fr-count{color:inherit}
-.fr-inv-segs .fr-seg[aria-pressed="true"] .fr-sw.fr-tone{background:color-mix(in oklab,var(--on-accent) var(--tone,100%),transparent)}
-.fr-inv-segs .fr-seg[aria-pressed="true"] .fr-sw.is-void{background:repeating-linear-gradient(135deg,var(--on-accent) 0 2px,transparent 2px 5px)}
+.fr-inv-views{display:inline-flex;gap:var(--space-base)}
+.fr-inv-views a{display:inline-flex;align-items:center;gap:var(--space-tight);min-block-size:2.75rem;color:var(--ink-mute);text-decoration:none;border-block-end:2px solid transparent;box-sizing:border-box;transition:color var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out)}
+.fr-inv-views a:hover{color:var(--ink)}
+.fr-inv-views a[aria-current]{color:var(--ink);border-block-end-color:var(--ink);font-variation-settings:"MONO" var(--voice-sans),"wght" 650}
+.fr-inv-segs .fr-seg{display:inline-flex;align-items:center;gap:var(--space-tight);white-space:nowrap;padding-inline:var(--space-snug);text-decoration:none;box-sizing:border-box}
+.fr-inv-segs .fr-seg[aria-current]{background:var(--accent-fill);color:var(--on-accent)}
+.fr-inv-segs .fr-seg[aria-current] .fr-count{color:inherit}
+.fr-inv-segs .fr-seg[aria-current] .fr-sw.fr-tone{background:color-mix(in oklab,var(--on-accent) var(--tone,100%),transparent)}
+.fr-inv-all{display:inline-flex;align-items:center;gap:var(--space-snug);min-block-size:2.75rem;margin-block-end:var(--space-tight);padding-inline:var(--space-base);font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);cursor:pointer}
+.fr-inv-all input,.fr-inv-pick input{inline-size:1.125rem;block-size:1.125rem;margin:0;accent-color:var(--accent-fill);cursor:pointer}
+.fr-inv-pick{position:absolute;inset-block-start:0;inset-inline-end:0;display:flex;align-items:center;justify-content:center;inline-size:2.75rem;block-size:2.75rem;cursor:pointer}
+html.js .fr-inv-head{padding-inline-end:var(--space-block)}
+.fr-inv-row.is-off .fr-inv-pick{display:none}
+.fr-inv-row:has([data-pick]:checked){box-shadow:inset 0 0 0 2px var(--ink)}
+.fr-inv-row.is-leaving{opacity:0;scale:.96}
+.fr-inv-was{color:var(--ink-mute);margin-inline-start:var(--space-hair)}
+/* The bar of what is selected stays at the foot of the window while the list is in view. */
+.fr-inv-pickbar{position:sticky;inset-block-end:var(--space-base);z-index:2;display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:center;justify-content:space-between;margin-block-end:var(--space-base);padding:var(--space-snug) var(--space-base);background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius-panel);box-shadow:var(--shadow-raised);transition:opacity var(--motion-enter) var(--ease-out),translate var(--motion-enter) var(--ease-out),display var(--motion-enter) allow-discrete}
+@starting-style{.fr-inv-pickbar{opacity:0;translate:0 .5rem}}
+.fr-inv .fr-inv-pickbar[hidden]{display:none;opacity:0;translate:0 .5rem}
+.fr-inv-picked{margin:0;font-variation-settings:"MONO" var(--voice-mono),"wght" 650}
+.fr-inv-pickacts{display:flex;flex-wrap:wrap;gap:var(--space-tight)}
 .fr-inv-create:empty{display:none}
 @container (max-width:47.99rem){.fr-inv-segs{flex-wrap:wrap;white-space:normal}.fr-inv-hideswitch[data-idle]{display:none}}
 .fr-inv-hideswitch{display:inline-flex;align-items:center;gap:var(--space-tight);min-block-size:2.75rem;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);cursor:pointer;margin-inline-end:auto}
@@ -308,7 +393,7 @@ html:not(.js) .fr-inv-barline{display:none}
 .fr-inv-hideswitch input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .fr-inv-hideswitch:has(input:checked){color:var(--ink)}
 .fr-inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:var(--space-snug);padding:0;margin:0 0 var(--space-base);list-style:none}
-.fr-inv-row{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--space-tight);min-block-size:7.75rem;padding:var(--space-snug) var(--space-base) var(--space-base);box-sizing:border-box;background:var(--paper-raised);border-radius:var(--radius-panel);overflow:hidden;outline-offset:2px;transition:opacity var(--motion-micro) var(--ease-out)}
+.fr-inv-row{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--space-tight);min-block-size:7.75rem;padding:var(--space-snug) var(--space-base) var(--space-base);box-sizing:border-box;background:var(--paper-raised);border-radius:var(--radius-panel);overflow:hidden;outline-offset:2px;transition:opacity var(--motion-micro) var(--ease-out),scale var(--motion-micro) var(--ease-out)}
 .fr-inv-row[data-status="revoked"]{background:color-mix(in oklab,var(--paper-raised) 45%,transparent)}
 .fr-inv-row[hidden]{display:none}
 .fr-inv-row.is-off{opacity:.1}
@@ -345,9 +430,10 @@ html:not(.js) .fr-inv-row .fr-inv-actions{display:none}
 /** Style: the dialog's table in four columns, from a tablet up; below it each row is stacked. */
 export const invitesStyleWide = `@media (min-width:40rem){.fr-inv-dlg-in{padding:var(--space-loose)}.fr-inv-cols,.fr-inv-trow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 11.5rem 2rem;gap:var(--space-tight);align-items:center}.fr-inv-cols{font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}.fr-inv-trow{padding-block-end:0;border-block-end:0}.fr-inv-trow>[name="note"],.fr-inv-trow>[name="variant"],.fr-inv-trow>[name="name"],.fr-inv-trow>.fr-inv-x{grid-row:auto;grid-column:auto}}`
 
-/** Script: create, copy and revoke an invitation. */
-export const invitesScript = `// The invitations. The list and the links are already in the page; this creates, copies and
-// revokes without leaving it. The rotation is the package's nextVariant, carried as source.
+/** Script: create, copy, revoke and restore invitations, one or many. */
+export const invitesScript = `// The invitations. The views, the list and the links are already in the page; this creates,
+// copies, revokes and restores without leaving it. The rotation is the package's nextVariant,
+// carried as source.
 {
   const dataNode = document.getElementById("fr-inv-data")
   const dlg = document.getElementById("fr-inv-dialog")
@@ -368,7 +454,16 @@ export const invitesScript = `// The invitations. The list and the links are alr
     const countNodes = [...document.querySelectorAll("#fr-inv-counts li")]
     const rowTpl = document.getElementById("fr-inv-rowtpl")
     const bars = document.getElementById("fr-inv-bars")
-    let filter = "all"
+    const view = data.view
+    let state = data.state
+    const counts = data.counts
+    const viewNav = document.querySelector(".fr-inv-views")
+    const barline = document.getElementById("fr-inv-bar")
+    const viewEmpty = document.getElementById("fr-inv-viewempty")
+    const allLabel = document.getElementById("fr-inv-all")
+    const allBox = document.getElementById("fr-inv-all-box")
+    const pickbar = document.getElementById("fr-inv-pickbar")
+    const pickedNode = document.getElementById("fr-inv-picked")
     let copiedTimer = 0
 
     const stamp = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
@@ -435,47 +530,73 @@ export const invitesScript = `// The invitations. The list and the links are alr
       paintSplit()
     }
 
-    const rows = () => [...list.querySelectorAll(".fr-inv-row")]
-    const matches = (row) => filter === "all" || row.dataset.status === filter
+    const rows = () => [...list.querySelectorAll(".fr-inv-row:not(.is-leaving)")]
+    const matches = (row) => state === "" || row.dataset.status === state
+    const lit = () => rows().filter(matches)
+    const pickOf = (row) => row.querySelector("[data-pick]")
+    const picked = () => lit().filter((row) => pickOf(row).checked)
+    const plural = (forms, n) => (n === 1 ? forms.one : forms.other).replace("{n}", String(n))
+    function paintPicked() {
+      const n = picked().length
+      const of = lit().length
+      pickbar.hidden = n === 0
+      if (n) pickedNode.textContent = W.selected.replace("{n}", String(n))
+      allLabel.hidden = of === 0
+      allBox.checked = n > 0 && n === of
+      allBox.indeterminate = n > 0 && n < of
+    }
     function applyFilter() {
       const all = rows()
-      let shown = 0
       let dimmed = 0
       for (const row of all) {
         const on = matches(row)
         row.classList.toggle("is-off", !on)
-        if (on) shown += 1
-        else dimmed += 1
+        // Nothing dimmed stays selected: an action never reaches what the filter set aside.
+        if (!on) { pickOf(row).checked = false; dimmed += 1 }
       }
       // "Hide dimmed" is only offered while something is dimmed; with nothing dimmed it rests off.
-      if (dimmed === 0) hideBox.checked = false
-      for (const row of all) row.hidden = hideBox.checked && !matches(row)
-      hideLabel.toggleAttribute("data-idle", dimmed === 0)
-      const counts = { all: all.length, feedback: 0, opened: 0, created: 0, revoked: 0 }
-      for (const row of all) counts[row.dataset.status] += 1
-      for (const seg of filterBar.querySelectorAll(".fr-seg")) {
-        seg.setAttribute("aria-pressed", String(seg.dataset.filter === filter))
-        seg.querySelector(".fr-count").textContent = String(counts[seg.dataset.filter])
+      if (hideBox) {
+        if (dimmed === 0) hideBox.checked = false
+        for (const row of all) row.hidden = hideBox.checked && !matches(row)
+        hideLabel.toggleAttribute("data-idle", dimmed === 0)
       }
-      const line = inviteLine({ created: counts.created, opened: counts.opened, feedback: counts.feedback, revoked: counts.revoked }, W.summary)
+      const active = counts.created + counts.opened + counts.feedback
+      const total = active + counts.revoked
+      const inView = { active, revoked: counts.revoked }
+      for (const link of viewNav.querySelectorAll("a")) link.querySelector(".fr-count").textContent = String(inView[link.dataset.view])
+      if (filterBar) for (const seg of filterBar.querySelectorAll(".fr-seg")) {
+        const id = seg.dataset.filter === "any" ? "" : seg.dataset.filter
+        if (id === state) seg.setAttribute("aria-current", "true")
+        else seg.removeAttribute("aria-current")
+        seg.querySelector(".fr-count").textContent = String(id === "" ? active : counts[id])
+      }
       // The count in the head's line under the title (the frame draws it; the room fills the number).
       const head = document.getElementById("fr-inv-answer")
-      if (head) head.textContent = String(all.length)
+      if (head) head.textContent = String(total)
       const headWord = document.getElementById("fr-inv-answer-word")
-      if (headWord) headWord.textContent = all.length === 1 ? "invitation" : "invitations"
-      const tile = document.querySelector("#fr-status-invitations .fr-status-text")
-      if (tile) tile.textContent = line
-      filterBar.hidden = all.length === 0
-      hideLabel.hidden = all.length === 0
-      empty.hidden = all.length !== 0
-      none.hidden = all.length === 0 || shown !== 0
+      if (headWord) headWord.textContent = total === 1 ? "invitation" : "invitations"
+      barline.hidden = total === 0
+      empty.hidden = total !== 0
+      viewEmpty.hidden = total === 0 || all.length !== 0
+      none.hidden = all.length === 0 || all.length !== dimmed
+      paintPicked()
     }
-    hideBox.addEventListener("change", applyFilter)
-    filterBar.addEventListener("click", (event) => {
+    if (hideBox) hideBox.addEventListener("change", applyFilter)
+    // The chips are links, so the page works without this; with it the cards dim in place and the
+    // address follows.
+    if (filterBar) filterBar.addEventListener("click", (event) => {
       const seg = event.target instanceof Element ? event.target.closest(".fr-seg") : null
-      if (!seg) return
-      filter = seg.dataset.filter
+      if (!seg || event.metaKey || event.ctrlKey || event.shiftKey) return
+      event.preventDefault()
+      state = seg.dataset.filter === "any" ? "" : seg.dataset.filter
+      history.replaceState(null, "", seg.getAttribute("href"))
       applyFilter()
+    })
+    list.addEventListener("change", paintPicked)
+    allBox.addEventListener("change", () => {
+      const on = allBox.checked
+      for (const row of lit()) pickOf(row).checked = on
+      paintPicked()
     })
 
     // A card made here is a card like the server's: the template is rendered by the same function.
@@ -491,9 +612,12 @@ export const invitesScript = `// The invitations. The list and the links are alr
     function addRow(invite) {
       const row = tpl.content.firstElementChild.cloneNode(true)
       row.dataset.key = invite.key
+      row.dataset.name = invite.name
+      row.dataset.was = "created"
       row.dataset.variant = invite.variant
       row.classList.add("is-new")
       row.querySelector('[data-slot="name"]').textContent = invite.name
+      row.querySelector(".fr-inv-pick .fr-sr").textContent = W.select.replace("{name}", invite.name)
       const letter = row.querySelector(".fr-letter")
       letter.textContent = data.letters[invite.variant] || invite.variant
       letter.title = "Variant " + (data.names[invite.variant] || invite.variant)
@@ -544,6 +668,7 @@ export const invitesScript = `// The invitations. The list and the links are alr
     let busy = false
     let armed = false
     let closeTimer = 0
+    let madeAway = false
     const tableRows = () => [...table.querySelectorAll(".fr-inv-trow")]
     const field = (row, name) => row.querySelector('[name="' + name + '"]')
     const val = (row, name) => field(row, name).value.trim()
@@ -601,8 +726,12 @@ export const invitesScript = `// The invitations. The list and the links are alr
           const response = await fetch("/_/api/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
           if (response.status === 201) {
             const { invite } = await response.json()
-            filter = "all"
-            addRow(invite)
+            // A new invitation is active: in the Revoked view it is counted, not drawn.
+            if (view === "active") {
+              if (state !== "") { state = ""; history.replaceState(null, "", data.path) }
+              addRow(invite)
+            } else madeAway = true
+            counts.created += 1
             bump(invite.variant, 1)
             applyFilter()
             row.remove()
@@ -688,19 +817,105 @@ export const invitesScript = `// The invitations. The list and the links are alr
     })
     dlg.addEventListener("close", () => {
       clearTimeout(closeTimer)
+      if (madeAway) { location.assign(data.path); return }
       if (list.querySelector(".is-new")) list.querySelector(".is-new").scrollIntoView({ block: "nearest" })
       opener.focus()
     })
 
-    function markRevoked(row) {
-      const state = row.dataset.status
-      if (state === "created" || state === "opened") bump(row.dataset.variant, -1)
-      paintState(row, "revoked")
-      const tools = row.querySelector(".fr-inv-tools")
-      if (tools) tools.remove()
-      applyFilter()
-      row.focus({ preventScroll: true })
+    // A card that changed views folds away. The wait is the card's own transition, so reduced
+    // motion removes it at once.
+    function leave(row) {
+      row.classList.add("is-leaving")
+      pickOf(row).checked = false
+      const ms = parseFloat(getComputedStyle(row).transitionDuration) * 1000 || 0
+      setTimeout(() => { row.remove(); applyFilter() }, ms)
     }
+    function focusAfter(row) {
+      const all = [...list.querySelectorAll(".fr-inv-row")]
+      const at = all.indexOf(row)
+      const open = (other) => !other.classList.contains("is-leaving") && !other.hidden
+      const next = all.slice(at + 1).find(open) || all.slice(0, at).reverse().find(open)
+      const target = next || viewNav.querySelector("[aria-current]")
+      target.focus({ preventScroll: true })
+    }
+    function markRevoked(row) {
+      const was = row.dataset.status
+      if (was === "created" || was === "opened") bump(row.dataset.variant, -1)
+      counts[was] -= 1
+      counts.revoked += 1
+      row.dataset.was = was
+      paintState(row, "revoked")
+      leave(row)
+    }
+    function markRestored(row) {
+      const was = row.dataset.was
+      if (was === "created" || was === "opened") bump(row.dataset.variant, 1)
+      counts.revoked -= 1
+      counts[was] += 1
+      paintState(row, was)
+      leave(row)
+    }
+    const ACTIONS = {
+      revoke: { mark: markRevoked, one: W.revoked, many: W.revokedMany, failed: W.revokeFailed },
+      restore: { mark: markRestored, one: W.restored, many: W.restoredMany, failed: W.restoreFailed },
+    }
+    async function actOne(name, row, button) {
+      const action = ACTIONS[name]
+      const base = "/_/api/invites/" + encodeURIComponent(row.dataset.key)
+      button.disabled = true
+      let ok = false
+      try {
+        const response = name === "revoke" ? await fetch(base, { method: "DELETE" }) : await fetch(base + "/" + name, { method: "POST" })
+        ok = response.ok
+      } catch {}
+      if (!ok) { button.disabled = false; say(action.failed); return }
+      focusAfter(row)
+      action.mark(row)
+      say(action.one.replace("{name}", row.dataset.name))
+    }
+    let bulkBusy = false
+    async function actMany(name, chosen) {
+      if (bulkBusy) return
+      bulkBusy = true
+      const action = ACTIONS[name]
+      let done = []
+      try {
+        const response = await fetch("/_/api/invites/" + name, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ keys: chosen.map((row) => row.dataset.key) }) })
+        if (response.ok) done = (await response.json()).done
+      } catch {}
+      bulkBusy = false
+      const gone = chosen.filter((row) => done.includes(row.dataset.key))
+      for (const row of gone) action.mark(row)
+      const left = chosen.length - gone.length
+      say([gone.length ? plural(action.many, gone.length) : "", left ? plural(W.someFailed, left) : ""].filter(Boolean).join(" "))
+      paintPicked()
+      if (gone.length) {
+        const next = rows().find((row) => !row.hidden)
+        const target = next || viewNav.querySelector("[aria-current]")
+        target.focus({ preventScroll: true })
+      }
+    }
+    pickbar.addEventListener("click", (event) => {
+      const button = event.target instanceof Element ? event.target.closest("[data-bulk]") : null
+      if (!button) return
+      const name = button.dataset.bulk
+      const chosen = picked()
+      if (name === "clear") {
+        for (const row of rows()) pickOf(row).checked = false
+        paintPicked()
+        allBox.focus()
+        return
+      }
+      if (chosen.length === 0) return
+      if (name === "revoke") {
+        confirmAction({
+          title: plural(W.revokeManyTitle, chosen.length),
+          text: plural(W.revokeManyText, chosen.length),
+          ok: plural(W.revokeManyOk, chosen.length),
+          run: () => actMany(name, chosen),
+        })
+      } else actMany(name, chosen)
+    })
     list.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : null
       const row = target ? target.closest(".fr-inv-row") : null
@@ -717,20 +932,15 @@ export const invitesScript = `// The invitations. The list and the links are alr
         })
         return
       }
+      const restoreButton = target.closest("[data-restore]")
+      if (restoreButton) { actOne("restore", row, restoreButton); return }
       const revokeButton = target.closest("[data-revoke]")
       if (!revokeButton) return
-      const name = revokeButton.dataset.label
       confirmAction({
         title: W.revokeTitle,
-        text: W.revokeText.replace("{name}", name),
+        text: W.revokeText.replace("{name}", row.dataset.name),
         ok: W.revokeOk,
-        run: async () => {
-          revokeButton.disabled = true
-          let ok = false
-          try { ok = (await fetch("/_/api/invites/" + encodeURIComponent(row.dataset.key), { method: "DELETE" })).ok } catch {}
-          if (ok) markRevoked(row)
-          else { revokeButton.disabled = false; say(W.revokeFailed) }
-        },
+        run: () => actOne("revoke", row, revokeButton),
       })
     })
     paintSplit()

@@ -106,6 +106,9 @@ test("each route answers 401 without credentials, and the answer is private", as
     ["GET", "/_/api/invites"],
     ["POST", "/_/api/invites", { name: "Bo" }],
     ["DELETE", "/_/api/invites/7KQ2MX"],
+    ["POST", "/_/api/invites/7KQ2MX/restore"],
+    ["POST", "/_/api/invites/revoke", { keys: ["7KQ2MX"] }],
+    ["POST", "/_/api/invites/restore", { keys: ["7KQ2MX"] }],
   ]
   for (const [method, path, body] of requests) {
     const response = await call(method, path, store, { auth: null, body })
@@ -307,4 +310,56 @@ test("the client builders carry the key, and an empty one without", () => {
   const read = parseEvent(note, fixtureConfig)
   assert.equal(read?.version, 2)
   if (read?.version === 2 && "inviteKey" in read.event) assert.equal(read.event.inviteKey, "7KQ2MX")
+})
+
+test("restore clears the revocation: the state returns and the link's key is good again", async () => {
+  const store = memoryInvites([
+    invite({ firstSeenAt: "2026-12-16 10:00:00", revokedAt: "2026-12-16 11:00:00" }),
+  ])
+  const response = await call("POST", "/_/api/invites/7KQ2MX/restore", store)
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { restored: true })
+  assert.equal((await store.find("7KQ2MX"))?.revokedAt, null)
+  const list = await (await call("GET", "/_/api/invites", store)).json()
+  assert.equal((list as { invites: { status: string }[] }).invites[0]?.status, "opened")
+
+  assert.equal((await call("POST", "/_/api/invites/AAAAAA/restore", store)).status, 404)
+  assert.equal((await call("DELETE", "/_/api/invites/7KQ2MX/restore", store)).status, 405)
+  assert.equal((await call("POST", "/_/api/invites/7KQ2MX", store)).status, 405)
+  assert.equal((await call("POST", "/_/api/invites/7KQ2MX/nope", store)).status, 404)
+})
+
+test("revoke and restore many: one request, and it says which were done", async () => {
+  const store = memoryInvites([invite({ key: "AAAAAA" }), invite({ key: "BBBBBB" })])
+  const keys = ["AAAAAA", "BBBBBB", "CCCCCC", "junk"]
+  const revoked = await call("POST", "/_/api/invites/revoke", store, { body: { keys } })
+  assert.equal(revoked.status, 200)
+  assert.deepEqual(await revoked.json(), {
+    done: ["AAAAAA", "BBBBBB"],
+    failed: ["CCCCCC", "junk"],
+  })
+  assert.ok((await store.list()).every((row) => row.revokedAt !== null))
+  const restored = await call("POST", "/_/api/invites/restore", store, {
+    body: { keys: ["BBBBBB"] },
+  })
+  assert.deepEqual(await restored.json(), { done: ["BBBBBB"], failed: [] })
+  assert.notEqual((await store.find("AAAAAA"))?.revokedAt, null)
+  assert.equal((await store.find("BBBBBB"))?.revokedAt, null)
+
+  for (const body of [{}, { keys: [] }, { keys: "AAAAAA" }, { keys: [1] }, []]) {
+    const bad = await call("POST", "/_/api/invites/revoke", store, { body })
+    assert.equal(bad.status, 400, JSON.stringify(body))
+  }
+})
+
+test("restore and the bulk routes refuse a foreign Origin", async () => {
+  const store = memoryInvites([invite({ revokedAt: "2026-12-16 11:00:00" })])
+  for (const path of ["/_/api/invites/7KQ2MX/restore", "/_/api/invites/restore"]) {
+    const response = await call("POST", path, store, {
+      body: { keys: ["7KQ2MX"] },
+      origin: "https://evil.example",
+    })
+    assert.equal(response.status, 403, path)
+  }
+  assert.notEqual((await store.find("7KQ2MX"))?.revokedAt, null)
 })

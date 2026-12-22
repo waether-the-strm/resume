@@ -24,6 +24,8 @@ export interface InviteStore {
   seen(key: string): Promise<void>
   /** Sets `revoked_at` once. False when the key is unknown. */
   revoke(key: string): Promise<boolean>
+  /** Clears `revoked_at`, so the link works again. False when the key is unknown. */
+  restore(key: string): Promise<boolean>
 }
 
 // The key's shape is shared with the browser (the tester's link carries it), so it lives in
@@ -84,6 +86,7 @@ export const SQL = {
   seen: `UPDATE invites SET first_seen_at = COALESCE(first_seen_at, datetime('now')),
   last_seen_at = datetime('now') WHERE key = ?`,
   revoke: "UPDATE invites SET revoked_at = COALESCE(revoked_at, datetime('now')) WHERE key = ?",
+  restore: "UPDATE invites SET revoked_at = NULL WHERE key = ?",
 } as const
 
 export function d1Invites(db: InviteDb): InviteStore {
@@ -109,6 +112,10 @@ export function d1Invites(db: InviteDb): InviteStore {
     },
     async revoke(key) {
       const result = await db.prepare(SQL.revoke).bind(key).run()
+      return (result.meta?.changes ?? 0) > 0
+    },
+    async restore(key) {
+      const result = await db.prepare(SQL.restore).bind(key).run()
       return (result.meta?.changes ?? 0) > 0
     },
   }
@@ -165,6 +172,12 @@ export function memoryInvites(
       const row = rows.find((r) => r.key === key)
       if (!row) return false
       row.revokedAt ??= stamp()
+      return true
+    },
+    async restore(key) {
+      const row = rows.find((r) => r.key === key)
+      if (!row) return false
+      row.revokedAt = null
       return true
     },
   }

@@ -31,11 +31,16 @@ function section(html: string): string {
   const start = html.indexOf('<section class="fr-room fr-gen fr-inv"')
   return html.slice(start, html.indexOf("</section>", start))
 }
-const page = (invites: InviteView[] | null | undefined, rows?: Row[]): string =>
-  renderPage(report(rows), { room: "invites", config: fixtureConfig, invites })
+const page = (invites: InviteView[] | null | undefined, rows?: Row[], search = ""): string =>
+  renderPage(report(rows), {
+    room: "invites",
+    config: fixtureConfig,
+    invites,
+    url: new URL(`https://strm.dev/_/feedback/invites/${search}`),
+  })
 const rowsOf = (html: string): string[] =>
   html
-    .match(/<li class="fr-inv-row"[^>]*>[\s\S]*?<\/li>/g)
+    .match(/<li class="fr-inv-row[^"]*"[^>]*>[\s\S]*?<\/li>/g)
     ?.filter((row) => !row.includes('data-key=""')) ?? []
 
 /** The fixture with Ada's note carrying an invitation key. */
@@ -58,28 +63,29 @@ test("with no invitations the view says so, once, and keeps the creation dialog"
 })
 
 test("the list shows each status with its dates, note and controls, in the order given", () => {
-  const html = section(
-    page([
-      invite({ key: "AAAAAA", name: "Newest", note: "Met at a meetup" }),
-      invite({
-        key: "BBBBBB",
-        name: "Opened",
-        status: "opened",
-        firstSeenAt: "2026-12-15 10:00:00",
-        lastSeenAt: "2026-12-15 12:30:00",
-      }),
-      invite({
-        key: "CCCCCC",
-        name: "Answered",
-        status: "feedback",
-        firstSeenAt: "2026-12-15 10:00:00",
-        lastSeenAt: "2026-12-15 10:00:00",
-        feedbackAt: "2026-12-15T10:20:00.000Z",
-      }),
-      invite({ key: "DDDDDD", name: "Gone", status: "revoked", revokedAt: "2026-12-16 11:00:00" }),
-    ])
-  )
-  const rows = rowsOf(html)
+  const invites = [
+    invite({ key: "AAAAAA", name: "Newest", note: "Met at a meetup" }),
+    invite({
+      key: "BBBBBB",
+      name: "Opened",
+      status: "opened",
+      firstSeenAt: "2026-12-15 10:00:00",
+      lastSeenAt: "2026-12-15 12:30:00",
+    }),
+    invite({
+      key: "CCCCCC",
+      name: "Answered",
+      status: "feedback",
+      firstSeenAt: "2026-12-15 10:00:00",
+      lastSeenAt: "2026-12-15 10:00:00",
+      feedbackAt: "2026-12-15T10:20:00.000Z",
+    }),
+    invite({ key: "DDDDDD", name: "Gone", status: "revoked", revokedAt: "2026-12-16 11:00:00" }),
+  ]
+  const rows = [
+    ...rowsOf(section(page(invites))),
+    ...rowsOf(section(page(invites, undefined, "?view=revoked"))),
+  ]
   assert.equal(rows.length, 4)
   assert.deepEqual(
     rows.map((row) => /data-status="(\w+)"/.exec(row)?.[1]),
@@ -96,9 +102,13 @@ test("the list shows each status with its dates, note and controls, in the order
   assert.ok(rows[2]?.includes("Feedback 15 Dec 2026, 11:20"))
   assert.ok(rows[0]?.includes("Met at a meetup"))
   assert.ok(rows[0]?.includes("Variant A"))
-  // Copy and Revoke for a live link; neither for a revoked one.
+  // The revoked card says what it was, and every card has a checkbox that names its tester.
+  assert.ok(rows[3]?.includes('data-slot="was">· not opened<'))
+  assert.ok(rows[0]?.includes('<span class="fr-sr">Select Newest</span>'))
+  // Copy and Revoke for a live link; Restore alone for a revoked one.
   for (const row of rows.slice(0, 3))
     assert.ok(row.includes("data-copy") && row.includes("data-revoke"))
+  assert.ok(rows[3]?.includes("data-restore"))
   assert.ok(!rows[3]?.includes("data-copy") && !rows[3]?.includes("data-revoke"))
   assert.ok(!rows[3]?.includes('href="/t/'))
 })
@@ -149,7 +159,11 @@ test("an invitation with feedback links to its note, and a revoked one keeps tha
   assert.ok(html.includes('class="fr-inv-notelink" href="/_/feedback/#note-sub-ada-0001"'))
   assert.equal((html.match(/fr-inv-notelink/g) ?? []).length, 1)
   const revoked = section(
-    page([invite({ key: "CCCCCC", status: "revoked", revokedAt: "2026-12-16 11:00:00" })], rows)
+    page(
+      [invite({ key: "CCCCCC", status: "revoked", revokedAt: "2026-12-16 11:00:00" })],
+      rows,
+      "?view=revoked"
+    )
   )
   assert.ok(revoked.includes("fr-inv-notelink"))
   // Under a persona filter the hash may point at a hidden card, so the link asks for the note.
@@ -162,28 +176,53 @@ test("an invitation with feedback links to its note, and a revoked one keeps tha
   assert.ok(section(filtered).includes('href="/_/feedback/?note=sub-ada-0001"'))
 })
 
-test("the filter shows a count for each state, and the four add up to All", () => {
-  const html = section(
-    page([
-      invite({ key: "AAAAAA" }),
-      invite({ key: "BBBBBB", status: "opened", firstSeenAt: "2026-12-15 10:00:00" }),
-      invite({ key: "CCCCCC", status: "feedback", feedbackAt: "2026-12-15T10:20:00.000Z" }),
-      invite({ key: "DDDDDD", status: "revoked", revokedAt: "2026-12-16 11:00:00" }),
-      invite({ key: "EEEEEE", status: "revoked", revokedAt: "2026-12-16 11:00:00" }),
-    ])
+const five = [
+  invite({ key: "AAAAAA", name: "Ann" }),
+  invite({ key: "BBBBBB", status: "opened", firstSeenAt: "2026-12-15 10:00:00" }),
+  invite({ key: "CCCCCC", status: "feedback", feedbackAt: "2026-12-15T10:20:00.000Z" }),
+  invite({ key: "DDDDDD", status: "revoked", revokedAt: "2026-12-16 11:00:00" }),
+  invite({ key: "EEEEEE", status: "revoked", revokedAt: "2026-12-16 11:00:00" }),
+]
+const seg = (html: string, id: string): string => {
+  const match = new RegExp(
+    `data-filter="${id}"[^>]*>(?:<i[^>]*></i>)?([^<]*)<span class="fr-count">(\\d+)`
+  ).exec(html)
+  return `${match?.[1]?.trim()} ${match?.[2]}`
+}
+const keys = (html: string): (string | undefined)[] =>
+  rowsOf(html).map((row) => /data-key="(\w+)"/.exec(row)?.[1])
+
+test("two views in the address, Active by default; the state filter's counts add up to Active", () => {
+  const html = section(page(five))
+  assert.deepEqual(keys(html), ["AAAAAA", "BBBBBB", "CCCCCC"])
+  assert.ok(
+    html.includes('data-view="active" aria-current="page">Active <span class="fr-count">3<')
   )
-  const seg = (id: string): string => {
-    const match = new RegExp(
-      `data-filter="${id}"[^>]*>(?:<i[^>]*></i>)?([^<]*)<span class="fr-count">(\\d+)`
-    ).exec(html)
-    return `${match?.[1]?.trim()} ${match?.[2]}`
-  }
-  assert.equal(seg("all"), "All 5")
-  assert.equal(seg("created"), "not opened 1")
-  assert.equal(seg("opened"), "opened 1")
-  assert.equal(seg("feedback"), "answered 1")
-  assert.equal(seg("revoked"), "revoked 2")
-  assert.ok(html.includes('data-filter="all" aria-pressed="true"'))
+  assert.ok(html.includes('href="/_/feedback/invites/?view=revoked" data-view="revoked">Revoked'))
+  assert.equal(seg(html, "any"), "Any state 3")
+  assert.equal(seg(html, "created"), "not opened 1")
+  assert.equal(seg(html, "opened"), "opened 1")
+  assert.equal(seg(html, "feedback"), "answered 1")
+  assert.ok(!/>\s*All\b/.test(html), "no control is called All")
+
+  const revoked = section(page(five, undefined, "?view=revoked"))
+  assert.deepEqual(keys(revoked), ["DDDDDD", "EEEEEE"])
+  assert.ok(!revoked.includes('id="fr-inv-filter"'))
+  // Anything unknown is the default view.
+  assert.deepEqual(keys(section(page(five, undefined, "?view=nope&state=nope"))), keys(html))
+})
+
+test("the state filter is links: the address dims the other cards without a script", () => {
+  const html = section(page(five, undefined, "?state=opened"))
+  assert.ok(html.includes('href="/_/feedback/invites/?state=opened" aria-current="true"'))
+  const off = rowsOf(html).map((row) => row.includes('class="fr-inv-row is-off"'))
+  assert.deepEqual(off, [true, false, true])
+})
+
+test("an empty view says so", () => {
+  const none = section(page(five.slice(0, 3), undefined, "?view=revoked"))
+  assert.ok(none.includes('id="fr-inv-viewempty">No revoked invitations.</p>'))
+  assert.ok(section(page(five.slice(3))).includes('id="fr-inv-viewempty">No active invitations.<'))
 })
 
 test("the split counts rated notes plus open invitations, and names the next variant", () => {
