@@ -99,10 +99,10 @@ export const INVITE_WORDS = {
   status: {
     revoked: "revoked",
   },
-  /** The two views and the state filter of the first one (#532). No control is called "All". */
+  /** The two views and the state filter of the first one (#532). The view tabs say Active and Revoked; the filter's first chip is "All" (Jan, 22 Dec). */
   views: { label: "Which invitations", active: "Active", revoked: "Revoked" },
   filterLabel: "Filter by state",
-  anyState: "Any state",
+  anyState: "All",
   viewEmpty: { active: "No active invitations.", revoked: "No revoked invitations." },
   select: "Select {name}",
   selectEvery: "Select every invitation in this view",

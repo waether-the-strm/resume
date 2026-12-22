@@ -199,11 +199,10 @@ test("two views in the address, Active by default; the state filter's counts add
     html.includes('data-view="active" aria-current="page">Active <span class="fr-count">3<')
   )
   assert.ok(html.includes('href="/_/feedback/invites/?view=revoked" data-view="revoked">Revoked'))
-  assert.equal(seg(html, "any"), "Any state 3")
+  assert.equal(seg(html, "any"), "All 3")
   assert.equal(seg(html, "created"), "not opened 1")
   assert.equal(seg(html, "opened"), "opened 1")
   assert.equal(seg(html, "feedback"), "answered 1")
-  assert.ok(!/>\s*All\b/.test(html), "no control is called All")
 
   const revoked = section(page(five, undefined, "?view=revoked"))
   assert.deepEqual(keys(revoked), ["DDDDDD", "EEEEEE"])

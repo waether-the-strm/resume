@@ -438,7 +438,7 @@ test.describe("the invitations", () => {
     page,
   }) => {
     await serveOpen(page, four)
-    await expect(filterButton(page, /^Any state/)).toHaveText("Any state 3")
+    await expect(filterButton(page, /^All/)).toHaveText("All 3")
     await expect(filterButton(page, /^not opened/)).toHaveText("not opened 1")
     await expect(filterButton(page, /^opened/)).toHaveText("opened 1")
     await expect(filterButton(page, /^answered/)).toHaveText("answered 1")
@@ -453,7 +453,7 @@ test.describe("the invitations", () => {
     await expect.poll(matching).toEqual(["Nina Created"])
     await filterButton(page, /^answered/).click()
     await expect.poll(matching).toEqual(["Pia Answered"])
-    await filterButton(page, /^Any state/).click()
+    await filterButton(page, /^All/).click()
     await expect.poll(matching).toHaveLength(3)
     await expect(page).toHaveURL(/\/invites\/$/)
   })
