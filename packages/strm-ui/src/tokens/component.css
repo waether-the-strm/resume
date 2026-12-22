@@ -142,15 +142,10 @@
   --segs-hit: 44px;
   --segs-pad: var(--space-hair);
   --segs-border: 1px;
-  --segs-line: var(--line);
-  --segs-gap: 0px;
   --segs-radius: var(--radius-control);
   --segs-item-pad: var(--space-base);
   --segs-fade: var(--space-section);
-  --segs-on: var(--accent-fill);
-  --segs-on-ink: var(--on-accent);
   --segs-slide: var(--motion-move);
-  --segs-ease: var(--ease-out);
 
   /* paths: ways out of a panel */
   --paths-pad: 15px;

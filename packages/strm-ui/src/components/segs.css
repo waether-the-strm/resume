@@ -42,7 +42,7 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   padding: var(--segs-pad);
-  border: var(--segs-border) solid var(--segs-line);
+  border: var(--segs-border) solid var(--line);
   border-radius: calc(var(--segs-radius) + var(--segs-pad) + var(--segs-border));
   box-sizing: border-box;
 }
@@ -50,7 +50,6 @@
 .ui-segs__track {
   position: relative;
   display: flex;
-  gap: var(--segs-gap);
   min-inline-size: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -124,8 +123,8 @@
 }
 
 .ui-segs__item:is([aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
-  background: var(--segs-on);
-  color: var(--segs-on-ink);
+  background: var(--accent-fill);
+  color: var(--on-accent);
 }
 
 /*
@@ -155,8 +154,8 @@
   transition:
     --segs-fade-start var(--motion-micro) var(--ease-out),
     --segs-fade-end var(--motion-micro) var(--ease-out),
-    --segs-x var(--segs-slide) var(--segs-ease),
-    --segs-w var(--segs-slide) var(--segs-ease);
+    --segs-x var(--segs-slide) var(--ease-out),
+    --segs-w var(--segs-slide) var(--ease-out);
 }
 
 .ui-segs__thumb {
@@ -170,7 +169,7 @@
   block-size: var(--segs-h);
   translate: var(--segs-x) var(--segs-y);
   border-radius: var(--segs-radius);
-  background: var(--segs-on);
+  background: var(--accent-fill);
   pointer-events: none;
 }
 
@@ -182,8 +181,8 @@
   background: linear-gradient(
       to right,
       var(--segs-label) var(--segs-a),
-      var(--segs-on-ink) var(--segs-a),
-      var(--segs-on-ink) var(--segs-b),
+      var(--on-accent) var(--segs-a),
+      var(--on-accent) var(--segs-b),
       var(--segs-label) var(--segs-b)
     )
     padding-box;
