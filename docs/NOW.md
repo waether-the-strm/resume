@@ -41,19 +41,22 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
 ## State
 
 - **Branches.** `rebuild` is v2, the default branch, protected. `main` is the released line at
-  `f220c4d`, tagged `v2.0.8`. **A release, only on Jan's word** (ADR 0023; #47): one run of
+  `fe5ebe1`, tagged `v2.0.9`. **A release, only on Jan's word** (ADR 0023; #47): one run of
   `release.yml` with the version, `dry_run` first: tests the commit, waits for Jan's approval in
   GitHub, moves `main`, tags, deploys, makes the Release (#485), checks /version.txt (#487). Approve
   in the browser: the iOS app only offers Cancel. By hand is the fallback.
 - **Live on strm.dev:** the cover (ADR 0015) with the pill that splits, strains under a mouse, a pen
   or a finger, and hints (ADR 0016, 0018); the game behind it, with its stones and its shared board
   (ADR 0021); the site measuring its own use, anonymously (ADR 0022); the share image (#156).
-- **In `v2.0.8`** (22 Dec, live): with reduced motion two plain buttons, the game for everyone and a
-  notice that offers motion; the motion setting in the cover's menu (#520). In `v2.0.7`: the private
-  dashboard, rooms in one frame under `/_/` with a first Usage room (#496, ADR 0026). In `v2.0.6`:
-  the private part behind Cloudflare Access (#410; `/lab/` is a 404), the Board workflow (#484).
-  Since `v2.0.5`: Start over fits the stones (#476); the boards as tabs, the end card (#477); the
-  card opening smoothly on an iPhone (#478).
+- **In `v2.0.9`** (22 Dec, live): the private frame's left menu, icon buttons and settings island
+  (#496); invitations with views, restore, many at once and delete (#532, ADR 0029; migration 0007
+  by hand after it); the Usage room in tabs (#535); badges only for what is new (#545); page views
+  to Umami through the Worker (#528) and tagged links (#530). In `v2.0.8`: with reduced motion two
+  plain buttons, the game for everyone and a notice that offers motion; the motion setting in the
+  cover's menu (#520). In `v2.0.7`: the private dashboard, rooms in one frame under `/_/` with a
+  first Usage room (#496, ADR 0026). In `v2.0.6`: the private part behind Cloudflare Access (#410;
+  `/lab/` is a 404), the Board workflow (#484). Since `v2.0.5`: Start over fits the stones (#476);
+  the boards as tabs, the end card (#477); the card opening smoothly on an iPhone (#478).
 - **The full page**, public from the premiere, at `/t/` for testers with an invitation until then
   (ADR 0013, 0015): the tour (`packages/narrative`, ADR 0009), the blob with the settings (ADR
   0012), the notation (ADR 0011), `/cv`. English only in production. The panel `/_feedback-review`
@@ -73,15 +76,13 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
   home page's menu, since the cover and its menu go away.
 - **#462, two tests the retry named:** a first sign of a person the test did not make
   (`usage.spec.ts:47`) and A13's lost spark, which may be the page's; first steps on the issue.
-- **#545, badges only for what is new:** merged into `rebuild` on Jan's word (22 Dec), with the
-  invitation card's four fixed lines and three cards in a row; not released yet.
 - **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**
   (19 Dec): due 26 and 31 Dec; reports and rows stay local.
 - **The Usage room** (#415; ADR 0027, 0028): three findings on a sketch of the screen, the path,
-  "Copy for AI", a switch by device; "Every count" in four tabs with a code for good and bad. On
-  `rebuild`, not released. Left: a `v2.0.x`, Jan's look (#542); later the filters (#539); #508.
+  "Copy for AI", a switch by device; "Every count" in four tabs with a code for good and bad. Live
+  in `v2.0.9`. Left: Jan's look (#542); later the filters (#539); #508.
 - **Traffic** (#516; ADR 0022, amended 22 Dec): page views to Umami through the Worker (#528),
-  tagged links and their builder (#530); on `rebuild`, not released. Left: #551; then #538, #517.
+  tagged links and their builder (#530); live in `v2.0.9`. Left: #551; then #538, #517.
 - **Open pull requests:** #342 (#242; the lead's review and Jan's thumb on a phone, before 8 Jan);
   #427 (conflicting; its content is in the roadmap); #409 stays open for #424 (Access on `/_/`, Jan;
   the Worker's secrets are not known from outside) and #486.
@@ -104,7 +105,7 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
 
 1. #441: the options to Jan. The first usage rows with a country. #424: Access on `/_/`.
 2. #462, when a run names one of its two tests again; the runner (#420) after the premiere.
-3. Review #342. A Cursor batch on #96 (#151 first). #528 and #530 before the premiere; #508.
+3. Review #342. A Cursor batch on #96 (#151 first). #551, #542 on `v2.0.9`; #508.
 4. The welcome line and #249 as a `v2.0.x`; then the tester invitations.
 5. **On Mon 11 Jan 2027** the cover's flag is deleted and `v2.1.0` is tagged (the last section of
    #47); by Fri 8 Jan the board's items with a Target up to then are done, or moved by Jan.
