@@ -151,7 +151,10 @@ for (const viewport of viewports) {
         await expect(card.locator(".us-sk-spot, .us-sk-hit").first()).toBeAttached()
         const word = (await card.locator(".us-trend__word").textContent())?.trim() ?? ""
         expect(TREND_WORDS as readonly string[]).toContain(word)
-        await expect(card.locator(".us-mark dt")).toHaveText(["before", "now"])
+        // "before" only when the period before had visits in the base.
+        const marks = await card.locator(".us-mark dt").allTextContents()
+        expect([["now"], ["before", "now"]]).toContainEqual(marks)
+        if (marks.length === 1) await expect(card).not.toContainText("0 of 0")
         await expect(card.locator(".us-dots i").first()).toBeVisible()
       }
       // Side by side when the column is wide, stacked when narrow.
@@ -167,6 +170,58 @@ for (const viewport of viewports) {
       await expect(steps.first()).toContainText(String(visitsIn(7)))
       await expect(page.locator(".us-path__gap.is-loss")).toHaveText("most leave here")
     })
+
+    test("the path's steps: in order; on a phone, one left edge and one width", async ({
+      page,
+    }) => {
+      await open(page)
+      const blocks = page.locator(".us-path__block")
+      await expect(blocks).toHaveCount(5)
+      const boxes = await blocks.evaluateAll((els) =>
+        els.map((el) => {
+          const b = el.getBoundingClientRect()
+          return { x: b.x, y: b.y, w: b.width, h: b.height }
+        })
+      )
+      if (phone) {
+        for (const b of boxes) {
+          expect(Math.abs(b.x - boxes[0]!.x)).toBeLessThan(1)
+          expect(Math.abs(b.w - boxes[0]!.w)).toBeLessThan(1)
+          expect(Math.abs(b.h - boxes[0]!.h)).toBeLessThan(1)
+        }
+        for (let i = 1; i < boxes.length; i++) {
+          expect(boxes[i]!.y).toBeGreaterThanOrEqual(boxes[i - 1]!.y + boxes[i - 1]!.h - 1)
+        }
+        // The loss marker is its own row, between its two steps.
+        const loss = await page.locator(".us-path__gap.is-loss").boundingBox()
+        const after = boxes.findIndex((b) => b.y > loss!.y)
+        expect(after).toBeGreaterThan(0)
+        expect(loss!.y).toBeGreaterThanOrEqual(boxes[after - 1]!.y + boxes[after - 1]!.h - 1)
+        expect(loss!.y + loss!.height).toBeLessThanOrEqual(boxes[after]!.y + 1)
+      } else {
+        for (let i = 1; i < boxes.length; i++) {
+          expect(Math.abs(boxes[i]!.y - boxes[0]!.y)).toBeLessThan(1)
+          expect(boxes[i]!.x).toBeGreaterThan(boxes[i - 1]!.x + boxes[i - 1]!.w - 1)
+          expect(Math.abs(boxes[i]!.w - boxes[0]!.w)).toBeLessThan(1)
+        }
+      }
+    })
+
+    if (!phone) {
+      test("the sketches of a row of cards start at one height", async ({ page }) => {
+        await open(page)
+        const tops = await page
+          .locator(".us-card svg.us-sk")
+          .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
+        expect(tops.length).toBeGreaterThan(1)
+        for (const t of tops) expect(Math.abs(t - tops[0]!)).toBeLessThan(1)
+        // Cards in a row keep one height.
+        const cards = await page
+          .locator(".us-card")
+          .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom))
+        for (const c of cards) expect(Math.abs(c - cards[0]!)).toBeLessThan(1)
+      })
+    }
 
     test("the device switch changes the cards and the counts", async ({ page }) => {
       await open(page)

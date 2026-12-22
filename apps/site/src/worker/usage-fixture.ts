@@ -506,7 +506,7 @@ type ExtraKind = "hint-ignored" | "pressed-again" | "fun-no-game"
 
 /**
  * Visits added for the Usage room's frictions (#415) that the first two hundred do not have: the
- * hint watched and the pill never pressed, the pill pressed again before a choice, and the game
+ * hint played and the pill never pressed, the pill pressed again before a choice, and the game
  * chosen with no game coming up (mostly with reduced motion). In the last week, from a generator
  * of their own, so the visits above stay exactly as they were.
  */

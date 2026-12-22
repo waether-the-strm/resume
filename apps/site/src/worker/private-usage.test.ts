@@ -73,6 +73,26 @@ test("what to look at: cards, the path, the brief, the switches", () => {
 
   // Desktop: the wider frame.
   assert.match(simple("desktop").body, /<svg class="us-sk us-sk--desktop"/)
+  assert.match(simple("desktop").body, /<div class="us-card__body is-wide">/)
+  // Affected dots in ink; the accent only for the spot and the loss.
+  assert.match(
+    style,
+    /\.us-dots i\.is-hit \{ border-color: var\(--ink\); background: var\(--ink\); \}/
+  )
+})
+
+test("a card says before only when the period before had visits in the base", () => {
+  const cards = simple().body.split('<li class="us-card">').slice(1)
+  const folded = cards.find((c) => c.includes("the pair closed by itself"))!
+  const slow = cards.find((c) => c.includes("took over a second"))!
+  assert.ok(folded && slow, "the fixture's week has both cards")
+  // The pair: the week before had visits that saw it.
+  assert.match(folded, /<dt>before<\/dt><dd>[^]*?6 of 25/)
+  assert.match(folded, /<dt>now<\/dt>/)
+  // The game: no game the week before, so no "before 0 of 0".
+  assert.doesNotMatch(slow, /<dt>before<\/dt>/)
+  assert.doesNotMatch(slow, /0 of 0/)
+  assert.match(slow, /<dt>now<\/dt>/)
 })
 
 test("dots: one per visit up to a hundred, then one per percent with a caption", () => {

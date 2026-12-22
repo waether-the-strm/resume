@@ -76,7 +76,7 @@ test("cards: ranked by visits affected, one per spot, never under the minimum, a
     ...many(5, () => visit(1, [acted, press, split, fold, press, split, cv])),
     // 4 that chose the game and got none (spot: fun).
     ...many(4, () => visit(1, [acted, press, split, fun])),
-    // 3 who watched the hint and never pressed (spot: pill).
+    // 3 where the hint played and the pill was never pressed (spot: pill).
     ...many(3, () => visit(1, [acted, ["pill_hint", { moment: "twitch" }]])),
     // 2 dead taps: under the minimum.
     ...many(2, () => visit(1, [acted, ["dead_click", { target: "sky" }]])),

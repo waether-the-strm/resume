@@ -618,11 +618,13 @@ function mark(name: string, c: { x: number; y: number } | null): string {
 
 function trend(f: Friction): string {
   if (!TREND_WORDS.includes(f.trend)) throw new Error(`not a trend word: ${f.trend}`)
-  return `<div class="us-trend"><p class="us-trend__word">${esc(f.trend)}</p><dl class="us-trend__marks">${mark("before", f.before)}${mark("now", f.now)}</dl></div>`
+  // "before" only when the period before had visits in the base: "0 of 0" says nothing.
+  const before = f.before && f.before.y > 0 ? mark("before", f.before) : ""
+  return `<div class="us-trend"><p class="us-trend__word">${esc(f.trend)}</p><dl class="us-trend__marks">${before}${mark("now", f.now)}</dl></div>`
 }
 
 function card(f: Friction, device: DeviceFilter): string {
-  return `<li class="us-card"><p class="us-card__say">${esc(f.sentence)}</p><div class="us-card__body">${sketchOf(f, device)}<div class="us-card__side">${dotsOf(f.now.x, f.now.y)}${trend(f)}</div></div></li>`
+  return `<li class="us-card"><p class="us-card__say">${esc(f.sentence)}</p><div class="us-card__body${device === "desktop" ? " is-wide" : ""}">${sketchOf(f, device)}<div class="us-card__side">${dotsOf(f.now.x, f.now.y)}${trend(f)}</div></div></li>`
 }
 
 function path(findings: UsageFindings): string {
@@ -681,9 +683,13 @@ export const SIMPLE_STYLE = `
 .us > .pf-h2:first-child { margin-block-start: 0; }
 .us-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-base); margin: 0; padding: 0; list-style: none; }
 @container (min-width: 52rem) { .us-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.us-card { display: flex; flex-direction: column; gap: var(--space-base); padding: var(--space-base); border-radius: var(--radius-panel); background: var(--paper-raised); min-inline-size: 0; }
+/* Each card takes two rows of the list's grid (a subgrid): the sentences of a row share one
+   height, so the figures (sketch, dots, trend) of the cards in a row start on one line. */
+.us-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: var(--space-base); padding: var(--space-base); border-radius: var(--radius-panel); background: var(--paper-raised); min-inline-size: 0; }
 .us-card__say { margin: 0; font-size: var(--type-lead-size); line-height: var(--type-lead-leading); font-weight: 500; text-wrap: pretty; }
-.us-card__body { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: flex-start; }
+.us-card__body { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: flex-start; align-self: start; }
+/* The desktop frame is wide: the dots and the trend go under it, on purpose. */
+.us-card__body.is-wide { flex-direction: column; }
 .us-card__side { display: flex; flex-direction: column; gap: var(--space-base); min-inline-size: 0; }
 .us-sk { flex: none; block-size: auto; }
 .us-sk--phone { inline-size: 6rem; }
@@ -699,7 +705,7 @@ export const SIMPLE_STYLE = `
 .us-sk .us-sk-hit { fill: color-mix(in oklab, var(--accent) 30%, transparent); stroke: var(--accent); stroke-width: 1.4; }
 .us-dots { display: grid; grid-template-columns: repeat(10, 0.625rem); gap: 0.1875rem; }
 .us-dots i { display: block; inline-size: 0.625rem; block-size: 0.625rem; box-sizing: border-box; border: 1.5px solid var(--ink-soft); border-radius: 50%; }
-.us-dots i.is-hit { border-color: var(--accent); background: var(--accent); }
+.us-dots i.is-hit { border-color: var(--ink); background: var(--ink); }
 .us-dots__caption { margin: calc(var(--space-snug) * -1) 0 0; color: var(--ink-mute); font-size: var(--type-micro-size); }
 .us-trend { display: grid; gap: var(--space-tight); }
 .us-trend__word { margin: 0; font-weight: 600; }
@@ -710,6 +716,7 @@ export const SIMPLE_STYLE = `
 .us-mark__bar { display: block; block-size: 0.375rem; border-radius: var(--radius-mark); background: var(--line); overflow: hidden; }
 .us-mark__bar i { display: block; block-size: 100%; background: var(--ink-mute); }
 .us-mark:last-child .us-mark__bar i { background: var(--ink); }
+.us-mark:only-child .us-mark__bar i { background: var(--ink); }
 .us-mark dd > span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .us-path { display: flex; flex-wrap: wrap; gap: var(--space-snug) 0; margin: 0; padding: 0; list-style: none; }
 .us-path__step { display: flex; flex: 1 1 0; min-inline-size: 0; }
@@ -724,11 +731,14 @@ export const SIMPLE_STYLE = `
 .us-path__block b { font-size: var(--type-lead-size); line-height: 1.15; font-variant-numeric: tabular-nums; }
 .us-path__block span { color: var(--ink-mute); font-size: var(--type-label-size); }
 @container (max-width: 47.99rem) {
-  .us-path__step, .us-path__step:has(> .us-path__gap) { flex: 1 1 30%; }
-  .us-path__step:first-child { flex-basis: 100%; }
+  /* Narrow: five full-width rows, top to bottom; the loss is a slim row between its two steps. */
+  .us-path { flex-direction: column; flex-wrap: nowrap; }
+  .us-path__step,
+  .us-path__step:has(> .us-path__gap),
+  .us-path__step:has(> .us-path__gap.is-loss) { flex: none; flex-direction: column; }
   .us-path__gap { display: none; }
-  .us-path__step.is-loss { flex-wrap: wrap; flex-basis: 100%; }
-  .us-path__gap.is-loss { display: flex; flex: 1 1 100%; flex-direction: row; justify-content: flex-start; gap: var(--space-tight); padding: 0 0 var(--space-tight); border: 0; }
+  .us-path__gap.is-loss { display: flex; flex: none; flex-direction: row; justify-content: flex-start; gap: var(--space-tight); padding: 0 0 var(--space-snug) var(--space-base); border: 0; }
+  .us-path__block { flex-direction: row; align-items: baseline; gap: var(--space-snug); }
 }
 .us-ai { margin-block-start: var(--space-block); }
 .us-ai__row { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: center; }

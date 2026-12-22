@@ -135,7 +135,8 @@ export const CATALOGUE: readonly Catalogued[] = [
     spot: "pill",
     base: (v) => v.hintShown,
     hit: (v) => v.presses === 0,
-    say: ({ x, y }) => `${x} of ${y} visits watched the pill's hint and never pressed it.`,
+    say: ({ x, y }) =>
+      `In ${x} of ${y} visits the pill's hint played and the pill was never pressed.`,
   },
   {
     id: "pressed-again",
