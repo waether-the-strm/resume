@@ -69,7 +69,7 @@ test("crumbs: Private / group / room, the last current; a leaf makes the room a 
 
 test("roomForPage finds the room of a built page, with or without the prefix", () => {
   assert.equal(roomForPage("/lab/split-pill/")?.id, "lab")
-  assert.equal(roomForPage("/_/ui/primitives/", "/_")?.id, "design-system")
+  assert.equal(roomForPage("/_/ui/controls/", "/_")?.id, "design-system")
   assert.equal(roomForPage("/cv/"), null)
 })
 
@@ -131,14 +131,14 @@ test("the bar names the room; with a parent it links back to it", () => {
 
 test("a built page knows its own links on every stage: the prefix is left out of the comparison", () => {
   // Production renders /ui/… and serves it under /_/; the tab's link already has the prefix.
-  assert.equal(isSamePage("/_/ui/primitives/", "/ui/primitives/", "/_"), true)
-  assert.equal(isSamePage("/_/ui/", "/ui/primitives/", "/_"), false)
+  assert.equal(isSamePage("/_/ui/controls/", "/ui/controls/", "/_"), true)
+  assert.equal(isSamePage("/_/ui/", "/ui/controls/", "/_"), false)
   assert.equal(isSamePage("/_/ui/", "/ui", "/_"), true)
   // A page already under the prefix, and a stage without one.
   assert.equal(isSamePage("/_/ui/", "/_/ui/", "/_"), true)
-  assert.equal(isSamePage("/ui/primitives/", "/ui/primitives", ""), true)
-  assert.equal(isSamePage("/ui/", "/ui/primitives/", ""), false)
+  assert.equal(isSamePage("/ui/controls/", "/ui/controls", ""), true)
+  assert.equal(isSamePage("/ui/", "/ui/controls/", ""), false)
   assert.equal(pagePath("/_/lab/split-pill", "/_"), "/lab/split-pill/")
-  assert.equal(roomForPage("/ui/primitives/", "/_")?.id, "design-system")
+  assert.equal(roomForPage("/ui/controls/", "/_")?.id, "design-system")
   assert.equal(roomForPage("/_/lab/split-pill/", "/_")?.id, "lab")
 })

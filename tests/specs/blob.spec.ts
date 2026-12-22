@@ -145,7 +145,7 @@ test.describe("the blob on the finished page", () => {
   test("the strip: one line at desktop width, quieter than the grid, in a well of its own", async ({
     page,
   }) => {
-    await page.goto("/ui/primitives/")
+    await page.goto("/ui/motion/")
     const blob = page.locator(".ui-blob.is-settings")
     const strip = blob.locator(".ui-blob__strip")
     const tops = await strip
@@ -183,7 +183,7 @@ test.describe("the blob on the finished page", () => {
 
   test("the strip's targets are 44 px on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 })
-    await page.goto("/ui/primitives/")
+    await page.goto("/ui/motion/")
     const heights = await page
       .locator(".ui-blob.is-settings .ui-blob__strip > *")
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)))

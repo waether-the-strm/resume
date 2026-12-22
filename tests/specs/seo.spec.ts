@@ -176,7 +176,7 @@ test.describe("what a crawler and a link preview get", () => {
     const targets = [
       ...pages,
       { path: "/ui/", image: `https://strm.dev${shareImagePath("en")}` },
-      { path: "/ui/primitives/", image: `https://strm.dev${shareImagePath("en")}` },
+      { path: "/ui/controls/", image: `https://strm.dev${shareImagePath("en")}` },
     ]
     for (const entry of targets) {
       await page.goto(entry.path)
@@ -334,10 +334,8 @@ test.describe("what a crawler and a link preview get", () => {
       expect(existsSync(join(out, "ui"))).toBe(false)
       const catalogue = readFileSync(join(out, "_/ui/index.html"), "utf8")
       expect(catalogue).toContain('name="robots" content="noindex"')
-      expect(catalogue).toContain('href="/_/ui/primitives/"')
-      expect(readFileSync(join(out, "_/ui/primitives/index.html"), "utf8")).toContain(
-        'href="/_/ui/"'
-      )
+      expect(catalogue).toContain('href="/_/ui/controls/"')
+      expect(readFileSync(join(out, "_/ui/controls/index.html"), "utf8")).toContain('href="/_/ui/"')
       expect(xml).not.toContain("https://strm.dev/ui/")
       expect(xml).not.toContain("/404")
     } finally {

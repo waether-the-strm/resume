@@ -100,7 +100,7 @@ export function privatePrefix(stage: Stage): "" | "/_" {
   return stage === "production" ? "/_" : ""
 }
 
-/** The address of a private page (`/lab/`, `/ui/primitives/`, `/work/x/`) on this stage. */
+/** The address of a private page (`/lab/`, `/ui/controls/`, `/work/x/`) on this stage. */
 export function privateHref(path: string, stage: Stage = buildStage()): string {
   return `${privatePrefix(stage)}${path}`
 }

@@ -1,0 +1,235 @@
+---
+// The design system, its tokens: shown from the CSS they are written in (ADR 0005).
+import UiPage from "../../components/ui-docs/UiPage.astro"
+import primitivesCss from "@strm/ui/tokens/primitives.css?raw"
+import semanticCss from "@strm/ui/tokens/semantic.css?raw"
+import { contrast, parseTokens, resolve, type Scheme } from "../../lib/tokens"
+
+const tokens = parseTokens(primitivesCss, semanticCss)
+const schemes: Scheme[] = ["light", "dark"]
+const value = (name: string, scheme: Scheme) => resolve(tokens.get(name) ?? "", tokens, scheme)
+
+// What each colour is for, and the contrast on paper it has to reach.
+// 4.5 = text that must be read. 3 = lines, marks and large type. 0 = decorative, no requirement.
+const colours: { name: string; use: string; needs: number; on?: string }[] = [
+  { name: "--paper", use: "The page.", needs: 0 },
+  { name: "--ink", use: "Text.", needs: 4.5 },
+  { name: "--ink-mute", use: "Secondary text, labels.", needs: 4.5 },
+  { name: "--ink-soft", use: "Marks and deliberately faint words. Not for text.", needs: 0 },
+  { name: "--line", use: "Hairlines between things.", needs: 0 },
+  { name: "--accent", use: "The accent as a signal: marks, large type.", needs: 3 },
+  { name: "--accent-text", use: "The accent as small text.", needs: 4.5 },
+  { name: "--link", use: "Links.", needs: 4.5 },
+  { name: "--paper-raised", use: "The one raised surface: panels, cards.", needs: 0 },
+  { name: "--accent-fill", use: "A surface filled with the accent: the pill, the mark.", needs: 3 },
+  {
+    name: "--on-accent",
+    use: "Text on the accent fill. Measured on --accent-fill.",
+    needs: 4.5,
+    on: "--accent-fill",
+  },
+  { name: "--note-el", use: "The element note: marks.", needs: 3 },
+  { name: "--note-el-text", use: "The element note: text.", needs: 4.5 },
+  { name: "--note-tok", use: "The token note: marks.", needs: 3 },
+  { name: "--note-tok-text", use: "The token note: text.", needs: 4.5 },
+]
+
+const colourRows = colours.map((colour) => ({
+  ...colour,
+  cells: schemes.map((scheme) => {
+    const hex = value(colour.name, scheme)
+    const ratio = contrast(hex, value(colour.on ?? "--paper", scheme))
+    return {
+      scheme,
+      hex,
+      ratio: colour.name === "--paper" || ratio === null ? null : ratio,
+      pass: colour.needs === 0 || ratio === null ? null : ratio >= colour.needs,
+    }
+  }),
+}))
+
+const typeRoles = [
+  { role: "display", sample: "Layout carries meaning" },
+  { role: "title", sample: "Now the look. Read it again." },
+  { role: "lead", sample: "15 years designing for the web, 11 years building it." },
+  {
+    role: "body",
+    sample:
+      "I design in the material the product is actually made of, and I build with the user in mind.",
+  },
+  { role: "label", sample: '<Headline as="h1" />' },
+  { role: "micro", sample: "THE WORDS · 7/12" },
+]
+const typeRows = typeRoles.map((row) => ({
+  ...row,
+  size: value(`--type-${row.role}-size`, "light"),
+  weight: value(`--type-${row.role}-weight`, "light"),
+  leading: value(`--type-${row.role}-leading`, "light"),
+  voice: value(`--type-${row.role}-voice`, "light") === "1" ? "mono" : "sans",
+}))
+
+const names = (prefix: string) => [...tokens.keys()].filter((name) => name.startsWith(prefix))
+const spaces = names("--space-").map((name) => ({ name, px: value(name, "light") }))
+const radii = names("--radius-").map((name) => ({ name, px: value(name, "light") }))
+const durations = names("--motion-").map((name) => ({ name, ms: value(name, "light") }))
+const curves = names("--ease-").map((name) => ({ name, curve: value(name, "light") }))
+
+const failures = colourRows.flatMap((row) =>
+  row.cells.filter((cell) => cell.pass === false).map((cell) => `${row.name} (${cell.scheme})`)
+)
+const sections = [
+  { id: "colour", name: "Colour" },
+  { id: "type", name: "Type" },
+  { id: "space", name: "Space and radius" },
+  { id: "motion", name: "Motion" },
+]
+---
+
+<UiPage page="tokens" kind="tokens" sections={sections}>
+  <section id="ui-colour" aria-labelledby="h-colour">
+    <h2 id="h-colour" class="type-title">Colour</h2>
+    <p class="note">
+      Contrast is measured on the paper of each theme. Text has to reach 4.5:1; signals (lines,
+      marks, large type) 3:1. {
+        failures.length === 0 ? "Every pair below passes." : `Failing: ${failures.join(", ")}.`
+      }
+    </p>
+    <div class="schemes">
+      {
+        schemes.map((scheme, index) => (
+          <div class="scheme" style={`color-scheme: ${scheme}`}>
+            <h3 class="type-micro">{scheme}</h3>
+            <ul class="colours">
+              {colourRows.map((row) => {
+                const cell = row.cells[index]
+                return (
+                  <li>
+                    <span class="swatch" style={`background: var(${row.name})`} />
+                    <span class="type-label name">{row.name}</span>
+                    <span class="type-label hex">{cell?.hex}</span>
+                    <span class="type-label ratio" data-pass={String(cell?.pass)}>
+                      {cell?.ratio ? `${cell.ratio.toFixed(2)}:1` : ""}
+                      {cell?.pass === true && ` ≥ ${row.needs}`}
+                      {cell?.pass === false && ` < ${row.needs}`}
+                    </span>
+                    <span class="use">{row.use}</span>
+                  </li>
+                )
+              })}
+            </ul>
+            <p class="specimen">
+              Text in <span style="color: var(--ink-mute)">mute</span>, a{" "}
+              <a href="#h-colour">link</a>, small accent text{" "}
+              <span class="type-label" style="color: var(--accent-text)">
+                = how?
+              </span>
+              , notes{" "}
+              <span class="type-label" style="color: var(--note-el-text)">
+                as="h1"
+              </span>{" "}
+              <span class="type-label" style="color: var(--note-tok-text)">
+                tokens="…"
+              </span>
+              .
+            </p>
+            <p class="type-title specimen-accent">
+              Layout <span style="color: var(--accent)">carries meaning</span>
+            </p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section id="ui-type" aria-labelledby="h-type">
+    <h2 id="h-type" class="type-title">Type</h2>
+    <p class="note">
+      One variable family, Recursive, with two voices on its MONO axis. A role sets size, weight,
+      leading, tracking and voice together.
+    </p>
+    <ul class="types">
+      {
+        typeRows.map((row) => (
+          <li>
+            <p class="type-label meta">
+              {row.role} · {row.size} · {row.weight} · {row.leading} · {row.voice}
+            </p>
+            <p class={`type-${row.role} sample`}>{row.sample}</p>
+          </li>
+        ))
+      }
+      <li>
+        <p class="type-label meta">body · Polish · latin-ext</p>
+        <p class="type-body sample" lang="pl">
+          Zażółć gęślą jaźń. Projektuję w materiale, z którego produkt jest naprawdę zrobiony.
+        </p>
+      </li>
+    </ul>
+  </section>
+
+  <section id="ui-space" aria-labelledby="h-space">
+    <h2 id="h-space" class="type-title">Space and radius</h2>
+    <ul class="spaces">
+      {
+        spaces.map((space) => (
+          <li>
+            <span class="type-label name">{space.name}</span>
+            <span class="type-label hex">{space.px}</span>
+            <span class="bar" style={`width: var(${space.name})`} />
+          </li>
+        ))
+      }
+    </ul>
+    <ul class="radii">
+      {
+        radii.map((radius) => (
+          <li>
+            <span class="corner" style={`border-radius: var(${radius.name})`} />
+            <span class="type-label name">{radius.name}</span>
+            <span class="type-label hex">{radius.px}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section id="ui-motion" aria-labelledby="h-motion">
+    <h2 id="h-motion" class="type-title">Motion</h2>
+    <p class="note">
+      Durations and curves are roles. The reduced profile sets every duration to zero, so anything
+      timed by a role stops moving. Press a row to play it; switch Motion to reduced and press
+      again.
+    </p>
+    <ul class="motions">
+      {
+        durations.flatMap((duration) =>
+          curves.map((curve) => (
+            <li>
+              <button
+                type="button"
+                class="play"
+                style={`--d: var(${duration.name}); --e: var(${curve.name})`}
+              >
+                <span class="type-label name">
+                  {duration.name} · {curve.name}
+                </span>
+                <span class="type-label hex">{duration.ms}</span>
+                <span class="lane">
+                  <span class="dot" />
+                </span>
+              </button>
+            </li>
+          ))
+        )
+      }
+    </ul>
+  </section>
+</UiPage>
+
+<script>
+  for (const button of document.querySelectorAll(".play")) {
+    button.addEventListener("click", () => {
+      button.classList.toggle("on")
+    })
+  }
+</script>

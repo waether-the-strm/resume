@@ -2,15 +2,41 @@
    components/PrivateFrame.astro after private-frame.css; the Worker's pages never need it, so it
    is not in /_/app.css. The column, the head and the rail are the frame's own rules. */
 
-/* A room of several pages (the Design system: Tokens, Primitives): one quiet row of links under
+/* A room of several pages (the Design system: Overview, Tokens, Controls, …): one quiet row of links under
    the head, the current one underlined in the accent, as /ui's THEME and MOTION switches are. */
 .pf-tabs ul {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-base);
   margin: var(--space-snug) 0 0;
   padding: 0;
   list-style: none;
+  /* One row, as segments are (ADR 0030): on a narrow column it scrolls sideways, and the edge
+     with more behind it fades (data-more, kept by the frame's script). */
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.pf-tabs ul::-webkit-scrollbar {
+  display: none;
+}
+.pf-tabs ul[data-more="end"] {
+  mask-image: linear-gradient(to left, transparent, var(--ink) var(--space-section));
+}
+.pf-tabs ul[data-more="start"] {
+  mask-image: linear-gradient(to right, transparent, var(--ink) var(--space-section));
+}
+.pf-tabs ul[data-more="both"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--ink) var(--space-section),
+    var(--ink) calc(100% - var(--space-section)),
+    transparent
+  );
+}
+.pf-tabs li {
+  flex: none;
 }
 .pf-tabs a {
   display: inline-flex;

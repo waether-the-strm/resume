@@ -27,6 +27,8 @@
  * States, written by the page: `[aria-current="true"]` is the chapter on show,
  * `is-nearest` is the nearest stop, `is-landed` plays the landing cue once,
  * `is-after` fades the rail once the tour is behind the reader.
+ *
+ * `ui-rail--beside` (app layer, components/rail-beside.css): the rail beside content.
  */
 .ui-rail {
   display: none;
