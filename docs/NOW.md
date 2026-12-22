@@ -41,17 +41,19 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
 ## State
 
 - **Branches.** `rebuild` is v2, the default branch, protected. `main` is the released line at
-  `f428ae7`, tagged `v2.0.7`. **A release, only on Jan's word** (ADR 0023; #47): one run of
+  `f220c4d`, tagged `v2.0.8`. **A release, only on Jan's word** (ADR 0023; #47): one run of
   `release.yml` with the version, `dry_run` first: tests the commit, waits for Jan's approval in
   GitHub, moves `main`, tags, deploys, makes the Release (#485), checks /version.txt (#487). Approve
   in the browser: the iOS app only offers Cancel. By hand is the fallback.
 - **Live on strm.dev:** the cover (ADR 0015) with the pill that splits, strains under a mouse, a pen
   or a finger, and hints (ADR 0016, 0018); the game behind it, with its stones and its shared board
   (ADR 0021); the site measuring its own use, anonymously (ADR 0022); the share image (#156).
-- **In `v2.0.7`** (21 Dec, live): the private dashboard, rooms in one frame under `/_/` with a first
-  Usage room (#496, ADR 0026). In `v2.0.6`: the private part behind Cloudflare Access (#410; `/lab/`
-  is a 404), the Board workflow (#484). Since `v2.0.5`: Start over fits the stones (#476); the
-  boards as tabs, the end card (#477); the card opening smoothly on an iPhone (#478).
+- **In `v2.0.8`** (22 Dec, live): with reduced motion two plain buttons, the game for everyone and a
+  notice that offers motion; the motion setting in the cover's menu (#520). In `v2.0.7`: the private
+  dashboard, rooms in one frame under `/_/` with a first Usage room (#496, ADR 0026). In `v2.0.6`:
+  the private part behind Cloudflare Access (#410; `/lab/` is a 404), the Board workflow (#484).
+  Since `v2.0.5`: Start over fits the stones (#476); the boards as tabs, the end card (#477); the
+  card opening smoothly on an iPhone (#478).
 - **The full page**, public from the premiere, at `/t/` for testers with an invitation until then
   (ADR 0013, 0015): the tour (`packages/narrative`, ADR 0009), the blob with the settings (ADR
   0012), the notation (ADR 0011), `/cv`. English only in production. The panel `/_feedback-review`
@@ -67,9 +69,8 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
 
 ## In progress
 
-- **#520, reduced motion:** choosing the game led to a page that said there was none. #521 (two
-  buttons, the game for everyone, `/play/`) and the notice with the motion setting, stacked on it,
-  wait for Jan's try on a phone; then a `v2.0.x`. Before the premiere: the setting on the home page.
+- **#520, reduced motion:** live in `v2.0.8`. Left, before the premiere: the motion setting in the
+  home page's menu, since the cover and its menu go away.
 - **#462, two tests the retry named:** a first sign of a person the test did not make
   (`usage.spec.ts:47`) and A13's lost spark, which may be the page's; first steps on the issue.
 - **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**
