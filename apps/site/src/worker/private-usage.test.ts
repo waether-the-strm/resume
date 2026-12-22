@@ -57,8 +57,8 @@ test("what to look at: cards, the path, the brief, the switches", () => {
     /^Read 19 Dec 2026, 14:00 \(Oslo\) · \d+ visits in the last 7 days · stage production$/
   )
   // The period and the device, each a nav with the current one marked; links keep the other.
-  assert.match(tools, /<nav aria-label="Period">/)
-  assert.match(tools, /<nav class="us-device" aria-label="Device">/)
+  assert.match(tools, /<nav class="ui-segs ui-segs--m ui-segs--secondary" aria-label="Period">/)
+  assert.match(tools, /<nav class="ui-segs ui-segs--m ui-segs--secondary" aria-label="Device">/)
   assert.match(tools, /href="\?" aria-current="page">7 days</)
   assert.match(tools, /href="\?" aria-current="page">All devices</)
   assert.match(tools, /href="\?device=phone">Phone</)
