@@ -953,6 +953,8 @@ test.describe("the hint: the pill plays a round by itself", () => {
     test.setTimeout(30_000)
     await still(page)
     await press(page)
+    // A mouse resting on the pair holds it open: move it off, so it merges by itself.
+    await page.mouse.move(5, 5)
     let twitched = false
     for (let spent = 0; spent < 40_000; spent += 100) {
       await page.clock.runFor(100)
@@ -1209,6 +1211,9 @@ test.describe("a link for screen readers", () => {
         await open(page)
         await press(page)
         await expect(split(page)).toHaveAttribute("data-state", "split")
+        // A press on a phone-wide screen drops the focus, and Escape works where the focus is: put
+        // it on the pair. (Until 22 Dec the 3.5 s idle merge closed the pair inside this wait.)
+        await fun(page).focus()
         await page.keyboard.press("Escape")
         await expect(split(page)).toHaveAttribute("data-state", "whole")
         await whole(page).evaluate((element) => (element as HTMLAnchorElement).click())
