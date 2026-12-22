@@ -3,7 +3,7 @@
 // endpoint. The Worker decides whether anything goes on to Umami (src/worker/traffic.ts); this
 // never loads Umami's script or asks Umami's hosts for anything.
 //
-// Off when the site's own measuring is off (`measuringOff`: Global Privacy Control, Do Not Track,
+// Off when the site's own measuring is off (`measuringOff`, as `heldBack`: Global Privacy Control, Do Not Track,
 // a browser driven by a program, the game's bot, the stored switch), on a page that says so
 // (`data-traffic="off"` on <html>: the private pages, the tester path), and on any path of the
 // private part or the tester path. No cookie, no storage, no identifier.
@@ -15,13 +15,28 @@ import {
   TRAFFIC_EVENTS,
   TRAFFIC_PATH,
   TRAFFIC_SIGNAL,
-  isUnreported,
   reduceAddress,
   referrerOrigin,
   type TrafficEvent,
   type TrafficReport,
 } from "../lib/traffic.ts"
-import { measuringOff } from "./measuring-off.ts"
+
+/**
+ * `measuringOff` (./measuring-off.ts), written out again. Imported, that module becomes a chunk
+ * of its own, an extra request on every page that loads the tracker before its load and on every
+ * page that loads this after; a unit test holds the two to the same answers.
+ */
+export function heldBack(view: Window = window): boolean {
+  const nav = view.navigator as Navigator & { globalPrivacyControl?: boolean }
+  if (nav.globalPrivacyControl === true || nav.doNotTrack === "1" || nav.webdriver) return true
+  const local = ["localhost", "127.0.0.1"].includes(view.location.hostname)
+  if (new URLSearchParams(view.location.search).get("play") === "bot" && !local) return true
+  try {
+    return view.localStorage.getItem("strm-measure") === "off"
+  } catch {
+    return false
+  }
+}
 
 let on = false
 
@@ -80,9 +95,9 @@ export function linkEvent(link: HTMLAnchorElement): TrafficEvent | undefined {
 /** Reports this page's view, once, and listens for the followed links. */
 export function startTraffic(): void {
   try {
-    if (on || measuringOff()) return
-    if (document.documentElement.dataset.traffic === "off") return
-    if (isUnreported(location.pathname)) return
+    if (on || heldBack()) return
+    // `data-traffic="off"` is read by the base layout, which then never loads this; a private
+    // path has no report (`reduceAddress`).
     const report = reportOf()
     if (!report) return
     on = true
