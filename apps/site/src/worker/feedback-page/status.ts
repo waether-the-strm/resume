@@ -228,17 +228,15 @@ export const statusScript = `// New since the last visit to Notes, in this brows
   const stamp = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
   const newNotes = [...document.querySelectorAll(".fr-card.pf-fresh")]
   const newSessions = [...document.querySelectorAll(".fr-silent-row.pf-fresh")]
-  const newInvites = []
   const line = document.getElementById("fr-status-new")
   if (line) {
-    const counts = { notes: newNotes.length, sessions: newSessions.length, invites: newInvites.length }
+    const counts = { notes: newNotes.length, sessions: newSessions.length, invites: 0 }
     line.querySelector(".fr-status-text").textContent = freshLine(counts, since === null ? null : stamp.format(new Date(since)), fresh)
     const short = since === null ? null : new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(since))
     line.querySelector("[data-new-fig]").textContent = since === null ? "\u2014" : String(counts.notes)
     line.querySelector("[data-new-small]").textContent = since === null ? "first visit here" : (counts.notes === 1 ? "new note" : "new notes") + " since " + short
     const more = []
     if (counts.sessions > 0) more.push((counts.sessions === 1 ? fresh.sessions.one : fresh.sessions.other).replace("{n}", String(counts.sessions)))
-    if (counts.invites > 0) more.push((counts.invites === 1 ? fresh.invites.one : fresh.invites.other).replace("{n}", String(counts.invites)))
     line.querySelector("[data-new-cap]").textContent = since === null ? "" : more.join(", ")
   }
   // The invitations tile follows the rows: a revoke or a new link changes the counts.

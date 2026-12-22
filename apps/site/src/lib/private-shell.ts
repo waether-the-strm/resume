@@ -26,8 +26,8 @@ export interface Fresh {
   /** When the page read its data, ISO. A visit marks the room seen up to this time, not later,
    *  so an entry that arrives while the page is open stays new. */
   at: string
-  /** The times, ISO, per room. */
-  times: Partial<Record<FreshId, string[] | null>>
+  /** Per room, each entry's time (ISO) and its row's key. */
+  times: Partial<Record<FreshId, [string, string][] | null>>
   /** False on a filtered view (a persona, one invitation, the revoked list): it marks what it
    *  shows, and the room is not counted as seen. */
   keep?: boolean
@@ -253,6 +253,8 @@ function freshScript(): string {
   const freshNode = document.getElementById("pf-fresh")
   let fresh = null
   try { fresh = freshNode ? JSON.parse(freshNode.textContent) : null } catch {}
+  // A page with no badges (the lab, /ui) is another page of the panel too: it ends a visit.
+  if (!fresh) { try { sessionStorage.removeItem("${VISIT_KEY}") } catch {} }
   if (fresh) {
     const read = (kind, key) => { try { return JSON.parse(window[kind].getItem(key) || "null") } catch { return null } }
     const write = (kind, key, value) => { try { window[kind].setItem(key, JSON.stringify(value)) } catch {} }
@@ -281,9 +283,12 @@ function freshScript(): string {
     for (const id in fresh.times) {
       const list = fresh.times[id]
       const from = id === here ? since : seenOf(id)
-      counts[id] = Array.isArray(list) ? list.filter((t) => (time(t) ?? -Infinity) > from).length : 0
+      // A row cleared in this visit is off the badge, but only while it is still in the data: a
+      // row deleted since is not taken off twice.
+      counts[id] = Array.isArray(list)
+        ? list.filter(([t, key]) => (time(t) ?? -Infinity) > from && !(id === here && cleared.has(key))).length
+        : 0
     }
-    if (here) counts[here] = Math.max(0, (counts[here] || 0) - cleared.size)
     const showCounts = () => {
       for (const chip of document.querySelectorAll("[data-fresh]")) {
         const n = counts[chip.dataset.fresh] || 0

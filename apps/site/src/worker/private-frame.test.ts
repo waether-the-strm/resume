@@ -96,7 +96,11 @@ test("the settings, the switches and the sheet exist, and the settings need the 
 test("a badge is drawn empty and hidden; the page's times go to the frame's script (#545)", () => {
   const fresh = {
     at: "2026-12-22T12:00:00.000Z",
-    times: { notes: ["2026-12-22T11:00:00.000Z"], invitations: null, board: [] },
+    times: {
+      notes: [["2026-12-22T11:00:00.000Z", "note:1"]] as [string, string][],
+      invitations: null,
+      board: [],
+    },
   }
   const html = frame({ fresh })
   assert.match(

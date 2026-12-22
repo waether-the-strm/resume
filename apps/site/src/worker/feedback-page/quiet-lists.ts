@@ -6,7 +6,7 @@ import { variantName } from "../feedback-labels.ts"
 import { deviceIcon, scoreTone, shortDate, variantLetter } from "./codes.ts"
 import { deviceCell } from "./notes.ts"
 import { esc, furthestText, isoAt } from "./shared.ts"
-import { freshAttr } from "../private-fresh.ts"
+import { freshAttr, freshKey } from "../private-fresh.ts"
 
 const SCALES_OF_THE_FIRST_FORM = "scales of the first form"
 
@@ -56,7 +56,7 @@ export function renderSilent(silent: SilentSession[], open = false): string {
   const rows = silent
     .map((s) => {
       const label = s.testerName || "Unnamed"
-      return `<li class="fr-silent-row fr-quiet-row"${isoAt(s.startedAt) ? ` data-at="${isoAt(s.startedAt)}"` : ""}${freshAttr(s.startedAt, `session:${s.sessionId}`)} data-session="${esc(s.sessionId)}">
+      return `<li class="fr-silent-row fr-quiet-row"${isoAt(s.startedAt) ? ` data-at="${isoAt(s.startedAt)}"` : ""}${freshAttr(s.startedAt, freshKey.session(s.sessionId))} data-session="${esc(s.sessionId)}">
     <span class="fr-silent-main"><span class="fr-name fr-silent-name${s.testerName ? "" : " is-quiet"}">${esc(label)}</span></span>
     <span class="fr-snippet is-quiet">${esc(furthestText(s.furthest))}</span>
     <span class="fr-note-dev">${deviceCell(s.environment, s.device)}</span>

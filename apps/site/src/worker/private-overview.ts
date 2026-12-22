@@ -79,7 +79,7 @@ export async function loadOverview(sources: OverviewSources): Promise<OverviewDa
   let noteTimes: string[] | null = null
   let report: FeedbackReport | null = null
   let invites: Awaited<ReturnType<typeof loadInviteViews>> = null
-  let board: { hidden: boolean; at: string }[] | null = null
+  let board: { hidden: boolean; at: string; id: number }[] | null = null
   try {
     const read = sources.report ?? (sources.db ? () => loadReport(sources.db!, now) : null)
     if (read) {

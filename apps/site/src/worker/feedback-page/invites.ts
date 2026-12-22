@@ -9,7 +9,7 @@ import type { InviteView } from "../feedback.ts"
 import { inviteStatus, type Invite } from "../invites.ts"
 import { letterMark, shortDay, variantLetter } from "./codes.ts"
 import { esc, formatDate, isoAt } from "./shared.ts"
-import { freshAttr, inviteFreshAt } from "../private-fresh.ts"
+import { freshAttr, freshKey, inviteFreshAt } from "../private-fresh.ts"
 
 /** JSON for a script tag: `<` is escaped so a tester's text cannot close the tag. */
 function jsonForScript(value: unknown): string {
@@ -191,7 +191,7 @@ function renderInviteRow(invite: InviteView, sessions = "", off = false): string
     </div>
   </div>`
   const opened = invite.firstSeenAt === null ? "" : isoAt(storedTime(invite.firstSeenAt))
-  return `<li class="fr-inv-row${off ? " is-off" : ""}" tabindex="-1"${opened ? ` data-at="${opened}"` : ""}${freshAttr(inviteFreshAt(invite), `invite:${invite.key}`)} data-key="${esc(invite.key)}" data-name="${esc(invite.name)}" data-status="${invite.status}" data-was="${was}" data-variant="${esc(invite.variant)}">
+  return `<li class="fr-inv-row${off ? " is-off" : ""}" tabindex="-1"${opened ? ` data-at="${opened}"` : ""}${freshAttr(inviteFreshAt(invite), freshKey.invite(invite.key))} data-key="${esc(invite.key)}" data-name="${esc(invite.name)}" data-status="${invite.status}" data-was="${was}" data-variant="${esc(invite.variant)}">
   <label class="fr-inv-pick"><input type="checkbox" data-pick><span class="fr-sr">${esc(w.select.replace("{name}", invite.name))}</span></label>
   <div class="fr-inv-head" data-slot="variant">${letterMark(variantName(invite.variant))}<span class="fr-name" data-slot="name">${esc(invite.name)}</span></div>
   ${invite.note ? `<p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>` : `<p class="fr-inv-note" data-slot="note" hidden></p>`}
@@ -482,6 +482,8 @@ html.js .fr-inv-head{padding-inline-end:var(--space-base)}
    the blur came in only at the end (Jan). The veil and the buttons fade, each on its own, at once. */
 .fr-inv-row .fr-inv-tools{display:block;position:absolute;inset-inline:0;inset-block-end:0;isolation:isolate;padding:var(--space-base) var(--space-base) var(--space-snug)}
 .fr-inv-row .fr-inv-tools::before{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in oklab,var(--fr-inv-ground) 72%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(transparent,#000 var(--space-base));mask-image:linear-gradient(transparent,#000 var(--space-base));opacity:0;transition:opacity var(--motion-micro) var(--ease-out)}
+/* On a new card the veil carries the card's wash too, so the mark does not fade under the buttons. */
+.fr-inv-row.pf-fresh .fr-inv-tools::before{background-image:linear-gradient(var(--pf-fresh-wash),var(--pf-fresh-wash))}
 .fr-inv-row .fr-inv-tools>*{opacity:0;transition:opacity var(--motion-micro) var(--ease-out)}
 .fr-inv-row:hover .fr-inv-tools::before,.fr-inv-row:focus-within .fr-inv-tools::before,.fr-inv-row:hover .fr-inv-tools>*,.fr-inv-row:focus-within .fr-inv-tools>*{opacity:1}
 .fr-inv-row .fr-inv-actions{display:flex;gap:var(--space-tight);margin:0}

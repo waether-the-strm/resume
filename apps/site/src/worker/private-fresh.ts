@@ -7,6 +7,7 @@ import type { Fresh } from "../lib/private-shell.ts"
 
 /** An invitation as the badge reads it. */
 export interface FreshInvite {
+  key: string
   firstSeenAt: string | null
   feedbackAt: string | null
   revokedAt: string | null
@@ -16,9 +17,21 @@ export interface FreshInvite {
 /** The parts of a page's reads the badges need. `null`: could not be read. */
 export interface FreshSources {
   /** The notes and the sessions without a note: both are rows of the Notes room. */
-  report: { notes: { receivedAt: string }[]; silent: { startedAt: string }[] } | null
+  report: {
+    notes: { receivedAt: string; submissionId: string }[]
+    silent: { startedAt: string; sessionId: string }[]
+  } | null
   invites: FreshInvite[] | null
-  board: { hidden: boolean; at: string }[] | null
+  board: { hidden: boolean; at: string; id: number }[] | null
+}
+
+/** The key of a row, the same in the badges' data and on the row (`freshAttr`), so a row whose
+ *  mark was cleared is taken off the badge only while it is still in the data. */
+export const freshKey = {
+  note: (id: string): string => `note:${id}`,
+  session: (id: string): string => `session:${id}`,
+  invite: (key: string): string => `invite:${key}`,
+  board: (id: number): string => `board:${id}`,
 }
 
 /** A stored time as ISO: SQLite's "2026-12-21 10:00:00" is UTC (as `storedTime` reads it). */
@@ -42,21 +55,31 @@ export function inviteFreshAt(invite: FreshInvite): string | null {
 
 /** The badges' data from what a page has already read: nothing is read twice. */
 export function freshOf(read: FreshSources, now: Date, keep = true): Fresh {
-  const list = (values: (string | null)[]): string[] =>
-    values.filter((t): t is string => t !== null)
+  const list = (values: [string | null, string][]): [string, string][] =>
+    values.filter((pair): pair is [string, string] => pair[0] !== null)
   return {
     at: now.toISOString(),
     keep,
     times: {
       notes: read.report
         ? list([
-            ...read.report.notes.map((n) => freshTime(n.receivedAt)),
-            ...read.report.silent.map((s) => freshTime(s.startedAt)),
+            ...read.report.notes.map((n): [string | null, string] => [
+              freshTime(n.receivedAt),
+              freshKey.note(n.submissionId),
+            ]),
+            ...read.report.silent.map((s): [string | null, string] => [
+              freshTime(s.startedAt),
+              freshKey.session(s.sessionId),
+            ]),
           ])
         : null,
-      invitations: read.invites ? list(read.invites.map(inviteFreshAt)) : null,
+      invitations: read.invites
+        ? list(read.invites.map((v) => [inviteFreshAt(v), freshKey.invite(v.key)]))
+        : null,
       board: read.board
-        ? list(read.board.filter((e) => !e.hidden).map((e) => freshTime(e.at)))
+        ? list(
+            read.board.filter((e) => !e.hidden).map((e) => [freshTime(e.at), freshKey.board(e.id)])
+          )
         : null,
     },
   }

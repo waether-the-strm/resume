@@ -41,7 +41,10 @@ async function openOverview(page: Page): Promise<void> {
   if (!room) throw new Error("no Overview")
   const counts = { notesWeek: 3, invitesOpen: 2, boardWeek: 5 }
   // The rail's badges (#545): 3, 2 and 5 entries from the last minutes, none seen in a new browser.
-  const ago = (n: number): string => new Date(Date.now() - n * 60_000).toISOString()
+  const ago = (n: number): [string, string] => [
+    new Date(Date.now() - n * 60_000).toISOString(),
+    `row:${n}`,
+  ]
   const fresh = {
     at: new Date().toISOString(),
     times: {

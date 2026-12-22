@@ -750,6 +750,45 @@ test.describe("one calm page", () => {
       await expect(page.locator('#pf-rail [data-fresh="invitations"]')).toBeHidden()
     })
 
+    test("a cleared row that is gone from the data is not taken off the badge twice", async ({
+      page,
+    }) => {
+      await seed(page, between)
+      await serve(page, four)
+      const first = page.locator(".fr-card.pf-fresh").first()
+      const id = (await first.getAttribute("id")) ?? ""
+      const session = await first.getAttribute("data-session")
+      await first.locator(".fr-row").click()
+      await expect(chip(page).locator("[data-n]")).toHaveText(String(newer - 1 + newSessions))
+      const href = (await page.locator('link[rel="stylesheet"]').first().getAttribute("href")) ?? ""
+      // The note is deleted elsewhere; the page reloads without it.
+      const without = { ...report, notes: report.notes.filter((n) => n.sessionId !== session) }
+      await page.unroute("**/_/feedback/**")
+      await page.route("**/_/feedback/**", (route: Route) =>
+        route.request().resourceType() !== "document"
+          ? route.continue()
+          : route.fulfill({
+              status: 200,
+              contentType: "text/html; charset=utf-8",
+              body: renderPage(without, { stylesheet: href, config: fixtureConfig, invites: four }),
+            })
+      )
+      await page.reload()
+      await expect(page.locator(`#${id}`)).toHaveCount(0)
+      const marks = await page.locator(".pf-fresh").count()
+      await expect(chip(page).locator("[data-n]")).toHaveText(String(marks))
+    })
+
+    test("a built page of the panel ends the visit too", async ({ page }) => {
+      await seed(page, between)
+      await serve(page, four)
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer)
+      await page.goto("/lab/")
+      await page.goto("/_/feedback/")
+      await expect(page.locator(".pf-fresh")).toHaveCount(0)
+      await expect(chip(page)).toBeHidden()
+    })
+
     test("leaving the room ends the visit: the badge and the marks go together", async ({
       page,
     }) => {

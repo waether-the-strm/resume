@@ -4,6 +4,7 @@ import { freshAttr, freshOf, inviteFreshAt } from "./private-fresh.ts"
 
 const NOW = new Date("2026-12-22T12:00:00Z")
 const invite = (over: Partial<Parameters<typeof inviteFreshAt>[0]> = {}) => ({
+  key: "AAAAAA",
   firstSeenAt: null,
   feedbackAt: null,
   revokedAt: null,
@@ -37,13 +38,13 @@ test("the badges' data: notes and sessions without a note, testers' steps, visib
   const fresh = freshOf(
     {
       report: {
-        notes: [{ receivedAt: "2026-12-21T10:00:00.000Z" }],
-        silent: [{ startedAt: "2026-12-21 11:00:00" }],
+        notes: [{ receivedAt: "2026-12-21T10:00:00.000Z", submissionId: "n1" }],
+        silent: [{ startedAt: "2026-12-21 11:00:00", sessionId: "s1" }],
       },
-      invites: [invite({ firstSeenAt: "2026-12-20 10:00:00" }), invite()],
+      invites: [invite({ firstSeenAt: "2026-12-20 10:00:00" }), invite({ key: "BBBBBB" })],
       board: [
-        { hidden: false, at: "2026-12-19 10:00:00" },
-        { hidden: true, at: "2026-12-19 11:00:00" },
+        { hidden: false, at: "2026-12-19 10:00:00", id: 7 },
+        { hidden: true, at: "2026-12-19 11:00:00", id: 8 },
       ],
     },
     NOW
@@ -52,9 +53,13 @@ test("the badges' data: notes and sessions without a note, testers' steps, visib
     at: "2026-12-22T12:00:00.000Z",
     keep: true,
     times: {
-      notes: ["2026-12-21T10:00:00.000Z", "2026-12-21T11:00:00.000Z"],
-      invitations: ["2026-12-20T10:00:00.000Z"],
-      board: ["2026-12-19T10:00:00.000Z"],
+      // Each with its row's key, so a cleared row is taken off the badge only while it is here.
+      notes: [
+        ["2026-12-21T10:00:00.000Z", "note:n1"],
+        ["2026-12-21T11:00:00.000Z", "session:s1"],
+      ],
+      invitations: [["2026-12-20T10:00:00.000Z", "invite:AAAAAA"]],
+      board: [["2026-12-19T10:00:00.000Z", "board:7"]],
     },
   })
   const unread = freshOf({ report: null, invites: null, board: null }, NOW, false)
