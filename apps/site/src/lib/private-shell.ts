@@ -300,7 +300,7 @@ function freshScript(): string {
       const clear = (row) => {
         if (!row.classList.contains("pf-fresh") || row.classList.contains("pf-fresh-out")) return
         row.classList.add("pf-fresh-out")
-        const done = () => row.classList.remove("pf-fresh", "pf-fresh-out", "pf-fresh--dot")
+        const done = () => row.classList.remove("pf-fresh", "pf-fresh-out", "pf-fresh--view")
         row.querySelector(".pf-fresh-word")?.remove()
         const wait = parseFloat(getComputedStyle(row).transitionDuration) * 1000 || 0
         setTimeout(done, wait + 50)
@@ -332,19 +332,18 @@ function freshScript(): string {
         ;(opener || row).append(word)
         if (opener) opener.addEventListener("click", () => clear(row), { once: true })
         else {
-          row.classList.add("pf-fresh--dot")
+          row.classList.add("pf-fresh--view")
           if (watch) watch.observe(row)
         }
-        // A folded list keeps its fold; its summary carries one dot, so nothing new is hidden.
+        // A folded list keeps its fold; its arrow takes the badge's colour while a new row is
+        // inside, so nothing new is hidden.
         const summary = row.parentElement?.closest("details")?.querySelector(":scope > summary")
-        if (summary && !summary.querySelector(".pf-fresh-dot")) {
-          const dot = document.createElement("span")
-          dot.className = "pf-fresh-dot"
-          const word = document.createElement("span")
-          word.className = "ui-visually-hidden"
-          word.textContent = "new"
-          dot.append(word)
-          summary.append(dot)
+        if (summary && !summary.classList.contains("pf-fresh-fold")) {
+          summary.classList.add("pf-fresh-fold")
+          const said = document.createElement("span")
+          said.className = "ui-visually-hidden"
+          said.textContent = ", new inside"
+          summary.append(said)
         }
       }
     }

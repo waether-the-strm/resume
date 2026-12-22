@@ -740,12 +740,10 @@ test.describe("one calm page", () => {
       await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer - 1)
     })
 
-    test("a row without an arrow has a dot and clears after a moment on screen", async ({
-      page,
-    }) => {
+    test("a row without an arrow clears after a moment on screen", async ({ page }) => {
       await seed(page, between)
       await serve(page, four, "invites")
-      const marked = page.locator(".fr-inv-row.pf-fresh--dot")
+      const marked = page.locator(".fr-inv-row.pf-fresh--view")
       await expect(marked).toHaveCount(2)
       await expect(page.locator('#pf-rail [data-fresh="invitations"] [data-n]')).toHaveText("2")
       await expect(marked).toHaveCount(0, { timeout: 6000 })
