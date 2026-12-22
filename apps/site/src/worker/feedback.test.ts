@@ -408,9 +408,23 @@ test("the notes page sits in the private frame: rail, bar, crumbs, one h1 and on
   // The frame's switch replaces the panel's own; the exports and the line stay in the page.
   assert.ok(!html.includes('id="fr-theme"') && html.includes("data-pf-theme"))
   assert.ok(html.includes('id="export-json"') && html.includes("(Oslo)"))
-  // The rail carries the counts read for the page, without a second read.
-  assert.ok(html.includes('data-count="notesNew"'))
+  // The rail's badge, and the times it counts from, read for the page without a second read.
+  assert.ok(html.includes('data-fresh="notes" hidden'))
+  assert.ok(html.includes('<script type="application/json" id="pf-fresh">{"at":'))
+  assert.ok(html.includes('"room":"notes","keep":true'))
   assert.ok(html.includes('aria-current="page"><svg class="ui-nav__icon"'))
+})
+
+test("a filtered view marks what it shows but does not count as having seen the room (#545)", async () => {
+  const keep = async (path: string) => {
+    const html = await (await handleFeedback(get(path, basic(PASSWORD)), env(), opts())).text()
+    return /"keep":(true|false)/.exec(html)?.[1]
+  }
+  assert.equal(await keep("/_/feedback/"), "true")
+  assert.equal(await keep("/_/feedback/?invite=AAAAAA"), "false")
+  assert.equal(await keep("/_/feedback/invites/"), "true")
+  assert.equal(await keep("/_/feedback/invites/?view=revoked"), "false")
+  assert.equal(await keep("/_/game/board/"), "true")
 })
 
 test("the invitations and the board are rooms of their own, and the notes page has neither", async () => {

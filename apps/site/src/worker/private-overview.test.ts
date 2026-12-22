@@ -5,7 +5,7 @@ import { memoryUsage } from "./usage.ts"
 
 const NOW = new Date("2026-12-21T12:00:00Z")
 
-test("the rail's numbers come from what a page already read; an unread source is null", () => {
+test("the tiles' totals come from what a page already read; an unread source is null", () => {
   const counts = countsOf(
     {
       noteTimes: ["2026-12-20 10:00:00", "2026-12-01T10:00:00Z"],
@@ -18,9 +18,9 @@ test("the rail's numbers come from what a page already read; an unread source is
     },
     NOW
   )
-  assert.deepEqual(counts, { notesNew: 1, invitesOpen: 2, boardWeek: 1 })
+  assert.deepEqual(counts, { notesWeek: 1, invitesOpen: 2, boardWeek: 1 })
   assert.deepEqual(countsOf({ noteTimes: null, invites: null, board: null }, NOW), {
-    notesNew: null,
+    notesWeek: null,
     invitesOpen: null,
     boardWeek: null,
   })

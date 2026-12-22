@@ -141,7 +141,10 @@ test("a hostile name and note cannot close a tag or the script", () => {
 })
 
 const sessionLinks = (html: string): (string | undefined)[][] =>
-  [...html.matchAll(/class="fr-inv-notelink" href="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]])
+  [...html.matchAll(/class="fr-button fr-inv-notelink" href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [
+    m[1],
+    m[2],
+  ])
 
 test("a key with one note and nothing else links to the note; more goes to the filtered Notes", () => {
   const live = [
@@ -192,9 +195,9 @@ test("the Notes room filtered to one invitation says so, and can be cleared", ()
   assert.equal((html.match(/<article class="fr-card /g) ?? []).length, 1)
   assert.equal((html.match(/<li class="fr-silent-row/g) ?? []).length, 1)
   assert.ok(!html.includes('class="fr-filters"') && !html.includes('id="variants"'))
-  // Not a visit that has "seen" the other notes.
-  assert.ok(!html.includes("fr-since"))
-  assert.ok(notes("?invite=junk").includes("fr-since"))
+  // No status block, so no "new since" tile for one invitation (the visit is not "seen", #545).
+  assert.ok(!html.includes('id="fr-status-new"'))
+  assert.ok(notes("?invite=junk").includes('id="fr-status-new"'))
   assert.ok(notes("?invite=AAAAAA").includes("No note from this invitation."))
 })
 

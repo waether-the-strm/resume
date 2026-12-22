@@ -66,7 +66,8 @@ import { renderMatrix, variantsScript, variantsStyle } from "./feedback-page/var
 import { boardScript, boardStyle, renderBoard } from "./feedback-page/board.ts"
 import type { BoardEntry } from "./board.ts"
 import { ROOMS } from "../lib/private-rooms.ts"
-import { renderFrame, type Counts } from "./private-frame.ts"
+import { renderFrame, type Fresh } from "./private-frame.ts"
+import { freshOf } from "./private-fresh.ts"
 
 // What other files import from here. The code lives in ./feedback-page/, one file for each section.
 export { esc, formatDate, formatDuration } from "./feedback-page/shared.ts"
@@ -96,8 +97,8 @@ export interface PageOptions {
   invites?: InviteView[] | null | undefined
   /** The game's board, every stage, hidden too. `null` when it could not be read. */
   board?: BoardEntry[] | null | undefined
-  /** The rail's numbers. */
-  counts?: Counts
+  /** What the rail's badges count (#545). By default, read from this page's own data. */
+  fresh?: Fresh
   /** The request's address (the frame's breadcrumb and prefix); defaults to the room's own. */
   url?: URL
   signOut?: boolean
@@ -134,6 +135,27 @@ const HASH_SCRIPT = `{
   window.addEventListener("hashchange", toRoom)
 }`
 
+/** The rail's badges from what this page has read: nothing is read twice (#545). A filtered view
+ *  (a persona, one invitation, the revoked list) marks what it shows but does not count as having
+ *  seen the room. */
+function pageFresh(
+  report: FeedbackReport,
+  invites: InviteView[] | null,
+  options: PageOptions,
+  room: PanelRoom,
+  url: URL
+): Fresh {
+  const view = url.searchParams.get("view")
+  const whole =
+    room === "notes"
+      ? (options.persona ?? null) === null && !url.searchParams.get("invite")
+      : room === "invites"
+        ? view !== "revoked" && view !== "deleted"
+        : true
+  const board = options.board === undefined ? null : options.board
+  return freshOf({ report, invites, board }, new Date(report.generatedAt), whole)
+}
+
 export function renderPage(report: FeedbackReport, options: PageOptions = {}): string {
   const config = options.config ?? feedbackConfig
   const room = options.room ?? "notes"
@@ -147,7 +169,7 @@ export function renderPage(report: FeedbackReport, options: PageOptions = {}): s
     room: roomModel,
     title: roomModel?.title ?? "Notes",
     stylesheet: options.stylesheet ?? null,
-    counts: options.counts ?? {},
+    fresh: options.fresh ?? pageFresh(report, kept, options, room, url),
     signOut: options.signOut ?? false,
     prefix: options.prefix ?? "",
     style: `${options.stylesheet ? "" : FALLBACK}\n${STYLE}`,

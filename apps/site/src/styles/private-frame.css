@@ -68,6 +68,13 @@ html.pf-doc :focus-visible,
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+/* The main column takes the focus only as a target (the skip link, a script moving the focus
+   back), never as a control: it draws no ring round the whole view (Jan, 22 Dec). Its links,
+   buttons and cards keep theirs. */
+.pf-main[tabindex="-1"]:focus,
+.pf-main[tabindex="-1"]:focus-visible {
+  outline: none;
+}
 
 /* Phone first: the bar on top, the content, then (without JS) the rail. The rows take their
    content's height; the content's row takes a short page's spare height (shared out, it made
@@ -607,6 +614,49 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
   font-size: var(--type-label-size);
   line-height: var(--type-label-leading);
   letter-spacing: var(--type-label-tracking);
+}
+
+/* What is new (#545): a row the rail's badge counts, marked by the frame's script in the badge's
+   colour (Jan, 22 Dec): a soft wash, a light frame, and the row's arrow (or an icon on its left,
+   `data-fresh-icon`) in the same colour. The wash is an image over the row's own background and
+   the frame an outline drawn inside the edge, so no room's background, shadow or size changes;
+   the main column's class in front, because a room's `background` shorthand would reset the
+   image. When the row is seen (`pf-fresh-out`) the mark fades in place, timed by the motion
+   roles, so at once under reduced motion. --pf-fresh is the strength of the mark, 1 to 0. A
+   focus ring keeps its own outline. */
+@property --pf-fresh {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.pf-main .pf-fresh {
+  --pf-fresh: 1;
+  --pf-fresh-wash: color-mix(in oklab, var(--count-ground) calc(var(--pf-fresh) * 9%), transparent);
+  --pf-fresh-ink: color-mix(
+    in oklab,
+    var(--count-ground) calc(var(--pf-fresh) * 100%),
+    currentColor
+  );
+  background-image: linear-gradient(var(--pf-fresh-wash), var(--pf-fresh-wash));
+}
+.pf-main .pf-fresh:not(:focus-visible) {
+  outline: 1px solid
+    color-mix(in oklab, var(--count-ground) calc(var(--pf-fresh) * 55%), transparent);
+  outline-offset: -1px;
+}
+.pf-main .pf-fresh > .ui-expand__trigger::before {
+  border-color: var(--pf-fresh-ink);
+}
+.pf-main .pf-fresh [data-fresh-icon] {
+  color: var(--pf-fresh-ink);
+}
+.pf-main .pf-fresh-out {
+  --pf-fresh: 0;
+  transition: --pf-fresh var(--motion-move) var(--ease-out);
+}
+/* A folded list with a new row inside: its arrow in the badge's colour. */
+.pf-main .pf-fresh-fold::before {
+  border-color: var(--count-ground);
 }
 
 @media (max-width: 520px) {

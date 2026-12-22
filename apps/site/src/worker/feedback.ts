@@ -12,7 +12,6 @@ import { authorize, type AuthOptions, type FeedbackAuthEnv } from "./feedback-au
 import { deleteSession, loadReport, type FeedbackDb, type FeedbackReport } from "./feedback-data.ts"
 import { renderPage, type PanelRoom } from "./feedback-page.ts"
 import { accessConfigured } from "./access.ts"
-import { countsOf } from "./private-overview.ts"
 import { privatePrefix } from "../lib/stage.ts"
 import {
   d1Invites,
@@ -129,11 +128,6 @@ async function route(
     const board = await (options.board ?? d1Board(db as unknown as BoardDb))
       .all(50)
       .catch(() => null)
-    // The rail's numbers come from what this page has read: nothing is read twice.
-    const counts = countsOf(
-      { noteTimes: report.notes.map((note) => note.receivedAt), invites, board },
-      now
-    )
     const html = renderPage(report, {
       room,
       persona,
@@ -141,7 +135,6 @@ async function route(
       config,
       invites,
       board,
-      counts,
       url,
       signOut: accessConfigured(env),
       prefix: privatePrefix(stageOf(url)),

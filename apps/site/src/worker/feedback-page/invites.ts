@@ -9,6 +9,7 @@ import type { InviteView } from "../feedback.ts"
 import { inviteStatus, type Invite } from "../invites.ts"
 import { letterMark, shortDay, variantLetter } from "./codes.ts"
 import { esc, formatDate, isoAt } from "./shared.ts"
+import { freshAttr, freshKey, inviteFreshAt } from "../private-fresh.ts"
 
 /** JSON for a script tag: `<` is escaped so a tester's text cannot close the tag. */
 function jsonForScript(value: unknown): string {
@@ -118,15 +119,22 @@ export function traces(report: FeedbackReport): Map<string, Trace> {
   return found
 }
 
-/** One note and nothing else goes to the note; anything more to the Notes room filtered to it. */
-function sessionsLink(key: string, trace: Trace | undefined): string {
-  if (!trace || trace.sessions.size === 0) return ""
+/** The sessions of an invitation, as the card shows them: a count on its own line, and a button
+ *  among the actions. One note and nothing else goes to the note; anything more to the Notes room
+ *  filtered to it. */
+interface CardSessions {
+  count: number
+  href: string
+}
+
+function sessionsOf(key: string, trace: Trace | undefined): CardSessions | null {
+  if (!trace || trace.sessions.size === 0) return null
   const [note] = trace.notes
   const href =
     trace.sessions.size === 1 && trace.notes.length === 1 && note
       ? `/_/feedback/?note=${encodeURIComponent(note)}`
       : `/_/feedback/?invite=${encodeURIComponent(key)}`
-  return `<p class="fr-meta fr-inv-seenote"><a class="fr-inv-notelink" href="${esc(href)}">${INVITE_WORDS.sessions} (${trace.sessions.size})</a></p>`
+  return { count: trace.sessions.size, href }
 }
 
 /** The deleted ones: a plain list, nothing to do with them. */
@@ -145,7 +153,11 @@ function renderDeleted(invites: InviteView[]): string {
 </section>`
 }
 
-function renderInviteRow(invite: InviteView, sessions = "", off = false): string {
+function renderInviteRow(
+  invite: InviteView,
+  sessions: CardSessions | null = null,
+  off = false
+): string {
   const w = INVITE_WORDS
   const revoked = invite.status === "revoked"
   const href = inviteHref(invite)
@@ -173,11 +185,16 @@ function renderInviteRow(invite: InviteView, sessions = "", off = false): string
   const was = revoked
     ? inviteStatus({ ...invite, revokedAt: null }, invite.feedbackAt)
     : invite.status
+  const sessionsLabel = sessions ? `${w.sessions} (${sessions.count})` : ""
+  const sessionsButton = sessions
+    ? `
+      <a class="fr-button fr-inv-notelink" href="${esc(sessions.href)}" aria-label="${esc(`${sessionsLabel} of ${invite.name}`)}">${esc(sessionsLabel)}</a>`
+    : ""
   const tools = revoked
     ? `
   <div class="fr-inv-tools">
     <div class="fr-inv-actions">
-      <button type="button" class="fr-button" data-restore aria-label="${w.restore} the link for ${esc(invite.name)}">${w.restore}</button>
+      <button type="button" class="fr-button" data-restore aria-label="${w.restore} the link for ${esc(invite.name)}">${w.restore}</button>${sessionsButton}
       <button type="button" class="fr-button fr-quiet fr-danger-quiet" data-remove aria-label="${w.delete} the invitation for ${esc(invite.name)}">${w.delete}</button>
     </div>
   </div>`
@@ -185,17 +202,17 @@ function renderInviteRow(invite: InviteView, sessions = "", off = false): string
   <div class="fr-inv-tools">
     <p class="fr-inv-link"><a class="fr-inv-href" data-slot="link" href="${esc(href)}">${esc(href)}</a></p>
     <div class="fr-inv-actions">
-      <button type="button" class="fr-button" data-copy title="${esc(href)}" aria-label="${w.copyLink} for ${esc(invite.name)}">${w.copyLink}</button>
+      <button type="button" class="fr-button" data-copy title="${esc(href)}" aria-label="${w.copyLink} for ${esc(invite.name)}">${w.copyLink}</button>${sessionsButton}
       <button type="button" class="fr-button fr-quiet fr-danger-quiet" data-revoke data-label="${esc(invite.name)}" aria-label="${w.revoke} the link for ${esc(invite.name)}">${w.revoke}</button>
     </div>
   </div>`
   const opened = invite.firstSeenAt === null ? "" : isoAt(storedTime(invite.firstSeenAt))
-  return `<li class="fr-inv-row${off ? " is-off" : ""}" tabindex="-1"${opened ? ` data-at="${opened}"` : ""} data-key="${esc(invite.key)}" data-name="${esc(invite.name)}" data-status="${invite.status}" data-was="${was}" data-variant="${esc(invite.variant)}">
+  return `<li class="fr-inv-row${off ? " is-off" : ""}" tabindex="-1"${opened ? ` data-at="${opened}"` : ""}${freshAttr(inviteFreshAt(invite), freshKey.invite(invite.key))} data-key="${esc(invite.key)}" data-name="${esc(invite.name)}" data-status="${invite.status}" data-was="${was}" data-variant="${esc(invite.variant)}">
   <label class="fr-inv-pick"><input type="checkbox" data-pick><span class="fr-sr">${esc(w.select.replace("{name}", invite.name))}</span></label>
   <div class="fr-inv-head" data-slot="variant">${letterMark(variantName(invite.variant))}<span class="fr-name" data-slot="name">${esc(invite.name)}</span></div>
-  ${invite.note ? `<p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>` : `<p class="fr-inv-note" data-slot="note" hidden></p>`}
+  <p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>
   <div class="fr-inv-foot" data-slot="dates" title="${esc(dates.join(" · "))}"><span class="fr-inv-state">${stateSwatch(invite.status)}<span${revoked ? ' class="fr-sr"' : ""} data-slot="status">${esc(card.word)}</span>${revoked ? `<span data-slot="was">${esc(STATE_CARD[was]?.word ?? was)}</span>` : ""}</span><span class="fr-inv-date" data-slot="last">${shortDay(last)}</span></div>
-  ${sessions}${tools}
+  <p class="fr-inv-sess" aria-hidden="true">${esc(sessionsLabel)}</p>${tools}
 </li>`
 }
 
@@ -278,7 +295,7 @@ export function renderInvites(
     .map((invite) =>
       renderInviteRow(
         invite,
-        sessionsLink(invite.key, traced.get(invite.key)),
+        sessionsOf(invite.key, traced.get(invite.key)),
         state !== "" && invite.status !== state
       )
     )
@@ -448,8 +465,8 @@ html.js .fr-inv-head{padding-inline-end:var(--space-base)}
 .fr-inv-hideswitch input:checked::after{translate:calc(2rem - 1.125rem) 0}
 .fr-inv-hideswitch input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .fr-inv-hideswitch:has(input:checked){color:var(--ink)}
-.fr-inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:var(--space-snug);padding:0;margin:0 0 var(--space-base);list-style:none}
-.fr-inv-row{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--space-tight);min-block-size:7.75rem;padding:var(--space-snug) var(--space-base) var(--space-base);box-sizing:border-box;background:var(--paper-raised);border-radius:var(--radius-panel);overflow:hidden;outline-offset:2px;transition:opacity var(--motion-micro) var(--ease-out),scale var(--motion-micro) var(--ease-out)}
+.fr-inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:var(--space-snug);padding:0;margin:0 0 var(--space-base);list-style:none}
+.fr-inv-row{position:relative;display:grid;grid-template-rows:auto auto auto auto;align-content:start;gap:var(--space-tight);padding:var(--space-snug) var(--space-base) var(--space-base);box-sizing:border-box;background:var(--paper-raised);border-radius:var(--radius-panel);overflow:hidden;outline-offset:2px;transition:opacity var(--motion-micro) var(--ease-out),scale var(--motion-micro) var(--ease-out)}
 .fr-inv-row[data-status="revoked"]{background:color-mix(in oklab,var(--paper-raised) 45%,transparent)}
 .fr-inv-row[hidden]{display:none}
 .fr-inv-row.is-off{opacity:.1}
@@ -460,25 +477,31 @@ html.js .fr-inv-head{padding-inline-end:var(--space-base)}
 .fr-inv-head .fr-name{font-size:var(--type-lead-size);line-height:1.2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .fr-inv-head .fr-letter{color:var(--ink-mute)}
 .fr-inv-row[data-status="revoked"] .fr-name{color:var(--ink-mute);text-decoration:line-through}
-.fr-inv-row .fr-inv-note{margin:0;font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-.fr-inv-foot{grid-row:3;display:flex;justify-content:space-between;align-items:center;gap:var(--space-snug)}
+/* Every card has the same four lines, each in its place even when it is empty (Jan, 22 Dec): the
+   name, the note (two lines at most), the sessions, the state. */
+.fr-inv-row .fr-inv-note{grid-row:2;min-block-size:calc(2 * var(--type-label-size) * var(--type-label-leading));margin:0;font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.fr-inv-foot{grid-row:4;display:flex;justify-content:space-between;align-items:center;gap:var(--space-snug)}
 .fr-inv-state{display:inline-flex;align-items:center;gap:var(--space-tight);font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);font-variation-settings:"MONO" var(--voice-mono),"wght" 500}
 .fr-inv-row[data-status="revoked"] .fr-inv-state{color:var(--ink-mute)}
 .fr-inv-date{font-size:var(--type-micro-size);line-height:var(--type-micro-leading);color:var(--ink-mute);white-space:nowrap}
-/* The link to the sessions sits above the band of actions, which covers the state line only; a
-   note beside it keeps to one line. */
-.fr-inv-seenote{margin:0 0 var(--space-tight);position:relative;grid-row:2;align-self:end}
-.fr-inv-row:has(.fr-inv-seenote) .fr-inv-note:not([hidden]){-webkit-line-clamp:1;line-clamp:1}
-.fr-inv-notelink,.fr-inv-href{color:var(--ink);overflow-wrap:anywhere}
+.fr-inv-sess{grid-row:3;margin:0;min-block-size:calc(var(--type-label-size) * var(--type-label-leading));font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink)}
+.fr-inv-href{color:var(--ink);overflow-wrap:anywhere}
 .fr-inv-href{word-break:break-all;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking)}
 .fr-inv-row .fr-inv-link{display:none;margin:0}
-.fr-inv-row .fr-inv-tools{display:block;position:absolute;inset-inline:0;inset-block-end:0;padding:0 var(--space-base) var(--space-snug);background:var(--paper-raised);opacity:0;transition:opacity var(--motion-micro) var(--ease-out)}
-.fr-inv-row:hover .fr-inv-tools,.fr-inv-row:focus-within .fr-inv-tools{opacity:1}
+/* The actions (Jan, 22 Dec): on hover or focus the buttons fade in over the sessions and the
+   state, which fade out; the name and the note stay. No band behind them. */
+.fr-inv-row .fr-inv-tools{display:block;position:absolute;inset-inline:var(--space-base);inset-block-end:var(--space-base)}
+.fr-inv-row .fr-inv-tools>*{opacity:0;transition:opacity var(--motion-micro) var(--ease-out)}
+.fr-inv-row .fr-inv-sess,.fr-inv-row .fr-inv-foot{transition:opacity var(--motion-micro) var(--ease-out)}
+.fr-inv-row:is(:hover,:focus-within) .fr-inv-tools>*{opacity:1}
+.fr-inv-row:is(:hover,:focus-within) :is(.fr-inv-sess,.fr-inv-foot){opacity:0}
 .fr-inv-row .fr-inv-actions{display:flex;gap:var(--space-tight);margin:0}
-.fr-inv-row .fr-button{min-block-size:2.25rem;padding-block:0;padding-inline:var(--space-snug);font-size:var(--type-label-size)}
-@media (hover:none){.fr-inv-row{grid-template-rows:auto minmax(0,1fr) auto auto}.fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0;background:none;opacity:1}}
-html:not(.js) .fr-inv-row{grid-template-rows:auto minmax(0,1fr) auto auto}
-html:not(.js) .fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0;opacity:1}
+.fr-inv-row .fr-button{min-block-size:2.25rem;padding-block:0;padding-inline:var(--space-tight);white-space:nowrap;font-size:var(--type-label-size)}
+/* No hover (a touch screen) and no JavaScript: everything is shown, the actions on a fifth line. */
+@media (hover:none){.fr-inv-row .fr-inv-tools{position:static;grid-row:5}.fr-inv-row .fr-inv-tools>*{opacity:1}.fr-inv-row:is(:hover,:focus-within) :is(.fr-inv-sess,.fr-inv-foot){opacity:1}}
+html:not(.js) .fr-inv-row .fr-inv-tools{position:static;grid-row:5}
+html:not(.js) .fr-inv-row .fr-inv-tools>*{opacity:1}
+html:not(.js) .fr-inv-row:is(:hover,:focus-within) :is(.fr-inv-sess,.fr-inv-foot){opacity:1}
 html:not(.js) .fr-inv-row .fr-inv-link{display:block}
 html:not(.js) .fr-inv-row .fr-inv-actions{display:none}
 .fr-gen-counts{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base)}

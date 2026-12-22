@@ -26,6 +26,7 @@ changing anything here: it holds the options that were rejected.
 | The frame's layout and the shared page rules | `apps/site/src/styles/private-frame.css`                                  |
 | What only built pages need                   | `apps/site/src/styles/private-page.css`                                   |
 | Routing behind the gate                      | `apps/site/src/worker/private.ts` (`handlePrivate`, `renderRoom`)         |
+| What the badges count                        | `apps/site/src/worker/private-fresh.ts` (`freshOf`, `freshAttr`)          |
 | The app layer of strm-ui                     | `packages/strm-ui/src/components/{nav,count,tag,stat,switch}.css`         |
 | The measuring specs                          | `tests/specs/private-shell.spec.ts`, `private-pages.spec.ts`, `private-*` |
 
@@ -60,6 +61,35 @@ Every room, whoever draws it, meets these. The specs measure them; a new room jo
    from 761px the rail takes 15.5rem of the window. Dialogs may size against the viewport.
 8. HTML is the product: the page is complete without JavaScript and under reduced motion.
 
+## A badge counts only what is new
+
+Jan's rule (22 Dec 2026, #545). A number in the rail is news, never a total: the entries, events and
+status changes of a room that this browser has not seen yet. Totals grow and say little there; they
+belong on the Overview's tiles.
+
+1. **One state, two marks.** The rows a badge counts are marked in the room in the badge's colour
+   (`.pf-fresh`, Jan 22 Dec): a soft wash, a light frame drawn inside the edge (the row's size never
+   changes), and the row's arrow, or an icon on its left (`data-fresh-icon`), in `--count-ground`.
+   No dots, no bar. A folded list with a new row inside colours its own arrow. The badge and the
+   marks are the same rows and go together.
+2. **What is news.** What comes from outside: a note, a session without a note, a tester opening a
+   link or answering, a time on the board. Jan's own steps (make, revoke, restore, delete, hide) are
+   not news to him.
+3. **"Seen" is per room and per browser** (`strm-private-seen` in localStorage; phone and computer
+   count apart). Opening a room's whole view starts a visit (`strm-private-visit` in
+   sessionStorage). In it a row clears where it is seen: a row with an arrow when it is opened, any
+   other row after 2.5 s fully on screen. Its mark fades in place (motion roles, so at once under
+   reduced motion) and the badge drops by one; a reload keeps what was cleared. Going to another
+   page of the panel ends the visit and clears the rest with the badge. A room is seen up to the
+   time its data was read. A filtered view (a persona, one invitation, the revoked list) marks what
+   it shows and leaves the room unseen. A room never opened here counts from the panel's old
+   `fr-seen`, else the last 7 days.
+4. **How a room joins.** `fresh: true` in `ROOMS`; its times in `freshOf`
+   (`worker/private-fresh.ts`), from what the page already read; each row carries `freshAttr(...)`
+   (`data-fresh-at`, `data-fresh-key`); an arrow is a direct `.ui-expand__trigger` child. The
+   frame's script (`lib/private-shell.ts`) does the rest; a room never writes its own "seen".
+5. Badges need JavaScript, so without it the rail has none; the Overview's totals stay readable.
+
 ## Adding a room
 
 1. **The model first.** A new entry in `ROOMS`: `id`, `path`, `title`, `group`, `status`, one
@@ -74,8 +104,8 @@ Every room, whoever draws it, meets these. The specs measure them; a new room jo
    (`private-usage.ts`). The renderer never reads a database.
 4. **Its numbers.** A read is for the request's stage (`stageOf(url)`), never for every stage. A
    read that fails renders "could not read", an empty one says so plainly; neither fails the page. A
-   number for a tile or the rail is its own count query, not the length of a list read for another
-   purpose (#508). No name, no visit id, nothing that joins two visits (ADR 0022).
+   number for a tile is its own count query, not the length of a list read for another purpose
+   (#508). No name, no visit id, nothing that joins two visits (ADR 0022).
 5. **Its specs.** Draw it from its renderer with a fixture and serve it with `page.route`, as the
    existing specs do: light and dark, 1280 and 390, axe, no overflow, the contract's numbers against
    the Overview. Real rows never enter the repository: fixtures only.

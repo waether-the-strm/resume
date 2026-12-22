@@ -183,7 +183,7 @@ async function renderRoom(
     title: room.title,
     ...page,
     stylesheet: await findStylesheet(request, env),
-    counts: data.counts,
+    fresh: data.fresh,
     signOut: accessConfigured(env),
     prefix,
   })

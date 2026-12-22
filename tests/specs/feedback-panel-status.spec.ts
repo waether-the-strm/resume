@@ -122,14 +122,19 @@ test.describe("the status tiles", () => {
     await expect(body(page, "new").locator(".fr-fig small")).toContainText("since")
   })
 
-  test("the New tile says first visit here", async ({ page }) => {
+  test("in a browser that never opened Notes, the New tile counts the last 7 days", async ({
+    page,
+  }) => {
     await page.goto("/")
     await page.evaluate(() => {
       localStorage.clear()
       sessionStorage.clear()
     })
     await serve(page, { report: full, invites: four })
-    await expect(body(page, "new").locator(".fr-fig small")).toHaveText("first visit here")
+    const week = Date.parse(full.generatedAt) - 7 * 24 * 60 * 60 * 1000
+    const inWeek = full.notes.filter((n) => Date.parse(n.receivedAt) > week).length
+    await expect(body(page, "new").locator(".fr-fig b")).toHaveText(String(inWeek))
+    await expect(body(page, "new").locator(".fr-fig small")).toContainText("since")
   })
 
   test("a small set draws too", async ({ page }) => {

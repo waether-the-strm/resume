@@ -82,12 +82,15 @@ test("the Overview shows the three numbers from the stores, and the planned tile
   const html = await response.text()
   assert.match(html, /data-count-value="boardWeek">1</)
   assert.match(html, /data-count-value="invitesOpen">0</)
-  assert.match(html, /data-count-value="notesNew">\d+</)
+  assert.match(html, /data-count-value="notesWeek">\d+</)
   assert.match(html, /class="ui-stat is-planned" href="\/_\/plan\/"/)
   assert.match(html, /commits on rebuild not yet released/)
   assert.match(html, /<a href="\/lab\/">Lab<\/a>/)
-  // The notes' times travel with the page for "new since your last visit".
-  assert.match(html, /fr-seen/)
+  // The tiles are totals; what is new is the rail's badges, from the times the page carries
+  // (#545): the board's one visible time of this week is there, the hidden one is not.
+  const data = JSON.parse(/id="pf-fresh">(.*?)<\/script>/.exec(html)?.[1] ?? "null")
+  assert.equal(data.room, null)
+  assert.equal(data.times.board.length, 2)
 })
 
 test("a failed read is a dash and 'could not read', never a failed page", async () => {
@@ -101,7 +104,7 @@ test("a failed read is a dash and 'could not read', never a failed page", async 
   })
   assert.equal(response.status, 200)
   const html = await response.text()
-  assert.match(html, /data-count-value="notesNew">–</)
+  assert.match(html, /data-count-value="notesWeek">–</)
   assert.match(html, /notes in the last 7 days: could not read/)
   assert.match(html, /data-count-value="boardWeek">–</)
 })

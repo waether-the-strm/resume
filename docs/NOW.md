@@ -73,6 +73,8 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
   home page's menu, since the cover and its menu go away.
 - **#462, two tests the retry named:** a first sign of a person the test did not make
   (`usage.spec.ts:47`) and A13's lost spark, which may be the page's; first steps on the issue.
+- **#545, badges only for what is new:** merged into `rebuild` on Jan's word (22 Dec), with the
+  invitation card's four fixed lines and three cards in a row; not released yet.
 - **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**
   (19 Dec): due 26 and 31 Dec; reports and rows stay local.
 - **The Usage room** (#415; ADR 0027, 0028): three findings on a sketch of the screen, the path,

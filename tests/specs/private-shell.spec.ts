@@ -13,7 +13,20 @@ import {
 // the static preview, so the pages are drawn by the same renderers the Worker calls and served
 // to the document request, as the panel's specs do. The built strm-ui CSS comes from the preview.
 
-const counts = { notesNew: 3, invitesOpen: 2, boardWeek: 5 }
+const counts = { notesWeek: 3, invitesOpen: 2, boardWeek: 5 }
+// The rail's badges (#545): 3, 2 and 5 entries from the last minutes, none seen in a new browser.
+const ago = (n: number): [string, string] => [
+  new Date(Date.now() - n * 60_000).toISOString(),
+  `row:${n}`,
+]
+const fresh = {
+  at: new Date().toISOString(),
+  times: {
+    notes: [1, 2, 3].map(ago),
+    invitations: [4, 5].map(ago),
+    board: [6, 7, 8, 9, 10].map(ago),
+  },
+}
 const rooms = [
   { path: "/_/", id: "overview", title: "Overview" },
   { path: "/_/docs/", id: "docs", title: "Docs" },
@@ -40,10 +53,7 @@ async function stylesheetOf(page: Page): Promise<string> {
 function pageFor(path: string, stylesheet: string): string {
   const room = ROOMS.find((r) => r.path === path)
   if (!room) throw new Error(`no room at ${path}`)
-  const overview =
-    room.id === "overview"
-      ? renderOverview({ counts, noteTimes: null, visitsWeek: undefined })
-      : null
+  const overview = room.id === "overview" ? renderOverview({ counts, visitsWeek: undefined }) : null
   return renderFrame({
     url: new URL(path, "http://localhost"),
     room,
@@ -51,7 +61,7 @@ function pageFor(path: string, stylesheet: string): string {
     body: overview ? overview.body : renderPlaceholder(room),
     ...(overview ? {} : { meta: placeholderMeta(room), style: PLACEHOLDER_STYLE }),
     stylesheet,
-    counts,
+    fresh,
     signOut: true,
   })
 }
@@ -133,6 +143,14 @@ for (const viewport of viewports) {
         await expect(skip).toBeFocused()
         await page.keyboard.press("Enter")
         await expect(page.locator("main#main")).toBeFocused()
+        // A target, not a control: no ring round the whole view (Jan, 22 Dec); the next link has one.
+        const ring = (selector: string) =>
+          page.locator(selector).evaluate((el) => getComputedStyle(el).outlineStyle)
+        expect(await ring("main#main")).toBe("none")
+        await page.keyboard.press("Tab")
+        expect(
+          await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)
+        ).toBe("solid")
 
         const crumbs = page.getByRole("navigation", { name: "Breadcrumb" })
         await expect(crumbs).toBeVisible()
