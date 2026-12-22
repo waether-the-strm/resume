@@ -141,7 +141,10 @@ test("a hostile name and note cannot close a tag or the script", () => {
 })
 
 const sessionLinks = (html: string): (string | undefined)[][] =>
-  [...html.matchAll(/class="fr-inv-notelink" href="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]])
+  [...html.matchAll(/class="fr-button fr-inv-notelink" href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [
+    m[1],
+    m[2],
+  ])
 
 test("a key with one note and nothing else links to the note; more goes to the filtered Notes", () => {
   const live = [

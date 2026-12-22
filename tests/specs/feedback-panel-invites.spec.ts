@@ -120,13 +120,15 @@ const opacity = (page: Page, key: string) =>
 test.describe("the invitation cards at 1440", () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test("four cards in a row, the head is the heading and the count", async ({ page }) => {
+  test("three cards in a row, the head is the heading and the count", async ({ page }) => {
     await serve(page)
     const tops = await cards(page).evaluateAll((nodes) =>
       nodes.map((node) => Math.round(node.getBoundingClientRect().top))
     )
+    // Three, so that a card holds three actions on one line (Jan, 22 Dec).
     expect(tops).toHaveLength(4)
-    expect(tops.every((top) => top === tops[0])).toBe(true)
+    expect(tops.slice(0, 3).every((top) => top === tops[0])).toBe(true)
+    expect(tops[3]).toBeGreaterThan(tops[0]!)
     await expect(page.locator("#fr-inv-answer")).toHaveText("5")
     const bar = await page
       .locator("#fr-inv-bar")
@@ -202,6 +204,10 @@ test.describe("the invitation cards at 1440", () => {
     await expect.poll(() => tools.evaluate((n) => Number(getComputedStyle(n).opacity))).toBe(0)
     await row.hover()
     await expect.poll(() => tools.evaluate((n) => Number(getComputedStyle(n).opacity))).toBe(1)
+    // The sessions and the state give way; the name and the note stay (Jan, 22 Dec).
+    const foot = row.locator(".fr-inv-foot")
+    await expect.poll(() => foot.evaluate((n) => Number(getComputedStyle(n).opacity))).toBe(0)
+    expect(await row.locator(".fr-inv-note").evaluate((n) => getComputedStyle(n).opacity)).toBe("1")
     await page.mouse.move(0, 0)
     await row.getByRole("button", { name: /^Copy link/ }).focus()
     await expect.poll(() => tools.evaluate((n) => Number(getComputedStyle(n).opacity))).toBe(1)
@@ -460,6 +466,43 @@ for (const [width, height] of [
       )
       await page.getByRole("link", { name: "Back to revoked" }).click()
       await expect(cards(page)).toHaveCount(3)
+    })
+
+    test("every card keeps its lines in place: name, note, sessions, state", async ({ page }) => {
+      await serve(page)
+      const places = await cards(page).evaluateAll((nodes) =>
+        nodes.map((card) => {
+          const top = card.getBoundingClientRect().top
+          return [".fr-inv-note", ".fr-inv-sess", ".fr-inv-foot"].map((s) =>
+            Math.round(card.querySelector(s)!.getBoundingClientRect().top - top)
+          )
+        })
+      )
+      expect(new Set(places.map((p) => p.join())).size).toBe(1)
+      // The line of sessions is something to read; the way there is the button among the actions.
+      const line = page.locator('.fr-inv-row[data-key="CCCCCC"] .fr-inv-sess')
+      await expect(line).toHaveText("Sessions (2)")
+      await expect(line).toHaveAttribute("aria-hidden", "true")
+      expect(await line.locator("a, button").count()).toBe(0)
+    })
+
+    test("at the narrowest card the three actions fit on one line", async ({ page }) => {
+      await serve(page, "/_/feedback/invites/?view=revoked", [
+        invite({
+          key: "CCCCCC",
+          name: "Pia Answered",
+          status: "revoked",
+          revokedAt: "2026-12-14 08:00:00",
+        }),
+      ])
+      const grid = page.locator(".fr-inv-grid")
+      // The smallest track the grid allows.
+      await grid.evaluate((n) => ((n as HTMLElement).style.gridTemplateColumns = "18rem"))
+      const actions = page.locator('.fr-inv-row[data-key="CCCCCC"] .fr-inv-actions')
+      await expect(actions.locator("button, a")).toHaveCount(3)
+      // Room for two digits.
+      await actions.locator(".fr-inv-notelink").evaluate((n) => (n.textContent = "Sessions (12)"))
+      expect(await actions.evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true)
     })
 
     test("a card with sessions leads to them; the Notes room is filtered and says so", async ({
