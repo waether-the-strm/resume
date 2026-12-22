@@ -34,7 +34,7 @@ test("a planned room is marked and hidden by class; a group of only planned room
   const html = renderRail({ room: null })
   assert.match(
     html,
-    /<li class="is-planned"><a class="ui-nav__item is-planned"[^>]*><span class="ui-nav__label">Releases/
+    /<li class="is-planned"><a class="ui-nav__item is-planned"[^>]*><svg class="ui-nav__icon"[^]*?<span class="ui-nav__label">Releases/
   )
   assert.match(
     html,

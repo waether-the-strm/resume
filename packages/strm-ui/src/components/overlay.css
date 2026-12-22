@@ -7,6 +7,7 @@
  *   <dialog class="ui-overlay">…</dialog>
  *   <dialog class="ui-overlay ui-overlay--from-bottom">…</dialog>
  *   <dialog class="ui-overlay ui-overlay--from-end">…</dialog>
+ *   <dialog class="ui-overlay ui-overlay--from-start">…</dialog>
  *   <div class="ui-overlay" popover style="--overlay-origin: top center">…</div>
  *
  * Open is the open attribute or :popover-open.
@@ -38,7 +39,8 @@
 }
 
 .ui-overlay--from-bottom,
-.ui-overlay--from-end {
+.ui-overlay--from-end,
+.ui-overlay--from-start {
   scale: 1;
 }
 
@@ -50,8 +52,13 @@
   translate: var(--overlay-from-travel) 0;
 }
 
+.ui-overlay--from-start {
+  translate: calc(-1 * var(--overlay-from-travel)) 0;
+}
+
 .ui-overlay--from-bottom:is([open], :popover-open),
-.ui-overlay--from-end:is([open], :popover-open) {
+.ui-overlay--from-end:is([open], :popover-open),
+.ui-overlay--from-start:is([open], :popover-open) {
   scale: 1;
   translate: 0 0;
 }
@@ -73,6 +80,12 @@
     opacity: 0;
     scale: 1;
     translate: var(--overlay-from-travel) 0;
+  }
+
+  .ui-overlay--from-start:is([open], :popover-open) {
+    opacity: 0;
+    scale: 1;
+    translate: calc(-1 * var(--overlay-from-travel)) 0;
   }
 }
 

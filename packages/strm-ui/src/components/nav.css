@@ -17,6 +17,9 @@
  *     </div>
  *   </nav>
  *
+ * An icon may lead the row (`<svg class="ui-nav__icon" aria-hidden="true">` before the label): one
+ * per room, the same wherever the room is named; the label then takes the row's free space.
+ *
  * `aria-current="page"` is the room on show: a soft filled row. `is-soon` is a link to a
  * placeholder: the label is still text colour, the tag says why. `is-planned` has a dashed
  * outline, so a room that does not exist yet never reads as a live one.
@@ -75,6 +78,22 @@
 .ui-nav__label {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* A mark, not text: the soft ink, the text's ink on the room on show and under the pointer. */
+.ui-nav__icon {
+  flex: none;
+  inline-size: var(--nav-icon);
+  block-size: var(--nav-icon);
+  color: var(--nav-icon-ink);
+  transition: color var(--motion-micro) var(--ease-out);
+}
+.ui-nav__icon + .ui-nav__label {
+  flex: 1;
+}
+.ui-nav__item:hover .ui-nav__icon,
+.ui-nav__item[aria-current="page"] .ui-nav__icon {
+  color: var(--ink);
 }
 
 .ui-nav__item:hover {

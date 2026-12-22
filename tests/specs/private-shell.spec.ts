@@ -231,9 +231,9 @@ for (const viewport of viewports) {
       const nav = await visibleNav(page)
       const label = nav.locator("[data-pf-theme-label]")
       await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"))
-      await expect(label).toHaveText("Theme: dark")
+      await expect(label).toHaveText("Dark")
       await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"))
-      await expect(label).toHaveText("Theme: light")
+      await expect(label).toHaveText("Light")
     })
 
     // Point 3 of the room's contract (series 4): every room's head and body in the same place.
@@ -287,7 +287,7 @@ for (const viewport of viewports) {
     if (!phone) {
       test("the rail's foot is not cut at the fold, with Sign out drawn", async ({ page }) => {
         await open(page, "/_/")
-        const last = page.locator("#pf-rail .pf-foot li").last()
+        const last = page.locator("#pf-rail .pf-controls__btn").last()
         await expect(last).toContainText("strm.dev")
         const b = await last.boundingBox()
         expect((b?.y ?? 0) + (b?.height ?? 0)).toBeLessThanOrEqual(viewport.height)

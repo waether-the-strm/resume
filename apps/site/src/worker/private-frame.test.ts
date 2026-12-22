@@ -63,7 +63,7 @@ test("soon and planned rooms carry their class and tag; planned groups are plann
   // The foot's planned items.
   assert.match(
     html,
-    /<span class="ui-nav__item is-planned"[^>]*><span class="ui-nav__label">This browser/
+    /<span class="ui-nav__item is-planned"[^>]*><svg class="ui-nav__icon"[^]*?<span class="ui-nav__label">This browser/
   )
 })
 
@@ -75,8 +75,8 @@ test("Sign out is drawn only when the request came through Access", () => {
 test("the switch, the theme and the sheet exist, and the planned switch needs the script", () => {
   const html = frame()
   assert.match(html, /class="ui-switch__input" data-pf-planned/)
-  assert.match(html, /class="pf-js-only"><label class="ui-switch">/)
-  assert.match(html, /<dialog class="ui-overlay ui-overlay--from-end pf-sheet"/)
+  assert.match(html, /<label class="ui-switch pf-controls__switch pf-js-only">/)
+  assert.match(html, /<dialog class="ui-overlay ui-overlay--from-start pf-sheet"/)
   // Without the script the Menu is a link to the rail.
   assert.match(html, /<a class="pf-menu" href="#pf-rail"/)
   // The head script reads the shared theme key and the planned key before paint.

@@ -186,7 +186,7 @@ test.describe("the panel's shared codes", () => {
     await serve(page)
     expect(await page.evaluate(() => localStorage.getItem("strm-theme"))).toBeNull()
     const button = page.locator("#pf-rail [data-pf-theme]")
-    await expect(button).toContainText("Theme: dark")
+    await expect(button).toContainText("Theme: Dark")
     await button.click()
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
     await context.close()
