@@ -114,11 +114,6 @@ export const sharedStyleBase = `html{overflow-anchor:none}
 .fr-chip[aria-current]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
 .fr-chip[aria-current] .fr-count{color:inherit}`
 
-/** Style: the segmented control, used by the notes' view toggle and the invitations' filter. */
-export const sharedStyleSegments = `.fr-mode{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-pill);padding:var(--space-hair)}
-.fr-seg{font:inherit;font-variation-settings:inherit;min-block-size:2.75rem;padding-inline:var(--space-base);border:0;border-radius:var(--radius-pill);background:transparent;color:var(--ink-mute);cursor:pointer}
-.fr-seg[aria-pressed="true"]{background:var(--accent-fill);color:var(--on-accent)}`
-
 /** Style: buttons. */
 export const sharedStyleButtons = `.fr-button{font:inherit;font-variation-settings:inherit;display:inline-flex;align-items:center;justify-content:center;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--ink);border-radius:var(--radius-pill);background:var(--paper);color:var(--ink);cursor:pointer;text-decoration:none}
 .fr-quiet{border-color:var(--line);color:var(--ink-mute)}
@@ -160,8 +155,8 @@ html:not(.js) .fr-notes-head .fr-mode{display:none}
 /* Without JavaScript the panel cannot turn measuring off. */
 html:not(.js) .fr-measure-off{display:none}
 /* A fade on every hover and dimming, from the tokens, so reduced motion keeps working. */
-.fr-button,.fr-seg,.fr-chip,.fr-row,.fr-foot a,.fr-quote-by a,.fr-inv-notelink,summary.ui-expand__trigger{transition:color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
-@media (max-width:30rem){.pf-head__tools .fr-button{flex:0 1 auto;min-inline-size:0;padding-inline:var(--space-snug);font-size:var(--type-label-size);white-space:nowrap}.fr-inv-filter{display:flex;flex-wrap:wrap;border-radius:var(--radius-panel)}.fr-inv-filter .fr-seg{flex:1 1 auto}.fr-scores{gap:var(--space-snug)}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}`
+.fr-button,.fr-chip,.fr-row,.fr-foot a,.fr-quote-by a,.fr-inv-notelink,summary.ui-expand__trigger{transition:color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
+@media (max-width:30rem){.pf-head__tools .fr-button{flex:0 1 auto;min-inline-size:0;padding-inline:var(--space-snug);font-size:var(--type-label-size);white-space:nowrap}.fr-scores{gap:var(--space-snug)}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}`
 
 /** Script: the sentences the server also writes, the confirm dialog and the delete button. */
 export const sharedScriptHead = `// Jan's browser is not counted: the tracker honours this key (ADR 0022).

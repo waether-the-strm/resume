@@ -51,7 +51,6 @@ import {
   sharedStyleButtons,
   sharedStyleFields,
   sharedStyleFolds,
-  sharedStyleSegments,
   sharedStyleTail,
   sharedStyleUtility,
 } from "./feedback-page/shared.ts"
@@ -270,7 +269,6 @@ ${[
   sharedStyleBase,
   codesStyle,
   notesStyleHead,
-  sharedStyleSegments,
   notesStyleCards,
   sharedStyleButtons,
   quietListsStyleSilent,

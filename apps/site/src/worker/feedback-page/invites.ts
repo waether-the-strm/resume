@@ -282,7 +282,7 @@ export function renderInvites(
       const href = id === "" ? PATH : `${PATH}?state=${id}`
       const label = id === "" ? w.anyState : (STATE_CARD[id]?.word ?? id)
       const n = id === "" ? active : byState[id]
-      return `<a class="fr-seg" data-filter="${id || "any"}" href="${href}"${id === state ? ' aria-current="true"' : ""}>${id === "" ? "" : stateSwatch(id)}${esc(label)} <span class="fr-count">${n}</span></a>`
+      return `<a class="ui-segs__item fr-seg" data-filter="${id || "any"}" href="${href}"${id === state ? ' aria-current="true"' : ""}>${id === "" ? "" : stateSwatch(id)}${esc(label)} <span class="fr-count">${n}</span></a>`
     })
     .join("")
   const shown =
@@ -331,7 +331,7 @@ export function renderInvites(
   return `<section class="fr-room fr-gen fr-inv" id="fr-invites">
   <div class="fr-inv-barline" id="fr-inv-bar"${total === 0 ? " hidden" : ""}>
     <nav class="fr-inv-views" aria-label="${w.views.label}">${views}</nav>
-    ${view === "active" ? `<div class="fr-mode fr-inv-filter fr-inv-segs" id="fr-inv-filter" role="group" aria-label="${w.filterLabel}">${segs}</div>` : ""}
+    ${view === "active" ? `<div class="ui-segs fr-inv-filter fr-inv-segs" id="fr-inv-filter" role="group" aria-label="${w.filterLabel}"><div class="ui-segs__track">${segs}</div></div>` : ""}
     ${view === "active" ? `<label class="fr-inv-hideswitch" id="fr-inv-hide"${state === "" || byState[state] === active ? " data-idle" : ""}><input type="checkbox" id="fr-inv-hide-box">Hide dimmed</label>` : ""}
   </div>
   <p class="fr-empty" id="fr-inv-empty"${total === 0 ? "" : " hidden"}>${w.empty}</p>
@@ -424,15 +424,14 @@ export const invitesStyle = `.fr-inv-dlg{inline-size:min(46rem,calc(100vw - 2 * 
 html.js #fr-inv-next,html.js #fr-inv-counts{display:none}
 .fr-inv [hidden]{display:none}
 html:not(.js) .fr-inv-hideswitch,html:not(.js) .fr-inv-all,html:not(.js) .fr-inv-pick{display:none}
-.fr-inv-barline{display:flex;flex-wrap:wrap;gap:var(--space-snug) var(--space-base);align-items:center;justify-content:space-between;margin-block-end:var(--space-snug)}
+.fr-inv-barline{display:flex;flex-wrap:wrap;min-inline-size:0;gap:var(--space-snug) var(--space-base);align-items:center;justify-content:space-between;margin-block-end:var(--space-snug)}
 .fr-inv-barline>*{flex:none;inline-size:auto;max-inline-size:100%;margin:0}
 .fr-inv-barline,.fr-inv-barline .fr-button,.fr-inv-hideswitch{white-space:nowrap}
 .fr-inv-views{display:inline-flex;gap:var(--space-base)}
 .fr-inv-views a{display:inline-flex;align-items:center;gap:var(--space-tight);min-block-size:2.75rem;color:var(--ink-mute);text-decoration:none;border-block-end:2px solid transparent;box-sizing:border-box;transition:color var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out)}
 .fr-inv-views a:hover{color:var(--ink)}
 .fr-inv-views a[aria-current]{color:var(--ink);border-block-end-color:var(--ink);font-variation-settings:"MONO" var(--voice-sans),"wght" 650}
-.fr-inv-segs .fr-seg{display:inline-flex;align-items:center;gap:var(--space-tight);white-space:nowrap;padding-inline:var(--space-snug);text-decoration:none;box-sizing:border-box}
-.fr-inv-segs .fr-seg[aria-current]{background:var(--accent-fill);color:var(--on-accent)}
+.fr-inv-segs .fr-seg{padding-inline:var(--space-snug)}
 .fr-inv-segs .fr-seg[aria-current] .fr-count{color:inherit}
 .fr-inv-segs .fr-seg[aria-current] .fr-sw.fr-tone{background:color-mix(in oklab,var(--on-accent) var(--tone,100%),transparent)}
 .fr-inv-all{display:inline-flex;align-items:center;gap:var(--space-snug);min-block-size:2.75rem;margin-block-end:var(--space-tight);padding-inline:var(--space-base);font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);cursor:pointer}
@@ -456,7 +455,7 @@ html.js .fr-inv-head{padding-inline-end:var(--space-base)}
 .fr-inv-picked{margin:0;font-variation-settings:"MONO" var(--voice-mono),"wght" 650}
 .fr-inv-pickacts{display:flex;flex-wrap:wrap;gap:var(--space-tight)}
 .fr-inv-create:empty{display:none}
-@container (max-width:47.99rem){.fr-inv-segs{flex-wrap:wrap;white-space:normal}.fr-inv-hideswitch[data-idle]{display:none}}
+@container (max-width:47.99rem){.fr-inv-hideswitch[data-idle]{display:none}}
 .fr-inv-hideswitch{display:inline-flex;align-items:center;gap:var(--space-tight);min-block-size:2.75rem;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);cursor:pointer;margin-inline-end:auto}
 .fr-inv-hideswitch[data-idle]{visibility:hidden}
 .fr-inv-hideswitch input{appearance:none;inline-size:2rem;block-size:1.125rem;margin:0;border-radius:var(--radius-pill);background:var(--line);position:relative;cursor:pointer;transition:background var(--motion-micro) var(--ease-out)}

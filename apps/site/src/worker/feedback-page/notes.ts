@@ -22,9 +22,10 @@ import { deviceIcon, flagBadge, letterMark, scoreTone, shortDate } from "./codes
 import { esc, formatDuration, furthestText, isoAt } from "./shared.ts"
 import { freshAttr, freshKey } from "../private-fresh.ts"
 
-export const MODE_TOGGLE = `<div class="fr-mode" role="group" aria-label="View">
-      <button type="button" class="fr-seg" data-mode="list" aria-pressed="true">List</button>
-      <button type="button" class="fr-seg" data-mode="one" aria-pressed="false">One by one</button>
+export const MODE_TOGGLE = `<div class="ui-segs fr-mode" role="group" aria-label="View"><div class="ui-segs__track">
+      <button type="button" class="ui-segs__item fr-seg" data-mode="list" aria-pressed="true">List</button>
+      <button type="button" class="ui-segs__item fr-seg" data-mode="one" aria-pressed="false">One by one</button>
+    </div>
     </div>`
 
 export const PAGER = (total: number): string => `
