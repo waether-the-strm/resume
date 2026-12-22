@@ -120,10 +120,24 @@ test.describe("the set of segments on /ui/controls", () => {
     const primary = await fill(set.nth(0).locator(".ui-segs").first())
     const secondary = await fill(set.nth(1).locator(".ui-segs").first())
     expect(secondary).not.toBe(primary)
+    // The set works: a press moves the choice.
+    const light = set.nth(1).locator(".ui-segs--m").first().getByRole("button", { name: "light" })
+    await light.click()
+    await expect(light).toHaveAttribute("aria-pressed", "true")
     const named = set.first().locator(".ui-segs-field .ui-segs").first()
     await expect(named).toHaveAccessibleName("Theme")
     await expect(page.getByRole("group", { name: "View" }).first()).toBeVisible()
   })
+})
+
+test("between the phone and a wide window, the set folds and the page does not scroll sideways", async ({
+  page,
+}) => {
+  for (const width of [1000, 800]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto("/ui/controls/#h-segs")
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
 })
 
 test.describe("segments under reduced motion", () => {

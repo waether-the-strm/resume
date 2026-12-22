@@ -181,6 +181,7 @@
   /* The set: sizes down, labels across, once for each weight. */
   .segs-set {
     margin-top: var(--space-section);
+    container-type: inline-size;
   }
   .segs-set__grid {
     display: grid;
@@ -192,7 +193,8 @@
   .segs-set__head {
     color: var(--ink-mute);
   }
-  @media (max-width: 760px) {
+  /* Folds on the column's width, not the window's: from 761px the frame's rail takes its share. */
+  @container (max-width: 52rem) {
     .segs-set__grid {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-snug);
