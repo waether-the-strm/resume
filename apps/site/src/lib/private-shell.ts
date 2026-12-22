@@ -384,6 +384,15 @@ export function headScript(themeKey: string | null): string {
 }`
 }
 
+/** A call of `fn` written as its source text, for a page script. The Worker's bundler keeps
+ *  function names by wrapping each nested function in a helper, `__name(fn, "name")`, and that
+ *  call travels inside the source text, where the page has no `__name`: the script threw at this
+ *  line and nothing after it ran (the sheet's Menu among them). The parameter stands in for the
+ *  helper, so the source runs the same bundled or not. */
+export function inlineCall(fn: (...args: never[]) => unknown): string {
+  return `((__name) => (${fn.toString()})())((fn) => fn)`
+}
+
 /** The frame's behaviour: the planned switch, the theme, the sheet. Every switch of a copy of
  *  the rail (the sheet has one) is kept the same, by events on the document. */
 export function frameScript(themeKey: string): string {
@@ -459,7 +468,7 @@ ${freshScript()}
   watchFoot(document.getElementById("pf-rail"))
 
   // Segments (strm-ui ui-segs): the module's own source, inlined; it reads nothing outside itself.
-  ;(${segs.toString()})()
+  ;${inlineCall(segs)}
 
   // The sheet: a copy of the rail, built when first opened, closed by Escape (the dialog does),
   // a link, or the backdrop.
