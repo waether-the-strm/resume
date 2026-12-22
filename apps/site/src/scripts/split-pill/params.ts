@@ -112,7 +112,8 @@ export interface SplitParams {
   /** Merging plays the split backwards, at this many times its speed. */
   mergeRate: number
   /** The pair merges by itself after standing this long at rest without input, counted from the
-   *  moment the open has landed, in milliseconds. 0: never. */
+   *  moment the open has landed or from the last input, in milliseconds. 0: never. Not while a
+   *  mouse rests on the pair, a keyboard is on it, or the page is hidden. */
   mergeAfter: number
 
   /** The pair can be pressed once every edge of both bodies stays this close to its button, in
@@ -246,7 +247,7 @@ export const DEFAULTS: SplitParams = {
   labelIn: 220,
 
   mergeRate: 3.6,
-  mergeAfter: 3500,
+  mergeAfter: 12000,
 
   readyPx: 1.5,
 
@@ -293,7 +294,9 @@ export const DEFAULTS: SplitParams = {
  * differ. `pull` stays the row's distance (his JSON said 86); a column uses `columnPull`.
  * `mergeAfter` is the time the pair stands still before it merges by itself. His number of
  * 17 Dec was 2000 ms, shortened to 1500; on 19 Dec he set 3500, the row's, after the first
- * production rows showed the pair closing before a choice on phones. It is not a `--motion-*`
+ * production rows showed the pair closing before a choice on phones. On 22 Dec 12000, on a row
+ * and a column alike: a visitor said it closed too soon, and Jan wants it to close only after
+ * real inactivity. It is not a `--motion-*`
  * token: the tear is a scripted model, and this number is what times the return.
  */
 export const COLUMN: SplitParams = {
@@ -348,7 +351,7 @@ export const COLUMN: SplitParams = {
   labelIn: 220,
 
   mergeRate: 3.6,
-  mergeAfter: 3500,
+  mergeAfter: 12000,
 
   readyPx: 1.5,
 

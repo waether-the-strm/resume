@@ -151,6 +151,8 @@ const ACTIVITY = [
   "wheel",
   "touchstart",
   "touchmove",
+  "scroll",
+  "visibilitychange",
 ]
 
 const live = (state: SplitState): boolean =>
@@ -342,6 +344,10 @@ function enhance(
       // A pair a keyboard reader is on does not vanish from under them: it waits while they
       // are there.
       if (parts.querySelector(":focus-visible")) return arm()
+      // Nor while a mouse rests on it, still, deciding; nor on a page nobody sees. A finger's
+      // hover sticks after a tap, so only a screen that hovers counts it.
+      if (window.matchMedia("(hover: hover)").matches && parts.querySelector(":hover")) return arm()
+      if (document.visibilityState === "hidden") return arm()
       // A frame held by the lab's scrubber is not at rest, so it is not merged.
       if (state === "split") {
         closeVia = "idle"
@@ -1144,7 +1150,9 @@ function enhance(
     disarm()
     if (state === "split") arm()
   }
-  for (const type of ACTIVITY) document.addEventListener(type, restart, { passive: true })
+  // Capture: a scroll inside a box does not bubble, and it is input too.
+  for (const type of ACTIVITY)
+    document.addEventListener(type, restart, { passive: true, capture: true })
 
   // The pills change size with the viewport and when the font arrives. At rest, measure at
   // once; while the gum moves, at the landing.

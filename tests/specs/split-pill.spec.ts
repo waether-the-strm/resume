@@ -513,9 +513,11 @@ test.describe("on a phone", () => {
     await expect(fun(page)).not.toBeFocused()
     await expect(cv(page)).not.toBeFocused()
     await expect(whole(page)).not.toBeFocused()
+    // A mouse left resting on the pair would hold it too: this test is about the focus.
+    await page.mouse.move(5, 5)
     // The open lands first: the wait to merge starts at the rest, not before.
     await runUntilState(page, "split", 5_000)
-    await runUntilState(page, "whole", 8_000)
+    await runUntilState(page, "whole", 16_000)
   })
 
   test("the pair can be pressed while it opens, and the lower button goes to the CV", async ({
@@ -547,27 +549,64 @@ test.describe("on a phone", () => {
 test.describe("the idle merge", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
-  // The default: the pair merges by itself 3.5 s after it can be pressed, with no input.
+  // The default: the pair merges by itself 12 s after it can be pressed, with no input (since
+  // 22 Dec; it was 3.5 s). A mouse resting on the pair and a hidden page hold it off.
   test("the pair merges by itself, and input starts the count again", async ({ page }) => {
     // The page's clock is the test's: the delay is the page's own timer, and it is run, not waited.
     await openOnItsClock(page)
     await press(page)
+    await page.mouse.move(5, 5)
     await runUntilState(page, "split", 5_000)
     // Keep it alive with input for longer than the delay.
-    for (let step = 0; step < 6; step++) {
+    for (let step = 0; step < 16; step++) {
       await page.clock.runFor(1_000)
-      await page.mouse.move(10 + step * 20, 300)
+      await page.mouse.move(10 + step * 5, 5)
     }
     await expect(split(page)).toHaveAttribute("data-state", "split")
-    // Then leave it alone.
+    // Then leave it alone: not before the 12 s, by then after them.
+    await page.clock.runFor(10_000)
+    await expect(split(page)).toHaveAttribute("data-state", "split")
     await runUntilState(page, "whole", 8_000)
   })
 
   test("it merges by itself after the motion, through the merge", async ({ page }) => {
     await openOnItsClock(page)
     await press(page)
-    await runUntilState(page, "merging", 15_000)
+    await page.mouse.move(5, 5)
+    await runUntilState(page, "merging", 20_000)
     await runUntilState(page, "whole", 5_000)
+  })
+
+  test("a mouse resting on the pair holds it open; leaving starts the count", async ({ page }) => {
+    await openOnItsClock(page)
+    await press(page)
+    await runUntilState(page, "split", 5_000)
+    const box = await fun(page).boundingBox()
+    if (!box) throw new Error("the pair has no box")
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.clock.runFor(30_000)
+    await expect(split(page)).toHaveAttribute("data-state", "split")
+    await page.mouse.move(5, 5)
+    await runUntilState(page, "whole", 16_000)
+  })
+
+  test("a hidden page holds it open; coming back starts the count", async ({ page }) => {
+    await openOnItsClock(page)
+    await press(page)
+    await page.mouse.move(5, 5)
+    await runUntilState(page, "split", 5_000)
+    const shown = (state: "hidden" | "visible") =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "visibilityState", { value, configurable: true })
+        document.dispatchEvent(new Event("visibilitychange"))
+      }, state)
+    await shown("hidden")
+    await page.clock.runFor(30_000)
+    await expect(split(page)).toHaveAttribute("data-state", "split")
+    await shown("visible")
+    await page.clock.runFor(10_000)
+    await expect(split(page)).toHaveAttribute("data-state", "split")
+    await runUntilState(page, "whole", 8_000)
   })
 })
 
