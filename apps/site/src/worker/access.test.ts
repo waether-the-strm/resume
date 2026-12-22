@@ -130,7 +130,7 @@ const PRODUCTION_FILES = new Set([
   "/_/lab/",
   "/_/lab/split-pill/",
   "/_/ui/",
-  "/_/ui/primitives/",
+  "/_/ui/controls/",
   "/cv/",
 ])
 
@@ -169,7 +169,7 @@ test("every address under /_/ gives an outsider the same answer, with the privat
     "/_/lab/",
     "/_/lab/split-pill/",
     "/_/ui/",
-    "/_/ui/primitives/",
+    "/_/ui/controls/",
     "/_/work/",
     "/_/work/a-project/",
     "/_/nothing-here",
@@ -282,7 +282,7 @@ test("the old panel address and the bare /_ redirect", async () => {
 
 test("signed in, the private pages are served from under /_/, and a missing one is a 404", async () => {
   const jwt = await token()
-  for (const path of ["/_/lab/", "/_/lab/split-pill/", "/_/ui/", "/_/ui/primitives/"]) {
+  for (const path of ["/_/lab/", "/_/lab/split-pill/", "/_/ui/", "/_/ui/controls/"]) {
     const response = await handlePrivate(request(jwt, path), PRIVATE_ENV, { access: options })
     assert.equal(response.status, 200, path)
     assert.equal(await response.text(), `<p>${path}</p>`, path)
@@ -334,7 +334,7 @@ test("the Worker's entry: the public paths of the private pages are gone, /_/ is
   const at = (path: string, headers: Record<string, string> = {}) =>
     worker.fetch(new Request(`https://strm.dev${path}`, { headers }), env, ctx)
   // What a production build leaves at the old paths: nothing.
-  for (const path of ["/lab/", "/lab/split-pill/", "/ui/", "/ui/primitives/", "/work/x/"]) {
+  for (const path of ["/lab/", "/lab/split-pill/", "/ui/", "/ui/controls/", "/work/x/"]) {
     assert.equal((await at(path)).status, 404, path)
   }
   // The private paths answer only through the gate.

@@ -7,8 +7,8 @@ const indexable = ["/", "/cv", "/cv/", "/pl/", "/pl", "/pl/cv", "/pl/cv/"]
 const held = [
   "/ui",
   "/ui/",
-  "/ui/primitives",
-  "/ui/primitives/",
+  "/ui/controls",
+  "/ui/controls/",
   "/404",
   "/404/",
   "/pl/404",
