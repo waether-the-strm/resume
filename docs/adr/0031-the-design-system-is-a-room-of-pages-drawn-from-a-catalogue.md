@@ -24,6 +24,13 @@ using it, to make adding a primitive easy, and to be able to publish the system 
 - **The system in use**: the theme and motion switches are `ui-segs`; each page's sections are a
   `ui-rail` on the right (`ui-rail--beside`, app layer: labels on hover and focus only); the
   Overview's figures are `ui-stat` tiles; the specs fold in `ui-expand`; the index is `pf-rooms`.
+- **Code reads as the system does** (Jan, 22 Dec): a section's markup, taken from its CSS header,
+  folds out as a `ui-code` sample. Shiki (the highlighter Astro ships) colours it at build time with
+  `@strm/ui/code-theme.js`, whose roles are `--code-*` tokens on the structure scene's colours:
+  elements steel, the system's class names in the accent, custom properties moss, keywords in
+  weight, comments and punctuation quiet. No script, no borrowed editor theme. Rejected: a stock
+  Shiki theme (its colours mean nothing here and ignore the theme switch), Shiki's dual themes (two
+  palettes to keep in step with ours), a client-side highlighter.
 - **Page styles are scoped with `@scope (.ui-page)`** in `styles/ui-docs.css`, so nothing there
   reaches the frame.
 

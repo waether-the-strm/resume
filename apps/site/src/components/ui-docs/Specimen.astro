@@ -4,7 +4,8 @@
 // from what ships. The page brings the stage (the default slot) and, where it helps, a hand-written
 // spec of rules (slot "spec").
 import componentCss from "@strm/ui/tokens/component.css?raw"
-import { componentTokens, headerLead, uiEntry } from "../../lib/ui-catalogue"
+import { componentTokens, headerExample, headerLead, uiEntry } from "../../lib/ui-catalogue"
+import CodeSample from "./CodeSample.astro"
 
 interface Props {
   id: string
@@ -27,6 +28,7 @@ const lead = entry.lead ?? headerLead(source(first))
 const escape = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 const leadHtml = escape(lead).replace(/`([^`]+)`/g, "<code>$1</code>")
+const example = headerExample(source(first))
 const tokens = entry.tokens.flatMap((prefix) => componentTokens(componentCss, prefix))
 const missing = entry.files.filter((file) => source(file) === "")
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
@@ -50,6 +52,18 @@ if (missing.length) throw new Error(`ui entry ${id}: no file ${missing.join(", "
   </header>
   <slot />
   <slot name="spec" />
+  {
+    example && (
+      <details class="ui-expand ui-spec__markup">
+        <summary class="ui-expand__trigger type-micro">Markup</summary>
+        <div class="ui-expand__panel">
+          <div class="ui-expand__content">
+            <CodeSample code={example} lang="html" label={`${entry.name}: markup`} />
+          </div>
+        </div>
+      </details>
+    )
+  }
   <details class="ui-expand ui-spec__reads">
     <summary class="ui-expand__trigger type-micro">{reads}</summary>
     <div class="ui-expand__panel">

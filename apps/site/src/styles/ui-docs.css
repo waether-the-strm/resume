@@ -60,6 +60,21 @@
       "MONO" var(--voice-mono),
       "wght" 400;
   }
+  .code-stage {
+    display: grid;
+    gap: var(--space-snug);
+    max-width: 72ch;
+  }
+  .ui-spec__markup {
+    margin-top: var(--space-block);
+    max-width: 72ch;
+  }
+  .ui-spec__markup .ui-code {
+    margin-top: var(--space-snug);
+  }
+  .ui-spec__markup + .ui-spec__reads {
+    margin-top: var(--space-snug);
+  }
   .ui-spec__reads {
     margin-top: var(--space-block);
     max-width: 72ch;

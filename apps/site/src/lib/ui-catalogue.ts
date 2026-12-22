@@ -175,6 +175,15 @@ export const UI_ENTRIES: readonly UiEntry[] = [
     layer: "public",
     lead: "A disclosure grows where it was opened, and the words fade in with it. An overlay scales from its origin, or nudges in from the edge it belongs to, and leaves a little faster. The Motion switch above sets the same profile the site uses. Reduced shows the end state at once.",
   },
+  {
+    id: "code",
+    name: "Code",
+    classes: ["ui-code"],
+    page: "surfaces",
+    files: ["components/code.css", "code-theme.js"],
+    tokens: ["code"],
+    layer: "app",
+  },
   // Navigation
   {
     id: "rail",
@@ -277,6 +286,25 @@ export function headerLead(css: string): string {
   // "Pill: the one filled control…" reads as "The one filled control…".
   const text = paragraph.join(" ").replace(/^[A-Z][\w -]*:\s+/, "")
   return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/**
+ * The markup example of a CSS header: the first indented block of the comment that starts with an
+ * element, dedented. Empty when the header shows none.
+ */
+export function headerExample(css: string): string {
+  const match = /^\s*\/\*([\s\S]*?)\*\//.exec(css)
+  if (!match) return ""
+  const lines = (match[1] ?? "").split("\n").map((line) => line.replace(/^\s*\*( |$)/, ""))
+  const start = lines.findIndex((line) => /^\s{2,}</.test(line))
+  if (start === -1) return ""
+  const block: string[] = []
+  for (const line of lines.slice(start)) {
+    if (!/^\s{2,}\S/.test(line)) break
+    block.push(line)
+  }
+  const indent = Math.min(...block.map((line) => /^\s*/.exec(line)![0].length))
+  return block.map((line) => line.slice(indent)).join("\n")
 }
 
 /** The component tokens of a prefix, as written (name and value), in file order. */

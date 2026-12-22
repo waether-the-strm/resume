@@ -9,6 +9,7 @@
     "./theme-init.js": "./src/theme-init.js",
     "./text-entrance.js": "./src/text-entrance.js",
     "./segs.js": "./src/segs.js",
+    "./code-theme.js": "./src/code-theme.js",
     "./components/*": "./src/components/*",
     "./utilities/*": "./src/utilities/*",
     "./fonts/*": "./src/fonts/*",

@@ -66,6 +66,26 @@ test("quick clicks on the rail's arrow keep every step, while the page still scr
   await expect(rail.locator('[aria-current="true"]')).toHaveAttribute("data-target", "ui-work")
 })
 
+test("code samples are coloured by ui-code roles only, and follow the theme", async ({ page }) => {
+  await page.goto("/ui/surfaces/")
+  const sample = page.locator("#ui-code .ui-code").first()
+  await expect(sample).toHaveAttribute("tabindex", "0")
+  const styles = await page
+    .locator(".ui-code [style]")
+    .evaluateAll((spans) => [...new Set(spans.map((span) => span.getAttribute("style")))])
+  expect(styles.length).toBeGreaterThan(0)
+  for (const style of styles)
+    expect(style).toMatch(/^(color:var\(--code-[a-z]+\);?|font-[a-z]+:[a-z]+;?)+$/)
+  const nameIn = async () =>
+    sample
+      .locator("span", { hasText: "ui-stat__room" })
+      .first()
+      .evaluate((span) => getComputedStyle(span).color)
+  const light = await nameIn()
+  await page.locator(".ui-segs[data-switch='theme'] button[data-value='dark']").click()
+  expect(await nameIn()).not.toBe(light)
+})
+
 test("the theme switch is a segment group, and its choice moves the thumb", async ({ page }) => {
   await page.goto("/ui/tokens/")
   const group = page.locator(".ui-segs[data-switch='theme']")

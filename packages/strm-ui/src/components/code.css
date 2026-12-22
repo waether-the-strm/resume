@@ -1,0 +1,40 @@
+/*
+ * Code: a sample of code, coloured by roles rather than by a borrowed editor theme. The block is
+ * a raised panel in the label voice's mono, one line per line, scrolling sideways when a line is
+ * longer than the column (keyboard-reachable: the block takes focus). The colours come from
+ * `@strm/ui/code-theme.js`, which a highlighter applies; without one the sample is plain ink.
+ * App layer: the public page shows no code.
+ *
+ *   <pre class="ui-code" tabindex="0"><code>…</code></pre>
+ */
+.ui-code {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: var(--code-pad);
+  overflow-x: auto;
+  border-radius: var(--code-radius);
+  background: var(--code-paper);
+  color: var(--code-ink);
+  font-family: var(--font);
+  font-size: var(--code-size);
+  font-variation-settings: "MONO" var(--voice-mono);
+  line-height: var(--code-leading);
+  tab-size: 2;
+  scrollbar-width: thin;
+}
+.ui-code code {
+  font: inherit;
+  white-space: pre;
+}
+/* Bold keywords: Recursive's weight axis, so the mono keeps its width. */
+.ui-code [style*="font-weight:bold"] {
+  font-variation-settings:
+    "MONO" var(--voice-mono),
+    "wght" 650;
+  font-weight: inherit;
+}
+.ui-code:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
