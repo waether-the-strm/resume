@@ -238,9 +238,11 @@ function query(q: Query): string {
 }
 
 function periods(days: number, keep: Omit<Query, "days"> = {}): string {
+  // Each link carries a class (us-pick here, us-tab on the tabs): the frame underlines a link
+  // without one in the page column (private-frame.css).
   return `<nav aria-label="Period"><ul class="us-periods">${PERIODS.map(
     (p) =>
-      `<li><a href="${esc(query({ ...keep, days: p.days }))}"${p.days === days ? ` aria-current="page"` : ""}>${esc(p.label)}</a></li>`
+      `<li><a class="us-pick" href="${esc(query({ ...keep, days: p.days }))}"${p.days === days ? ` aria-current="page"` : ""}>${esc(p.label)}</a></li>`
   ).join("")}</ul></nav>`
 }
 
@@ -435,7 +437,7 @@ export function renderUsageNumbers(
 
   const tabs = `<nav class="us-tabs" aria-label="Sections"><ul>${TABS.map(
     (t) =>
-      `<li><a href="${esc(query({ days, device, view: "numbers", tab: t.id }))}"${t.id === tab ? ` aria-current="page"` : ""}>${esc(t.label)}</a></li>`
+      `<li><a class="us-tab" href="${esc(query({ days, device, view: "numbers", tab: t.id }))}"${t.id === tab ? ` aria-current="page"` : ""}>${esc(t.label)}</a></li>`
   ).join("")}</ul></nav>`
   const parts: Record<UsageTab, () => string> = {
     path: () => pathTab(reading, before),
@@ -873,7 +875,7 @@ function deviceSwitch(
 ): string {
   return `<nav class="us-device" aria-label="Device"><ul class="us-periods">${DEVICE_FILTERS.map(
     (d) =>
-      `<li><a href="${esc(query({ ...keep, days, device: d }))}"${d === device ? ` aria-current="page"` : ""}>${esc(DEVICE_LABELS[d])}</a></li>`
+      `<li><a class="us-pick" href="${esc(query({ ...keep, days, device: d }))}"${d === device ? ` aria-current="page"` : ""}>${esc(DEVICE_LABELS[d])}</a></li>`
   ).join("")}</ul></nav>`
 }
 
