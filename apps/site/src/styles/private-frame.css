@@ -177,14 +177,23 @@ html.pf-doc :focus-visible,
    --pf-pad-start, --pf-pad-end are its container's inline padding: the paper and the fade reach
    its edges. On a phone without JavaScript the rail is at the page's end and nothing sticks. */
 .pf-foot {
-  --pf-fade: 2.5rem;
   margin-block-start: auto;
   padding-block-start: var(--space-base);
+}
+.pf,
+.pf-sheet {
+  --pf-fade: 2.5rem;
 }
 .pf-rail__inner,
 .pf-sheet__body {
   --pf-pad-start: var(--space-base);
   --pf-pad-end: var(--space-base);
+}
+/* A link that takes the focus is scrolled clear of the island and its fade: the script keeps the
+   island's height in --pf-foot-block (the fallback is the closed island's). */
+.pf-sheet__body,
+html.js .pf-rail {
+  scroll-padding-block-end: calc(var(--pf-foot-block, 9rem) + var(--pf-fade));
 }
 .pf-sheet .pf-foot,
 html.js .pf-rail .pf-foot {
@@ -192,7 +201,9 @@ html.js .pf-rail .pf-foot {
   inset-block-end: 0;
   z-index: 1;
   margin-inline: calc(-1 * var(--pf-pad-start)) calc(-1 * var(--pf-pad-end));
-  padding: var(--space-snug) var(--pf-pad-end) var(--space-base) var(--pf-pad-start);
+  /* Clear of an iPhone's home indicator where the page is drawn under it (viewport-fit=cover). */
+  padding: var(--space-snug) var(--pf-pad-end)
+    max(var(--space-base), env(safe-area-inset-bottom, 0px)) var(--pf-pad-start);
   background: var(--paper);
 }
 .pf-sheet .pf-foot::before,

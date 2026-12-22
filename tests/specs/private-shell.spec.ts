@@ -219,6 +219,29 @@ for (const viewport of viewports) {
       expect(Math.abs((foot?.y ?? 0) + (foot?.height ?? 0) - 560)).toBeLessThan(1)
     })
 
+    test("a link reached by Tab is never under the island", async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: 560 })
+      await page.addInitScript(() => localStorage.setItem("strm-private-planned", "on"))
+      await open(page, "/_/")
+      const nav = await visibleNav(page)
+      await nav.locator("nav.ui-nav a").first().focus()
+      for (let i = 0; i < 40; i++) {
+        const at = await page.evaluate(() => {
+          const el = document.activeElement
+          const foot = el?.closest(".pf-rail, .pf-sheet")?.querySelector(".pf-foot")
+          if (!el || !foot || el.closest(".pf-foot")) return null
+          return {
+            bottom: el.getBoundingClientRect().bottom,
+            top: foot.getBoundingClientRect().top,
+          }
+        })
+        if (!at) break
+        expect(at.bottom, "a focused link ends above the island").toBeLessThanOrEqual(at.top + 1)
+        await page.keyboard.press("Tab")
+      }
+      await expect(nav.locator("[data-pf-settings]")).toBeFocused()
+    })
+
     test("Settings opens in the island; Escape closes it and returns focus", async ({ page }) => {
       await open(page, "/_/")
       const nav = await visibleNav(page)

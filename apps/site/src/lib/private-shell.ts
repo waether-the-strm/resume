@@ -300,6 +300,15 @@ export function frameScript(themeKey: string): string {
   })
   sync()
 
+  // The island covers the end of the nav that scrolls under it. Its height, kept on the scroller,
+  // is the scroll padding at the end, so a link that takes the focus is scrolled clear of it.
+  const watchFoot = (scroller) => {
+    const foot = scroller?.querySelector(".pf-foot")
+    if (!foot || typeof ResizeObserver !== "function") return
+    new ResizeObserver(() => scroller.style.setProperty("--pf-foot-block", foot.offsetHeight + "px")).observe(foot)
+  }
+  watchFoot(document.getElementById("pf-rail"))
+
   // The sheet: a copy of the rail, built when first opened, closed by Escape (the dialog does),
   // a link, or the backdrop.
   const sheet = document.getElementById("pf-sheet")
@@ -315,6 +324,7 @@ export function frameScript(themeKey: string): string {
         for (const el of copy.querySelectorAll("[aria-labelledby]")) el.setAttribute("aria-labelledby", "s-" + el.getAttribute("aria-labelledby"))
         for (const el of copy.querySelectorAll("[aria-controls]")) el.setAttribute("aria-controls", "s-" + el.getAttribute("aria-controls"))
         body.append(copy)
+        watchFoot(body)
         sync()
       }
       sheet.showModal()
