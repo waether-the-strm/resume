@@ -317,8 +317,9 @@ preview: the waits 40% shorter (#404), and no waiting for the visitor to be idle
 ## Open
 
 1. **The merge** (answer 5, as amended): built (#322): `mergeRate` 3.6, the ploop turned round whose
-   tear meets the join, the merge after `mergeAfter` (3.5 s) without input, not while a button of
-   the pair has keyboard focus (_default_). Jan tunes the sound and the delay (#324).
+   tear meets the join, the merge after `mergeAfter` (3.5 s; 12 s since 22 Dec 2026) without input,
+   not while a button of the pair has keyboard focus (_default_), nor, since 22 Dec, under a resting
+   mouse or on a hidden page. Jan tunes the sound and the delay (#324).
 2. **The vertical split** (answer 7): built (#323), to be tuned by Jan on a phone. Open with it:
    whether the pill tears both ways or hangs from the top and only the lower half drops (now a
    setting, `columnHang`, with `columnBalance`, to choose in the lab); whether the column starts at

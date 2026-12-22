@@ -964,13 +964,15 @@ test.describe("the pill and the cover say what happened", () => {
   test("the pair left alone merges by itself, and says how long it stood", async ({ page }) => {
     const sent = await visit(page)
     await whole(page).click({ delay: 50 })
+    // A mouse resting on the pair holds it open: move it off.
+    await page.mouse.move(5, 5)
     await expect(split(page)).toHaveAttribute("data-state", "split", { timeout: 6_000 })
-    // The pair stands 3.5 s at rest, then merges back (params.ts, `mergeAfter`).
-    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 10_000 })
+    // The pair stands 12 s at rest, then merges back (params.ts, `mergeAfter`; 3.5 s until 22 Dec).
+    await expect(split(page)).toHaveAttribute("data-state", "whole", { timeout: 20_000 })
     await expect.poll(() => fieldsOf(sent, "pill_merge"), { timeout: 5_000 }).toHaveLength(1)
     const [merge] = fieldsOf(sent, "pill_merge")
     expect(merge?.via).toBe("idle")
-    expect(merge?.openMs).toBeGreaterThan(3_000)
+    expect(merge?.openMs).toBeGreaterThan(11_000)
   })
 
   test("choosing the CV reports the choice before the page goes", async ({ page }) => {
