@@ -52,6 +52,20 @@ test("the rail of sections follows the scroll, and its arrows step", async ({ pa
   await expect(rail.locator('.ui-rail__arrow[data-dir="1"]')).toBeDisabled()
 })
 
+test("quick clicks on the rail's arrow keep every step, while the page still scrolls", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.goto("/ui/surfaces/")
+  const rail = page.locator("[data-ui-rail]")
+  const next = rail.locator('.ui-rail__arrow[data-dir="1"]')
+  await expect(rail.locator('[aria-current="true"]')).toHaveAttribute("data-target", "ui-nest")
+  await next.click()
+  await next.click()
+  await next.click()
+  await expect(rail.locator('[aria-current="true"]')).toHaveAttribute("data-target", "ui-work")
+})
+
 test("the theme switch is a segment group, and its choice moves the thumb", async ({ page }) => {
   await page.goto("/ui/tokens/")
   const group = page.locator(".ui-segs[data-switch='theme']")
@@ -81,5 +95,49 @@ test.describe("on a phone", () => {
     expect(visible).toBe(true)
     await expect(row).toHaveAttribute("data-more", /start|both/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  })
+
+  test("a section opened from the index lands with its name below the frame's bar", async ({
+    page,
+  }) => {
+    await page.goto("/ui/")
+    await page
+      .locator('#ui-index a[href$="#ui-rules"], .ui-rail__stop[data-target="ui-rules"]')
+      .first()
+      .click()
+    await expect(page).toHaveURL(/#ui-rules$/)
+    await expect(async () => {
+      const bar = await page.locator(".pf-bar").evaluate((el) => el.getBoundingClientRect().bottom)
+      const head = await page.locator("#h-rules").evaluate((el) => el.getBoundingClientRect().top)
+      expect(head).toBeGreaterThanOrEqual(bar)
+    }).toPass()
+  })
+
+  test("what a primitive reads wraps inside its fold, and the tiles' labels keep one line", async ({
+    page,
+  }) => {
+    await page.goto("/ui/surfaces/")
+    for (const fold of await page.locator(".ui-spec__reads").all()) {
+      await fold.locator("summary").click()
+      const outside = await fold.evaluate((el) => {
+        const edge = el.getBoundingClientRect().right
+        return [...el.querySelectorAll(".spec code")].filter(
+          (code) => code.getBoundingClientRect().right > edge + 1
+        ).length
+      })
+      expect(outside).toBe(0)
+    }
+    await page.goto("/ui/")
+    // One line: the label keeps its row's height (a wrapped arrow would grow it).
+    const grown = await page
+      .locator(".pf-tiles .ui-stat__room")
+      .evaluateAll((labels) =>
+        labels.filter(
+          (label) =>
+            label.getBoundingClientRect().height >
+            parseFloat(getComputedStyle(label).minBlockSize) + 1
+        )
+      )
+    expect(grown.length).toBe(0)
   })
 })

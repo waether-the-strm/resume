@@ -67,6 +67,18 @@
   .ui-spec__reads .spec {
     margin-top: var(--space-snug);
   }
+  /* A long value or path wraps inside the fold rather than run out of it. */
+  .ui-spec__reads .spec code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* What a link or the rail scrolls to lands below the frame's sticky bar on a phone (--pf-bar),
+     as the panel's rooms do. */
+  @media (max-width: 760.98px) {
+    [id] {
+      scroll-margin-block-start: calc(var(--pf-bar, 0px) + var(--space-base));
+    }
+  }
 }
 
 /* The rail of sections stands in the page's right gutter: the column leaves it room. */

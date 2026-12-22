@@ -135,9 +135,19 @@ const axes = [
         index = stops.length - 1
       mark(index)
     }
+    // While a step is still scrolling, the next arrow counts from its target, not from what is
+    // on screen, so quick clicks keep every step; the aim clears once the scrolling stops.
+    let aim = -1
+    let settle = 0
+    const rest = () => {
+      clearTimeout(settle)
+      settle = window.setTimeout(() => (aim = -1), 160)
+    }
     const go = (index: number) => {
       const target = targets[index]
       if (!target) return
+      aim = index
+      rest()
       for (const stop of stops) stop.classList.remove("is-landed")
       stops[index]?.classList.add("is-landed")
       target.scrollIntoView({ behavior: still() ? "instant" : "smooth", block: "start" })
@@ -151,10 +161,12 @@ const axes = [
         event.preventDefault()
         go(stops.indexOf(stop))
       } else if (arrow) {
-        go(Math.min(stops.length - 1, Math.max(0, current + Number(arrow.dataset["dir"]))))
+        const from = aim >= 0 ? aim : current
+        go(Math.min(stops.length - 1, Math.max(0, from + Number(arrow.dataset["dir"]))))
       }
     })
     addEventListener("scroll", onScroll, { passive: true })
+    addEventListener("scroll", () => aim >= 0 && rest(), { passive: true })
     addEventListener("resize", onScroll)
     onScroll()
   }
