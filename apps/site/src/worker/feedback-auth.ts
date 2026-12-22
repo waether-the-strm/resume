@@ -36,6 +36,13 @@ export interface AuthOptions {
 
 const sharedHits = new Map<string, number[]>()
 
+/** Credentialed requests a minute per address without the binding; in step with
+ *  FEEDBACK_LIMIT in wrangler.jsonc. */
+export const FEEDBACK_LIMIT_LOCAL = 120
+
+/** The body of a 429: the browser shows it as the page. */
+export const TOO_MANY = "Too many requests in a minute. Wait a moment and reload."
+
 /** `null` lets the request through; a Response is the answer to send instead. */
 export async function authorize(
   request: Request,
@@ -69,11 +76,16 @@ export async function authorize(
     : allow(
         options.hits ?? sharedHits,
         `feedback:${ip}`,
-        options.limit ?? 30,
+        options.limit ?? FEEDBACK_LIMIT_LOCAL,
         (options.now ?? Date.now)(),
         options.windowMs ?? 60_000
       )
-  if (!within) return new Response(null, { status: 429, headers: { "retry-after": "60" } })
+  if (!within) {
+    return new Response(TOO_MANY, {
+      status: 429,
+      headers: { "retry-after": "60", "content-type": "text/plain; charset=utf-8" },
+    })
+  }
 
   if (await sameSecret(presented, secret)) return null
   return challenge(401)

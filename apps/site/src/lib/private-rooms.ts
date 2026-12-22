@@ -283,5 +283,5 @@ export function refLinks(ref: string): RefLink[] {
 }
 
 /** The app layer of strm-ui, inlined by the build to `dist/_/app.css` (lib/app-css.ts): every
- * Worker page under /_/ links it, behind the gate. */
+ * Worker page under /_/ links it. Served before the gate (private.ts): it holds nothing private. */
 export const APP_CSS_PATH = "/_/app.css"
