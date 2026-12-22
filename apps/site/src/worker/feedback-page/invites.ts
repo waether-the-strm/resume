@@ -1,5 +1,5 @@
 // The invitations: who has a link, who opened it, who answered. Two views in the address,
-// Active and Revoked, and a state filter inside Active; the views, the filter, the list and each
+// Active and Revoked (with the list of deleted ones behind it), and a state filter inside Active; the views, the filter, the list and each
 // link are plain HTML. The script creates, copies, revokes, restores and acts on many at once.
 
 import { nextVariant, type FeedbackConfig } from "@strm/feedback"
@@ -8,7 +8,7 @@ import { INVITE_WORDS, variantName } from "../feedback-labels.ts"
 import type { InviteView } from "../feedback.ts"
 import { inviteStatus, type Invite } from "../invites.ts"
 import { letterMark, shortDay, variantLetter } from "./codes.ts"
-import { esc, formatDate, isoAt, noteId } from "./shared.ts"
+import { esc, formatDate, isoAt } from "./shared.ts"
 
 /** JSON for a script tag: `<` is escaped so a tester's text cannot close the tag. */
 function jsonForScript(value: unknown): string {
@@ -35,14 +35,15 @@ const PATH = "/_/feedback/invites/"
 /** The states of a live invitation, as the filter lists them. */
 const STATES = ["feedback", "opened", "created"] as const
 type State = (typeof STATES)[number]
-export type InviteViewName = "active" | "revoked"
+export type InviteViewName = "active" | "revoked" | "deleted"
 
 /** The view and the state filter the address asks for; anything unknown is the default. */
 export function inviteAddress(params: URLSearchParams): {
   view: InviteViewName
   state: State | ""
 } {
-  const view = params.get("view") === "revoked" ? "revoked" : "active"
+  const asked = params.get("view")
+  const view = asked === "revoked" || asked === "deleted" ? asked : "active"
   const raw = params.get("state")
   const state = view === "active" ? (STATES.find((id) => id === raw) ?? "") : ""
   return { view, state }
@@ -92,7 +93,59 @@ function stateSwatch(status: string): string {
     : `<i class="fr-sw fr-tone" style="--tone:${tone}" aria-hidden="true"></i>`
 }
 
-function renderInviteRow(invite: InviteView, noteHref: string | null, off = false): string {
+/** What the testing layer holds under a key: the sessions, and the notes among them. */
+export interface Trace {
+  sessions: Set<string>
+  notes: string[]
+}
+
+export function traces(report: FeedbackReport): Map<string, Trace> {
+  const found = new Map<string, Trace>()
+  const of = (key: string): Trace => {
+    const trace = found.get(key) ?? { sessions: new Set<string>(), notes: [] }
+    found.set(key, trace)
+    return trace
+  }
+  for (const note of report.notes) {
+    if (!note.inviteKey) continue
+    const trace = of(note.inviteKey)
+    trace.sessions.add(note.sessionId)
+    trace.notes.push(note.submissionId)
+  }
+  for (const session of report.silent) {
+    if (session.inviteKey) of(session.inviteKey).sessions.add(session.sessionId)
+  }
+  return found
+}
+
+/** One note and nothing else goes to the note; anything more to the Notes room filtered to it. */
+function sessionsLink(key: string, trace: Trace | undefined): string {
+  if (!trace || trace.sessions.size === 0) return ""
+  const [note] = trace.notes
+  const href =
+    trace.sessions.size === 1 && trace.notes.length === 1 && note
+      ? `/_/feedback/?note=${encodeURIComponent(note)}`
+      : `/_/feedback/?invite=${encodeURIComponent(key)}`
+  return `<p class="fr-meta fr-inv-seenote"><a class="fr-inv-notelink" href="${esc(href)}">${INVITE_WORDS.sessions} (${trace.sessions.size})</a></p>`
+}
+
+/** The deleted ones: a plain list, nothing to do with them. */
+function renderDeleted(invites: InviteView[]): string {
+  const w = INVITE_WORDS
+  const rows = [...invites]
+    .sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""))
+    .map((invite) => {
+      const was = inviteStatus({ ...invite, revokedAt: null }, invite.feedbackAt)
+      return `<li class="fr-inv-gone"><span class="fr-name">${esc(invite.name)}</span><span>${stateSwatch(was)}${esc(STATE_CARD[was]?.word ?? was)}</span><span>${w.created} ${formatDate(storedTime(invite.createdAt))}</span><span>${w.deletedOn} ${formatDate(storedTime(invite.deletedAt ?? ""))}</span></li>`
+    })
+    .join("")
+  return `<section aria-labelledby="fr-inv-gone-h">
+  <h2 class="fr-h2" id="fr-inv-gone-h">${w.deletedHeading}</h2>
+  ${rows ? `<ul class="fr-inv-gonelist">${rows}</ul>` : `<p class="fr-empty">${w.deletedEmpty}</p>`}
+</section>`
+}
+
+function renderInviteRow(invite: InviteView, sessions = "", off = false): string {
   const w = INVITE_WORDS
   const revoked = invite.status === "revoked"
   const href = inviteHref(invite)
@@ -125,6 +178,7 @@ function renderInviteRow(invite: InviteView, noteHref: string | null, off = fals
   <div class="fr-inv-tools">
     <div class="fr-inv-actions">
       <button type="button" class="fr-button" data-restore aria-label="${w.restore} the link for ${esc(invite.name)}">${w.restore}</button>
+      <button type="button" class="fr-button fr-quiet fr-danger-quiet" data-remove aria-label="${w.delete} the invitation for ${esc(invite.name)}">${w.delete}</button>
     </div>
   </div>`
     : `
@@ -141,7 +195,7 @@ function renderInviteRow(invite: InviteView, noteHref: string | null, off = fals
   <div class="fr-inv-head" data-slot="variant">${letterMark(variantName(invite.variant))}<span class="fr-name" data-slot="name">${esc(invite.name)}</span></div>
   ${invite.note ? `<p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>` : `<p class="fr-inv-note" data-slot="note" hidden></p>`}
   <div class="fr-inv-foot" data-slot="dates" title="${esc(dates.join(" · "))}"><span class="fr-inv-state">${stateSwatch(invite.status)}<span${revoked ? ' class="fr-sr"' : ""} data-slot="status">${esc(card.word)}</span>${revoked ? `<span data-slot="was">${esc(STATE_CARD[was]?.word ?? was)}</span>` : ""}</span><span class="fr-inv-date" data-slot="last">${shortDay(last)}</span></div>
-  ${noteHref ? `<p class="fr-meta fr-inv-seenote"><a class="fr-inv-notelink" href="${esc(noteHref)}">${w.seeNote}</a></p>` : ""}${tools}
+  ${sessions}${tools}
 </li>`
 }
 
@@ -154,17 +208,18 @@ function renderInviteRow(invite: InviteView, noteHref: string | null, off = fals
 export function renderInvites(
   report: FeedbackReport,
   config: FeedbackConfig,
-  invites: InviteView[] | null,
-  persona: string | null,
+  all: InviteView[] | null,
   address: URLSearchParams = new URLSearchParams()
 ): string {
   const w = INVITE_WORDS
   const D = DIALOG_WORDS
-  if (invites === null) {
+  if (all === null) {
     return `<section class="fr-room fr-gen fr-inv" id="fr-invites">
   <p class="fr-empty" id="fr-inv-unreadable">${w.unreadable}</p>
 </section>`
   }
+  const invites = all.filter((invite) => !invite.deletedAt)
+  const gone = all.filter((invite) => invite.deletedAt)
   const order = [...config.variants.ids]
   const rated: Record<string, number> = {}
   const waiting: Record<string, number> = {}
@@ -176,21 +231,9 @@ export function renderInvites(
   for (const invite of invites) {
     if (OPEN.has(invite.status)) waiting[invite.variant] = (waiting[invite.variant] ?? 0) + 1
   }
-  const total = Object.fromEntries(order.map((id) => [id, (rated[id] ?? 0) + (waiting[id] ?? 0)]))
-  const next = nextVariant(total, order)
+  const split = Object.fromEntries(order.map((id) => [id, (rated[id] ?? 0) + (waiting[id] ?? 0)]))
+  const next = nextVariant(split, order)
   const names = Object.fromEntries(order.map((id) => [id, variantName(id)]))
-
-  // The newest note under each key. The link goes to the notes page (this one is a room of its own): a hash, or `?note=` under a filter.
-  const noteHrefs = new Map<string, string>()
-  report.notes.forEach((note, index) => {
-    if (!note.inviteKey || noteHrefs.has(note.inviteKey)) return
-    noteHrefs.set(
-      note.inviteKey,
-      persona === null
-        ? `/_/feedback/#${noteId(report.notes, index)}`
-        : `/_/feedback/?note=${encodeURIComponent(note.submissionId)}`
-    )
-  })
 
   const counts = order
     .map(
@@ -214,7 +257,7 @@ export function renderInvites(
   )
     .map(
       ([id, href, n]) =>
-        `<a class="fr-inv-view" href="${href}" data-view="${id}"${id === view ? ' aria-current="page"' : ""}>${w.views[id]} <span class="fr-count">${n}</span></a>`
+        `<a class="fr-inv-view" href="${href}" data-view="${id}"${id === view ? ' aria-current="page"' : id === "revoked" && view === "deleted" ? ' aria-current="true"' : ""}>${w.views[id]} <span class="fr-count">${n}</span></a>`
     )
     .join("")
   const segs = (["", ...STATES] as const)
@@ -225,18 +268,23 @@ export function renderInvites(
       return `<a class="fr-seg" data-filter="${id || "any"}" href="${href}"${id === state ? ' aria-current="true"' : ""}>${id === "" ? "" : stateSwatch(id)}${esc(label)} <span class="fr-count">${n}</span></a>`
     })
     .join("")
-  const shown = invites.filter((invite) => (invite.status === "revoked") === (view === "revoked"))
+  const shown =
+    view === "deleted"
+      ? []
+      : invites.filter((invite) => (invite.status === "revoked") === (view === "revoked"))
+  const traced = traces(report)
+  const total = invites.length + gone.length
   const rows = shown
     .map((invite) =>
       renderInviteRow(
         invite,
-        noteHrefs.get(invite.key) ?? null,
+        sessionsLink(invite.key, traced.get(invite.key)),
         state !== "" && invite.status !== state
       )
     )
     .join("\n")
   const noneLit = state !== "" && shown.length > 0 && byState[state] === 0
-  const bulk = `<button type="button" class="fr-button fr-quiet fr-danger-quiet" data-bulk="revoke"${view === "active" ? "" : " hidden"}>${w.revoke}</button><button type="button" class="fr-button" data-bulk="restore"${view === "revoked" ? "" : " hidden"}>${w.restore}</button>`
+  const bulk = `<button type="button" class="fr-button fr-quiet fr-danger-quiet" data-bulk="revoke"${view === "active" ? "" : " hidden"}>${w.revoke}</button><button type="button" class="fr-button" data-bulk="restore"${view === "revoked" ? "" : " hidden"}>${w.restore}</button><button type="button" class="fr-button fr-quiet fr-danger-quiet" data-bulk="delete"${view === "revoked" ? "" : " hidden"}>${w.delete}</button>`
   const blank: InviteView = {
     key: "",
     name: "",
@@ -259,18 +307,18 @@ export function renderInvites(
     states: STATE_CARD,
     view,
     state,
-    counts: byState,
+    counts: { ...byState, deleted: gone.length },
     path: PATH,
   }
   // The room is the section: no fold, no heading repeating the title (the count is in the head's line).
   return `<section class="fr-room fr-gen fr-inv" id="fr-invites">
-  <div class="fr-inv-barline" id="fr-inv-bar"${invites.length === 0 ? " hidden" : ""}>
+  <div class="fr-inv-barline" id="fr-inv-bar"${total === 0 ? " hidden" : ""}>
     <nav class="fr-inv-views" aria-label="${w.views.label}">${views}</nav>
     ${view === "active" ? `<div class="fr-mode fr-inv-filter fr-inv-segs" id="fr-inv-filter" role="group" aria-label="${w.filterLabel}">${segs}</div>` : ""}
     ${view === "active" ? `<label class="fr-inv-hideswitch" id="fr-inv-hide"${state === "" || byState[state] === active ? " data-idle" : ""}><input type="checkbox" id="fr-inv-hide-box">Hide dimmed</label>` : ""}
   </div>
-  <p class="fr-empty" id="fr-inv-empty"${invites.length === 0 ? "" : " hidden"}>${w.empty}</p>
-  <p class="fr-empty" id="fr-inv-viewempty"${invites.length > 0 && shown.length === 0 ? "" : " hidden"}>${w.viewEmpty[view]}</p>
+  <p class="fr-empty" id="fr-inv-empty"${total === 0 ? "" : " hidden"}>${w.empty}</p>
+  <p class="fr-empty" id="fr-inv-viewempty"${view !== "deleted" && total > 0 && shown.length === 0 ? "" : " hidden"}>${view === "deleted" ? "" : w.viewEmpty[view]}</p>
   <p class="fr-empty" id="fr-inv-none"${noneLit ? "" : " hidden"}>${w.none}</p>
   <div class="fr-inv-body">
   <label class="fr-inv-all" id="fr-inv-all"${shown.length === 0 || noneLit ? " hidden" : ""}><input type="checkbox" id="fr-inv-all-box">${w.selectEvery}</label>
@@ -282,6 +330,8 @@ ${rows}
     <div class="fr-inv-pickacts">${bulk}<button type="button" class="fr-button fr-quiet" data-bulk="clear">${w.clear}</button></div>
   </div>
   </div>
+  ${view === "revoked" ? `<p class="fr-inv-gonelink"${gone.length === 0 ? " hidden" : ""} id="fr-inv-gonelink"><a class="fr-button fr-quiet" href="${PATH}?view=deleted">${w.deletedLink} (<span data-slot="gone">${gone.length}</span>)</a></p>` : ""}
+  ${view === "deleted" ? `${renderDeleted(gone)}\n  <p class="fr-inv-gonelink"><a class="fr-button fr-quiet" href="${PATH}?view=revoked">${w.backToRevoked}</a></p>` : ""}
   <dialog class="fr-inv-dlg" id="fr-inv-dialog" aria-labelledby="fr-inv-dlg-h">
     <div class="fr-inv-dlg-in">
       <div class="fr-inv-dlg-head">
@@ -307,7 +357,7 @@ ${rows}
   <p class="fr-meta" id="fr-inv-status" role="status"></p>
   <p class="fr-meta" id="fr-inv-next">${w.next}: <strong>${esc(names[next])}</strong></p>
   <ul class="fr-gen-counts" id="fr-inv-counts" aria-label="${w.split}">${counts}</ul>
-  <template id="fr-inv-tpl">${renderInviteRow(blank, null)}</template>
+  <template id="fr-inv-tpl">${renderInviteRow(blank)}</template>
   <script type="application/json" id="fr-inv-data">${jsonForScript(data)}</script>
 </section>`
 }
@@ -380,6 +430,12 @@ html.js .fr-inv-head{padding-inline-end:var(--space-base)}
 .fr-inv-pickbar{position:sticky;inset-block-end:var(--space-base);z-index:2;display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:center;justify-content:space-between;margin-block-end:var(--space-base);padding:var(--space-snug) var(--space-base);background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius-panel);box-shadow:var(--shadow-raised);transition:opacity var(--motion-enter) var(--ease-out),translate var(--motion-enter) var(--ease-out),display var(--motion-enter) allow-discrete}
 @starting-style{.fr-inv-pickbar{opacity:0;translate:0 .5rem}}
 .fr-inv .fr-inv-pickbar[hidden]{display:none;opacity:0;translate:0 .5rem}
+.fr-inv-gonelink{margin:0 0 var(--space-base)}
+.fr-inv-gonelist{display:grid;gap:var(--space-hair);margin:0 0 var(--space-base);padding:0;list-style:none}
+.fr-inv-gone{display:grid;grid-template-columns:minmax(0,1fr) 7rem auto auto;gap:var(--space-hair) var(--space-base);align-items:center;min-block-size:2.75rem;padding:var(--space-hair) var(--space-base);background:var(--paper-raised);border-radius:var(--radius-panel);font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
+.fr-inv-gone>span{display:inline-flex;gap:var(--space-tight);align-items:center;min-inline-size:0;overflow-wrap:anywhere}
+.fr-inv-gone>.fr-name{color:var(--ink)}
+@container (max-width:47.99rem){.fr-inv-gone{grid-template-columns:minmax(0,1fr) auto;padding-block:var(--space-snug)}.fr-inv-gone>span:nth-child(2){justify-self:end}.fr-inv-gone>span:nth-child(n+3){grid-column:1/-1}}
 .fr-inv-picked{margin:0;font-variation-settings:"MONO" var(--voice-mono),"wght" 650}
 .fr-inv-pickacts{display:flex;flex-wrap:wrap;gap:var(--space-tight)}
 .fr-inv-create:empty{display:none}
@@ -409,11 +465,14 @@ html.js .fr-inv-head{padding-inline-end:var(--space-base)}
 .fr-inv-state{display:inline-flex;align-items:center;gap:var(--space-tight);font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);font-variation-settings:"MONO" var(--voice-mono),"wght" 500}
 .fr-inv-row[data-status="revoked"] .fr-inv-state{color:var(--ink-mute)}
 .fr-inv-date{font-size:var(--type-micro-size);line-height:var(--type-micro-leading);color:var(--ink-mute);white-space:nowrap}
-.fr-inv-seenote{margin:0;position:relative;grid-row:2;align-self:end}
+/* The link to the sessions sits above the band of actions, which covers the state line only; a
+   note beside it keeps to one line. */
+.fr-inv-seenote{margin:0 0 var(--space-tight);position:relative;grid-row:2;align-self:end}
+.fr-inv-row:has(.fr-inv-seenote) .fr-inv-note:not([hidden]){-webkit-line-clamp:1;line-clamp:1}
 .fr-inv-notelink,.fr-inv-href{color:var(--ink);overflow-wrap:anywhere}
 .fr-inv-href{word-break:break-all;font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking)}
 .fr-inv-row .fr-inv-link{display:none;margin:0}
-.fr-inv-row .fr-inv-tools{display:block;position:absolute;inset-inline:0;inset-block-end:0;padding:var(--space-snug) var(--space-base);background:var(--paper-raised);opacity:0;transition:opacity var(--motion-micro) var(--ease-out)}
+.fr-inv-row .fr-inv-tools{display:block;position:absolute;inset-inline:0;inset-block-end:0;padding:0 var(--space-base) var(--space-snug);background:var(--paper-raised);opacity:0;transition:opacity var(--motion-micro) var(--ease-out)}
 .fr-inv-row:hover .fr-inv-tools,.fr-inv-row:focus-within .fr-inv-tools{opacity:1}
 .fr-inv-row .fr-inv-actions{display:flex;gap:var(--space-tight);margin:0}
 .fr-inv-row .fr-button{min-block-size:2.25rem;padding-block:0;padding-inline:var(--space-snug);font-size:var(--type-label-size)}
@@ -457,6 +516,7 @@ export const invitesScript = `// The invitations. The views, the list and the li
     const view = data.view
     let state = data.state
     const counts = data.counts
+    const goneLink = document.querySelector("#fr-inv-gonelink")
     const viewNav = document.querySelector(".fr-inv-views")
     const barline = document.getElementById("fr-inv-bar")
     const viewEmpty = document.getElementById("fr-inv-viewempty")
@@ -588,9 +648,13 @@ export const invitesScript = `// The invitations. The views, the list and the li
       if (head) head.textContent = String(total)
       const headWord = document.getElementById("fr-inv-answer-word")
       if (headWord) headWord.textContent = total === 1 ? "invitation" : "invitations"
-      barline.hidden = total === 0
-      empty.hidden = total !== 0
-      viewEmpty.hidden = total === 0 || all.length !== 0
+      barline.hidden = total + counts.deleted === 0
+      empty.hidden = total + counts.deleted !== 0
+      viewEmpty.hidden = view === "deleted" || total + counts.deleted === 0 || all.length !== 0
+      if (goneLink) {
+        goneLink.hidden = counts.deleted === 0
+        goneLink.querySelector('[data-slot="gone"]').textContent = String(counts.deleted)
+      }
       none.hidden = all.length === 0 || all.length !== dimmed
       paintPicked()
     }
@@ -868,20 +932,33 @@ export const invitesScript = `// The invitations. The views, the list and the li
       paintState(row, was)
       leave(row)
     }
+    function markDeleted(row) {
+      counts.revoked -= 1
+      counts.deleted += 1
+      leave(row)
+    }
     const ACTIONS = {
+      delete: { mark: markDeleted, one: W.deleted, many: W.deletedMany, failed: W.deleteFailed },
       revoke: { mark: markRevoked, one: W.revoked, many: W.revokedMany, failed: W.revokeFailed },
       restore: { mark: markRestored, one: W.restored, many: W.restoredMany, failed: W.restoreFailed },
+    }
+    // A 503 says why in words (deleting waits for a migration).
+    async function refused(response) {
+      if (response.status !== 503) return ""
+      try { return (await response.json()).error || "" } catch { return "" }
     }
     async function actOne(name, row, button) {
       const action = ACTIONS[name]
       const base = "/_/api/invites/" + encodeURIComponent(row.dataset.key)
       button.disabled = true
       let ok = false
+      let reason = ""
       try {
         const response = name === "revoke" ? await fetch(base, { method: "DELETE" }) : await fetch(base + "/" + name, { method: "POST" })
         ok = response.ok
+        reason = await refused(response)
       } catch {}
-      if (!ok) { button.disabled = false; say(action.failed); return }
+      if (!ok) { button.disabled = false; say(reason || action.failed); return }
       focusAfter(row)
       action.mark(row)
       say(action.one.replace("{name}", row.dataset.name))
@@ -892,15 +969,17 @@ export const invitesScript = `// The invitations. The views, the list and the li
       bulkBusy = true
       const action = ACTIONS[name]
       let done = []
+      let reason = ""
       try {
         const response = await fetch("/_/api/invites/" + name, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ keys: chosen.map((row) => row.dataset.key) }) })
         if (response.ok) done = (await response.json()).done
+        else reason = await refused(response)
       } catch {}
       bulkBusy = false
       const gone = chosen.filter((row) => done.includes(row.dataset.key))
       for (const row of gone) action.mark(row)
       const left = chosen.length - gone.length
-      say([gone.length ? plural(action.many, gone.length) : "", left ? plural(W.someFailed, left) : ""].filter(Boolean).join(" "))
+      say(reason || [gone.length ? plural(action.many, gone.length) : "", left ? plural(W.someFailed, left) : ""].filter(Boolean).join(" "))
       paintPicked()
       if (gone.length) {
         const next = rows().find((row) => !row.hidden)
@@ -920,14 +999,13 @@ export const invitesScript = `// The invitations. The views, the list and the li
         return
       }
       if (chosen.length === 0) return
-      if (name === "revoke") {
-        confirmAction({
-          title: plural(W.revokeManyTitle, chosen.length),
-          text: plural(W.revokeManyText, chosen.length),
-          ok: plural(W.revokeManyOk, chosen.length),
-          run: () => actMany(name, chosen),
-        })
-      } else actMany(name, chosen)
+      const asks = {
+        revoke: [W.revokeManyTitle, W.revokeManyText, W.revokeManyOk],
+        delete: [W.deleteTitle, W.deleteText, W.deleteOk],
+      }[name]
+      if (!asks) { actMany(name, chosen); return }
+      const [title, text, ok] = asks.map((forms) => plural(forms, chosen.length))
+      confirmAction({ title, text, ok, run: () => actMany(name, chosen) })
     })
     list.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : null
@@ -947,6 +1025,16 @@ export const invitesScript = `// The invitations. The views, the list and the li
       }
       const restoreButton = target.closest("[data-restore]")
       if (restoreButton) { actOne("restore", row, restoreButton); return }
+      const removeButton = target.closest("[data-remove]")
+      if (removeButton) {
+        confirmAction({
+          title: plural(W.deleteTitle, 1),
+          text: plural(W.deleteText, 1),
+          ok: plural(W.deleteOk, 1),
+          run: () => actOne("delete", row, removeButton),
+        })
+        return
+      }
       const revokeButton = target.closest("[data-revoke]")
       if (!revokeButton) return
       confirmAction({

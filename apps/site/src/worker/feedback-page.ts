@@ -12,7 +12,8 @@ import type { FeedbackConfig } from "@strm/feedback"
 import { feedbackConfig } from "../testing/config.ts"
 import type { FeedbackReport } from "./feedback-data.ts"
 import { exportJson, exportMarkdown } from "./feedback-export.ts"
-import { personaName } from "./feedback-labels.ts"
+import { INVITE_WORDS, personaName } from "./feedback-labels.ts"
+import { readKey } from "../lib/invite-key.ts"
 import type { InviteView } from "./feedback.ts"
 import {
   INVITE_CREATE_SLOT,
@@ -138,6 +139,8 @@ export function renderPage(report: FeedbackReport, options: PageOptions = {}): s
   const room = options.room ?? "notes"
   const roomModel = ROOMS.find((r) => r.id === ROOM_ID[room]) ?? null
   const invites = options.invites === undefined ? [] : options.invites
+  // A deleted invitation counts nowhere (ADR 0029); the Invitations room lists it on its own.
+  const kept = invites?.filter((invite) => !invite.deletedAt) ?? null
   const url = options.url ?? new URL(roomModel?.path ?? "/_/feedback/", "https://strm.dev")
   const common = {
     url,
@@ -154,14 +157,14 @@ export function renderPage(report: FeedbackReport, options: PageOptions = {}): s
     const count =
       invites === null
         ? ""
-        : ` · <span id="fr-inv-answer">${invites.length}</span> <span id="fr-inv-answer-word">${invites.length === 1 ? "invitation" : "invitations"}</span>`
+        : ` · <span id="fr-inv-answer">${kept!.length}</span> <span id="fr-inv-answer-word">${kept!.length === 1 ? "invitation" : "invitations"}</span>`
     return renderFrame({
       ...common,
       meta: `${readAt(report)}${count}`,
       // The creation dialog's opener is the room's action; the script puts it here (none without JavaScript).
       tools: invites === null ? "" : INVITE_CREATE_SLOT,
       body: `<div class="fr">
-${renderInvites(report, config, invites, options.persona ?? null, url.searchParams)}
+${renderInvites(report, config, invites, url.searchParams)}
 ${CONFIRM_DIALOG}
 </div>`,
       script: `${SCRIPT_HEAD}\n${invitesScript}\n\n${sharedScriptMotion}`,
@@ -184,13 +187,28 @@ ${CONFIRM_DIALOG}
     })
   }
 
+  // `?invite=<key>` (#532): the notes and the sessions without a note of one invitation.
+  const invite = readKey(url.searchParams.get("invite"))
   const focused = report.notes.some((n) => n.submissionId === options.focus)
-  const persona = focused ? null : (options.persona ?? null)
-  const shown = persona === null ? report.notes : report.notes.filter((n) => n.persona === persona)
+  const persona = invite || focused ? null : (options.persona ?? null)
+  const shown = invite
+    ? report.notes.filter((n) => n.inviteKey === invite)
+    : persona === null
+      ? report.notes
+      : report.notes.filter((n) => n.persona === persona)
+  const silent = invite ? report.silent.filter((s) => s.inviteKey === invite) : report.silent
+  const invited = invites?.find((i) => i.key === invite)?.name ?? INVITE_WORDS.unknownInvitation
   const exportOptions = { generatedAt: report.generatedAt, persona, config }
-  const slug = `${persona ?? "all"}-${report.generatedAt.slice(0, 10)}`
+  const slug = `${invite || (persona ?? "all")}-${report.generatedAt.slice(0, 10)}`
   const dataUrl = (type: string, text: string): string =>
     `data:${type};charset=utf-8,${encodeURIComponent(text)}`
+  const count = (forms: { one: string; other: string }, n: number): string =>
+    (n === 1 ? forms.one : forms.other).replace("{n}", String(n))
+  const held = [
+    shown.length ? count(INVITE_WORDS.withNotes, shown.length) : "",
+    silent.length ? count(INVITE_WORDS.withoutNote, silent.length) : "",
+  ].filter(Boolean)
+  const inviteLine = `<p class="fr-invite-on">${esc(INVITE_WORDS.oneInvitation.replace("{name}", invited))}${held.length ? ` ${held.join(", ")}.` : ""} <a href="/_/feedback/">${INVITE_WORDS.clearInvite}</a></p>`
   const heading =
     persona === null
       ? "Notes, newest first"
@@ -204,23 +222,21 @@ ${CONFIRM_DIALOG}
     meta: `${readAt(report)} · ${plural(report.summary.notes, "note", "notes")}, ${plural(report.summary.sessions, "session", "sessions")}`,
     tools: exportsHtml,
     body: `<div class="fr">
-${renderStatus(shown, persona === null ? report.silent : [], invites, config)}
-${renderFilters(report, config, persona)}
-${renderMatrix(shown, config)}
+${invite ? inviteLine : `${renderStatus(shown, persona === null ? report.silent : [], kept, config)}\n${renderFilters(report, config, persona)}\n${renderMatrix(shown, config)}`}
 <section aria-labelledby="notes-h">
   <div class="fr-notes-head">
     <h2 id="notes-h" class="fr-h2">${heading} <span class="fr-count">${shown.length}</span><span class="fr-new-count" id="fr-notes-new" hidden></span></h2>
     ${shown.length > 1 ? MODE_TOGGLE : ""}
   </div>
-  ${shown.length === 0 ? `<p class="fr-empty">${report.notes.length === 0 ? "No notes yet." : "No notes from this persona."}</p>` : `<div class="fr-notes" id="notes" data-mode="list">\n${shown.map((note, index) => renderNote(note, noteId(shown, index), config)).join("\n")}\n</div>${shown.length > 1 ? PAGER(shown.length) : ""}`}
+  ${shown.length === 0 ? `<p class="fr-empty">${invite ? INVITE_WORDS.noNoteHere : report.notes.length === 0 ? "No notes yet." : "No notes from this persona."}</p>` : `<div class="fr-notes" id="notes" data-mode="list">\n${shown.map((note, index) => renderNote(note, noteId(shown, index), config)).join("\n")}\n</div>${shown.length > 1 ? PAGER(shown.length) : ""}`}
 </section>
-${renderSilent(report.silent)}
-${renderLegacy(report.legacy)}
+${renderSilent(silent, invite !== "")}
+${invite ? "" : renderLegacy(report.legacy)}
 <p class="fr-meta fr-foot"><a href="/_/api/feedback-list" download="feedback-raw-${esc(report.generatedAt.slice(0, 10))}.json">All stored data as raw JSON</a> · <a href="/_/api/usage.json">Usage rows as JSON</a></p>
 <p class="fr-meta fr-measure-off">Opening this page turns measuring off in this browser.</p>
 ${CONFIRM_DIALOG}
 </div>`,
-    script: `${HASH_SCRIPT}\n${SCRIPT_NOTES}`,
+    script: `${HASH_SCRIPT}\n${invite ? SCRIPT_ONE_INVITE : SCRIPT_NOTES}`,
   })
 }
 
@@ -251,6 +267,7 @@ ${[
   sharedStyleTail,
   boardStyle,
 ].join("\n")}
+.fr-invite-on{margin:0 0 var(--space-block)}
 `
 
 // The script carries three functions as their source text (`inviteLine`, `freshLine`,
@@ -267,4 +284,10 @@ ${sharedScriptHead}`
 const SCRIPT_NOTES = `${SCRIPT_HEAD}
 
 ${[sharedScriptMotion, statusScript, variantsScript, notesScript].join("\n\n")}
+`
+
+/** The notes of one invitation: no status block, so the visit is not stored as "seen". */
+const SCRIPT_ONE_INVITE = `${SCRIPT_HEAD}
+
+${[sharedScriptMotion, notesScript].join("\n\n")}
 `

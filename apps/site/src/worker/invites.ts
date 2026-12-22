@@ -13,6 +13,8 @@ export interface Invite {
   firstSeenAt: string | null
   lastSeenAt: string | null
   revokedAt: string | null
+  /** Set when a revoked invitation was deleted (ADR 0029). Absent until migration 0007 is applied. */
+  deletedAt?: string | null
 }
 
 export interface InviteStore {
@@ -24,8 +26,11 @@ export interface InviteStore {
   seen(key: string): Promise<void>
   /** Sets `revoked_at` once. False when the key is unknown. */
   revoke(key: string): Promise<boolean>
-  /** Clears `revoked_at`, so the link works again. False when the key is unknown. */
+  /** Clears `revoked_at`, so the link works again. False when the key is unknown or deleted. */
   restore(key: string): Promise<boolean>
+  /** Marks a revoked invitation deleted. False when the key is unknown, not revoked or already
+   *  deleted. Throws `DeleteUnavailable` before migration 0007. */
+  delete(key: string): Promise<boolean>
 }
 
 // The key's shape is shared with the browser (the tester's link carries it), so it lives in
@@ -34,6 +39,16 @@ export { KEY_ALPHABET, KEY_LENGTH, readKey }
 
 const MAX_ROUNDS = 64
 const CREATE_ATTEMPTS = 5
+
+/** The database has no `deleted_at` column yet: migration 0007 is applied by hand. */
+export class DeleteUnavailable extends Error {
+  constructor() {
+    super("migration 0007 is not applied")
+  }
+}
+
+const noColumn = (error: unknown): boolean =>
+  error instanceof Error && /no such column:?\s*deleted_at/i.test(error.message)
 
 /** A random key. Bytes at or above the largest multiple of the alphabet size are redrawn, so no letter is likelier. */
 export function newKey(fill: (bytes: Uint8Array) => Uint8Array = fillRandom): string {
@@ -78,6 +93,8 @@ export interface InviteDb {
 const COLUMNS = `key, name, variant, note, created_at AS createdAt, first_seen_at AS firstSeenAt,
   last_seen_at AS lastSeenAt, revoked_at AS revokedAt`
 
+// `find` never names `deleted_at`: the tester path looks keys up with it, and must work on a
+// database without the column. A deleted row is revoked too, so `revoked_at` closes its link.
 export const SQL = {
   create:
     "INSERT INTO invites (key, name, variant, note) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO NOTHING",
@@ -87,6 +104,11 @@ export const SQL = {
   last_seen_at = datetime('now') WHERE key = ?`,
   revoke: "UPDATE invites SET revoked_at = COALESCE(revoked_at, datetime('now')) WHERE key = ?",
   restore: "UPDATE invites SET revoked_at = NULL WHERE key = ?",
+  restoreKept: "UPDATE invites SET revoked_at = NULL WHERE key = ? AND deleted_at IS NULL",
+  listWithDeleted: `SELECT ${COLUMNS}, deleted_at AS deletedAt FROM invites
+  ORDER BY created_at DESC, rowid DESC`,
+  delete: `UPDATE invites SET deleted_at = datetime('now')
+  WHERE key = ? AND revoked_at IS NOT NULL AND deleted_at IS NULL`,
 } as const
 
 export function d1Invites(db: InviteDb): InviteStore {
@@ -104,7 +126,12 @@ export function d1Invites(db: InviteDb): InviteStore {
       throw new Error("no free invite key")
     },
     async list() {
-      return (await db.prepare(SQL.list).all<Invite>()).results
+      try {
+        return (await db.prepare(SQL.listWithDeleted).all<Invite>()).results
+      } catch (error) {
+        if (!noColumn(error)) throw error
+        return (await db.prepare(SQL.list).all<Invite>()).results
+      }
     },
     find,
     async seen(key) {
@@ -115,8 +142,23 @@ export function d1Invites(db: InviteDb): InviteStore {
       return (result.meta?.changes ?? 0) > 0
     },
     async restore(key) {
-      const result = await db.prepare(SQL.restore).bind(key).run()
+      let result
+      try {
+        result = await db.prepare(SQL.restoreKept).bind(key).run()
+      } catch (error) {
+        if (!noColumn(error)) throw error
+        result = await db.prepare(SQL.restore).bind(key).run()
+      }
       return (result.meta?.changes ?? 0) > 0
+    },
+    async delete(key) {
+      try {
+        const result = await db.prepare(SQL.delete).bind(key).run()
+        return (result.meta?.changes ?? 0) > 0
+      } catch (error) {
+        if (noColumn(error)) throw new DeleteUnavailable()
+        throw error
+      }
     },
   }
 }
@@ -176,8 +218,14 @@ export function memoryInvites(
     },
     async restore(key) {
       const row = rows.find((r) => r.key === key)
-      if (!row) return false
+      if (!row || row.deletedAt) return false
       row.revokedAt = null
+      return true
+    },
+    async delete(key) {
+      const row = rows.find((r) => r.key === key)
+      if (!row || row.revokedAt === null || row.deletedAt) return false
+      row.deletedAt = stamp()
       return true
     },
   }

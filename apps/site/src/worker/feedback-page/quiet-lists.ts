@@ -50,7 +50,7 @@ export function renderLegacy(legacy: LegacyNote[]): string {
 </section>`
 }
 
-export function renderSilent(silent: SilentSession[]): string {
+export function renderSilent(silent: SilentSession[], open = false): string {
   if (silent.length === 0) return ""
   const rows = silent
     .map((s) => {
@@ -65,7 +65,7 @@ export function renderSilent(silent: SilentSession[]): string {
     })
     .join("")
   return `<section class="fr-silent" aria-labelledby="silent-h">
-  <details class="ui-expand">
+  <details class="ui-expand"${open ? " open" : ""}>
     <summary class="ui-expand__trigger" id="silent-h">${silent.length} ${silent.length === 1 ? "session" : "sessions"} without a note</summary>
     <div class="ui-expand__panel"><div class="ui-expand__content">
     <ul class="fr-silent-list">${rows}</ul>
