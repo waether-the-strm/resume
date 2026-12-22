@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test"
 
-// Segments (ui-segs, @strm/ui/segs.js) on /ui/primitives: one row that scrolls, the frame's
+// Segments (ui-segs, @strm/ui/segs.js) on /ui/controls: one row that scrolls, the frame's
 // corner computed from the option's, the chosen fill one thumb that follows the mark.
 
 const narrow = (page: import("@playwright/test").Page) =>
@@ -22,11 +22,11 @@ async function offset(track: Locator) {
   })
 }
 
-test.describe("segments on /ui/primitives", () => {
+test.describe("segments on /ui/controls", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } })
 
   test.beforeEach(async ({ page }) => {
-    await page.goto("/ui/primitives/#h-segs")
+    await page.goto("/ui/controls/#h-segs")
     await expect(page.locator("#h-segs")).toBeVisible()
   })
 
@@ -87,7 +87,7 @@ test.describe("segments under reduced motion", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } })
 
   test("the thumb moves at once", async ({ page }) => {
-    await page.goto("/ui/primitives/#h-segs")
+    await page.goto("/ui/controls/#h-segs")
     const track = page.locator("[data-segs-demo] .ui-segs__track").first()
     await track.locator(".ui-segs__item", { hasText: "One by one" }).click()
     expect(await offset(track)).toBeLessThan(1)
@@ -98,7 +98,7 @@ test.describe("segments without JavaScript", () => {
   test.use({ javaScriptEnabled: false })
 
   test("the chosen option fills itself", async ({ page }) => {
-    await page.goto("/ui/primitives/#h-segs")
+    await page.goto("/ui/controls/#h-segs")
     const track = page.locator("[data-segs-demo] .ui-segs__track").first()
     await expect(track.locator(".ui-segs__thumb")).toHaveCount(0)
     const fill = await track

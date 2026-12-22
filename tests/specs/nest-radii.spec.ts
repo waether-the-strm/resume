@@ -36,9 +36,9 @@ async function setNestPad(page: import("@playwright/test").Page, px: number) {
   }, px)
 }
 
-test.describe("concentric radii on /ui/primitives", () => {
+test.describe("concentric radii on /ui/surfaces", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/ui/primitives/#h-nest")
+    await page.goto("/ui/surfaces/#h-nest")
     await expect(page.locator("#h-nest")).toBeVisible()
   })
 

@@ -121,7 +121,7 @@ Only the panel and this README are in the lab's folder.
 `sim`, `shape`, `strain` and `hint` are pure (`creak` has a pure part, `creakMoment`): no DOM, no
 clock, no randomness in the motion. Only `split-pill.ts` touches the page.
 
-In strm-ui: `.ui-pill.is-quiet` (`components/pill.css`, accepted by Jan, shown at `/ui/primitives`)
+In strm-ui: `.ui-pill.is-quiet` (`components/pill.css`, accepted by Jan, shown at `/ui/controls`)
 and `ui-split` (`components/split.css`), with their tokens in `tokens/component.css`.
 
 ## How it works

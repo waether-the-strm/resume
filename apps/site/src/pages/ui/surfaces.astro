@@ -1,0 +1,233 @@
+---
+// The design system, its surfaces. Each section is a Specimen: its head, tokens and files come
+// from the catalogue (lib/ui-catalogue.ts); the stage is the real primitive, often assembled by the
+// same component the home page uses.
+import UiPage from "../../components/ui-docs/UiPage.astro"
+import Specimen from "../../components/ui-docs/Specimen.astro"
+import Card from "../../components/Card.astro"
+import Message from "../../components/Message.astro"
+import Work from "../../components/Work.astro"
+import "@strm/ui/utilities/nest.css"
+---
+
+<UiPage page="surfaces" kind="parts">
+  <Specimen id="nest" class="nest-lab">
+    <div class="nest-controls">
+      <label class="type-label" for="nest-pad-range">Padding around the row</label>
+      <input id="nest-pad-range" type="range" min="2" max="14" step="1" value="5" />
+      <span class="nest-pad-readout type-micro" aria-live="polite">5px</span>
+    </div>
+    <div class="nest-specimens" data-nest-specimens>
+      <div>
+        <p class="state">Bar · round ends</p>
+        <div class="ui-nest ui-nest--round-start ui-nest--round-end" data-nest-demo>
+          <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Move">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                d="M2 5.5h12M2 8h12M2 10.5h12"></path>
+            </svg>
+          </button>
+          <button type="button" class="ui-nest__mid">Feedback</button>
+          <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path stroke="currentColor" stroke-width="1.5" d="M4 4l8 8M12 4l-8 8"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div>
+        <p class="state">Bar · soft corner at the start</p>
+        <div class="ui-nest ui-nest--round-end" data-nest-demo>
+          <button type="button" class="ui-nest__mid">Feedback</button>
+          <button type="button" class="ui-nest__icon ui-nest__icon--round" aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path stroke="currentColor" stroke-width="1.5" d="M4 4l8 8M12 4l-8 8"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div>
+        <p class="state">Panel · title bar</p>
+        <div class="ui-panel nest-panel" data-nest-panel style="--panel-bar-pad: var(--nest-pad)">
+          <header class="ui-panel__bar">
+            <button type="button" class="ui-panel__icon" aria-label="Move">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  d="M2 5.5h12M2 8h12M2 10.5h12"></path>
+              </svg>
+            </button>
+            <h2 class="ui-panel__title type-body">Feedback</h2>
+            <button type="button" class="ui-panel__icon" aria-label="Fold">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path stroke="currentColor" stroke-width="1.5" d="M3 8h10"></path>
+              </svg>
+            </button>
+          </header>
+          <p class="nest-panel__body type-body">
+            The panel corner is computed from these soft-square icons.
+          </p>
+        </div>
+      </div>
+    </div>
+  </Specimen>
+  <Specimen id="card">
+    <Card locale="en" />
+  </Specimen>
+  <Specimen id="message">
+    <Message locale="en" />
+  </Specimen>
+  <Specimen id="work">
+    <Work locale="en" />
+  </Specimen>
+  <Specimen id="rule">
+    <div class="rules">
+      <hr class="ui-rule" />
+      <hr class="ui-rule is-strong" />
+    </div>
+  </Specimen>
+  <Specimen id="expand">
+    <div class="motion">
+      <details class="ui-expand">
+        <summary class="ui-expand__trigger">Without a script</summary>
+        <div class="ui-expand__panel">
+          <div class="ui-expand__content">
+            <p>
+              This one is a details element. It opens and closes with no JavaScript. The row pushes
+              what is below it, and the sentence fades.
+            </p>
+          </div>
+        </div>
+      </details>
+      <div class="ui-expand">
+        <button
+          type="button"
+          class="ui-expand__trigger"
+          data-expand
+          aria-expanded="false"
+          aria-controls="motion-note"
+        >
+          With a button
+        </button>
+        <div class="ui-expand__panel" id="motion-note" inert>
+          <div class="ui-expand__content">
+            <p>
+              The button sets aria-expanded. Same row, same fade. Closing is a little faster than
+              opening.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="motion-actions">
+        <button type="button" class="motion-open" data-overlay-open="motion-dialog">Dialog</button>
+        <button type="button" class="motion-open" data-overlay-open="motion-sheet">
+          Bottom sheet
+        </button>
+        <button type="button" class="motion-open" data-overlay-open="motion-side">Side sheet</button
+        >
+        <button type="button" class="motion-open motion-anchor" popovertarget="motion-menu">
+          Menu
+        </button>
+      </div>
+    </div>
+
+    <dialog class="ui-overlay" id="motion-dialog" aria-labelledby="motion-dialog-title">
+      <div class="ui-panel motion-card">
+        <h3 id="motion-dialog-title" class="type-lead">From the centre</h3>
+        <p>The dialog scales up a little and the veil fades. It leaves faster than it arrived.</p>
+        <button type="button" class="motion-open" data-overlay-close>Close</button>
+      </div>
+    </dialog>
+    <dialog
+      class="ui-overlay ui-overlay--from-bottom motion-sheet"
+      id="motion-sheet"
+      aria-labelledby="motion-sheet-title"
+    >
+      <div class="ui-panel motion-card">
+        <h3 id="motion-sheet-title" class="type-lead">From the bottom edge</h3>
+        <p>A sheet nudges up from the edge it sits on, then nudges back down.</p>
+        <button type="button" class="motion-open" data-overlay-close>Close</button>
+      </div>
+    </dialog>
+    <dialog
+      class="ui-overlay ui-overlay--from-end motion-side"
+      id="motion-side"
+      aria-labelledby="motion-side-title"
+    >
+      <div class="ui-panel motion-card">
+        <h3 id="motion-side-title" class="type-lead">From the side</h3>
+        <p>The same nudge, from the inline end. A few pixels, not a flight across the page.</p>
+        <button type="button" class="motion-open" data-overlay-close>Close</button>
+      </div>
+    </dialog>
+    <div
+      id="motion-menu"
+      class="ui-overlay motion-menu"
+      popover
+      aria-labelledby="motion-menu-title"
+    >
+      <div class="ui-panel motion-card">
+        <h3 id="motion-menu-title" class="type-lead">From the control</h3>
+        <p>The menu scales from the button that opened it.</p>
+        <button
+          type="button"
+          class="motion-open"
+          popovertarget="motion-menu"
+          popovertargetaction="hide"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </Specimen>
+</UiPage>
+
+<script>
+  const padRange = document.querySelector<HTMLInputElement>("#nest-pad-range")
+  const padReadout = document.querySelector(".nest-pad-readout")
+  const syncNestPad = (px: string) => {
+    const value = `${px}px`
+    padReadout && (padReadout.textContent = value)
+    for (const node of document.querySelectorAll<HTMLElement>("[data-nest-demo]")) {
+      node.style.setProperty("--nest-pad", value)
+    }
+    const panel = document.querySelector<HTMLElement>("[data-nest-panel]")
+    panel?.style.setProperty("--panel-bar-pad", value)
+  }
+  padRange?.addEventListener("input", () => syncNestPad(padRange.value))
+  syncNestPad(padRange?.value ?? "5")
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-expand]")) {
+    button.addEventListener("click", () => {
+      const open = button.getAttribute("aria-expanded") !== "true"
+      button.setAttribute("aria-expanded", String(open))
+      const panel = document.getElementById(button.getAttribute("aria-controls") ?? "")
+      if (!panel) return
+      if (open) panel.removeAttribute("inert")
+      else panel.setAttribute("inert", "")
+    })
+  }
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-overlay-open]")) {
+    button.addEventListener("click", () => {
+      const dialog = document.getElementById(button.getAttribute("data-overlay-open") ?? "")
+      if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal()
+    })
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-overlay-close]")) {
+    button.addEventListener("click", () => {
+      const dialog = button.closest("dialog")
+      if (dialog instanceof HTMLDialogElement) dialog.close()
+    })
+  }
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog.ui-overlay")) {
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close()
+    })
+  }
+</script>

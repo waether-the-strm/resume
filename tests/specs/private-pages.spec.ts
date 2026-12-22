@@ -17,8 +17,12 @@ const viewports = [
 
 const pages = [
   { path: "/lab/", title: "Lab", rail: "Lab", tab: null },
-  { path: "/ui/", title: "Tokens", rail: "Design system", tab: "Tokens" },
-  { path: "/ui/primitives/", title: "Primitives", rail: "Design system", tab: "Primitives" },
+  { path: "/ui/", title: "Overview", rail: "Design system", tab: "Overview" },
+  { path: "/ui/tokens/", title: "Tokens", rail: "Design system", tab: "Tokens" },
+  { path: "/ui/controls/", title: "Controls", rail: "Design system", tab: "Controls" },
+  { path: "/ui/surfaces/", title: "Surfaces", rail: "Design system", tab: "Surfaces" },
+  { path: "/ui/navigation/", title: "Navigation", rail: "Design system", tab: "Navigation" },
+  { path: "/ui/motion/", title: "Motion", rail: "Design system", tab: "Motion" },
 ] as const
 
 async function stylesheetOf(page: Page): Promise<string> {
@@ -226,7 +230,14 @@ for (const viewport of viewports) {
 
         if (built.tab) {
           const tabs = page.getByRole("navigation", { name: "Design system pages" })
-          await expect(tabs.getByRole("link")).toHaveText(["Tokens", "Primitives"])
+          await expect(tabs.getByRole("link")).toHaveText([
+            "Overview",
+            "Tokens",
+            "Controls",
+            "Surfaces",
+            "Navigation",
+            "Motion",
+          ])
           await expect(tabs.locator("[aria-current='page']")).toHaveText(built.tab)
           await expect(crumbs.getByRole("link", { name: "Design system" })).toHaveAttribute(
             "href",

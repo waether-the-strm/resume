@@ -460,6 +460,20 @@ ${freshScript()}
 
   // Segments (strm-ui ui-segs): the module's own source, inlined; it reads nothing outside itself.
   ;(${segs.toString()})()
+  // A room's tabs (built pages): one row; the edge with more fades, the current tab in view.
+  for (const row of document.querySelectorAll(".pf-tabs ul")) {
+    const more = () => {
+      const end = row.scrollWidth - row.clientWidth
+      const value = end < 1 ? "" : row.scrollLeft < 1 ? "end" : row.scrollLeft > end - 1 ? "start" : "both"
+      if (value) row.dataset.more = value
+      else delete row.dataset.more
+    }
+    const here = row.querySelector('[aria-current="page"]')
+    if (here) row.scrollLeft = Math.max(0, here.offsetLeft - row.offsetLeft - (row.clientWidth - here.offsetWidth) / 2)
+    more()
+    row.addEventListener("scroll", more, { passive: true })
+    addEventListener("resize", more)
+  }
 
   // The sheet: a copy of the rail, built when first opened, closed by Escape (the dialog does),
   // a link, or the backdrop.

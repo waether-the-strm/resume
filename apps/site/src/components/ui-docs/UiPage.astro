@@ -1,0 +1,161 @@
+---
+// A page of the design system: the room's tabs, the page's line, the theme and motion switches
+// (segments, the primitive), the page's sections, and the rail of those sections on the right
+// (the rail, the primitive). Everything in the head comes from the catalogue.
+import Private from "../../layouts/Private.astro"
+import { entriesOf, uiPage, uiTabs, type UiPageId } from "../../lib/ui-catalogue"
+import "@strm/ui/app.css"
+import "../../styles/ui-docs.css"
+
+interface Props {
+  page: UiPageId
+  /** The sections, for the rail: a primitive page lists its catalogue entries by default. */
+  sections?: { id: string; name: string }[]
+  /** Which page styles apply. */
+  kind: "overview" | "tokens" | "parts"
+}
+
+const { page: id, kind } = Astro.props
+const page = uiPage(id)
+const sections =
+  Astro.props.sections ?? entriesOf(id).map((entry) => ({ id: entry.id, name: entry.name }))
+const axes = [
+  { axis: "theme", label: "Theme", values: ["", "light", "dark"] },
+  { axis: "motion", label: "Motion", values: ["", "full", "reduced"] },
+] as const
+---
+
+<Private title={`strm-ui · ${page.label}`} heading={page.label} tabs={uiTabs()}>
+  <div class:list={["ui-page", `ui-page--${kind}`]}>
+    <div class="ui-top">
+      <p class="pf-lead">{page.line}</p>
+      <div class="ui-switches">
+        {
+          axes.map(({ axis, label, values }) => (
+            <div class="ui-switch-row">
+              <span class="type-micro" id={`ui-axis-${axis}`}>
+                {label}
+              </span>
+              <div
+                class="ui-segs"
+                role="group"
+                aria-labelledby={`ui-axis-${axis}`}
+                data-switch={axis}
+              >
+                <div class="ui-segs__track">
+                  {values.map((value) => (
+                    <button
+                      type="button"
+                      class="ui-segs__item"
+                      data-value={value}
+                      aria-pressed={value === "" ? "true" : "false"}
+                    >
+                      {value || "auto"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+    <slot />
+    {
+      sections.length > 1 && (
+        <div class="ui-docs-rail" data-tour="docs">
+          <nav class="ui-rail ui-rail--beside" aria-label={`${page.label}, sections`} data-ui-rail>
+            <button
+              type="button"
+              class="ui-rail__arrow"
+              data-dir="-1"
+              aria-label="Previous section"
+            />
+            {sections.map((section) => (
+              <a
+                class="ui-rail__stop is-chapter"
+                href={`#ui-${section.id}`}
+                data-target={`ui-${section.id}`}
+                aria-label={section.name}
+              >
+                <span class="ui-rail__label">
+                  <span>{section.name}</span>
+                </span>
+                <span class="ui-rail__mark">
+                  <span class="ui-rail__tick" aria-hidden="true" />
+                </span>
+              </a>
+            ))}
+            <button type="button" class="ui-rail__arrow" data-dir="1" aria-label="Next section" />
+          </nav>
+        </div>
+      )
+    }
+  </div>
+</Private>
+
+<script>
+  import { bindSwitches, createPrefs } from "../../lib/prefs"
+
+  bindSwitches(createPrefs())
+
+  // The rail of sections: the section on show is current (its tick long, its label shown), the
+  // arrows step to the one before or after, a stop lands with the rail's cue. Scrolling asks the
+  // motion setting, as everything else here does.
+  const rail = document.querySelector<HTMLElement>("[data-ui-rail]")
+  if (rail) {
+    const stops = [...rail.querySelectorAll<HTMLAnchorElement>(".ui-rail__stop")]
+    const targets = stops.map((stop) => document.getElementById(stop.dataset["target"] ?? ""))
+    const [back, next] = [...rail.querySelectorAll<HTMLButtonElement>(".ui-rail__arrow")]
+    const root = document.documentElement
+    const still = () =>
+      root.dataset["motion"] === "reduced" ||
+      (root.dataset["motion"] !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches)
+    let current = -1
+    const mark = (index: number) => {
+      if (index === current) return
+      current = index
+      stops.forEach((stop, at) => {
+        if (at === index) stop.setAttribute("aria-current", "true")
+        else stop.removeAttribute("aria-current")
+        stop.classList.toggle("is-nearest", at === index)
+        if (at !== index) stop.classList.remove("is-landed")
+      })
+      if (back) back.disabled = index <= 0
+      if (next) next.disabled = index >= stops.length - 1
+    }
+    // The current section is the last one whose top has passed a third of the window.
+    const onScroll = () => {
+      const line = innerHeight / 3
+      let index = 0
+      targets.forEach((target, at) => {
+        if (target && target.getBoundingClientRect().top <= line) index = at
+      })
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2)
+        index = stops.length - 1
+      mark(index)
+    }
+    const go = (index: number) => {
+      const target = targets[index]
+      if (!target) return
+      for (const stop of stops) stop.classList.remove("is-landed")
+      stops[index]?.classList.add("is-landed")
+      target.scrollIntoView({ behavior: still() ? "instant" : "smooth", block: "start" })
+      history.replaceState(null, "", `#${target.id}`)
+    }
+    rail.addEventListener("click", (event) => {
+      const element = event.target instanceof Element ? event.target : null
+      const stop = element?.closest<HTMLAnchorElement>(".ui-rail__stop")
+      const arrow = element?.closest<HTMLButtonElement>(".ui-rail__arrow")
+      if (stop) {
+        event.preventDefault()
+        go(stops.indexOf(stop))
+      } else if (arrow) {
+        go(Math.min(stops.length - 1, Math.max(0, current + Number(arrow.dataset["dir"]))))
+      }
+    })
+    addEventListener("scroll", onScroll, { passive: true })
+    addEventListener("resize", onScroll)
+    onScroll()
+  }
+</script>

@@ -1,0 +1,83 @@
+import { expect, test } from "@playwright/test"
+import { UI_ENTRIES, UI_PAGES } from "../../apps/site/src/lib/ui-catalogue.ts"
+
+// The design system's pages (/ui): one room of tabs drawn from the catalogue, every primitive in
+// a section of one anatomy, a rail of sections on the right, and the system's own primitives
+// doing the work (segments for the switches, the rail, the stats, the tabs in one row).
+
+test("the Overview indexes every primitive of the catalogue, linked to its section", async ({
+  page,
+}) => {
+  await page.goto("/ui/")
+  for (const entry of UI_ENTRIES) {
+    const page_ = UI_PAGES.find((each) => each.id === entry.page)!
+    await expect(page.locator(`#ui-index a[href="${page_.path}#ui-${entry.id}"]`)).toHaveText(
+      entry.name
+    )
+  }
+})
+
+for (const ui of UI_PAGES.filter((each) => each.id !== "overview" && each.id !== "tokens")) {
+  test(`${ui.path}: each primitive has its section, head, stage and what it reads`, async ({
+    page,
+  }) => {
+    await page.goto(ui.path)
+    const entries = UI_ENTRIES.filter((entry) => entry.page === ui.id)
+    await expect(page.locator("[data-ui-section]")).toHaveCount(entries.length)
+    for (const entry of entries) {
+      const section = page.locator(`#ui-${entry.id}`)
+      await expect(section.locator(`#h-${entry.id}`)).toHaveText(entry.name)
+      await expect(section.locator(".ui-spec__classes code").first()).toHaveText(entry.classes[0]!)
+      await expect(section.locator(".ui-spec__lead").first()).not.toBeEmpty()
+      await expect(section.locator(".ui-spec__reads summary")).toContainText(
+        `${entry.files.length} file`
+      )
+    }
+    await expect(page.locator("[data-ui-rail] .ui-rail__stop")).toHaveCount(entries.length)
+  })
+}
+
+test("the rail of sections follows the scroll, and its arrows step", async ({ page }) => {
+  await page.goto("/ui/controls/")
+  const rail = page.locator("[data-ui-rail]")
+  await expect(rail.locator('[aria-current="true"]')).toHaveAttribute("data-target", "ui-pill")
+  await expect(rail.locator('.ui-rail__arrow[data-dir="-1"]')).toBeDisabled()
+  await rail.locator('.ui-rail__arrow[data-dir="1"]').click()
+  await expect(rail.locator('[aria-current="true"]')).toHaveAttribute("data-target", "ui-segs")
+  await page.locator("#ui-keys").scrollIntoViewIfNeeded()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(rail.locator('[aria-current="true"]')).toHaveAttribute("data-target", "ui-keys")
+  await expect(rail.locator('.ui-rail__arrow[data-dir="1"]')).toBeDisabled()
+})
+
+test("the theme switch is a segment group, and its choice moves the thumb", async ({ page }) => {
+  await page.goto("/ui/tokens/")
+  const group = page.locator(".ui-segs[data-switch='theme']")
+  await group.locator("button[data-value='dark']").click()
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+  await expect(group.locator("button[data-value='dark']")).toHaveAttribute("aria-pressed", "true")
+  await expect(group.locator(".ui-segs__thumb")).toHaveCount(1)
+})
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test("the room's tabs keep one row, the current one in view, and nothing overflows", async ({
+    page,
+  }) => {
+    await page.goto("/ui/navigation/")
+    const row = page.locator(".pf-tabs ul")
+    const tops = await row
+      .locator("a")
+      .evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)))
+    expect(new Set(tops).size).toBe(1)
+    const visible = await row.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const here = el.querySelector('[aria-current="page"]')!.getBoundingClientRect()
+      return here.left >= box.left - 1 && here.right <= box.right + 1
+    })
+    expect(visible).toBe(true)
+    await expect(row).toHaveAttribute("data-more", /start|both/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  })
+})

@@ -156,9 +156,11 @@ test.describe("the rail on the finished page", () => {
 })
 
 test("reduced motion stops the landing cue", async ({ page }) => {
-  await page.goto("/ui/primitives/")
+  // The design system's rail of sections is the rail in use outside the tour.
+  await page.goto("/ui/controls/")
+  await page.locator("[data-ui-rail] .ui-rail__stop").nth(1).click()
   const duration = await page
-    .locator(".specimen .ui-rail__stop.is-landed .ui-rail__dot")
+    .locator("[data-ui-rail] .ui-rail__stop.is-landed .ui-rail__tick")
     .evaluate((mark) => getComputedStyle(mark).animationDuration)
   expect(duration).toBe("0s")
 })

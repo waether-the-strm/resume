@@ -1,0 +1,14 @@
+/*
+ * Rail beside content: a rail that stands beside a column, not in an empty gutter (the design
+ * system's pages, a rail of sections). Its labels show only on hover and focus; the current stop
+ * is the long tick alone, so no label rests over the content. App layer: the public page's rail
+ * never needs it, so its CSS budget does not pay for it.
+ *
+ *   <nav class="ui-rail ui-rail--beside" aria-label="Sections">…</nav>
+ */
+.ui-rail--beside
+  .ui-rail__stop:is([aria-current="true"], .is-nearest):not(:hover, :focus-visible)
+  .ui-rail__label {
+  opacity: 0;
+  translate: var(--rail-label-shift) 0;
+}

@@ -1,0 +1,78 @@
+---
+// One primitive's section on a page of the design system. Its head, its tokens and its files come
+// from the catalogue (lib/ui-catalogue.ts) and from strm-ui's own CSS, so a section cannot drift
+// from what ships. The page brings the stage (the default slot) and, where it helps, a hand-written
+// spec of rules (slot "spec").
+import componentCss from "@strm/ui/tokens/component.css?raw"
+import { componentTokens, headerLead, uiEntry } from "../../lib/ui-catalogue"
+
+interface Props {
+  id: string
+  /** Extra classes on the section (a page's own layout hook). */
+  class?: string
+}
+
+const { id, class: extra } = Astro.props
+const entry = uiEntry(id)
+const sources = import.meta.glob("../../../../../packages/strm-ui/src/**/*.{css,js}", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>
+const source = (file: string) =>
+  Object.entries(sources).find(([path]) => path.endsWith(`/strm-ui/src/${file}`))?.[1] ?? ""
+const first = entry.files[0] ?? ""
+const lead = entry.lead ?? headerLead(source(first))
+const tokens = entry.tokens.flatMap((prefix) => componentTokens(componentCss, prefix))
+const missing = entry.files.filter((file) => source(file) === "")
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
+const reads = `Reads ${plural(tokens.length, "component token")} · ${plural(entry.files.length, "file")}`
+if (missing.length) throw new Error(`ui entry ${id}: no file ${missing.join(", ")}`)
+---
+
+<section
+  class:list={["ui-spec", extra]}
+  id={`ui-${id}`}
+  aria-labelledby={`h-${id}`}
+  data-ui-section
+>
+  <header class="ui-spec__head">
+    <h2 id={`h-${id}`} class="pf-h2">{entry.name}</h2>
+    <p class="ui-spec__classes type-micro">
+      {entry.classes.map((name) => <code>{name}</code>)}
+      {entry.layer === "app" && <span class="ui-tag">app layer</span>}
+    </p>
+    {lead && <p class="ui-spec__lead">{lead}</p>}
+  </header>
+  <slot />
+  <slot name="spec" />
+  <details class="ui-expand ui-spec__reads">
+    <summary class="ui-expand__trigger type-micro">{reads}</summary>
+    <div class="ui-expand__panel">
+      <div class="ui-expand__content">
+        <dl class="spec type-micro">
+          {
+            tokens.map((token) => (
+              <>
+                <dt>
+                  <code>{token.name}</code>
+                </dt>
+                <dd>
+                  <code>{token.value}</code>
+                </dd>
+              </>
+            ))
+          }
+          <dt>Files</dt>
+          {
+            entry.files.map((file) => (
+              <dd>
+                <code>packages/strm-ui/src/{file}</code>
+              </dd>
+            ))
+          }
+        </dl>
+      </div>
+    </div>
+  </details>
+</section>

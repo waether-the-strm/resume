@@ -109,9 +109,13 @@ Jan, 11 Dec 2026 (the feedback button, `docs/design/testing-flow/`):
    Start the file with a comment that says what it is for and shows the markup.
 3. Its decisions go to `tokens/component.css`. Phone values are overrides of those tokens in the
    media query there, not new rules in the component.
-4. Import it in `components/index.css`.
-5. Show it on `/ui/primitives` (`apps/site/src/pages/ui/primitives.astro`), composed the way a page
-   uses it, with real copy.
+4. Import it in `components/index.css` (public) or `app.css` (only the private pages).
+5. Show it at `/ui` (ADR 0031): an entry in `apps/site/src/lib/ui-catalogue.ts` (page, classes,
+   files, token prefixes) and a `<Specimen id="…">` on that page with the real thing on its stage,
+   composed the way a page uses it, with real copy. Its lead is the first paragraph of the CSS
+   file's header unless the entry says it better; its tokens are read from `component.css` by
+   prefix, so neither is restated. Use the system's own primitives on these pages (segments, the
+   rail, stats, folds) rather than drawing look-alikes.
 6. `pnpm test && pnpm check && pnpm build`, then look at it: 1280 wide, 390 wide, light and dark.
 
 The layout that arranges primitives on a page belongs to the page, not to strm-ui.
