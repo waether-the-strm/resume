@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { FIXTURE_END, usageFixtureRows } from "./usage-fixture.ts"
-import { deviceOf, readUsage, share } from "./usage-reading.ts"
+import { deviceOf, readUsage, rowsOfDevice, share } from "./usage-reading.ts"
 import type { StoredUsageRow } from "./usage.ts"
 
 const NOW = FIXTURE_END + 3_600_000
@@ -55,6 +55,7 @@ test("animations, device, control and friction are counted from the rows", () =>
   assert.equal(sum(r.friction.deadClicks), 4)
   assert.equal(sum(r.friction.errors), 6 + 4) // the error visits, and the lost contexts
   assert.ok(r.friction.errors.every((e) => e.browser === "unknown")) // the fixture has no browser
+  assert.ok(r.friction.errorVisits > 0 && r.friction.errorVisits <= sum(r.friction.errors))
   assert.ok(sum(r.friction.cssFallback) >= 12)
   assert.deepEqual(
     r.friction.frameRate.map((e) => e.key),
@@ -109,4 +110,16 @@ test("the device rule and the share", () => {
   assert.equal(deviceOf(undefined), "other")
   assert.equal(share(1, 3), 33)
   assert.equal(share(1, 0), null)
+})
+
+test("the rows of one device are its visits' rows, whole", () => {
+  const rows = usageFixtureRows()
+  assert.equal(rowsOfDevice(rows, "all"), rows)
+  const phone = readUsage(rowsOfDevice(rows, "phone"), { days: 30, now: NOW })
+  const desktop = readUsage(rowsOfDevice(rows, "desktop"), { days: 30, now: NOW })
+  const r = all()
+  assert.equal(phone.visits, r.device.visits.phone)
+  assert.equal(desktop.visits, r.device.visits.desktop)
+  assert.equal(phone.device.visits.desktop, 0)
+  assert.equal(step(phone, "chose"), r.device.funnel.find((s) => s.id === "chose")!.counts.phone)
 })

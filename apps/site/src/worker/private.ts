@@ -31,11 +31,12 @@ import {
   renderUsage,
   renderUsageNumbers,
   usagePeriod,
+  usageTab,
   usageView,
   type UsagePage,
 } from "./private-usage.ts"
 import { deviceFilter, findUsage, usageBrief, type UsageFindings } from "./usage-findings.ts"
-import { readUsage, type UsageReading } from "./usage-reading.ts"
+import { DAY_MS, readUsage, rowsOfDevice, type UsageReading } from "./usage-reading.ts"
 import {
   DAYS_MAX,
   READ_CAP,
@@ -215,13 +216,26 @@ async function usagePage(env: PrivateEnv, options: PrivateOptions, url: URL): Pr
     }
   }
   const capped = rows !== null && rows.length >= READ_CAP
-  if (view === "numbers") {
-    const reading: UsageReading | null = rows ? readUsage(rows, { days, now }) : null
-    return renderUsageNumbers(reading, { days, stage, capped, cap: READ_CAP })
-  }
   const findings: UsageFindings | null = rows
     ? findUsage(rows, { days, now, device, compare })
     : null
+  if (view === "numbers") {
+    // Both periods, read the same way; the findings give the counts per visit.
+    const mine = rows ? rowsOfDevice(rows, device) : null
+    const reading: UsageReading | null = mine ? readUsage(mine, { days, now }) : null
+    const before: UsageReading | null =
+      mine && compare ? readUsage(mine, { days, now: now - days * DAY_MS }) : null
+    return renderUsageNumbers(reading, {
+      days,
+      stage,
+      device,
+      tab: usageTab(url),
+      before,
+      findings,
+      capped,
+      cap: READ_CAP,
+    })
+  }
   return renderUsage(findings, {
     days,
     stage,

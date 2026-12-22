@@ -5,7 +5,9 @@ import { renderFrame } from "../../apps/site/src/worker/private-frame.ts"
 import {
   renderUsage,
   renderUsageNumbers,
+  TABS,
   usagePeriod,
+  usageTab,
   usageView,
 } from "../../apps/site/src/worker/private-usage.ts"
 import { FIXTURE_END, usageFixtureRows } from "../../apps/site/src/worker/usage-fixture.ts"
@@ -15,7 +17,8 @@ import {
   findUsage,
   usageBrief,
 } from "../../apps/site/src/worker/usage-findings.ts"
-import { readUsage } from "../../apps/site/src/worker/usage-reading.ts"
+import { DAY_MS, readUsage, rowsOfDevice } from "../../apps/site/src/worker/usage-reading.ts"
+import { STANDARD, rule } from "../../apps/site/src/worker/usage-standard.ts"
 import type { StoredUsageRow } from "../../apps/site/src/worker/usage.ts"
 
 // The Usage room of /_/ (#415), drawn from the deterministic fixture by the same renderers the
@@ -53,12 +56,22 @@ async function stylesheetOf(page: Page): Promise<string> {
 
 function pageFor(url: URL, stylesheet: string, rows: StoredUsageRow[]): string {
   const days = usagePeriod(url)
+  const device = deviceFilter(url)
+  const compare = 2 * days <= 180
+  const findings = findUsage(rows, { days, now: NOW, device, compare })
+  // As the Worker does: the device's rows, read for the period and the one before it.
+  const mine = rowsOfDevice(rows, device)
   const usage =
     usageView(url) === "numbers"
-      ? renderUsageNumbers(readUsage(rows, { days, now: NOW }), { days, stage: "production" })
+      ? renderUsageNumbers(readUsage(mine, { days, now: NOW }), {
+          days,
+          stage: "production",
+          device,
+          tab: usageTab(url),
+          before: compare ? readUsage(mine, { days, now: NOW - days * DAY_MS }) : null,
+          findings,
+        })
       : (() => {
-          const device = deviceFilter(url)
-          const findings = findUsage(rows, { days, now: NOW, device, compare: 2 * days <= 180 })
           return renderUsage(findings, {
             days,
             stage: "production",
@@ -88,19 +101,56 @@ async function open(page: Page, path = "/_/usage/", rows = allRows): Promise<voi
 
 const cards = (page: Page) => page.locator(".us-card")
 
+/** The frame's numbers: where the head, the crumbs, the title and the body sit. */
+async function frameNumbers(page: Page, phone: boolean): Promise<void> {
+  const box = async (selector: string) => {
+    const b = await page.locator(selector).first().boundingBox()
+    expect(b, selector).not.toBeNull()
+    return b as { x: number; y: number; width: number; height: number }
+  }
+  const head = await box(".pf-head")
+  const first = await box(".pf-head + *")
+  expect(first.x).toBe(head.x)
+  expect((await box(".pf-crumbs")).x).toBe(head.x)
+  if (phone) {
+    expect((await box(".pf-bar")).height).toBe(69)
+    expect(head.x).toBe(16)
+  } else {
+    expect(head.x).toBe(280)
+    expect((await box(".pf-crumbs")).y).toBe(48)
+  }
+  expect(Math.abs((await box("h1.pf-title")).y - (phone ? 132 : 79))).toBeLessThan(1)
+}
+
+const NUMBERS = TABS.map((t) => ({
+  tab: t,
+  path: `/_/usage/?view=numbers${t.id === "path" ? "" : `&tab=${t.id}`}`,
+}))
+
 for (const viewport of viewports) {
   test.describe(`${viewport.name} ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } })
     const phone = viewport.name === "phone"
 
     for (const theme of themes) {
-      for (const path of ["/_/usage/", "/_/usage/?view=numbers"]) {
+      for (const path of ["/_/usage/", ...NUMBERS.map((t) => t.path)]) {
         test(`axe and overflow: ${path} ${theme}`, async ({ page }) => {
           await page.addInitScript((value) => localStorage.setItem("strm-theme", value), theme)
           await open(page, path)
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme)
-          // The brief open too: its text is checked like the rest.
+          // The brief and "How this is judged" open too: their text is checked like the rest.
           if (!path.includes("numbers")) await page.locator(".us-brief summary").click()
+          else {
+            // The frame's numbers first, before an open details scrolls the page.
+            await frameNumbers(page, phone)
+            await page.locator(".us-how summary").click()
+            const tab = NUMBERS.find((t) => t.path === path)!.tab
+            const tabs = page.getByRole("navigation", { name: "Sections" })
+            await expect(tabs.locator('[aria-current="page"]')).toHaveText(tab.label)
+            await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1)
+            const device = page.getByRole("navigation", { name: "Device" })
+            await expect(device.locator('[aria-current="page"]')).toHaveText("All devices")
+          }
           const results = await new AxeBuilder({ page }).analyze()
           expect(results.passes.length, "axe ran").toBeGreaterThan(0)
           expect(
@@ -119,23 +169,7 @@ for (const viewport of viewports) {
 
     test("the head and the body sit where the frame puts every room", async ({ page }) => {
       await open(page)
-      const box = async (selector: string) => {
-        const b = await page.locator(selector).first().boundingBox()
-        expect(b, selector).not.toBeNull()
-        return b as { x: number; y: number; width: number; height: number }
-      }
-      const head = await box(".pf-head")
-      const first = await box(".pf-head + *")
-      expect(first.x).toBe(head.x)
-      expect((await box(".pf-crumbs")).x).toBe(head.x)
-      if (phone) {
-        expect((await box(".pf-bar")).height).toBe(69)
-        expect(head.x).toBe(16)
-      } else {
-        expect(head.x).toBe(280)
-        expect((await box(".pf-crumbs")).y).toBe(48)
-      }
-      expect(Math.abs((await box("h1.pf-title")).y - (phone ? 132 : 79))).toBeLessThan(1)
+      await frameNumbers(page, phone)
     })
 
     test("at most three cards, each a sentence, a sketch and a trend word", async ({ page }) => {
@@ -223,16 +257,37 @@ for (const viewport of viewports) {
       })
     }
 
+    test("the device line under each sketch is one line", async ({ page }) => {
+      await open(page)
+      const where = page.locator(".us-card__where")
+      await expect(where).toHaveCount(await cards(page).count())
+      const lines = await where.evaluateAll((els) =>
+        els.map((el) => ({
+          h: el.getBoundingClientRect().height,
+          line: parseFloat(getComputedStyle(el).lineHeight),
+        }))
+      )
+      for (const { h, line } of lines) expect(Math.abs(h - line)).toBeLessThan(1)
+    })
+
     test("the device switch changes the cards and the counts", async ({ page }) => {
       await open(page)
       const device = page.getByRole("navigation", { name: "Device" })
-      await expect(device.locator('[aria-current="page"]')).toHaveText("All")
+      await expect(device.locator('[aria-current="page"]')).toHaveText("All devices")
       const sentences = () => page.locator(".us-card__say").allTextContents()
       const all = await sentences()
       const allMeta = await page.locator(".pf-head__meta").textContent()
 
+      // With all devices each sketch says where the affected visits were; not with a device.
+      const where = page.locator(".us-card__where")
+      await expect(where).toHaveCount(await cards(page).count())
+      for (const text of await where.allTextContents()) {
+        expect(text).toMatch(/^(\d+ (on (a )?\w+|other)(, )?)+$|^(All|On) /)
+      }
+
       await device.getByRole("link", { name: "Phone" }).click()
       await expect(page).toHaveURL(/\?device=phone$/)
+      await expect(where).toHaveCount(0)
       await expect(device.locator('[aria-current="page"]')).toHaveText("Phone")
       await expect(page.locator(".pf-head__meta")).toContainText("phone visits")
       await expect(page.locator("svg.us-sk--phone").first()).toBeVisible()
@@ -281,26 +336,96 @@ for (const viewport of viewports) {
       expect(copied).toBe(await pre.textContent())
     })
 
-    test("all the numbers: the old sections, the period, a way back", async ({ page }) => {
+    test("all the numbers: tabs, the period and the device keep each other, a way back", async ({
+      page,
+    }) => {
       await open(page)
-      await page.getByRole("link", { name: "All the numbers" }).click()
+      await page.getByRole("link", { name: "Every count" }).click()
       await expect(page).toHaveURL(/\?view=numbers$/)
       const funnel = page.getByRole("list", { name: "The funnel" })
       const first = funnel.locator("li").first().locator(".us-bars__n")
       await expect(first).toHaveText(String(visitsIn(7)))
-      for (const h of ["The funnel", "Device and control", "Friction", "Visits by country"]) {
-        await expect(page.getByRole("heading", { name: h, level: 2 })).toBeVisible()
-      }
+      const tabs = page.getByRole("navigation", { name: "Sections" })
+      await tabs.getByRole("link", { name: "Game" }).click()
+      await expect(page).toHaveURL(/\?view=numbers&tab=game$/)
+      await expect(page.getByRole("heading", { name: "Where the game catches" })).toBeVisible()
+      await expect(page.getByRole("heading", { name: "The funnel" })).toHaveCount(0)
+
       const periods = page.getByRole("navigation", { name: "Period" })
-      await expect(periods.locator('[aria-current="page"]')).toHaveText("7 days")
       await periods.getByRole("link", { name: "30 days" }).click()
-      await expect(page).toHaveURL(/\?days=30&view=numbers$/)
-      await expect(first).toHaveText(String(visitsIn(30)))
-      await periods.getByRole("link", { name: /^All/ }).click()
-      await expect(first).toHaveText(String(visitsIn(180)))
+      await expect(page).toHaveURL(/\?days=30&view=numbers&tab=game$/)
+      await expect(tabs.locator('[aria-current="page"]')).toHaveText("Game")
+      const device = page.getByRole("navigation", { name: "Device" })
+      await device.getByRole("link", { name: "Phone" }).click()
+      await expect(page).toHaveURL(/\?days=30&device=phone&view=numbers&tab=game$/)
+      await expect(device.locator('[aria-current="page"]')).toHaveText("Phone")
+      await expect(page.locator(".pf-head__meta")).toContainText("phone visits")
+      await tabs.getByRole("link", { name: "Path" }).click()
+      await expect(page).toHaveURL(/\?days=30&device=phone&view=numbers$/)
+
       await page.getByRole("link", { name: "Back to what to look at" }).click()
-      await expect(page).toHaveURL(/\?days=all$/)
+      await expect(page).toHaveURL(/\?days=30&device=phone$/)
       await expect(page.locator(".us-path__step")).toHaveCount(5)
+    })
+
+    test("a judged row: its mark and words; too few: none; moves only with a period before", async ({
+      page,
+    }) => {
+      await open(page, "/_/usage/?view=numbers&tab=game&days=30")
+      const bad = page.locator(".us-judged li.is-bad")
+      const good = page.locator(".us-judged li.is-good")
+      expect((await bad.count()) + (await good.count())).toBeGreaterThan(0)
+      for (const row of await bad.all()) {
+        await expect(row.locator(".us-flag.is-bad [aria-hidden]")).toHaveText("!")
+        await expect(row.locator(".us-flag.is-bad .ui-visually-hidden")).toHaveText("look at this")
+      }
+      for (const row of await good.all()) {
+        await expect(row.locator(".us-flag.is-good [aria-hidden] svg.us-tick")).toBeAttached()
+        await expect(row.locator(".us-flag.is-good .ui-visually-hidden")).toHaveText("good")
+      }
+      // The colour is on the mark and the bar, never the row.
+      const ground = await page
+        .locator(".us-judged li.is-bad, .us-judged li.is-good")
+        .first()
+        .evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(ground).toBe("rgba(0, 0, 0, 0)")
+      // Thirty days before thirty days had no visits: nothing to compare with, no move.
+      await expect(page.locator(".us-move [aria-hidden]")).toHaveCount(0)
+      // Seven days: the week before had visits, so the counts move.
+      await page.goto("/_/usage/?view=numbers")
+      await expect(page.locator(".us-move [aria-hidden]").first()).toBeAttached()
+
+      // 180 days: no period before, so no move anywhere.
+      await page.goto("/_/usage/?view=numbers&tab=game&days=all")
+      await expect(page.locator(".us-judged li").first()).toBeVisible()
+      await expect(page.locator(".us-move [aria-hidden]")).toHaveCount(0)
+
+      // The last morning: too few in every base; no mark on those rows.
+      await page.unrouteAll()
+      await serve(page, await stylesheetOf(page), fewRows)
+      await page.goto("/_/usage/?view=numbers&tab=game")
+      const few = page.locator(".us-judged li.is-few")
+      expect(await few.count()).toBeGreaterThan(0)
+      await expect(few.locator(".us-flag.is-bad, .us-flag.is-good")).toHaveCount(0)
+    })
+
+    test("how this is judged: drawn from the standard", async ({ page }) => {
+      const seen = new Set<string>()
+      for (const { path } of NUMBERS) {
+        await open(page, path)
+        await page.locator(".us-how summary").click()
+        const rows = await page
+          .locator(".us-how tbody tr")
+          .evaluateAll((trs) => trs.map((tr) => [...tr.children].map((c) => c.textContent ?? "")))
+        for (const [label, good, bad] of rows) {
+          const m = STANDARD.find((x) => x.label === label)
+          expect(m, label).toBeTruthy()
+          expect([good, bad]).toEqual([rule(m!).good, rule(m!).bad])
+          seen.add(m!.id)
+        }
+        await page.unrouteAll()
+      }
+      expect([...seen].sort()).toEqual(STANDARD.map((m) => m.id).sort())
     })
   })
 }
@@ -331,11 +456,23 @@ test.describe("without JavaScript", () => {
       await expect(page.getByRole("button", { name: "Copy for AI" })).toBeHidden()
       await page.getByText("What will be copied").click()
       await expect(page.locator("#us-brief")).toBeVisible()
-      await expect(page.getByRole("link", { name: "All the numbers" })).toBeVisible()
+      await expect(page.getByRole("link", { name: "Every count" })).toBeVisible()
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       )
       expect(overflow).toBeLessThanOrEqual(0)
+
+      // Every count: the tabs are links; each is drawn whole by the server.
+      await page.getByRole("link", { name: "Every count" }).click()
+      await expect(page.getByRole("list", { name: "The funnel" })).toBeVisible()
+      for (const tab of TABS.slice(1)) {
+        await page
+          .getByRole("navigation", { name: "Sections" })
+          .getByRole("link", { name: tab.label })
+          .click()
+        await expect(page).toHaveURL(new RegExp(`tab=${tab.id}$`))
+        await expect(page.locator(".us-how")).toBeAttached()
+      }
       await context.close()
     })
   }

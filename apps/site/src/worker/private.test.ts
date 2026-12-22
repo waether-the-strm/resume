@@ -152,6 +152,19 @@ test("Usage reads this stage's rows only, over the chosen period", async () => {
     assert.match(simple, /<pre id="us-brief"/)
     await handlePrivate(basic("/_/usage/?days=all"), ENV, { usage: store, now })
     assert.deepEqual(asked, [14, 180])
+
+    // Every count: the tab and the device from the address; the period before for the moves.
+    const tabbed = await (
+      await handlePrivate(basic("/_/usage/?view=numbers&tab=game&device=desktop"), ENV, {
+        usage: store,
+        now,
+      })
+    ).text()
+    assert.match(tabbed, /[1-9]\d* desktop visits in the last 7 days · stage preview/)
+    assert.match(tabbed, /aria-current="page">Game</)
+    assert.match(tabbed, /aria-current="page">Desktop</)
+    assert.match(tabbed, /Where the game catches/)
+    assert.deepEqual(asked, [14, 180, 14])
   } finally {
     Date.now = realNow
   }

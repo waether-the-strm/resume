@@ -102,6 +102,8 @@ export interface UsageReading {
     deadClicks: Tally
     /** `error` by kind and the browser family of its visit. */
     errors: { kind: string; browser: string; count: number }[]
+    /** Visits with at least one `error` row. */
+    errorVisits: number
     /** `game_start` drawn without the stones (`render: css`), by `why`. */
     cssFallback: Tally
     /** `game_end` by `fps`. */
@@ -158,6 +160,18 @@ export function deviceOf(visitRow: StoredUsageRow | undefined): Device {
   if (pointer === "coarse" && typeof width === "string" && NARROW.has(width)) return "phone"
   if (pointer === "fine") return "desktop"
   return "other"
+}
+
+/** The rows of the visits on one device (by their `visit` row); "all": every row. */
+export function rowsOfDevice(
+  rows: readonly StoredUsageRow[],
+  device: Device | "all"
+): readonly StoredUsageRow[] {
+  if (device === "all") return rows
+  const keep = new Set(
+    rows.filter((r) => r.type === "visit" && deviceOf(r) === device).map((r) => r.visit)
+  )
+  return rows.filter((r) => keep.has(r.visit))
 }
 
 function stepsOf(v: Visit): Set<StepId> {
@@ -342,6 +356,7 @@ export function readUsage(rows: readonly StoredUsageRow[], period: ReadingPeriod
           .map((r) => word(r.payload.via))
       ),
       deadClicks: tally(rowsOf("dead_click").map((r) => word(r.payload.target))),
+      errorVisits: all.filter((v) => v.types.has("error")).length,
       errors: [...errorCounts.values()].sort(
         (a, b) =>
           b.count - a.count || a.kind.localeCompare(b.kind) || a.browser.localeCompare(b.browser)

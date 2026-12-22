@@ -2,7 +2,9 @@
 //   - the default (`renderUsage`): what to look at. At most three frictions from
 //     `usage-findings.ts`, each a sentence, a sketch of the screen with the spot marked, one dot
 //     per visit and a trend word; the path in five steps; the text copied for an AI.
-//   - `?view=numbers` (`renderUsageNumbers`): every count of `usage-reading.ts`, in sections.
+//   - `?view=numbers` (`renderUsageNumbers`): every count of `usage-reading.ts`, in four tabs
+//     (`?tab=`), each judged value marked good or "look at this" by `usage-standard.ts`, with
+//     its move since the period before.
 // No chart library; the page is complete without script (the copy button is the one addition).
 // Every number comes from the rows. No names, no visit ids, nothing that joins two visits.
 
@@ -19,17 +21,28 @@ import {
 import { DAYS_MAX } from "./usage.ts"
 import {
   DEVICE_FILTERS,
+  TOO_FEW,
   TREND_WORDS,
   type DeviceFilter,
   type Friction,
+  type NowCount,
   type UsageFindings,
 } from "./usage-findings.ts"
+import {
+  countTrend,
+  judge,
+  measureOf,
+  rule,
+  shareTrend,
+  type Judgement,
+  type TrendMark,
+} from "./usage-standard.ts"
 
 /** The periods the room offers, as `?days=`. "all" is the store's whole window. */
 export const PERIODS = [
   { value: "7", days: 7, label: "7 days" },
   { value: "30", days: 30, label: "30 days" },
-  { value: "all", days: DAYS_MAX, label: `All (${DAYS_MAX} days)` },
+  { value: "all", days: DAYS_MAX, label: `${DAYS_MAX} days` },
 ] as const
 
 /** Below this many visits that did anything, the page says the shares are of a small number. */
@@ -89,6 +102,42 @@ export const USAGE_STYLE = `
 .us-days span[aria-hidden] { display: block; inline-size: 100%; border-radius: var(--radius-mark) var(--radius-mark) 0 0; background: var(--ink-soft); }
 .us-back { margin: 0 0 var(--space-base); }
 .us-days-ends { display: flex; justify-content: space-between; max-inline-size: 48rem; margin: var(--space-tight) 0 var(--space-base); color: var(--ink-mute); font-size: var(--type-micro-size); }
+.pf-main:has(> .us) { container-type: inline-size; }
+@container (min-width: 40rem) { .us-device { margin-inline-start: var(--space-base); } }
+/* The tabs: plain links, one drawn at a time by the server. */
+.us-tabs ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-base); margin: 0; padding: 0; list-style: none; border-block-end: 1px solid var(--line); }
+.us-tabs a { display: inline-block; padding: var(--space-snug) 0; border-block-end: 3px solid transparent; margin-block-end: -1px; color: var(--ink-mute); text-decoration: none; transition: color var(--motion-micro) var(--ease-out), border-color var(--motion-micro) var(--ease-out); }
+.us-tabs a:hover { color: var(--ink); }
+.us-tabs a[aria-current] { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+.us-legend { display: flex; flex-wrap: wrap; gap: 0 var(--space-tight); margin: var(--space-snug) 0 var(--space-base); color: var(--ink-mute); font-size: var(--type-micro-size); }
+.us-legend .us-flag { inline-size: auto; }
+/* A judged row: label, count, share, mark, move; the bar under them. The colour is on the mark,
+   never the row; a bad row's bar is red too, a good one's stays ink, so a list of goods is calm. */
+.us-judged li { grid-template-columns: minmax(0, 1fr) auto auto 1.25rem 3.25rem; }
+@container (max-width: 30rem) {
+  /* Narrow: the label and its caption across the row, the numbers on a line under them. */
+  .us-judged li { grid-template-columns: auto auto 1.25rem minmax(0, 1fr); }
+  .us-judged .us-bars__label { grid-column: 1 / -1; }
+  .us-judged .us-bars__n { text-align: start; }
+}
+.us-judged .us-bars__n small { color: var(--ink-mute); font-weight: 400; }
+.us-flag { inline-size: 1.25rem; font-weight: 700; text-align: center; }
+.us-flag.is-bad { color: var(--us-bad); }
+.us-flag.is-good { color: var(--us-good); }
+.us-tick { inline-size: 0.75em; block-size: 0.75em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.05em; }
+.us-move { color: var(--ink-mute); font-size: var(--type-label-size); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+.us-move.is-bad { color: var(--us-bad); font-weight: 600; }
+.us-move.is-good { color: var(--us-good); font-weight: 600; }
+.us-judged li.is-bad .us-bars__bar { background: var(--us-bad); }
+.us-judged li.is-few .us-bars__n, .us-judged li.is-few .us-bars__pct { color: var(--ink-mute); font-weight: 400; }
+.us-judged li.is-few .us-bars__bar { background: var(--line); }
+.us-tiles li { display: grid; gap: var(--space-hair); }
+.us-tiles .us-move { text-align: start; }
+.us-how { margin-block-start: var(--space-block); color: var(--ink-mute); font-size: var(--type-label-size); }
+.us-how summary { cursor: pointer; color: var(--ink); }
+.us-how .us-table { margin-block-start: var(--space-snug); max-inline-size: 48rem; }
+.us-how .us-table th, .us-how .us-table td { white-space: normal; text-align: start; vertical-align: top; }
+.us-how .us-table th[scope="row"] { font-weight: 400; }
 `
 
 const n = (value: number): string => value.toLocaleString("en-GB")
@@ -125,26 +174,171 @@ function section(id: string, title: string, body: string): string {
   return `<section aria-labelledby="us-${id}"><h2 class="pf-h2" id="us-${id}">${esc(title)}</h2>${body}</section>`
 }
 
+/** The tabs of "Every count", in order, as `?tab=`; the first is the default. */
+export const TABS = [
+  { id: "path", label: "Path" },
+  { id: "cover", label: "Cover" },
+  { id: "game", label: "Game" },
+  { id: "audience", label: "Audience and health" },
+] as const
+export type UsageTab = (typeof TABS)[number]["id"]
+
+/** The tab of a request; anything unknown is the first, Path. */
+export function usageTab(url: URL): UsageTab {
+  const t = url.searchParams.get("tab")
+  return TABS.find((x) => x.id === t)?.id ?? TABS[0].id
+}
+
+interface Query {
+  days: number
+  device?: DeviceFilter
+  view?: UsageView
+  tab?: UsageTab
+}
+
 /** A query string for the room: only what differs from the defaults, `?` included. */
-function query(q: { days: number; device?: DeviceFilter; view?: UsageView }): string {
+function query(q: Query): string {
   const params = new URLSearchParams()
   const period = PERIODS.find((p) => p.days === q.days)
   if (period && period.days !== ROOM_DAYS_DEFAULT) params.set("days", period.value)
   if (q.device && q.device !== "all") params.set("device", q.device)
-  if (q.view === "numbers") params.set("view", "numbers")
+  if (q.view === "numbers") {
+    params.set("view", "numbers")
+    if (q.tab && q.tab !== TABS[0].id) params.set("tab", q.tab)
+  }
   const s = params.toString()
   return s ? `?${s}` : "?"
 }
 
-function periods(days: number, keep: { device?: DeviceFilter; view?: UsageView } = {}): string {
+function periods(days: number, keep: Omit<Query, "days"> = {}): string {
   return `<nav aria-label="Period"><ul class="us-periods">${PERIODS.map(
     (p) =>
-      `<li><a href="${esc(query({ days: p.days, ...keep }))}"${p.days === days ? ` aria-current="page"` : ""}>${esc(p.label)}</a></li>`
+      `<li><a href="${esc(query({ ...keep, days: p.days }))}"${p.days === days ? ` aria-current="page"` : ""}>${esc(p.label)}</a></li>`
   ).join("")}</ul></nav>`
 }
 
-function tile(value: number, line: string): string {
-  return `<li><div class="ui-stat"><span class="ui-stat__value">${n(value)}</span><span class="ui-stat__line">${esc(line)}</span></div></li>`
+// ---- The code for good and bad (usage-standard.ts) ---------------------------------------------
+
+/** The two colours of the code. A named block of raw values in the room, as the feedback panel
+ *  has one (`--fr-*`): tier 2 has no green and no quiet red yet, a debt to #351. Measured: text
+ *  4.5:1 and marks 3:1 against the page and the card in both themes. */
+export const JUDGED_COLOURS = `
+.us { --us-bad: light-dark(#c8102e, #ff4d5e); --us-good: light-dark(#2a7036, #6bcf7c); }
+`
+
+/** The good mark is drawn, not typed: the site's font subset has no check mark. */
+const TICK = `<svg class="us-tick" viewBox="0 0 12 12" width="12" height="12"><path d="M2 6.5 4.8 9.3 10 3"/></svg>`
+const STATE_MARK: Partial<Record<Judgement, { glyph: string; words: string }>> = {
+  bad: { glyph: "!", words: "look at this" },
+  good: { glyph: TICK, words: "good" },
+}
+
+/** The mark of a judged value: "!" or a tick, with its words for a screen reader; else nothing. */
+function flag(state: Judgement | undefined): string {
+  const mark = state ? STATE_MARK[state] : undefined
+  return mark
+    ? `<span class="us-flag is-${state}"><span aria-hidden="true">${mark.glyph}</span><span class="ui-visually-hidden">${mark.words}</span></span>`
+    : `<span class="us-flag"></span>`
+}
+
+const MOVE_WORDS: Record<TrendMark["arrow"], string> = { "↑": "up", "↓": "down" }
+
+/** The move since the period before: "↑ 12" or "↓ 7"; nothing when nothing moved. */
+function move(t: TrendMark | null, unit: "points" | "count"): string {
+  if (!t) return `<span class="us-move"></span>`
+  const seen = `${t.arrow} ${n(t.by)}`
+  const said = `${MOVE_WORDS[t.arrow]} ${n(t.by)}${unit === "points" ? " points" : ""} since the period before${t.tone === "ink" ? "" : t.tone === "good" ? ", better" : ", worse"}`
+  return `<span class="us-move${t.tone === "ink" ? "" : ` is-${t.tone}`}"><span aria-hidden="true">${esc(seen)}</span><span class="ui-visually-hidden">${esc(said)}</span></span>`
+}
+
+interface JudgedRow {
+  label: string
+  caption?: string
+  /** The count; with `of`, the share is x of `of`. */
+  x: number
+  of?: number
+  /** The base's noun after "of": "visits", "games". */
+  noun?: string
+  state?: Judgement
+  trend: TrendMark | null
+  trendUnit?: "points" | "count"
+  /** The bar, 0 to 100; null: no bar (a plain count). */
+  fill: number | null
+}
+
+/** The judged rows of a tab: count, share, mark and move on one line, the bar under them. */
+function judgedRows(rows: JudgedRow[], name: string): string {
+  return `<ol class="us-bars us-judged" aria-label="${esc(name)}">${rows
+    .map((r) => {
+      const cls =
+        r.state === "too-few"
+          ? "is-few"
+          : r.state === "good" || r.state === "bad"
+            ? `is-${r.state}`
+            : ""
+      const count =
+        r.of === undefined
+          ? n(r.x)
+          : `${n(r.x)} <small>of ${n(r.of)}${r.noun ? ` ${esc(r.noun)}` : ""}</small>`
+      const bar =
+        r.fill === null
+          ? ""
+          : `<span class="us-bars__track" aria-hidden="true"><span class="us-bars__bar" style="inline-size: ${Math.min(100, r.fill).toFixed(1)}%"></span></span>`
+      return `<li${cls ? ` class="${cls}"` : ""}><span class="us-bars__label">${esc(r.label)}${r.caption ? `<small>${esc(r.caption)}</small>` : ""}</span><span class="us-bars__n">${count}</span><span class="us-bars__pct">${r.of === undefined ? "" : pct(r.x, r.of)}</span>${flag(r.state)}${move(r.trend, r.trendUnit ?? "points")}${bar}</li>`
+    })
+    .join("")}</ol>`
+}
+
+/** A share measure of the standard as a judged row. */
+function shareRow(
+  id: string,
+  label: string,
+  noun: string,
+  now: { x: number; y: number },
+  before: { x: number; y: number } | null,
+  caption?: string
+): JudgedRow {
+  const m = measureOf(id)
+  return {
+    label,
+    ...(caption ? { caption } : {}),
+    x: now.x,
+    of: now.y,
+    noun,
+    state: judge(m, now.x, now.y),
+    trend: shareTrend(m, now, before),
+    fill: now.y > 0 ? (now.x / now.y) * 100 : 0,
+  }
+}
+
+/** A plain count: no base, no judgement; its move in ink. */
+function countRow(label: string, now: number, before: number | null, caption?: string): JudgedRow {
+  return {
+    label,
+    ...(caption ? { caption } : {}),
+    x: now,
+    trend: countTrend(null, now, before),
+    trendUnit: "count",
+    fill: null,
+  }
+}
+
+const LEGEND = `<p class="us-legend"><span><span class="us-flag is-good" aria-hidden="true">${TICK}</span> good</span> · <span><span class="us-flag is-bad" aria-hidden="true">!</span> look at this</span> · <span>↑ ↓ change since the period before</span> · <span class="us-legend__few">grey: too few to judge</span></p>`
+
+/** "How this is judged", drawn from the standard: the measures a tab uses. */
+function howJudged(ids: string[]): string {
+  const rows = ids
+    .map((id) => {
+      const m = measureOf(id)
+      const r = rule(m)
+      return `<tr><th scope="row">${esc(m.label)}</th><td>${esc(r.good)}</td><td>${esc(r.bad)}</td></tr>`
+    })
+    .join("")
+  return `<details class="us-how"><summary>How this is judged</summary><table class="us-table"><thead><tr><th scope="col">Measure</th><th scope="col">good</th><th scope="col">look at this</th></tr></thead><tbody>${rows}</tbody></table><p class="us-note">These are starting values, to change as the visits teach us. Fewer than ${n(TOO_FEW)} visits in a base: not judged.</p></details>`
+}
+
+function tile(value: number, line: string, before: number | null): string {
+  return `<li><div class="ui-stat"><span class="ui-stat__value">${n(value)}</span><span class="ui-stat__line">${esc(line)}</span></div>${move(countTrend(null, value, before), "count")}</li>`
 }
 
 /** The time a reading was made, as Jan reads it: Oslo's clock. */
@@ -171,65 +365,109 @@ export interface UsagePage {
   script?: string
 }
 
-/** Every count, in sections (`?view=numbers`). `reading` null: the rows could not be read. */
+export interface NumbersPageOptions extends UsagePageOptions {
+  device?: DeviceFilter
+  tab?: UsageTab
+  /** The same reading of the period before; null when the rows do not cover it. */
+  before?: UsageReading | null
+  /** The findings of the same rows and device: the counts per visit of the Cover and Game tabs. */
+  findings?: UsageFindings | null
+}
+
+const sum = (t: Tally): number => t.reduce((a, e) => a + e.count, 0)
+const countIn = (t: Tally, key: string): number => t.find((e) => e.key === key)?.count ?? 0
+
+/** Every count, in four tabs (`?view=numbers&tab=`). `reading` null: the rows could not be read. */
 export function renderUsageNumbers(
   reading: UsageReading | null,
-  options: UsagePageOptions
+  options: NumbersPageOptions
 ): UsagePage {
-  const tools = periods(options.days, { view: "numbers" })
+  const { days } = options
+  const device = options.device ?? "all"
+  const tab = options.tab ?? TABS[0].id
+  // A period before with no visits is not one to compare with: the rows start inside it.
+  const before = options.before && options.before.visits > 0 ? options.before : null
+  const tools = `${periods(days, { device, view: "numbers", tab })}${deviceSwitch(days, device, { view: "numbers", tab })}`
   const stage = `stage ${esc(options.stage)}`
-  const back = `<p class="us-back"><a href="${esc(query({ days: options.days }))}">Back to what to look at</a></p>`
+  const back = `<p class="us-back"><a href="${esc(query({ days, device }))}">Back to what to look at</a></p>`
+  const page = (meta: string, inner: string): UsagePage => ({
+    meta,
+    tools,
+    body: `<div class="us us-numbers">${back}${inner}</div>`,
+    style: `${JUDGED_COLOURS}${USAGE_STYLE}`,
+  })
   if (!reading) {
-    return {
-      meta: `Usage: could not read · ${stage}`,
-      tools,
-      body: `<p class="pf-lead">Usage: could not read.</p>${back}`,
-      style: USAGE_STYLE,
-    }
+    return page(`Usage: could not read · ${stage}`, `<p class="pf-lead">Usage: could not read.</p>`)
   }
-  const meta = `Read ${esc(readTime(reading.end))} (Oslo) · ${n(reading.visits)} visits in the last ${n(reading.days)} days · ${stage}${
+  const meta = `Read ${esc(readTime(reading.end))} (Oslo) · ${n(reading.visits)} ${DEVICE_NOUN[device]}visits in the last ${n(reading.days)} days · ${stage}${
     options.capped ? ` · only the newest ${n(options.cap ?? 0)} rows were read` : ""
   }`
   if (reading.visits === 0) {
-    return {
-      meta,
-      tools,
-      body: `<p class="pf-lead">No visits in this period.</p>${back}`,
-      style: USAGE_STYLE,
-    }
+    return page(meta, `<p class="pf-lead">No ${DEVICE_NOUN[device]}visits in this period.</p>`)
   }
 
-  const step = (id: string) => reading.funnel.find((s) => s.id === id)?.count ?? 0
-  const base = step(BASE_STEP)
-  const tiles = `<ul class="pf-tiles" aria-label="Headline numbers">${[
-    tile(reading.visits, "visits"),
-    tile(base, "visits that did anything"),
-    tile(reading.choices.fun, "visits that chose fun"),
-    tile(reading.gamesFinished, "games finished (won or left)"),
+  const tabs = `<nav class="us-tabs" aria-label="Sections"><ul>${TABS.map(
+    (t) =>
+      `<li><a href="${esc(query({ days, device, view: "numbers", tab: t.id }))}"${t.id === tab ? ` aria-current="page"` : ""}>${esc(t.label)}</a></li>`
+  ).join("")}</ul></nav>`
+  const parts: Record<UsageTab, () => string> = {
+    path: () => pathTab(reading, before),
+    cover: () => coverTab(reading, options.findings ?? null),
+    game: () => gameTab(reading, before, options.findings ?? null),
+    audience: () => audienceTab(reading, before),
+  }
+  return page(meta, `${tabs}${LEGEND}${parts[tab]()}`)
+}
+
+/** The share of the step before that went on; `started` is of the visits that chose fun. */
+function stepBefore(reading: UsageReading, id: string): { count: number; name: string } | null {
+  const steps = reading.funnel
+  const i = steps.findIndex((s) => s.id === id)
+  if (i < 2) return null
+  if (id === "started") return { count: reading.choices.fun, name: "chose fun" }
+  const prev = steps[i - 1]!
+  return { count: prev.count, name: prev.label }
+}
+
+function pathTab(reading: UsageReading, before: UsageReading | null): string {
+  const step = (r: UsageReading, id: string) => r.funnel.find((s) => s.id === id)?.count ?? 0
+  const base = step(reading, BASE_STEP)
+  const was = (id: string) => (before ? step(before, id) : null)
+  const tiles = `<ul class="pf-tiles us-tiles" aria-label="Headline numbers">${[
+    tile(reading.visits, "visits", before?.visits ?? null),
+    tile(base, "visits that did anything", was(BASE_STEP)),
+    tile(reading.choices.fun, "visits that chose fun", before?.choices.fun ?? null),
+    tile(reading.gamesFinished, "games finished (won or left)", before?.gamesFinished ?? null),
   ].join("")}</ul>`
   const few =
     base < FEW
       ? `<p class="us-note">Few visits did anything in this period (${n(base)}): every share below is of that small number.</p>`
       : ""
-  const pages = reading.pages.map((p) => `${p.key}: ${n(p.count)}`).join(", ")
-
+  const m = measureOf("path-step")
+  const rows: JudgedRow[] = reading.funnel.map((s) => {
+    const from = stepBefore(reading, s.id)
+    // "arrived" and "did anything" are the ground: a full bar, no share.
+    if (!from) return { label: s.label, caption: s.definition, x: s.count, trend: null, fill: 100 }
+    const prior = before ? stepBefore(before, s.id) : null
+    const now = { x: s.count, y: from.count }
+    const earlier = before && prior ? { x: step(before, s.id), y: prior.count } : null
+    return {
+      label: s.label,
+      // "x of y" says the base when it is the row above; "the game started" is of the fun choices.
+      caption: s.id === "started" ? `${s.definition}; of the visits that chose fun` : s.definition,
+      x: s.count,
+      of: from.count,
+      state: judge(m, now.x, now.y),
+      trend: shareTrend(m, now, earlier),
+      fill: from.count > 0 ? (s.count / from.count) * 100 : 0,
+    }
+  })
   const funnel = section(
     "funnel",
     "The funnel",
-    `<p class="us-note">Counted in visits, each visit once per step. The share is of the visits that did anything (${n(base)}): a visit with no input may be a machine. Pages arrived on: ${esc(pages)}.</p>
+    `<p class="us-note">Counted in visits, each visit once per step; each step shows the share of the step before that went on.</p>
 ${few}
-${bars(
-  reading.funnel.map((s) => ({
-    label: s.label,
-    caption: s.definition,
-    count: s.count,
-    isBase: s.id === BASE_STEP,
-    // Above the base: its share would not be of the base.
-    above: s.id === "arrived",
-  })),
-  base,
-  "The funnel"
-)}
+${judgedRows(rows, "The funnel")}
 <p class="us-note">Chose: fun ${n(reading.choices.fun)}, cv ${n(reading.choices.cv)} (visits).</p>`
   )
 
@@ -247,25 +485,48 @@ ${bars(
       return `<tr><th scope="row">${esc(row.label)}</th>${cells}</tr>`
     })
     .join("")}</tbody></table></div>`
-  const controlTable = `<div class="us-scroll"><table class="us-table">
-<caption class="ui-visually-hidden">Games by control</caption>
-<thead><tr><th scope="col">Control</th><th scope="col">launched</th><th scope="col">moved</th><th scope="col">finished</th></tr></thead>
-<tbody>${reading.device.control
-    .map(
-      (c) =>
-        `<tr><th scope="row">${esc(c.control)}</th><td>${n(c.launched)}</td><td>${n(c.moved)}</td><td>${n(c.finished)}</td></tr>`
-    )
-    .join("")}</tbody></table></div>`
-  const device = section(
+  const devices = section(
     "device",
-    "Device and control",
-    `<p class="us-note">${esc(DEVICE_RULE)}</p>
-${deviceTable}
-<p class="us-note">Games (not visits) by the control named in their first launch, first move and end.</p>
-${controlTable}
-<div class="us-cols"><div><h3>Another control taken up</h3>${tallyBars(reading.device.switches, "Another control taken up")}</div></div>`
+    "By device",
+    `<p class="us-note">${esc(DEVICE_RULE)}</p>${deviceTable}`
   )
+  return `${tiles}${funnel}${devices}${howJudged(["path-step"])}`
+}
 
+const PAIR_WORDS: Record<string, { label: string; noun: string; caption: string }> = {
+  "pair-folded": {
+    label: "the pair closed by itself",
+    noun: "visits",
+    caption: "before anything was chosen; of the visits that saw the pair",
+  },
+  "pressed-again": {
+    label: "pressed the pill again",
+    noun: "visits",
+    caption: "more than once before a choice; of the visits that pressed",
+  },
+  "dead-taps": {
+    label: "pressed something that does nothing",
+    noun: "visits",
+    caption: "of the visits that did anything",
+  },
+}
+
+function frictionRow(findings: UsageFindings, id: string): JudgedRow | null {
+  const f = findings.frictions.find((x) => x.id === id)
+  const words = PAIR_WORDS[id] ?? GAME_WORDS[id]
+  if (!f || !words) return null
+  return shareRow(id, words.label, words.noun, f.now, f.before, words.caption)
+}
+
+function coverTab(reading: UsageReading, findings: UsageFindings | null): string {
+  const judged = findings
+    ? judgedRows(
+        ["pair-folded", "pressed-again", "dead-taps"]
+          .map((id) => frictionRow(findings, id))
+          .filter((r): r is JudgedRow => r !== null),
+        "The cover's frictions"
+      )
+    : ""
   const momentLabel: Record<string, string> = {
     none: "before any hint",
     twitch: "after the twitch",
@@ -281,14 +542,15 @@ ${controlTable}
         `<tr><th scope="row">${esc(momentLabel[g.moment] ?? g.moment)}</th><td>${n(g.pressed)}</td><td>${n(g.split)} <small>${pct(g.split, g.pressed)}</small></td><td>${n(g.chose)} <small>${pct(g.chose, g.pressed)}</small></td></tr>`
     )
     .join("")}</tbody></table></div>`
+  const friction = section("cover-friction", "Where the cover catches", judged)
   const hint = section(
     "hint",
     "The hint",
     `<p class="us-note">Visits by the furthest moment of the hint shown before their first press on the pill (<code>pill_press.seen</code>); the shares are of that row's visits.</p>
 ${hintTable}
-<div class="us-cols"><div><h3>Visits shown each moment</h3>${tallyBars(reading.hint.shown, "Visits shown each moment")}</div></div>`
+<div class="us-cols"><div><h3>Visits shown each moment</h3>${tallyBars(reading.hint.shown, "Visits shown each moment")}</div>
+<div><h3>Presses on nothing, on</h3>${tallyBars(reading.friction.deadClicks, "Presses on nothing, on")}</div></div>`
   )
-
   const animations = section(
     "animations",
     "Animations played",
@@ -299,40 +561,130 @@ ${hintTable}
 <div><h3>The pair merged, by</h3>${tallyBars(reading.animations.merge, "The pair merged, by", { idle: "by itself (idle)" })}</div>
 </div>`
   )
+  return `${findings ? friction : ""}${hint}${animations}${howJudged(["pair-folded", "pressed-again", "dead-taps"])}`
+}
 
+const GAME_WORDS: Record<string, { label: string; noun: string; caption: string }> = {
+  "never-launched": {
+    label: "the ball never launched",
+    noun: "visits",
+    caption: "of the visits with a game",
+  },
+  "slow-load": {
+    label: "over a second to come up",
+    noun: "visits",
+    caption: "of the visits whose game came up from the cover",
+  },
+}
+
+function gameTab(
+  reading: UsageReading,
+  before: UsageReading | null,
+  findings: UsageFindings | null
+): string {
   const f = reading.friction
-  const errors = f.errors.length
-    ? `<div class="us-scroll"><table class="us-table"><caption class="ui-visually-hidden">Script errors by kind and browser</caption><thead><tr><th scope="col">Kind</th><th scope="col">browser</th><th scope="col">times</th></tr></thead><tbody>${f.errors
-        .map(
-          (e) =>
-            `<tr><th scope="row">${esc(e.kind)}</th><td>${esc(e.browser)}</td><td>${n(e.count)}</td></tr>`
-        )
-        .join("")}</tbody></table></div>`
-    : `<p class="us-note">None in this period.</p>`
-  const friction = section(
-    "friction",
-    "Friction",
-    `${bars(
-      [
-        { label: "games started", count: f.gamesStarted },
-        {
-          label: "never launched",
-          caption: "a game_start with no game_launch",
-          count: f.neverLaunched,
-        },
-        { label: "never moved", caption: "a game_start with no game_move", count: f.neverMoved },
-      ],
-      null,
-      "Games"
-    )}
-<div class="us-cols">
+  const b = before?.friction ?? null
+  const games = (r: UsageReading["friction"], x: (r: UsageReading["friction"]) => number) => ({
+    x: x(r),
+    y: r.gamesStarted,
+  })
+  const fps = (r: UsageReading["friction"]) => ({
+    x: countIn(r.frameRate, "under30"),
+    y: sum(r.frameRate),
+  })
+  const pick = (id: string) => (findings ? frictionRow(findings, id) : null)
+  const rows: (JudgedRow | null)[] = [
+    countRow("games started", f.gamesStarted, b?.gamesStarted ?? null),
+    pick("never-launched"),
+    shareRow(
+      "never-moved",
+      "nothing ever moved",
+      "games",
+      games(f, (r) => r.neverMoved),
+      b ? games(b, (r) => r.neverMoved) : null,
+      "a game_start with no game_move"
+    ),
+    shareRow(
+      "left-during-play",
+      "left during play",
+      "games",
+      games(f, (r) => sum(r.leftEarly)),
+      b ? games(b, (r) => sum(r.leftEarly)) : null
+    ),
+    pick("slow-load"),
+    shareRow(
+      "drawn-without-stones",
+      "drawn without the stones",
+      "games",
+      games(f, (r) => sum(r.cssFallback)),
+      b ? games(b, (r) => sum(r.cssFallback)) : null
+    ),
+    shareRow(
+      "under-30-fps",
+      "ended under 30 frames a second",
+      "games",
+      fps(f),
+      b ? fps(b) : null,
+      "of the games that ended with a frame rate"
+    ),
+  ]
+  const judged = section(
+    "game-friction",
+    "Where the game catches",
+    judgedRows(
+      rows.filter((r): r is JudgedRow => r !== null),
+      "The game's frictions"
+    )
+  )
+  const controlTable = `<div class="us-scroll"><table class="us-table">
+<caption class="ui-visually-hidden">Games by control</caption>
+<thead><tr><th scope="col">Control</th><th scope="col">launched</th><th scope="col">moved</th><th scope="col">finished</th></tr></thead>
+<tbody>${reading.device.control
+    .map(
+      (c) =>
+        `<tr><th scope="row">${esc(c.control)}</th><td>${n(c.launched)}</td><td>${n(c.moved)}</td><td>${n(c.finished)}</td></tr>`
+    )
+    .join("")}</tbody></table></div>`
+  const details = section(
+    "game-detail",
+    "In detail",
+    `<div class="us-cols">
 <div><h3>Left during play, by</h3>${tallyBars(f.leftEarly, "Left during play, by")}</div>
-<div><h3>Presses on nothing, on</h3>${tallyBars(f.deadClicks, "Presses on nothing, on")}</div>
 <div><h3>Drawn without the stones, why</h3>${tallyBars(f.cssFallback, "Drawn without the stones, why")}</div>
 <div><h3>Frame rate at a game's end</h3>${tallyBars(f.frameRate, "Frame rate at a game's end", { under30: "under 30", "30to50": "30 to 50", over50: "over 50" })}</div>
-</div>
-<h3 class="pf-h2">Script errors</h3>
-${errors}`
+</div>`
+  )
+  const controls = section(
+    "control",
+    "Controls",
+    `<p class="us-note">Games (not visits) by the control named in their first launch, first move and end.</p>
+${controlTable}
+<div class="us-cols"><div><h3>Another control taken up</h3>${tallyBars(reading.device.switches, "Another control taken up")}</div></div>`
+  )
+  return `${judged}${details}${controls}${howJudged([
+    "never-launched",
+    "never-moved",
+    "left-during-play",
+    "slow-load",
+    "drawn-without-stones",
+    "under-30-fps",
+  ])}`
+}
+
+function audienceTab(reading: UsageReading, before: UsageReading | null): string {
+  const f = reading.friction
+  const errorsMeasure = measureOf("script-errors")
+  const errorRow: JudgedRow = {
+    label: "visits with a script error",
+    x: f.errorVisits,
+    state: judge(errorsMeasure, f.errorVisits, reading.visits),
+    trend: countTrend(errorsMeasure, f.errorVisits, before ? before.friction.errorVisits : null),
+    trendUnit: "count",
+    fill: null,
+  }
+  const judged = judgedRows(
+    [countRow("visits", reading.visits, before?.visits ?? null), errorRow],
+    "Visits and errors"
   )
 
   const maxDay = Math.max(...reading.perDay.map((d) => d.count), 1)
@@ -350,27 +702,29 @@ ${errors}`
       .join("")}</ol>
 <p class="us-days-ends" aria-hidden="true"><span>${esc(first)}</span><span>${esc(last)}</span></p>`
   )
-
-  const countries = section(
+  const where = section(
     "countries",
-    "Visits by country",
-    `<p class="us-note">Two letters, as Cloudflare names the request's country; "unknown" when there was none.</p>
-${tallyBars(reading.countries, "Visits by country")}`
+    "Where from, and where to",
+    `<p class="us-note">Countries in two letters, as Cloudflare names the request's country; "unknown" when there was none. Pages: where the visit arrived.</p>
+<div class="us-cols"><div><h3>Visits by country</h3>${tallyBars(reading.countries, "Visits by country")}</div>
+<div><h3>Visits by page</h3>${tallyBars(reading.pages, "Visits by page")}</div></div>`
   )
-
-  return {
-    meta,
-    tools,
-    body: `${back}${tiles}${funnel}${device}${hint}${animations}${friction}${perDay}${countries}`,
-    style: USAGE_STYLE,
-  }
+  const errors = f.errors.length
+    ? `<div class="us-scroll"><table class="us-table"><caption class="ui-visually-hidden">Script errors by kind and browser</caption><thead><tr><th scope="col">Kind</th><th scope="col">browser</th><th scope="col">times</th></tr></thead><tbody>${f.errors
+        .map(
+          (e) =>
+            `<tr><th scope="row">${esc(e.kind)}</th><td>${esc(e.browser)}</td><td>${n(e.count)}</td></tr>`
+        )
+        .join("")}</tbody></table></div>`
+    : `<p class="us-note">None in this period.</p>`
+  return `${section("health", "Visits and health", judged)}${perDay}${where}${section("errors", "Script errors", errors)}${howJudged(["script-errors"])}`
 }
 
 // ---- What to look at: the default view -------------------------------------------------------
 
 /** The words of the device switch. */
 const DEVICE_LABELS: Record<DeviceFilter, string> = {
-  all: "All",
+  all: "All devices",
   phone: "Phone",
   desktop: "Desktop",
 }
@@ -378,15 +732,19 @@ const DEVICE_LABELS: Record<DeviceFilter, string> = {
 /** Up to this many dots, one per visit; beyond it, a hundred dots, each one percent. */
 export const DOTS_MAX = 100
 
-function deviceSwitch(days: number, device: DeviceFilter): string {
+function deviceSwitch(
+  days: number,
+  device: DeviceFilter,
+  keep: Omit<Query, "days" | "device"> = {}
+): string {
   return `<nav class="us-device" aria-label="Device"><ul class="us-periods">${DEVICE_FILTERS.map(
     (d) =>
-      `<li><a href="${esc(query({ days, device: d }))}"${d === device ? ` aria-current="page"` : ""}>${esc(DEVICE_LABELS[d])}</a></li>`
+      `<li><a href="${esc(query({ ...keep, days, device: d }))}"${d === device ? ` aria-current="page"` : ""}>${esc(DEVICE_LABELS[d])}</a></li>`
   ).join("")}</ul></nav>`
 }
 
 // The sketches: schematic screens, in two frames. Shapes only; the sentence carries the meaning.
-type Frame = "phone" | "desktop"
+export type Frame = "phone" | "desktop"
 const FRAMES: Record<Frame, { w: number; h: number }> = {
   phone: { w: 120, h: 220 },
   desktop: { w: 220, h: 140 },
@@ -577,8 +935,7 @@ function deadMarks(frame: Frame, targets: { key: string; count: number }[]): str
 }
 
 /** The sketch of a friction's screen with its spot marked. Decorative: the sentence says it. */
-export function sketchOf(f: Friction, device: DeviceFilter): string {
-  const frame: Frame = device === "desktop" ? "desktop" : "phone"
+export function sketchOf(f: Friction, frame: Frame): string {
   const { w, h } = FRAMES[frame]
   let inner = ""
   if (f.sketch === "game") inner = game(frame, f.spot)
@@ -620,11 +977,51 @@ function trend(f: Friction): string {
   if (!TREND_WORDS.includes(f.trend)) throw new Error(`not a trend word: ${f.trend}`)
   // "before" only when the period before had visits in the base: "0 of 0" says nothing.
   const before = f.before && f.before.y > 0 ? mark("before", f.before) : ""
-  return `<div class="us-trend"><p class="us-trend__word">${esc(f.trend)}</p><dl class="us-trend__marks">${before}${mark("now", f.now)}</dl></div>`
+  const tone = f.trend === "better" ? " is-good" : f.trend === "worse" ? " is-bad" : ""
+  return `<div class="us-trend"><p class="us-trend__word${tone}">${esc(f.trend)}</p><dl class="us-trend__marks">${before}${mark("now", f.now)}</dl></div>`
+}
+
+/** The frame a card draws with all devices: the device most affected visits used. A tie, or
+ *  a majority of other devices, draws a phone. */
+export function frameOf(byDevice: NowCount["byDevice"]): Frame {
+  return byDevice.desktop > byDevice.phone && byDevice.desktop > byDevice.other
+    ? "desktop"
+    : "phone"
+}
+
+const DEVICE_SIDES = [
+  { key: "phone", one: "on a phone", many: "on phones" },
+  { key: "desktop", one: "on a desktop", many: "on desktops" },
+  { key: "other", one: "on another device", many: "on other devices" },
+] as const
+
+/** Where the affected visits were, in plain words: "10 on phones, 1 on a desktop". */
+export function deviceSplit(now: NowCount): string {
+  const sides = DEVICE_SIDES.map((d) => ({ ...d, count: now.byDevice[d.key] }))
+    .filter((d) => d.count > 0)
+    .sort((a, b) => b.count - a.count)
+  if (sides.length === 0) return ""
+  if (sides.length === 1) {
+    const only = sides[0]!
+    return only.count === 1
+      ? `${only.one[0]!.toUpperCase()}${only.one.slice(1)}`
+      : `All ${only.many}`
+  }
+  // Beside the others, other devices are said short ("1 other"), so the line fits a card.
+  const text = sides
+    .map((d) => `${n(d.count)} ${d.key === "other" ? "other" : d.count === 1 ? d.one : d.many}`)
+    .join(", ")
+  return text
 }
 
 function card(f: Friction, device: DeviceFilter): string {
-  return `<li class="us-card"><p class="us-card__say">${esc(f.sentence)}</p><div class="us-card__body${device === "desktop" ? " is-wide" : ""}">${sketchOf(f, device)}<div class="us-card__side">${dotsOf(f.now.x, f.now.y)}${trend(f)}</div></div></li>`
+  const frame: Frame = device === "all" ? frameOf(f.now.byDevice) : device
+  // With all devices, the sketch says which device it draws, from the rows.
+  const where =
+    device === "all" && f.now.x > 0
+      ? `<p class="us-card__where">${esc(deviceSplit(f.now))}</p>`
+      : ""
+  return `<li class="us-card"><p class="us-card__say">${esc(f.sentence)}</p><div class="us-card__figure"><div class="us-card__body${frame === "desktop" ? " is-wide" : ""}">${sketchOf(f, frame)}<div class="us-card__side">${dotsOf(f.now.x, f.now.y)}${trend(f)}</div></div>${where}</div></li>`
 }
 
 function path(findings: UsageFindings): string {
@@ -687,10 +1084,13 @@ export const SIMPLE_STYLE = `
    height, so the figures (sketch, dots, trend) of the cards in a row start on one line. */
 .us-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: var(--space-base); padding: var(--space-base); border-radius: var(--radius-panel); background: var(--paper-raised); min-inline-size: 0; }
 .us-card__say { margin: 0; font-size: var(--type-lead-size); line-height: var(--type-lead-leading); font-weight: 500; text-wrap: pretty; }
-.us-card__body { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: flex-start; align-self: start; }
+/* The figure: the sketch beside its dots and trend, then the device line across the card. */
+.us-card__figure { display: grid; gap: var(--space-snug); align-self: start; min-inline-size: 0; }
+.us-card__body { display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: flex-start; }
 /* The desktop frame is wide: the dots and the trend go under it, on purpose. */
 .us-card__body.is-wide { flex-direction: column; }
 .us-card__side { display: flex; flex-direction: column; gap: var(--space-base); min-inline-size: 0; }
+.us-card__where { margin: 0; color: var(--ink-mute); font-size: var(--type-micro-size); line-height: 1.35; }
 .us-sk { flex: none; block-size: auto; }
 .us-sk--phone { inline-size: 6rem; }
 .us-sk--desktop { inline-size: 10rem; }
@@ -709,6 +1109,8 @@ export const SIMPLE_STYLE = `
 .us-dots__caption { margin: calc(var(--space-snug) * -1) 0 0; color: var(--ink-mute); font-size: var(--type-micro-size); }
 .us-trend { display: grid; gap: var(--space-tight); }
 .us-trend__word { margin: 0; font-weight: 600; }
+.us-trend__word.is-good { color: var(--us-good); }
+.us-trend__word.is-bad { color: var(--us-bad); }
 .us-trend__marks { display: grid; gap: var(--space-hair); margin: 0; font-size: var(--type-label-size); }
 .us-mark { display: grid; grid-template-columns: 2.75rem 2.5rem auto; gap: var(--space-tight); align-items: center; }
 .us-mark dt { color: var(--ink-mute); }
@@ -765,12 +1167,12 @@ export function renderUsage(findings: UsageFindings | null, options: SimplePageO
   const { days, device } = options
   const tools = `${periods(days, { device })}${deviceSwitch(days, device)}`
   const stage = `stage ${esc(options.stage)}`
-  const all = `<p class="us-all"><a href="${esc(query({ days, view: "numbers" }))}">All the numbers</a></p>`
+  const all = `<p class="us-all"><a href="${esc(query({ days, device, view: "numbers" }))}">Every count</a></p>`
   const page = (meta: string, inner: string): UsagePage => ({
     meta,
     tools,
     body: `<div class="us">${inner}${all}</div>`,
-    style: SIMPLE_STYLE,
+    style: `${JUDGED_COLOURS}${SIMPLE_STYLE}`,
     script: COPY_SCRIPT,
   })
   if (!findings) {
