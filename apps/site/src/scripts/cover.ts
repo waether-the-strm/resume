@@ -21,10 +21,11 @@ function countdown(): void {
 
 /**
  * The game (#317): "Boring, gimme some fun!" plays it on the cover instead of going to /play/.
- * Only where the pill splits: the game's words are in the page only there. Without JavaScript,
- * with motion off, or with a modified click, the pill stays the link to /play/. The game's code
- * is loaded on the press. `?play` starts it at once from the whole pill, for testing, and
- * `?play=bot` lets a bot play.
+ * With reduced motion the button of the plain pair does the same: whoever asks for the game gets
+ * it, whatever the motion setting (Jan, 22 Dec 2026); only its shakes start off. Without
+ * JavaScript, or with a modified click, the pill stays the link to /play/. The game's code is
+ * loaded on the press. `?play` starts it at once from the button on show (/play/ links to it),
+ * and `?play=bot` lets a bot play.
  */
 function game(prefs: ReturnType<typeof createPrefs>): void {
   const source = document.querySelector<HTMLScriptElement>("script[data-game-words]")
@@ -32,7 +33,9 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
     ".cover__cv .ui-split__parts .ui-pill:not(.is-quiet)"
   )
   const whole = document.querySelector<HTMLElement>(".cover__cv .ui-split__whole")
-  if (!source || !fun || !whole) return
+  const calm = document.querySelector<HTMLElement>("[data-calm-pair]")
+  const calmFun = calm?.querySelector<HTMLElement>(".ui-pill.is-quiet")
+  if (!source || !fun || !whole || !calm || !calmFun) return
   let running = false
   /** Made inside the press, while the browser still counts it as a gesture; only with sound on. */
   const audio = (): AudioContext | undefined => {
@@ -64,7 +67,8 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
       })
       running = false
       void context?.close().catch(() => undefined)
-      if (from instanceof HTMLAnchorElement && from === fun) location.assign(from.href)
+      if (from instanceof HTMLAnchorElement && from !== whole && asked.via === "pair")
+        location.assign(from.href)
     }
   }
   const launch = async (
@@ -109,18 +113,37 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
       pressedAt: asked.at,
     })
   }
-  fun.addEventListener("click", (event) => {
-    const at = performance.now()
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-    if (!prefs.motionAllowed()) return
-    event.preventDefault()
-    if (running) return
-    void start(fun, false, { via: "pair", at }, audio())
-  })
+  for (const button of [fun, calmFun]) {
+    button.addEventListener("click", (event) => {
+      const at = performance.now()
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      if (running) return
+      void start(button, false, { via: "pair", at }, audio())
+    })
+  }
+  // The plain pair says what was chosen, as the pill's own pair does (split-pill.ts). It always
+  // stands, so there is no opening to time.
+  const press = pressMemory()
+  let choices = 0
+  calm.addEventListener("pointerdown", press.note, { passive: true })
+  calm.addEventListener(
+    "click",
+    (event) => {
+      const pointer = press.of(event)
+      const pill = event.target instanceof Element ? event.target.closest(".ui-pill") : null
+      if (!pill || running) return
+      choices += 1
+      track("pill_choice", { choice: pill === calmFun ? "fun" : "cv", pointer, n: choices })
+    },
+    { capture: true }
+  )
   const asked = new URLSearchParams(location.search).get("play")
-  if (asked !== null && prefs.motionAllowed()) {
+  if (asked !== null) {
     const at = performance.now()
-    void document.fonts.ready.then(() => start(whole, asked === "bot", { via: "query", at }))
+    void document.fonts.ready.then(() =>
+      start(prefs.motionAllowed() ? whole : calmFun, asked === "bot", { via: "query", at })
+    )
   }
 }
 

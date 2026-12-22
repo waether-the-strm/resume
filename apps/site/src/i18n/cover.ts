@@ -19,6 +19,11 @@ const en = {
     cv: "noo, I really want to see your CV!",
   },
   /**
+   * With reduced motion the cover shows two buttons from the start instead of the pill that
+   * splits (Jan, 22 Dec 2026): "Read the CV" (`cv`, filled) and this one, which opens the game.
+   */
+  calm: { fun: "Let's have some fun!" },
+  /**
    * What the pill says by itself, in place of its own words, while it is whole (#394).
    * Jan's words, 19 Dec 2026: "pssst…", and then "hold me!" added to it. For a reader the link
    * keeps its name: these are hidden from assistive technology.
