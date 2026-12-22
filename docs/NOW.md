@@ -1,6 +1,6 @@
 # NOW
 
-Updated 21 Dec 2026. **This file is the state, not the history: about 100 lines, at most 150.**
+Updated 22 Dec 2026. **This file is the state, not the history: about 100 lines, at most 150.**
 Rewrite it; a line added is a line removed. One line per thing, with its issue or ADR. How a thing
 was built and checked goes in `docs/log/`, a decision in `docs/adr/`.
 
@@ -71,10 +71,10 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
   (`usage.spec.ts:47`) and A13's lost spark, which may be the page's; first steps on the issue.
 - **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**
   (19 Dec): due 26 and 31 Dec; reports and rows stay local.
-- **The Usage room's second round** (#415): a reading of friction. A grey wireframe on production's
-  rows is with Jan (local, `resume-notes/usage-49/room-wireframe-2026-12-21/`): three layouts of the
-  journey, four comparisons, visits as timelines. His pick is an ADR, then two pull requests. Also
-  left on the dashboard: the rail's counts (#508). To build on it: the `private-dashboard` skill.
+- **The Usage room's second round** (#415): a reading of friction. The first wireframe was too dense
+  for Jan; a second is with him (local, `resume-notes/usage-49/room-wireframe-2026-12-21/`,
+  `simple.html`): three findings as sentences on a sketch of the screen, a trend word, the path,
+  "Copy for AI". His word is an ADR, then the build. Also left: the rail's counts (#508).
 - **Open pull requests:** #342 (#242; the lead's review and Jan's thumb on a phone, before 8 Jan);
   #427 (conflicting; its content is in the roadmap); #409 stays open for #424 (Access on `/_/`, Jan;
   the Worker's secrets are not known from outside) and #486.
