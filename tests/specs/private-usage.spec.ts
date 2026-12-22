@@ -427,6 +427,46 @@ for (const viewport of viewports) {
       }
       expect([...seen].sort()).toEqual(STANDARD.map((m) => m.id).sort())
     })
+
+    test("audience: visits by campaign, and a tagged link made from the registry", async ({
+      page,
+      context,
+    }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"])
+      await open(page, "/_/usage/?view=numbers&tab=audience")
+      await expect(page.getByRole("heading", { name: "Visits by campaign" })).toBeVisible()
+      await expect(
+        page.locator('section[aria-labelledby="us-campaigns"] tbody tr').first()
+      ).toBeVisible()
+      await page.getByText("Make a tagged link").click()
+      const form = page.locator("[data-us-builder]")
+      await expect(form).toBeVisible()
+      await expect(page.locator("[data-us-examples]")).toBeHidden()
+      const link = form.locator('input[name="link"]')
+      await expect(link).toHaveValue(
+        "https://strm.dev/?utm_source=linkedin&utm_medium=post&utm_campaign=premiere-2027-01"
+      )
+      await form.locator('select[name="page"]').selectOption("/cv/")
+      await form.locator('select[name="source"]').selectOption("mail")
+      await form.locator('select[name="medium"]').selectOption("cv")
+      await expect(link).toHaveValue(
+        "https://strm.dev/cv/?utm_source=mail&utm_medium=cv&utm_campaign=premiere-2027-01"
+      )
+      await form.locator('select[name="campaign"]').selectOption("")
+      await expect(link).toHaveValue("https://strm.dev/cv/?utm_source=mail&utm_medium=cv")
+      await form.getByRole("button", { name: "Copy the link" }).click()
+      await expect(form.locator("[data-us-link-copied]")).toHaveText("Copied")
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+        "https://strm.dev/cv/?utm_source=mail&utm_medium=cv"
+      )
+      // Open, it passes axe and does not overflow.
+      const results = await new AxeBuilder({ page }).analyze()
+      expect(results.violations.map((v) => v.id)).toEqual([])
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      )
+      expect(overflow).toBeLessThanOrEqual(0)
+    })
   })
 }
 
@@ -461,6 +501,14 @@ test.describe("without JavaScript", () => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       )
       expect(overflow).toBeLessThanOrEqual(0)
+
+      // Without script the link builder shows the registry and two links written out.
+      await page.goto("/_/usage/?view=numbers&tab=audience")
+      await page.getByText("Make a tagged link").click()
+      await expect(page.locator("[data-us-builder]")).toBeHidden()
+      await expect(page.locator("[data-us-examples]")).toBeVisible()
+      await expect(page.locator(".us-registry")).toBeVisible()
+      await page.goto("/_/usage/")
 
       // Every count: the tabs are links; each is drawn whole by the server.
       await page.getByRole("link", { name: "Every count" }).click()

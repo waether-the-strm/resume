@@ -15,6 +15,7 @@ import {
   TRAFFIC_EVENTS,
   TRAFFIC_PATH,
   TRAFFIC_SIGNAL,
+  UTM_KEYS,
   reduceAddress,
   referrerOrigin,
   type TrafficEvent,
@@ -92,13 +93,33 @@ export function linkEvent(link: HTMLAnchorElement): TrafficEvent | undefined {
   return undefined
 }
 
+/**
+ * Takes the `utm_` parameters out of the address bar (#530), so a link copied from it does not
+ * carry someone else's tag. Every other parameter and the hash stay; nothing is reloaded and no
+ * history entry is added. This is the one place that does it.
+ */
+export function cleanTags(): void {
+  try {
+    const url = new URL(location.href)
+    const had = UTM_KEYS.filter((key) => url.searchParams.has(key))
+    if (had.length === 0) return
+    for (const key of had) url.searchParams.delete(key)
+    history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}`)
+  } catch {
+    // The address stays as it was.
+  }
+}
+
 /** Reports this page's view, once, and listens for the followed links. */
 export function startTraffic(): void {
   try {
-    if (on || heldBack()) return
+    if (on) return
     // `data-traffic="off"` is read by the base layout, which then never loads this; a private
     // path has no report (`reduceAddress`).
-    const report = reportOf()
+    const report = heldBack() ? null : reportOf()
+    // The address has been read, here and by the tracker, which reads it as it starts, before the
+    // page's load: the link's tags now leave the address bar (#530), held back or not.
+    cleanTags()
     if (!report) return
     on = true
     post(report)

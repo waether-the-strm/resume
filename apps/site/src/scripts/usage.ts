@@ -29,6 +29,7 @@ import {
 import { measuringOff } from "./measuring-off.ts"
 
 export { MEASURE_KEY, measuringOff } from "./measuring-off.ts"
+import { tagsOf } from "../lib/campaigns.ts"
 
 /** An error is reported by its first words only. */
 const ERROR_WORDS = 120
@@ -167,6 +168,9 @@ function visit(): UsageFields<"visit"> {
     sound,
     ...(lang === "en" || lang === "pl" || lang === "no" ? { lang } : {}),
     ref: referrerKind(document.referrer, location.hostname),
+    // The link's tags, as the registry knows them; anything else is left out (#530). Read when the
+    // tracker starts, before the traffic sender takes them out of the address bar.
+    ...tagsOf(location.search),
   }
 }
 
