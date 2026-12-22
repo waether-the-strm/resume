@@ -191,9 +191,9 @@ function renderInviteRow(invite: InviteView, sessions = "", off = false): string
     </div>
   </div>`
   const opened = invite.firstSeenAt === null ? "" : isoAt(storedTime(invite.firstSeenAt))
-  return `<li class="fr-inv-row${off ? " is-off" : ""}" tabindex="-1"${opened ? ` data-at="${opened}"` : ""}${freshAttr(inviteFreshAt(invite))} data-key="${esc(invite.key)}" data-name="${esc(invite.name)}" data-status="${invite.status}" data-was="${was}" data-variant="${esc(invite.variant)}">
+  return `<li class="fr-inv-row${off ? " is-off" : ""}" tabindex="-1"${opened ? ` data-at="${opened}"` : ""}${freshAttr(inviteFreshAt(invite), `invite:${invite.key}`)} data-key="${esc(invite.key)}" data-name="${esc(invite.name)}" data-status="${invite.status}" data-was="${was}" data-variant="${esc(invite.variant)}">
   <label class="fr-inv-pick"><input type="checkbox" data-pick><span class="fr-sr">${esc(w.select.replace("{name}", invite.name))}</span></label>
-  <div class="fr-inv-head" data-slot="variant">${letterMark(variantName(invite.variant))}<span class="fr-name" data-slot="name" data-fresh-host>${esc(invite.name)}</span></div>
+  <div class="fr-inv-head" data-slot="variant">${letterMark(variantName(invite.variant))}<span class="fr-name" data-slot="name">${esc(invite.name)}</span></div>
   ${invite.note ? `<p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>` : `<p class="fr-inv-note" data-slot="note" hidden></p>`}
   <div class="fr-inv-foot" data-slot="dates" title="${esc(dates.join(" · "))}"><span class="fr-inv-state">${stateSwatch(invite.status)}<span${revoked ? ' class="fr-sr"' : ""} data-slot="status">${esc(card.word)}</span>${revoked ? `<span data-slot="was">${esc(STATE_CARD[was]?.word ?? was)}</span>` : ""}</span><span class="fr-inv-date" data-slot="last">${shortDay(last)}</span></div>
   ${sessions}${tools}
@@ -450,7 +450,8 @@ html.js .fr-inv-head{padding-inline-end:var(--space-base)}
 .fr-inv-hideswitch input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .fr-inv-hideswitch:has(input:checked){color:var(--ink)}
 .fr-inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:var(--space-snug);padding:0;margin:0 0 var(--space-base);list-style:none}
-.fr-inv-row{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--space-tight);min-block-size:7.75rem;padding:var(--space-snug) var(--space-base) var(--space-base);box-sizing:border-box;background:var(--paper-raised);border-radius:var(--radius-panel);overflow:hidden;outline-offset:2px;transition:opacity var(--motion-micro) var(--ease-out),scale var(--motion-micro) var(--ease-out)}
+/* The frame's "new" dot (#545) sits level with the name, not in the card's middle. */
+.fr-inv-row{--pf-dot-y:1.6rem;position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--space-tight);min-block-size:7.75rem;padding:var(--space-snug) var(--space-base) var(--space-base);box-sizing:border-box;background:var(--paper-raised);border-radius:var(--radius-panel);overflow:hidden;outline-offset:2px;transition:opacity var(--motion-micro) var(--ease-out),scale var(--motion-micro) var(--ease-out)}
 .fr-inv-row[data-status="revoked"]{background:color-mix(in oklab,var(--paper-raised) 45%,transparent)}
 .fr-inv-row[hidden]{display:none}
 .fr-inv-row.is-off{opacity:.1}

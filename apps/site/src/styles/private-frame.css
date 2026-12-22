@@ -609,19 +609,41 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
   letter-spacing: var(--type-label-tracking);
 }
 
-/* What is new (#545): a row the rail's badge counts, in the badge's colour, marked by the frame's
-   script. A wash and a bar at the start edge, laid over the row's own background as an image, so
-   no room's background or shadow is replaced; and a dot after its name. A room's `background`
-   shorthand would reset the image, hence the main column's class in front. The marks and the
-   badge go together, when the visit to the room ends. */
-.pf-main .pf-fresh {
-  background-image:
-    linear-gradient(to right, var(--count-ground) 3px, transparent 3px),
-    linear-gradient(
-      color-mix(in oklab, var(--count-ground) 9%, transparent),
-      color-mix(in oklab, var(--count-ground) 9%, transparent)
-    );
+/* What is new (#545): a row the rail's badge counts, marked by the frame's script in the badge's
+   colour. A soft wash over the row's own background (an image, so no room's background or shadow
+   is replaced; the main column's class in front, because a room's `background` shorthand would
+   reset it). A row that opens has its arrow in the badge's colour; any other row gets a dot on
+   the left and is moved aside to make room for it. When the row is seen (`pf-fresh-out`), the
+   mark fades and the row eases back, timed by the motion roles, so not at all under reduced
+   motion. --pf-fresh is the strength of the mark, from 1 to 0. */
+@property --pf-fresh {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
 }
+.pf-main .pf-fresh {
+  --pf-fresh: 1;
+  --pf-fresh-wash: color-mix(in oklab, var(--count-ground) calc(var(--pf-fresh) * 9%), transparent);
+  background-image: linear-gradient(var(--pf-fresh-wash), var(--pf-fresh-wash));
+}
+.pf-main .pf-fresh > .ui-expand__trigger::before {
+  border-color: color-mix(in oklab, var(--count-ground) calc(var(--pf-fresh) * 100%), currentColor);
+}
+.pf-main .pf-fresh--dot {
+  padding-inline-start: calc(var(--space-base) + 0.875rem * var(--pf-fresh));
+  background-image:
+    radial-gradient(
+      circle at calc(var(--space-base) + 0.25rem) var(--pf-dot-y, 50%),
+      color-mix(in oklab, var(--count-ground) calc(var(--pf-fresh) * 100%), transparent) 0.25rem,
+      transparent calc(0.25rem + 0.5px)
+    ),
+    linear-gradient(var(--pf-fresh-wash), var(--pf-fresh-wash));
+}
+.pf-main .pf-fresh-out {
+  --pf-fresh: 0;
+  transition: --pf-fresh var(--motion-move) var(--ease-out);
+}
+/* The one dot a folded list's summary carries while a new row is inside it. */
 .pf-fresh-dot {
   display: inline-block;
   flex: none;

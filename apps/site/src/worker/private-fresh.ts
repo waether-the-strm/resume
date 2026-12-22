@@ -62,9 +62,14 @@ export function freshOf(read: FreshSources, now: Date, keep = true): Fresh {
   }
 }
 
-/** A row's ` data-fresh-at` attribute: the frame's script marks the row when it is newer than
- *  the room's last visit. Empty for a time that cannot be read or no time. */
-export function freshAttr(value: string | null): string {
+/** A row's ` data-fresh-at` and ` data-fresh-key` attributes: the frame's script marks the row
+ *  when it is newer than the room's last visit, and remembers by its key, for the rest of the
+ *  visit, a row whose mark was cleared. Empty for a time that cannot be read or no time. */
+export function freshAttr(value: string | null, key: string): string {
   const at = value === null ? null : freshTime(value)
-  return at === null ? "" : ` data-fresh-at="${at}"`
+  return at === null ? "" : ` data-fresh-at="${at}" data-fresh-key="${escAttr(key)}"`
+}
+
+function escAttr(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
 }

@@ -56,8 +56,8 @@ export function renderSilent(silent: SilentSession[], open = false): string {
   const rows = silent
     .map((s) => {
       const label = s.testerName || "Unnamed"
-      return `<li class="fr-silent-row fr-quiet-row"${isoAt(s.startedAt) ? ` data-at="${isoAt(s.startedAt)}"` : ""}${freshAttr(s.startedAt)} data-session="${esc(s.sessionId)}">
-    <span class="fr-silent-main"><span class="fr-name fr-silent-name${s.testerName ? "" : " is-quiet"}" data-fresh-host>${esc(label)}</span></span>
+      return `<li class="fr-silent-row fr-quiet-row"${isoAt(s.startedAt) ? ` data-at="${isoAt(s.startedAt)}"` : ""}${freshAttr(s.startedAt, `session:${s.sessionId}`)} data-session="${esc(s.sessionId)}">
+    <span class="fr-silent-main"><span class="fr-name fr-silent-name${s.testerName ? "" : " is-quiet"}">${esc(label)}</span></span>
     <span class="fr-snippet is-quiet">${esc(furthestText(s.furthest))}</span>
     <span class="fr-note-dev">${deviceCell(s.environment, s.device)}</span>
     <span class="fr-quiet-date">${shortDate(s.startedAt)}</span>

@@ -63,7 +63,10 @@ test("the badges' data: notes and sessions without a note, testers' steps, visib
 })
 
 test("a row's mark attribute carries the same time as the badge's data", () => {
-  assert.equal(freshAttr("2026-12-19 10:00:00"), ' data-fresh-at="2026-12-19T10:00:00.000Z"')
-  assert.equal(freshAttr(null), "")
-  assert.equal(freshAttr("not a time"), "")
+  assert.equal(
+    freshAttr("2026-12-19 10:00:00", "board:7"),
+    ' data-fresh-at="2026-12-19T10:00:00.000Z" data-fresh-key="board:7"'
+  )
+  assert.equal(freshAttr(null, "x"), "")
+  assert.equal(freshAttr("not a time", "x"), "")
 })

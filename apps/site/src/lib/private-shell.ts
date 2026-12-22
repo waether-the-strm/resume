@@ -236,13 +236,17 @@ export function renderFreshData(fresh: Fresh | undefined, room: Room | null): st
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+/** How long a row without an arrow must be on screen before its mark counts as seen. */
+const SEEN_AFTER_MS = 2500
 
 /**
  * What is new (#545), the rule of the private-dashboard skill: a badge counts only what this
  * browser has not seen yet, and the room marks those same rows in the badge's colour. "Seen" is
- * per room: opening a room starts a visit, which keeps the marks and the badge through reloads;
- * going to any other page ends it, and both are gone together. A room never opened here counts
- * from the panel's old "last visit", or the last 7 days.
+ * per room: opening a room starts a visit. In it a row's mark clears where it has been seen (a
+ * row with an arrow when it is opened, any other after a moment on screen), eases back, and the
+ * badge drops by one; reloads keep what is left. Going to any other page ends the visit, and the
+ * rest is gone with the badge. A room never opened here counts from the panel's old "last
+ * visit", or the last 7 days.
  */
 function freshScript(): string {
   return `
@@ -272,38 +276,76 @@ function freshScript(): string {
         write("localStorage", "${SEEN_KEY}", seen)
       }
     }
-    for (const chip of document.querySelectorAll("[data-fresh]")) {
-      const id = chip.dataset.fresh
+    const cleared = new Set(visit && Array.isArray(visit.cleared) ? visit.cleared : [])
+    const counts = {}
+    for (const id in fresh.times) {
       const list = fresh.times[id]
       const from = id === here ? since : seenOf(id)
-      const n = Array.isArray(list) ? list.filter((t) => (time(t) ?? -Infinity) > from).length : 0
-      chip.querySelector("[data-n]").textContent = n > 0 ? String(n) : ""
-      chip.hidden = n === 0
+      counts[id] = Array.isArray(list) ? list.filter((t) => (time(t) ?? -Infinity) > from).length : 0
     }
-    const freshDot = () => {
-      const dot = document.createElement("span")
-      dot.className = "pf-fresh-dot"
-      const word = document.createElement("span")
-      word.className = "ui-visually-hidden"
-      word.textContent = "new"
-      dot.append(word)
-      return dot
+    if (here) counts[here] = Math.max(0, (counts[here] || 0) - cleared.size)
+    const showCounts = () => {
+      for (const chip of document.querySelectorAll("[data-fresh]")) {
+        const n = counts[chip.dataset.fresh] || 0
+        chip.querySelector("[data-n]").textContent = n > 0 ? String(n) : ""
+        chip.hidden = n === 0
+      }
     }
+    showCounts()
     if (here) {
       root.dataset.pfSince = new Date(since).toISOString()
+      // One row's mark clears where it has been seen: a row that opens (its arrow) when it is
+      // opened, any other row once it has been on screen for a moment. It eases back and the
+      // badge drops by one; what is left clears when the visit ends.
+      const clear = (row) => {
+        if (!row.classList.contains("pf-fresh") || row.classList.contains("pf-fresh-out")) return
+        row.classList.add("pf-fresh-out")
+        const done = () => row.classList.remove("pf-fresh", "pf-fresh-out", "pf-fresh--dot")
+        row.querySelector(".pf-fresh-word")?.remove()
+        const wait = parseFloat(getComputedStyle(row).transitionDuration) * 1000 || 0
+        setTimeout(done, wait + 50)
+        const key = row.dataset.freshKey
+        if (key && !cleared.has(key)) {
+          cleared.add(key)
+          counts[here] = Math.max(0, (counts[here] || 0) - 1)
+          showCounts()
+          if (fresh.keep) write("sessionStorage", "${VISIT_KEY}", { room: here, since: new Date(since).toISOString(), cleared: [...cleared] })
+        }
+        document.dispatchEvent(new CustomEvent("pf-fresh"))
+      }
+      const watch = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          const row = entry.target
+          clearTimeout(row.pfFreshTimer)
+          if (entry.isIntersecting) row.pfFreshTimer = setTimeout(() => { if (document.visibilityState === "visible") { watch.unobserve(row); clear(row) } }, ${SEEN_AFTER_MS})
+        }
+      }, { threshold: 0.9 }) : null
       for (const row of document.querySelectorAll("#main [data-fresh-at]")) {
         const t = time(row.dataset.freshAt)
-        if (t === null || t <= since) continue
+        if (t === null || t <= since || cleared.has(row.dataset.freshKey)) continue
         row.classList.add("pf-fresh")
-        const host = row.querySelector("[data-fresh-host]")
-        // The dot follows the name; inside it where the name is itself a cell of the row's grid.
-        if (host && !row.querySelector(".pf-fresh-dot")) {
-          if (host.dataset.freshHost === "in") host.append(freshDot())
-          else host.after(freshDot())
+        const opener = row.querySelector(":scope > .ui-expand__trigger")
+        // The colour is not the only sign: a screen reader hears "new" with the row.
+        const word = document.createElement("span")
+        word.className = "ui-visually-hidden pf-fresh-word"
+        word.textContent = ", new"
+        ;(opener || row).append(word)
+        if (opener) opener.addEventListener("click", () => clear(row), { once: true })
+        else {
+          row.classList.add("pf-fresh--dot")
+          if (watch) watch.observe(row)
         }
         // A folded list keeps its fold; its summary carries one dot, so nothing new is hidden.
         const summary = row.parentElement?.closest("details")?.querySelector(":scope > summary")
-        if (summary && !summary.querySelector(".pf-fresh-dot")) summary.append(freshDot())
+        if (summary && !summary.querySelector(".pf-fresh-dot")) {
+          const dot = document.createElement("span")
+          dot.className = "pf-fresh-dot"
+          const word = document.createElement("span")
+          word.className = "ui-visually-hidden"
+          word.textContent = "new"
+          dot.append(word)
+          summary.append(dot)
+        }
       }
     }
   }

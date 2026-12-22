@@ -709,9 +709,7 @@ test.describe("one calm page", () => {
       await expect(text).toContainText(`${newer} new note`)
       await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer)
       await expect(page.locator(".fr-silent-row.pf-fresh")).toHaveCount(newSessions)
-      await expect(
-        page.locator(".fr-card.pf-fresh .pf-fresh-dot .ui-visually-hidden").first()
-      ).toHaveText("new")
+      await expect(page.locator(".fr-card.pf-fresh .pf-fresh-word").first()).toHaveText(", new")
       await expect(page.locator("#fr-notes-new")).toHaveText(` · ${newer} new`)
       // The badge counts the same rows the room marks (#545).
       await expect(chip(page)).toBeVisible()
@@ -722,6 +720,36 @@ test.describe("one calm page", () => {
       await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer)
       await expect(chip(page).locator("[data-n]")).toHaveText(String(newer + newSessions))
       await expect(text).toContainText(`since ${formatDate(between)}`)
+    })
+
+    test("opening a new note clears its mark, the badge and the heading drop by one", async ({
+      page,
+    }) => {
+      await seed(page, between)
+      await serve(page, four)
+      const first = page.locator(".fr-card.pf-fresh").first()
+      const id = await first.getAttribute("id")
+      await first.locator(".fr-row").click()
+      await expect(page.locator(`#${id}`)).not.toHaveClass(/pf-fresh/)
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer - 1)
+      await expect(chip(page).locator("[data-n]")).toHaveText(String(newer - 1 + newSessions))
+      if (newer > 1) await expect(page.locator("#fr-notes-new")).toHaveText(` · ${newer - 1} new`)
+      else await expect(page.locator("#fr-notes-new")).toBeHidden()
+      await page.reload()
+      await expect(page.locator(`#${id}`)).not.toHaveClass(/pf-fresh/)
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer - 1)
+    })
+
+    test("a row without an arrow has a dot and clears after a moment on screen", async ({
+      page,
+    }) => {
+      await seed(page, between)
+      await serve(page, four, "invites")
+      const marked = page.locator(".fr-inv-row.pf-fresh--dot")
+      await expect(marked).toHaveCount(2)
+      await expect(page.locator('#pf-rail [data-fresh="invitations"] [data-n]')).toHaveText("2")
+      await expect(marked).toHaveCount(0, { timeout: 6000 })
+      await expect(page.locator('#pf-rail [data-fresh="invitations"]')).toBeHidden()
     })
 
     test("leaving the room ends the visit: the badge and the marks go together", async ({

@@ -259,9 +259,14 @@ export const statusScript = `// New since the last visit to Notes, in this brows
     }
     new MutationObserver(recount).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-status"] })
   }
+  // The heading follows the marks: a note opened is seen (#545).
   const heading = document.getElementById("fr-notes-new")
-  if (heading && newNotes.length > 0) {
-    heading.textContent = " · " + fresh.heading.replace("{n}", String(newNotes.length))
-    heading.hidden = false
+  const showHeading = () => {
+    if (!heading) return
+    const n = document.querySelectorAll(".fr-card.pf-fresh:not(.pf-fresh-out)").length
+    heading.textContent = n > 0 ? " · " + fresh.heading.replace("{n}", String(n)) : ""
+    heading.hidden = n === 0
   }
+  showHeading()
+  document.addEventListener("pf-fresh", showHeading)
 }`
