@@ -14,22 +14,6 @@
   .ui-top > .pf-lead {
     margin: 0;
   }
-  .ui-switches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-snug) var(--space-loose);
-  }
-  .ui-switch-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-snug);
-  }
-  .ui-switch-row > .type-micro {
-    min-inline-size: 7ch;
-    color: var(--ink-mute);
-    text-transform: uppercase;
-  }
-
   /* A primitive's section: its head (name, classes, what it is for), the stage, then what it
      reads, folded. */
   .ui-spec__head {

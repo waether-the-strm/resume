@@ -21,9 +21,12 @@ using it, to make adding a primitive easy, and to be able to publish the system 
   it is for (the first paragraph of its CSS file's header unless the entry says it better), the real
   thing on the stage, a hand-written spec where rules need words, and a fold with the component
   tokens read from `component.css` and the files.
-- **The system in use**: the theme and motion switches are `ui-segs`; each page's sections are a
-  `ui-rail` on the right (`ui-rail--beside`, app layer: labels on hover and focus only); the
-  Overview's figures are `ui-stat` tiles; the specs fold in `ui-expand`; the index is `pf-rooms`.
+- **The system in use**: each page's sections are a `ui-rail` on the right (`ui-rail--beside`, app
+  layer: labels on hover and focus only); the Overview's figures are `ui-stat` tiles; the specs fold
+  in `ui-expand`; the index is `pf-rooms`.
+- **No theme or motion controls in the pages' head** (Jan, 22 Dec): they repeated on every tab. They
+  move to the panel's settings, with an auto state, and the head gets a shortcut that opens them (a
+  separate task). Rejected: the same controls in the head's slot, as in Usage.
 - **Code reads as the system does** (Jan, 22 Dec): a section's markup, taken from its CSS header,
   folds out as a `ui-code` sample. Shiki (the highlighter Astro ships) colours it at build time with
   `@strm/ui/code-theme.js`, whose roles are `--code-*` tokens on the structure scene's colours:

@@ -297,25 +297,5 @@ for (const viewport of viewports) {
       expect(await gap()).toBeLessThanOrEqual(1)
       await noOverflow(page)
     })
-
-    test("the rail's theme control and /ui's THEME switch agree", async ({ page }) => {
-      await page.addInitScript(() => localStorage.setItem("strm-theme", "light"))
-      await page.goto("/ui/")
-      await expect(page.locator("html.js")).toBeAttached()
-      const html = page.locator("html")
-      const control = page.locator("[data-pf-theme]").first()
-      const dark = page.locator("[data-switch='theme'] button[data-value='dark']")
-      await dark.click()
-      await expect(html).toHaveAttribute("data-theme", "dark")
-      await expect(control).toBeChecked()
-      if (!phone) {
-        await page.locator("#pf-rail [data-pf-settings]").click()
-        await page.locator("#pf-rail").getByRole("switch", { name: "Dark theme" }).click()
-        await expect(html).toHaveAttribute("data-theme", "light")
-        await expect(
-          page.locator("[data-switch='theme'] button[data-value='light']")
-        ).toHaveAttribute("aria-pressed", "true")
-      }
-    })
   })
 }

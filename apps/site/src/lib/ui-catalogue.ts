@@ -97,7 +97,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
     files: ["components/segs.css", "segs.js"],
     tokens: ["segs"],
     layer: "app",
-    lead: "One choice out of a few, side by side in one frame. Always one row: on a narrow column the options scroll sideways, the edge with more behind it fades, and the chosen one is brought into view. Its fill slides to a new choice as one shape. The theme and motion switches at the top of this page are segments too.",
+    lead: "One choice out of a few, side by side in one frame. Always one row: on a narrow column the options scroll sideways, the edge with more behind it fades, and the chosen one is brought into view. Its fill slides to a new choice as one shape.",
   },
   {
     id: "switch",
@@ -173,7 +173,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
     files: ["components/expand.css", "components/overlay.css"],
     tokens: ["expand", "overlay"],
     layer: "public",
-    lead: "A disclosure grows where it was opened, and the words fade in with it. An overlay scales from its origin, or nudges in from the edge it belongs to, and leaves a little faster. The Motion switch above sets the same profile the site uses. Reduced shows the end state at once.",
+    lead: "A disclosure grows where it was opened, and the words fade in with it. An overlay scales from its origin, or nudges in from the edge it belongs to, and leaves a little faster. With reduced motion, the end state shows at once.",
   },
   {
     id: "code",

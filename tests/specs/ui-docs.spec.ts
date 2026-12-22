@@ -82,17 +82,8 @@ test("code samples are coloured by ui-code roles only, and follow the theme", as
       .first()
       .evaluate((span) => getComputedStyle(span).color)
   const light = await nameIn()
-  await page.locator(".ui-segs[data-switch='theme'] button[data-value='dark']").click()
+  await page.evaluate(() => (document.documentElement.dataset["theme"] = "dark"))
   expect(await nameIn()).not.toBe(light)
-})
-
-test("the theme switch is a segment group, and its choice moves the thumb", async ({ page }) => {
-  await page.goto("/ui/tokens/")
-  const group = page.locator(".ui-segs[data-switch='theme']")
-  await group.locator("button[data-value='dark']").click()
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
-  await expect(group.locator("button[data-value='dark']")).toHaveAttribute("aria-pressed", "true")
-  await expect(group.locator(".ui-segs__thumb")).toHaveCount(1)
 })
 
 test.describe("on a phone", () => {
