@@ -93,14 +93,23 @@ test("the settings, the switches and the sheet exist, and the settings need the 
   assert.match(html, /strm-private-planned/)
 })
 
-test("counts become the rail's chips; a count that is zero or unreadable is hidden", () => {
-  const html = frame({ counts: { notesNew: 3, invitesOpen: 0, boardWeek: null } })
+test("a badge is drawn empty and hidden; the page's times go to the frame's script (#545)", () => {
+  const fresh = {
+    at: "2026-12-22T12:00:00.000Z",
+    times: { notes: ["2026-12-22T11:00:00.000Z"], invitations: null, board: [] },
+  }
+  const html = frame({ fresh })
   assert.match(
     html,
-    /data-count="notesNew"><span data-n>3<\/span><span class="ui-visually-hidden"> new<\/span>/
+    /data-fresh="notes" hidden><span data-n><\/span><span class="ui-visually-hidden"> new<\/span>/
   )
-  assert.match(html, /data-count="invitesOpen" hidden/)
-  assert.match(html, /data-count="boardWeek" hidden/)
+  assert.match(html, /data-fresh="invitations" hidden/)
+  assert.match(html, /data-fresh="board" hidden/)
+  const data = /<script type="application\/json" id="pf-fresh">(.*?)<\/script>/.exec(html)
+  assert.ok(data, "the badges' data")
+  assert.deepEqual(JSON.parse(data[1]!), { ...fresh, room: "notes", keep: true })
+  // No data, no block: a built page (the lab, /ui) has no badges.
+  assert.doesNotMatch(frame({}), /id="pf-fresh"/)
 })
 
 test("a built page's link gets the stage's prefix", () => {

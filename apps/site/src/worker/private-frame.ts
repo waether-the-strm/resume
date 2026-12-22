@@ -19,14 +19,15 @@ import {
   headScript,
   renderBar,
   renderCrumbs,
+  renderFreshData,
   renderRail,
   renderSheet,
   renderSkip,
-  type Counts,
+  type Fresh,
   type Prefix,
 } from "../lib/private-shell.ts"
 
-export { PLANNED_KEY, THEME_KEY, type Counts } from "../lib/private-shell.ts"
+export { PLANNED_KEY, THEME_KEY, type Fresh } from "../lib/private-shell.ts"
 
 export interface FrameOptions {
   url: URL
@@ -47,7 +48,8 @@ export interface FrameOptions {
   script?: string
   /** Href of the built strm-ui stylesheet, when the Worker found it. */
   stylesheet: string | null
-  counts?: Counts
+  /** What the rail's badges count (#545); none: no badges. */
+  fresh?: Fresh | undefined
   /** True when the request came through Cloudflare Access: only then is Sign out drawn. */
   signOut?: boolean
   /** The prefix a built page's path gets on this stage (`privatePrefix`). */
@@ -56,11 +58,11 @@ export interface FrameOptions {
 
 /** The whole document of a private page. */
 export function renderFrame(options: FrameOptions): string {
-  const { room, counts = {}, prefix = "" } = options
+  const { room, prefix = "" } = options
   const link = options.stylesheet ? `<link rel="stylesheet" href="${esc(options.stylesheet)}">` : ""
   const app = `<link rel="stylesheet" href="${APP_CSS_PATH}">`
   const where = room?.title ?? options.title
-  const shell = { room, counts, signOut: options.signOut, prefix }
+  const shell = { room, signOut: options.signOut, prefix }
   return `<!doctype html>
 <html lang="en" class="pf-doc">
 <head>
@@ -88,6 +90,7 @@ ${options.body}
 ${renderRail(shell)}
 </div>
 ${renderSheet()}
+${renderFreshData(options.fresh, room)}
 <script>${frameScript(THEME_KEY)}</script>
 ${options.script ? `<script>${options.script}</script>` : ""}
 </body>

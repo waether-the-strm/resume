@@ -609,6 +609,30 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
   letter-spacing: var(--type-label-tracking);
 }
 
+/* What is new (#545): a row the rail's badge counts, in the badge's colour, marked by the frame's
+   script. A wash and a bar at the start edge, laid over the row's own background as an image, so
+   no room's background or shadow is replaced; and a dot after its name. A room's `background`
+   shorthand would reset the image, hence the main column's class in front. The marks and the
+   badge go together, when the visit to the room ends. */
+.pf-main .pf-fresh {
+  background-image:
+    linear-gradient(to right, var(--count-ground) 3px, transparent 3px),
+    linear-gradient(
+      color-mix(in oklab, var(--count-ground) 9%, transparent),
+      color-mix(in oklab, var(--count-ground) 9%, transparent)
+    );
+}
+.pf-fresh-dot {
+  display: inline-block;
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-inline-start: var(--space-snug);
+  border-radius: 50%;
+  background: var(--count-ground);
+  vertical-align: middle;
+}
+
 @media (max-width: 520px) {
   .pf-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));

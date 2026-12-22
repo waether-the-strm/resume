@@ -20,6 +20,7 @@ import {
 } from "../feedback-labels.ts"
 import { deviceIcon, flagBadge, letterMark, scoreTone, shortDate } from "./codes.ts"
 import { esc, formatDuration, furthestText, isoAt } from "./shared.ts"
+import { freshAttr } from "../private-fresh.ts"
 
 export const MODE_TOGGLE = `<div class="fr-mode" role="group" aria-label="View">
       <button type="button" class="fr-seg" data-mode="list" aria-pressed="true">List</button>
@@ -95,10 +96,10 @@ export function renderNote(note: Note, id: string, config: FeedbackConfig): stri
   const letter = letterMark(variantName(note.variantRated))
   const bar = (title: string, score: number): string =>
     `<b class="fr-tone" title="${title} ${score}" style="--s:${score};--tone:${scoreTone(score)}">${score}</b>`
-  return `<article class="fr-card ui-expand" id="${esc(id)}" data-at="${esc(isoAt(note.receivedAt))}" data-session="${esc(note.sessionId)}" data-persona="${esc(note.persona)}" data-variant="${esc(note.variantRated)}">
+  return `<article class="fr-card ui-expand" id="${esc(id)}" data-at="${esc(isoAt(note.receivedAt))}"${freshAttr(note.receivedAt)} data-session="${esc(note.sessionId)}" data-persona="${esc(note.persona)}" data-variant="${esc(note.variantRated)}">
   <button type="button" class="fr-row ui-expand__trigger" aria-controls="${esc(id)}-body">
     <span class="fr-note-var">${letter}</span>
-    <span class="fr-row-top"><span class="fr-name">${esc(name)}</span></span>
+    <span class="fr-row-top"><span class="fr-name" data-fresh-host>${esc(name)}</span></span>
     <span class="fr-mini" role="img" aria-label="${esc(label)}" title="${esc(label)}">${bar("Clarity", clarity)}${bar("Level", level)}${bar("Conviction", conviction)}</span>
     <span class="fr-snippet${snippet ? "" : " fr-empty"}">${snippet ? esc(snippet) : "No friction written"}</span>
     <span class="fr-note-flags">${note.flags.map(flagBadge).join("")}</span>

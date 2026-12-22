@@ -210,49 +210,25 @@ export const statusStyle = `/* The status block: five tiles in the cards' langua
 .fr-keys>span{display:flex;gap:var(--space-tight);align-items:baseline;white-space:nowrap}
 .fr-num{color:var(--ink);font-variation-settings:"MONO" var(--voice-sans),"wght" 650}`
 
-/** Style: the new-since marks (the dot and the count in the notes heading). */
-export const statusStyleNew = `.fr-new{display:inline-block;inline-size:.5rem;block-size:.5rem;margin-inline:var(--space-snug) 0;border-radius:50%;background:var(--accent);vertical-align:middle;flex:none}
-.fr-new-count{color:var(--accent-text);font-variation-settings:"MONO" var(--voice-mono),"wght" 500;font-size:var(--type-label-size)}
+/** Style: the count of new notes in the notes' heading (the rows' marks are the frame's). */
+export const statusStyleNew = `.fr-new-count{color:var(--accent-text);font-variation-settings:"MONO" var(--voice-mono),"wght" 500;font-size:var(--type-label-size)}
 .fr-new-count[hidden]{display:none}`
 
 /** Style: the status block on a phone: compact, the secondary lines dropped. */
 export const statusStyleNarrow = `@media (max-width:30rem){.fr-tile{padding-inline:var(--space-snug);padding-block-end:var(--space-snug)}.fr-tile-cap{display:none}.fr-vbars{block-size:2rem}.fr-fig{font-size:var(--type-body-size)}.fr-keys{gap:0 var(--space-snug)}.fr-tile-devices .fr-envs>span:nth-child(n+2){display:none}}`
 
-/** Script: new since the last visit. */
-export const statusScript = `// New since the last visit. The time lives in this browser only; nothing is recorded.
+/** Script: new since the last visit. The frame's script decides what is new in this room and
+ *  marks those rows (`.pf-fresh`, #545); this one only reads its marks into the tile and the
+ *  notes' heading. */
+export const statusScript = `// New since the last visit to Notes, in this browser only; nothing is recorded.
 {
-  const read = (store, key) => { try { return window[store].getItem(key) } catch { return null } }
-  const keep = (store, key, value) => { try { window[store].setItem(key, value) } catch {} }
-  let since = null
-  const kept = read("sessionStorage", "fr-since")
-  if (kept !== null) since = kept === "none" ? null : kept
-  else {
-    since = read("localStorage", "fr-seen")
-    keep("sessionStorage", "fr-since", since || "none")
-  }
-  keep("localStorage", "fr-seen", new Date().toISOString())
-  if (since !== null && Number.isNaN(Date.parse(since))) since = null
+  const kept = document.documentElement.dataset.pfSince
+  const since = kept && !Number.isNaN(Date.parse(kept)) ? kept : null
   const fresh = STATUS_WORDS.fresh
   const stamp = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Oslo", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
-  const isNew = (el) => since !== null && Date.parse(el.dataset.at) > Date.parse(since)
-  const rows = (selector) => [...document.querySelectorAll(selector + "[data-at]")].filter(isNew)
-  const mark = (row, host) => {
-    row.classList.add("is-new")
-    if (!host) return
-    const dot = document.createElement("span")
-    dot.className = "fr-new"
-    const word = document.createElement("span")
-    word.className = "fr-sr"
-    word.textContent = fresh.marker
-    dot.append(word)
-    host.after(dot)
-  }
-  const newNotes = rows(".fr-card")
-  const newSessions = rows(".fr-silent-row")
-  const newInvites = rows(".fr-inv-row")
-  for (const row of newNotes) mark(row, row.querySelector(".fr-row-top .fr-name"))
-  for (const row of newSessions) mark(row, row.querySelector(".fr-silent-name"))
-  for (const row of newInvites) mark(row, row.querySelector(".fr-inv-top .fr-name"))
+  const newNotes = [...document.querySelectorAll(".fr-card.pf-fresh")]
+  const newSessions = [...document.querySelectorAll(".fr-silent-row.pf-fresh")]
+  const newInvites = []
   const line = document.getElementById("fr-status-new")
   if (line) {
     const counts = { notes: newNotes.length, sessions: newSessions.length, invites: newInvites.length }

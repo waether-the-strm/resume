@@ -24,8 +24,8 @@ export const GROUPS: readonly Group[] = [
   { id: "shipping", title: "Shipping" },
 ]
 
-/** A number a rail item or an Overview tile carries. The frame is given the values. */
-export type CountId = "notesNew" | "invitesOpen" | "boardWeek"
+/** A room whose rail item carries a badge of what is new in it (#545): its id. */
+export type FreshId = "notes" | "invitations" | "board"
 
 export interface Room {
   id: string
@@ -40,7 +40,9 @@ export interface Room {
   ref?: string
   /** A built Astro page (the lab, /ui): under /_/ on production, at its own path elsewhere. */
   page?: true
-  count?: CountId
+  /** The rail's badge counts what is new here, never a total (#545). Only a room with entries
+   *  that come in from outside: notes, a tester's step, a time on the board. */
+  fresh?: true
   /** A soon/planned room: what will be here, 3 to 5 short items, each from the issue or the
    *  roadmap it is tracked in. Facts only. */
   will?: string[]
@@ -65,7 +67,7 @@ export const ROOMS: readonly Room[] = [
     group: "testing",
     status: "live",
     line: "Testers' notes: variants, scores, quiet lists, exports.",
-    count: "notesNew",
+    fresh: true,
   },
   {
     id: "invitations",
@@ -74,7 +76,7 @@ export const ROOMS: readonly Room[] = [
     group: "testing",
     status: "live",
     line: "The links handed to testers, and what became of each.",
-    count: "invitesOpen",
+    fresh: true,
   },
   {
     id: "people",
@@ -99,7 +101,7 @@ export const ROOMS: readonly Room[] = [
     group: "game",
     status: "live",
     line: "The game's shared board: every time, and Hide.",
-    count: "boardWeek",
+    fresh: true,
   },
   {
     id: "usage",

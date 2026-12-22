@@ -9,6 +9,7 @@ import type { InviteView } from "../feedback.ts"
 import { inviteStatus, type Invite } from "../invites.ts"
 import { letterMark, shortDay, variantLetter } from "./codes.ts"
 import { esc, formatDate, isoAt } from "./shared.ts"
+import { freshAttr, inviteFreshAt } from "../private-fresh.ts"
 
 /** JSON for a script tag: `<` is escaped so a tester's text cannot close the tag. */
 function jsonForScript(value: unknown): string {
@@ -190,9 +191,9 @@ function renderInviteRow(invite: InviteView, sessions = "", off = false): string
     </div>
   </div>`
   const opened = invite.firstSeenAt === null ? "" : isoAt(storedTime(invite.firstSeenAt))
-  return `<li class="fr-inv-row${off ? " is-off" : ""}" tabindex="-1"${opened ? ` data-at="${opened}"` : ""} data-key="${esc(invite.key)}" data-name="${esc(invite.name)}" data-status="${invite.status}" data-was="${was}" data-variant="${esc(invite.variant)}">
+  return `<li class="fr-inv-row${off ? " is-off" : ""}" tabindex="-1"${opened ? ` data-at="${opened}"` : ""}${freshAttr(inviteFreshAt(invite))} data-key="${esc(invite.key)}" data-name="${esc(invite.name)}" data-status="${invite.status}" data-was="${was}" data-variant="${esc(invite.variant)}">
   <label class="fr-inv-pick"><input type="checkbox" data-pick><span class="fr-sr">${esc(w.select.replace("{name}", invite.name))}</span></label>
-  <div class="fr-inv-head" data-slot="variant">${letterMark(variantName(invite.variant))}<span class="fr-name" data-slot="name">${esc(invite.name)}</span></div>
+  <div class="fr-inv-head" data-slot="variant">${letterMark(variantName(invite.variant))}<span class="fr-name" data-slot="name" data-fresh-host>${esc(invite.name)}</span></div>
   ${invite.note ? `<p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>` : `<p class="fr-inv-note" data-slot="note" hidden></p>`}
   <div class="fr-inv-foot" data-slot="dates" title="${esc(dates.join(" · "))}"><span class="fr-inv-state">${stateSwatch(invite.status)}<span${revoked ? ' class="fr-sr"' : ""} data-slot="status">${esc(card.word)}</span>${revoked ? `<span data-slot="was">${esc(STATE_CARD[was]?.word ?? was)}</span>` : ""}</span><span class="fr-inv-date" data-slot="last">${shortDay(last)}</span></div>
   ${sessions}${tools}

@@ -4,6 +4,7 @@
 import type { BoardEntry } from "../board.ts"
 import { shortDate } from "./codes.ts"
 import { esc } from "./shared.ts"
+import { freshAttr } from "../private-fresh.ts"
 
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`
 
@@ -31,8 +32,8 @@ export function renderBoard(entries: BoardEntry[] | null): string {
     .map(
       (
         e
-      ) => `<li class="fr-board-row fr-quiet-row" data-board="${e.id}"${e.hidden ? " data-hidden" : ""}>
-    <span class="fr-name">${esc(e.name)}</span>
+      ) => `<li class="fr-board-row fr-quiet-row" data-board="${e.id}"${e.hidden ? " data-hidden" : freshAttr(e.at)}>
+    <span class="fr-name" data-fresh-host="in">${esc(e.name)}</span>
     <span class="fr-board-time">${seconds(e.ms)}</span>
     <span class="fr-quiet-fav">${esc(e.stage)} · ${esc(screenOf(e))}</span>
     <span class="fr-quiet-date">${shortDate(e.at.replace(" ", "T") + "Z")}</span>

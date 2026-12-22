@@ -192,9 +192,9 @@ test("the Notes room filtered to one invitation says so, and can be cleared", ()
   assert.equal((html.match(/<article class="fr-card /g) ?? []).length, 1)
   assert.equal((html.match(/<li class="fr-silent-row/g) ?? []).length, 1)
   assert.ok(!html.includes('class="fr-filters"') && !html.includes('id="variants"'))
-  // Not a visit that has "seen" the other notes.
-  assert.ok(!html.includes("fr-since"))
-  assert.ok(notes("?invite=junk").includes("fr-since"))
+  // No status block, so no "new since" tile for one invitation (the visit is not "seen", #545).
+  assert.ok(!html.includes('id="fr-status-new"'))
+  assert.ok(notes("?invite=junk").includes('id="fr-status-new"'))
   assert.ok(notes("?invite=AAAAAA").includes("No note from this invitation."))
 })
 

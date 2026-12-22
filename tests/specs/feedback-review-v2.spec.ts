@@ -693,7 +693,13 @@ test.describe("one calm page", () => {
         }, value)
       )
 
-    test("a stored time marks what came after it, and a reload keeps the marks", async ({
+    const chip = (page: Page) => page.locator('#pf-rail [data-fresh="notes"]')
+    const week = new Date(report.generatedAt).getTime() - 7 * 24 * 60 * 60 * 1000
+    const inWeek =
+      report.notes.filter((n) => Date.parse(n.receivedAt) > week).length +
+      report.silent.filter((s) => Date.parse(s.startedAt) > week).length
+
+    test("the panel's old last visit starts the room; the badge, the marks and a reload agree", async ({
       page,
     }) => {
       await seed(page, between)
@@ -701,15 +707,46 @@ test.describe("one calm page", () => {
       const text = page.locator("#fr-status-new .fr-status-text")
       await expect(text).toContainText(`since ${formatDate(between)}`)
       await expect(text).toContainText(`${newer} new note`)
-      await expect(page.locator(".fr-card.is-new")).toHaveCount(newer)
-      await expect(page.locator(".fr-silent-row.is-new")).toHaveCount(newSessions)
-      await expect(page.locator(".fr-card.is-new .fr-new .fr-sr").first()).toHaveText("new")
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer)
+      await expect(page.locator(".fr-silent-row.pf-fresh")).toHaveCount(newSessions)
+      await expect(
+        page.locator(".fr-card.pf-fresh .pf-fresh-dot .ui-visually-hidden").first()
+      ).toHaveText("new")
       await expect(page.locator("#fr-notes-new")).toHaveText(` · ${newer} new`)
-      const stored = await page.evaluate(() => localStorage.getItem("fr-seen"))
-      expect(stored).not.toBe(between)
+      // The badge counts the same rows the room marks (#545).
+      await expect(chip(page)).toBeVisible()
+      await expect(chip(page).locator("[data-n]")).toHaveText(String(newer + newSessions))
+      const seen = await page.evaluate(() => localStorage.getItem("strm-private-seen"))
+      expect(JSON.parse(seen ?? "{}").notes).toBe(new Date(report.generatedAt).toISOString())
       await page.reload()
-      await expect(page.locator(".fr-card.is-new")).toHaveCount(newer)
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer)
+      await expect(chip(page).locator("[data-n]")).toHaveText(String(newer + newSessions))
       await expect(text).toContainText(`since ${formatDate(between)}`)
+    })
+
+    test("leaving the room ends the visit: the badge and the marks go together", async ({
+      page,
+    }) => {
+      await seed(page, between)
+      await serve(page, four)
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer)
+      await page.goto("/_/feedback/invites/")
+      await expect(chip(page)).toBeHidden()
+      await page.goto("/_/feedback/")
+      await expect(page.locator(".pf-fresh")).toHaveCount(0)
+      await expect(chip(page)).toBeHidden()
+      await expect(page.locator("#fr-notes-new")).toBeHidden()
+    })
+
+    test("a filtered view marks what it shows and leaves the room unseen", async ({ page }) => {
+      await seed(page, between)
+      await serve(page, four)
+      await page.evaluate(() => sessionStorage.clear())
+      await page.evaluate(() => localStorage.removeItem("strm-private-seen"))
+      const persona = fixtureConfig.personas[0]?.id ?? ""
+      await page.goto(`/_/feedback/?persona=${persona}`)
+      await expect(chip(page)).toBeVisible()
+      expect(await page.evaluate(() => localStorage.getItem("strm-private-seen"))).toBeNull()
     })
 
     test("nothing new says so", async ({ page }) => {
@@ -718,21 +755,17 @@ test.describe("one calm page", () => {
       await expect(page.locator("#fr-status-new .fr-status-text")).toHaveText(
         `Nothing new since ${formatDate("2099-01-01T00:00:00.000Z")}`
       )
-      await expect(page.locator(".is-new")).toHaveCount(0)
+      await expect(page.locator(".pf-fresh")).toHaveCount(0)
+      await expect(chip(page)).toBeHidden()
       await expect(page.locator("#fr-notes-new")).toBeHidden()
     })
 
-    test("a first visit marks nothing, and a reload in the tab is still the first visit", async ({
-      page,
-    }) => {
+    test("a room never opened in this browser counts the last 7 days", async ({ page }) => {
       await seed(page, null)
       await serve(page, four)
-      const text = page.locator("#fr-status-new .fr-status-text")
-      await expect(text).toHaveText("First visit on this device: nothing is marked as new")
-      await expect(page.locator(".is-new")).toHaveCount(0)
-      expect(await page.evaluate(() => localStorage.getItem("fr-seen"))).not.toBeNull()
-      await page.reload()
-      await expect(text).toHaveText("First visit on this device: nothing is marked as new")
+      await expect(page.locator(".pf-fresh")).toHaveCount(inWeek)
+      if (inWeek > 0) await expect(chip(page).locator("[data-n]")).toHaveText(String(inWeek))
+      else await expect(chip(page)).toBeHidden()
     })
   }
 

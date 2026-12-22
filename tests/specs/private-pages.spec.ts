@@ -39,14 +39,24 @@ async function openOverview(page: Page): Promise<void> {
   const stylesheet = await stylesheetOf(page)
   const room = ROOMS.find((r) => r.id === "overview")
   if (!room) throw new Error("no Overview")
-  const counts = { notesNew: 3, invitesOpen: 2, boardWeek: 5 }
+  const counts = { notesWeek: 3, invitesOpen: 2, boardWeek: 5 }
+  // The rail's badges (#545): 3, 2 and 5 entries from the last minutes, none seen in a new browser.
+  const ago = (n: number): string => new Date(Date.now() - n * 60_000).toISOString()
+  const fresh = {
+    at: new Date().toISOString(),
+    times: {
+      notes: [1, 2, 3].map(ago),
+      invitations: [4, 5].map(ago),
+      board: [6, 7, 8, 9, 10].map(ago),
+    },
+  }
   const body = renderFrame({
     url: new URL("/_/", "http://localhost"),
     room,
     title: room.title,
-    body: renderOverview({ counts, noteTimes: null, visitsWeek: undefined }).body,
+    body: renderOverview({ counts, visitsWeek: undefined }).body,
     stylesheet,
-    counts,
+    fresh,
   })
   await page.route("**/_/", (route: Route) =>
     route.request().resourceType() === "document"

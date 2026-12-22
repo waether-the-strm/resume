@@ -11,13 +11,36 @@ import {
   crumbs,
   roomHref,
   roomsInGroup,
-  type CountId,
+  type FreshId,
   type Room,
 } from "./private-rooms.ts"
 import { icon, roomIcon } from "./private-icons.ts"
 
-/** The numbers of the rail. `null` is a number that could not be read. */
-export type Counts = Partial<Record<CountId, number | null>>
+/**
+ * What the rail's badges count (#545): for each room with a badge, the time of every entry,
+ * event or change in it that can be news to Jan (`null`: could not be read). Which of them are
+ * new is decided in the browser, against the time this browser last saw the room, so the badge
+ * and the marks on the rows are drawn by the frame's script and need JavaScript.
+ */
+export interface Fresh {
+  /** When the page read its data, ISO. A visit marks the room seen up to this time, not later,
+   *  so an entry that arrives while the page is open stays new. */
+  at: string
+  /** The times, ISO, per room. */
+  times: Partial<Record<FreshId, string[] | null>>
+  /** False on a filtered view (a persona, one invitation, the revoked list): it marks what it
+   *  shows, and the room is not counted as seen. */
+  keep?: boolean
+}
+
+/** localStorage: per room, the time up to which this browser has seen it (#545). */
+export const SEEN_KEY = "strm-private-seen"
+/** sessionStorage: the visit to a room that is open in this tab, and the time its marks count
+ *  from. It ends when the tab goes to another page; a reload stays in it. */
+export const VISIT_KEY = "strm-private-visit"
+/** Where the panel kept one "last visit" for all its pages before #545: read once, as the
+ *  starting point of a room this browser has never opened. */
+export const OLD_SEEN_KEY = "fr-seen"
 
 /** The prefix a built page's path gets on this stage (`privatePrefix`). */
 export type Prefix = "" | "/_"
@@ -29,13 +52,6 @@ export function esc(value: unknown): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;")
-}
-
-/** The words after a count, for a screen reader: "3 new". */
-const COUNT_WORDS: Record<CountId, string> = {
-  notesNew: " new",
-  invitesOpen: " open",
-  boardWeek: " this week",
 }
 
 /** localStorage key of "Show planned". */
@@ -52,7 +68,6 @@ export const OLD_THEME_KEY = "fr-theme"
 export interface ShellOptions {
   /** The room this page is; null for a page that is no room. */
   room: Room | null
-  counts?: Counts
   /** True when the request came through Cloudflare Access: only then is Sign out drawn. */
   signOut?: boolean | undefined
   prefix?: Prefix
@@ -68,29 +83,28 @@ function stateClass(status: string): string {
   return status === "soon" ? " is-soon" : status === "planned" ? " is-planned" : ""
 }
 
-function countChip(room: Room, counts: Counts): string {
-  if (!room.count) return ""
-  const value = counts[room.count]
-  const shown = typeof value === "number" && value > 0
-  return `<span class="ui-count" data-count="${room.count}"${shown ? "" : " hidden"}><span data-n>${shown ? value : ""}</span><span class="ui-visually-hidden">${COUNT_WORDS[room.count]}</span></span>`
+/** The badge of what is new: drawn empty and hidden; the frame's script fills it (#545). */
+function freshChip(room: Room): string {
+  if (!room.fresh) return ""
+  return `<span class="ui-count" data-fresh="${room.id}" hidden><span data-n></span><span class="ui-visually-hidden"> new</span></span>`
 }
 
-function navItem(room: Room, current: Room | null, counts: Counts, prefix: Prefix): string {
+function navItem(room: Room, current: Room | null, prefix: Prefix): string {
   const here = current?.id === room.id
-  return `<li${room.status === "planned" ? ` class="is-planned"` : ""}><a class="ui-nav__item${stateClass(room.status)}" href="${esc(roomHref(room, prefix))}"${here ? ` aria-current="page"` : ""}>${roomIcon(room.id, "ui-nav__icon")}<span class="ui-nav__label">${esc(room.title)}</span>${tag(room)}${countChip(room, counts)}</a></li>`
+  return `<li${room.status === "planned" ? ` class="is-planned"` : ""}><a class="ui-nav__item${stateClass(room.status)}" href="${esc(roomHref(room, prefix))}"${here ? ` aria-current="page"` : ""}>${roomIcon(room.id, "ui-nav__icon")}<span class="ui-nav__label">${esc(room.title)}</span>${tag(room)}${freshChip(room)}</a></li>`
 }
 
 /** The nav: the Overview, then each group. `ids` keeps the heading ids of two copies apart. */
-function renderNav(ids: string, current: Room | null, counts: Counts, prefix: Prefix): string {
+function renderNav(ids: string, current: Room | null, prefix: Prefix): string {
   const top = ROOMS.filter((room) => room.group === null)
-    .map((room) => navItem(room, current, counts, prefix))
+    .map((room) => navItem(room, current, prefix))
     .join("")
   const groups = GROUPS.map((group) => {
     const rooms = roomsInGroup(group.id)
     if (rooms.length === 0) return ""
     const allPlanned = rooms.every((room) => room.status === "planned")
     const heading = `${ids}${group.id}`
-    return `<div class="ui-nav__group${allPlanned ? " is-planned" : ""}"><p class="ui-nav__heading" id="${heading}">${esc(group.title)}</p><ul class="ui-nav__list" aria-labelledby="${heading}">${rooms.map((room) => navItem(room, current, counts, prefix)).join("")}</ul></div>`
+    return `<div class="ui-nav__group${allPlanned ? " is-planned" : ""}"><p class="ui-nav__heading" id="${heading}">${esc(group.title)}</p><ul class="ui-nav__list" aria-labelledby="${heading}">${rooms.map((room) => navItem(room, current, prefix)).join("")}</ul></div>`
   }).join("")
   return `<nav class="ui-nav" aria-label="Private"><div class="ui-nav__group"><ul class="ui-nav__list">${top}</ul></div>${groups}</nav>`
 }
@@ -173,11 +187,11 @@ export function renderBar(where: string, parent?: { title: string; href: string 
 
 /** The rail: brand, the nav, the foot. */
 export function renderRail(options: ShellOptions): string {
-  const { room, counts = {}, prefix = "" } = options
+  const { room, prefix = "" } = options
   return `<aside class="pf-rail" id="pf-rail" aria-label="Private rooms">
 <div class="pf-rail__inner">
 <p class="pf-brand"><a href="/_/">strm.dev</a><span>private · /_/</span></p>
-${renderNav("nav-", room, counts, prefix)}
+${renderNav("nav-", room, prefix)}
 <div class="pf-nav-gap"></div>
 ${renderFoot(options)}
 </div>
@@ -207,6 +221,93 @@ export function isSamePage(href: string, pathname: string, prefix: Prefix = ""):
 export function roomForPage(pathname: string, prefix: Prefix = ""): Room | null {
   const bare = pagePath(pathname, prefix)
   return ROOMS.find((room) => room.page && bare.startsWith(room.path)) ?? null
+}
+
+/** The data of the badges, for the frame's script; nothing on a page without it (the lab, /ui). */
+export function renderFreshData(fresh: Fresh | undefined, room: Room | null): string {
+  if (!fresh) return ""
+  const data = {
+    at: fresh.at,
+    room: room?.fresh ? room.id : null,
+    keep: fresh.keep !== false,
+    times: fresh.times,
+  }
+  return `<script type="application/json" id="pf-fresh">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * What is new (#545), the rule of the private-dashboard skill: a badge counts only what this
+ * browser has not seen yet, and the room marks those same rows in the badge's colour. "Seen" is
+ * per room: opening a room starts a visit, which keeps the marks and the badge through reloads;
+ * going to any other page ends it, and both are gone together. A room never opened here counts
+ * from the panel's old "last visit", or the last 7 days.
+ */
+function freshScript(): string {
+  return `
+  const freshNode = document.getElementById("pf-fresh")
+  let fresh = null
+  try { fresh = freshNode ? JSON.parse(freshNode.textContent) : null } catch {}
+  if (fresh) {
+    const read = (kind, key) => { try { return JSON.parse(window[kind].getItem(key) || "null") } catch { return null } }
+    const write = (kind, key, value) => { try { window[kind].setItem(key, JSON.stringify(value)) } catch {} }
+    const time = (value) => { const t = typeof value === "string" ? Date.parse(value) : NaN; return Number.isNaN(t) ? null : t }
+    const at = time(fresh.at) ?? Date.now()
+    const seen = read("localStorage", "${SEEN_KEY}") || {}
+    let old = null
+    try { old = time(localStorage.getItem("${OLD_SEEN_KEY}")) } catch {}
+    const seenOf = (id) => time(seen[id]) ?? old ?? at - ${WEEK_MS}
+    let visit = read("sessionStorage", "${VISIT_KEY}")
+    if (visit && visit.room !== fresh.room) {
+      visit = null
+      try { sessionStorage.removeItem("${VISIT_KEY}") } catch {}
+    }
+    const here = fresh.room
+    const since = here ? ((visit && time(visit.since)) ?? seenOf(here)) : null
+    if (here && fresh.keep) {
+      if (!visit) write("sessionStorage", "${VISIT_KEY}", { room: here, since: new Date(since).toISOString() })
+      if (at > (time(seen[here]) ?? -Infinity)) {
+        seen[here] = new Date(at).toISOString()
+        write("localStorage", "${SEEN_KEY}", seen)
+      }
+    }
+    for (const chip of document.querySelectorAll("[data-fresh]")) {
+      const id = chip.dataset.fresh
+      const list = fresh.times[id]
+      const from = id === here ? since : seenOf(id)
+      const n = Array.isArray(list) ? list.filter((t) => (time(t) ?? -Infinity) > from).length : 0
+      chip.querySelector("[data-n]").textContent = n > 0 ? String(n) : ""
+      chip.hidden = n === 0
+    }
+    const freshDot = () => {
+      const dot = document.createElement("span")
+      dot.className = "pf-fresh-dot"
+      const word = document.createElement("span")
+      word.className = "ui-visually-hidden"
+      word.textContent = "new"
+      dot.append(word)
+      return dot
+    }
+    if (here) {
+      root.dataset.pfSince = new Date(since).toISOString()
+      for (const row of document.querySelectorAll("#main [data-fresh-at]")) {
+        const t = time(row.dataset.freshAt)
+        if (t === null || t <= since) continue
+        row.classList.add("pf-fresh")
+        const host = row.querySelector("[data-fresh-host]")
+        // The dot follows the name; inside it where the name is itself a cell of the row's grid.
+        if (host && !row.querySelector(".pf-fresh-dot")) {
+          if (host.dataset.freshHost === "in") host.append(freshDot())
+          else host.after(freshDot())
+        }
+        // A folded list keeps its fold; its summary carries one dot, so nothing new is hidden.
+        const summary = row.parentElement?.closest("details")?.querySelector(":scope > summary")
+        if (summary && !summary.querySelector(".pf-fresh-dot")) summary.append(freshDot())
+      }
+    }
+  }
+`
 }
 
 /** In the head, before paint: "Show planned" from this browser's storage, and the theme when
@@ -242,6 +343,7 @@ export function frameScript(themeKey: string): string {
   return `{
   const root = document.documentElement
   const store = (key, value) => { try { localStorage.setItem(key, value) } catch {} }
+${freshScript()}
   const planned = () => root.hasAttribute("data-show-planned")
   const dark = () => root.dataset.theme === "dark" || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches)
   const sync = () => {
