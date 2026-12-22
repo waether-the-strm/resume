@@ -23,6 +23,8 @@ const PATHS = {
   sun: `<circle cx="8" cy="8" r="2.75"/><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/>`,
   moon: `<path d="M13.5 9.75A5.75 5.75 0 0 1 6.25 2.5a5.75 5.75 0 1 0 7.25 7.25z"/>`,
   "sign-out": `<path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M10 5l3 3-3 3M13 8H6"/>`,
+  settings: `<path d="M2.5 4.5h6M12 4.5h1.5M2.5 11.5H4M7.5 11.5h6"/><circle cx="10.25" cy="4.5" r="1.75"/><circle cx="5.75" cy="11.5" r="1.75"/>`,
+  chevron: `<path d="m4.5 6.5 3.5 3.5 3.5-3.5"/>`,
   back: `<path d="M13 8H3M7 4 3 8l4 4"/>`,
   menu: `<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>`,
   close: `<path d="m4 4 8 8M12 4l-8 8"/>`,

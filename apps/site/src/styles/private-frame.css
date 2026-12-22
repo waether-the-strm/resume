@@ -169,30 +169,94 @@ html.pf-doc :focus-visible,
   display: block;
   color: var(--ink-mute);
 }
+.pf-foot__planned:not(:has(> li)) {
+  display: none;
+}
+/* The foot: the island stuck to the bottom of the rail (desktop) and of the menu sheet, on the
+   paper, so nothing shows below it; the nav scrolls under it and fades out in the band above it.
+   --pf-pad-start, --pf-pad-end are its container's inline padding: the paper and the fade reach
+   its edges. On a phone without JavaScript the rail is at the page's end and nothing sticks. */
 .pf-foot {
   margin-block-start: auto;
   padding-block-start: var(--space-base);
 }
-.pf-foot__planned:not(:has(> li)) {
-  display: none;
+.pf,
+.pf-sheet {
+  --pf-fade: 2.5rem;
 }
-.pf-foot__planned {
-  margin-block-end: var(--space-snug);
+.pf-rail__inner,
+.pf-sheet__body {
+  --pf-pad-start: var(--space-base);
+  --pf-pad-end: var(--space-base);
 }
-/* The controls: one module at the rail's foot (#496, Jan 21 Dec). A raised surface with two
-   rows: the planned switch, then the buttons that act on this browser or lead out. The corner is
-   computed from the buttons' radius, the inset and the border (strm-ui, "Radii and nesting"). */
+/* A link that takes the focus is scrolled clear of the island and its fade: the script keeps the
+   island's height in --pf-foot-block (the fallback is the closed island's). */
+.pf-sheet__body,
+html.js .pf-rail {
+  scroll-padding-block-end: calc(var(--pf-foot-block, 9rem) + var(--pf-fade));
+}
+.pf-sheet .pf-foot,
+html.js .pf-rail .pf-foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--pf-pad-start)) calc(-1 * var(--pf-pad-end));
+  /* Clear of an iPhone's home indicator where the page is drawn under it (viewport-fit=cover). */
+  padding: var(--space-snug) var(--pf-pad-end)
+    max(var(--space-base), env(safe-area-inset-bottom, 0px)) var(--pf-pad-start);
+  background: var(--paper);
+}
+.pf-sheet .pf-foot::before,
+html.js .pf-rail .pf-foot::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  block-size: var(--pf-fade);
+  background: linear-gradient(to top, var(--paper), transparent);
+  pointer-events: none;
+}
+/* The island: one raised module (#496, Jan 21 and 22 Dec). Its rows: the settings panel (closed),
+   Settings across the module, then strm.dev and Sign out side by side. The corner is computed
+   from the buttons' radius, the inset and the border (strm-ui, "Radii and nesting"). */
 .pf-controls {
   min-inline-size: 0;
   --pf-ctl-inset: var(--space-hair);
   --pf-ctl-r: var(--radius-control);
   display: grid;
-  gap: var(--pf-ctl-inset);
   padding: var(--pf-ctl-inset);
   border: 1px solid var(--line);
   border-radius: calc(var(--pf-ctl-r) + var(--pf-ctl-inset) + 1px);
   background: var(--paper-raised);
   font-size: var(--type-label-size);
+}
+/* The panel opens by its rows' height: 0fr to 1fr, so nothing is measured by a script. */
+.pf-settings {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--expand-close, var(--motion-micro)) var(--ease-out);
+}
+.pf-controls[data-open] .pf-settings {
+  grid-template-rows: 1fr;
+  transition-duration: var(--expand-open, var(--motion-enter));
+}
+.pf-settings__inner {
+  display: grid;
+  gap: var(--pf-ctl-inset);
+  min-block-size: 0;
+  overflow: clip;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-micro) var(--ease-out),
+    visibility var(--motion-micro) allow-discrete;
+}
+.pf-controls[data-open] .pf-settings__inner {
+  padding-block-end: var(--pf-ctl-inset);
+  margin-block-end: var(--pf-ctl-inset);
+  border-block-end: 1px solid var(--line);
+  opacity: 1;
+  visibility: visible;
 }
 .pf-controls__switch {
   display: flex;
@@ -213,6 +277,12 @@ html.pf-doc :focus-visible,
 /* strm-ui's switch, its word moved first, so the track lines up at the module's end. */
 .pf-controls__switch .ui-switch__label {
   order: -1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-snug);
+}
+.pf-controls__switch .ui-switch__label .pf-ico {
+  color: var(--ink-mute);
 }
 .pf-controls__switch .ui-switch__track {
   flex: none;
@@ -221,17 +291,52 @@ html.pf-doc :focus-visible,
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+/* Settings: one button across the module, its icon and word together, the chevron at the end. */
+.pf-controls__wide {
+  display: flex;
+  align-items: center;
+  gap: var(--space-snug);
+  min-block-size: var(--nav-hit);
+  padding: 0 var(--space-snug);
+  border: 0;
+  border-radius: var(--pf-ctl-r);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--motion-micro) var(--ease-out);
+}
+.pf-controls__wide:hover,
+.pf-controls[data-open] .pf-controls__wide {
+  background: var(--nav-hover);
+}
+.pf-controls__wide .pf-ico {
+  color: var(--ink-mute);
+}
+.pf-controls__wide > span {
+  flex: 1;
+}
+.pf-controls__chev {
+  rotate: 180deg;
+  transition: rotate var(--motion-enter) var(--ease-out);
+}
+.pf-controls[data-open] .pf-controls__chev {
+  rotate: 0deg;
+}
 .pf-controls__row {
   display: flex;
   gap: var(--pf-ctl-inset);
+  margin-block-start: var(--pf-ctl-inset);
   padding-block-start: var(--pf-ctl-inset);
   border-block-start: 1px solid var(--line);
 }
 html:not(.js) .pf-controls__row {
+  margin-block-start: 0;
   padding-block-start: 0;
   border-block-start: 0;
 }
-/* A button is its icon over its word, so three fit the rail's width and read at a glance. */
+/* A button is its icon over its word, so two sit side by side and read at a glance. */
 .pf-controls__btn {
   display: flex;
   flex: 1 1 0;
@@ -242,7 +347,6 @@ html:not(.js) .pf-controls__row {
   min-inline-size: 0;
   min-block-size: calc(var(--nav-hit) + var(--space-snug));
   padding: var(--space-tight) var(--space-hair);
-  font-size: var(--type-micro-size);
   letter-spacing: var(--type-label-tracking);
   border: 0;
   border-radius: var(--pf-ctl-r);
@@ -254,19 +358,23 @@ html:not(.js) .pf-controls__row {
   cursor: pointer;
   transition: background-color var(--motion-micro) var(--ease-out);
 }
+/* Between the two buttons, a short hairline in the gap, as in Jan's sketch. */
+.pf-controls__btn + .pf-controls__btn {
+  position: relative;
+}
+.pf-controls__btn + .pf-controls__btn::before {
+  content: "";
+  position: absolute;
+  inset-block: 25%;
+  inset-inline-start: calc(-0.5 * var(--pf-ctl-inset) - 0.5px);
+  inline-size: 1px;
+  background: var(--line);
+}
 .pf-controls__btn:hover {
   background: var(--nav-hover);
 }
 .pf-controls__btn .pf-ico {
   color: var(--ink-mute);
-}
-/* The theme's icon says the theme in use; before the script runs, the sun. */
-.pf-theme .pf-ico--dark,
-.pf-theme[data-mode="dark"] .pf-ico--light {
-  display: none;
-}
-.pf-theme[data-mode="dark"] .pf-ico--dark {
-  display: block;
 }
 .pf-ico {
   flex: none;
@@ -379,7 +487,8 @@ html.js .pf-rail {
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 var(--space-base) var(--space-base);
+  /* No padding at the bottom: the foot's island sticks there and brings its own. */
+  padding: 0 var(--space-base);
 }
 .pf-sheet__body > .pf-rail__inner {
   flex: 1 0 auto;
@@ -534,9 +643,13 @@ html:not([data-show-planned]) .pf-sheet .is-planned {
     inset-block-start: 0;
     block-size: 100dvh;
     overflow-y: auto;
-    padding: var(--space-block) var(--space-snug) var(--space-base) var(--space-base);
+    /* No padding at the bottom: the foot's island sticks there and brings its own. */
+    padding: var(--space-block) var(--space-snug) 0 var(--space-base);
     border-block-start: 0;
     border-inline-end: 1px solid var(--line);
+  }
+  .pf-rail__inner {
+    --pf-pad-end: var(--space-snug);
   }
   .pf-main {
     grid-column: 2;
