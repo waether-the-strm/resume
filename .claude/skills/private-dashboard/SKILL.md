@@ -123,9 +123,10 @@ build renders a built page at `/lab/…` or `/ui/…` and moves it under `/_/` a
   under `/_/`, the rail's links carry the prefix, the current tab and room are marked, Sign out is
   drawn, and the home page links no frame CSS.
 - The frame's CSS ships with the private pages only: the build writes strm-ui's app layer and
-  `private-frame.css` to `dist/_/app.css`, behind the gate (`lib/app-css.ts`, `astro.config.mjs`).
-  The public CSS budget (`tests/perf-budget.ts`) must not grow; a private primitive never goes into
-  the site's base.
+  `private-frame.css` to `dist/_/app.css` (`lib/app-css.ts`, `astro.config.mjs`). The Worker serves
+  that one file before the gate: it holds nothing private, and behind the password gate it doubled
+  the count of every page load (#559). The public CSS budget (`tests/perf-budget.ts`) must not grow;
+  a private primitive never goes into the site's base.
 - The site's `Base` layout brings the public styles onto a built page. A page's scoped rule (for
   example `p { margin: 0 }`) outweighs a `pf-` class: check computed styles against the Overview
   rather than assuming the class applies.
