@@ -243,3 +243,10 @@ test("the rate limit: per address, under a key of its own", async () => {
   assert.equal(sent.length, 0)
   assert.deepEqual(keys, ["page:203.0.113.57"])
 })
+
+test("the cover announces the game's start by the signal's own name", async () => {
+  const { readFileSync } = await import("node:fs")
+  const { TRAFFIC_SIGNAL } = await import("../lib/traffic.ts")
+  const cover = readFileSync(new URL("../scripts/cover.ts", import.meta.url), "utf8")
+  assert.ok(cover.includes(`new CustomEvent("${TRAFFIC_SIGNAL}", { detail: "game-start" })`))
+})

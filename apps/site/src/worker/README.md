@@ -124,7 +124,10 @@ off first (`tests/specs/usage.spec.ts`).
 `traffic.ts` is `POST /api/page`: a page view, or one of three named events (`game-start`,
 `contact`, `cv-download`), forwarded to Umami's hosted panel by the Worker. Umami's script is never
 loaded: the page's sender (`../scripts/traffic.ts`, started by `Base.astro`) posts to the site's own
-address only, and the shape of a report is `../lib/traffic.ts`, shared by both sides.
+address only, and the shape of a report is `../lib/traffic.ts`, shared by both sides. The sender is
+fetched only after the page's `load`, at idle, so a visit that leaves before then reports no page
+view; the cover announces the game's start as a window event (`TRAFFIC_SIGNAL`), lost if it comes
+before the sender has loaded.
 
 The Worker forwards only from production and only when `UMAMI_WEBSITE` is set (`wrangler.jsonc`; not
 a secret). Not for `Sec-GPC: 1` or `DNT: 1` (the same `asksNotToBeTracked` as `/api/usage`; the page

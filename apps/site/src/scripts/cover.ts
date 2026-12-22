@@ -6,7 +6,6 @@ import { daysUntil } from "../lib/premiere"
 import { blobMenu } from "./parts/blob"
 import { motionNotice } from "./motion-notice.ts"
 import { pressMemory } from "./split-pill/report.ts"
-import { trafficEvent } from "./traffic.ts"
 import { startUsage, track } from "./usage.ts"
 
 function countdown(): void {
@@ -113,7 +112,11 @@ function game(prefs: ReturnType<typeof createPrefs>): () => boolean {
       // The site's own rows and the traffic panel hear the game start from this one place.
       report: (type, fields) => {
         track(type, fields)
-        if (type === "game_start") trafficEvent("game-start")
+        if (type === "game_start") {
+          // TRAFFIC_SIGNAL (lib/traffic.ts), written out: an import would put that module, which the
+          // sender loads after the page, into the script loaded before it.
+          dispatchEvent(new CustomEvent("strm:traffic", { detail: "game-start" }))
+        }
       },
       via: asked.via,
       pressedAt: asked.at,

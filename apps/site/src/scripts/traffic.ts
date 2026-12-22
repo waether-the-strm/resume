@@ -7,15 +7,21 @@
 // a browser driven by a program, the game's bot, the stored switch), on a page that says so
 // (`data-traffic="off"` on <html>: the private pages, the tester path), and on any path of the
 // private part or the tester path. No cookie, no storage, no identifier.
+//
+// It costs the page nothing before its `load`: the base layout imports this module only once the
+// page has loaded and the browser is idle. A visit that leaves before then reports no page view,
+// and a named event announced before then (`TRAFFIC_SIGNAL`) is not reported.
 import {
+  TRAFFIC_EVENTS,
   TRAFFIC_PATH,
+  TRAFFIC_SIGNAL,
   isUnreported,
   reduceAddress,
   referrerOrigin,
   type TrafficEvent,
   type TrafficReport,
 } from "../lib/traffic.ts"
-import { measuringOff } from "./usage.ts"
+import { measuringOff } from "./measuring-off.ts"
 
 let on = false
 
@@ -92,6 +98,11 @@ export function startTraffic(): void {
       },
       { capture: true, passive: true }
     )
+    // The events the page announces, such as the cover's game starting.
+    addEventListener(TRAFFIC_SIGNAL, (event) => {
+      const name = (event as CustomEvent<unknown>).detail
+      if ((TRAFFIC_EVENTS as readonly unknown[]).includes(name)) trafficEvent(name as TrafficEvent)
+    })
   } catch {
     // Traffic never gets in the page's way.
   }

@@ -3,7 +3,7 @@ import { TRAFFIC_PATH } from "../../apps/site/src/lib/traffic.ts"
 
 // Traffic (#528): a public page posts its page view to the site's own endpoint and asks no other
 // host for anything; the private part, the tester path and a visitor who asks not to be tracked
-// post nothing. A browser driven by a program is not measured, so these tests take the mark off
+// post nothing. The sender loads after the page's load, at idle. A browser driven by a program is not measured, so these tests take the mark off
 // (`navigator.webdriver`), as usage.spec.ts does. The local server forwards nothing.
 
 // The valid key of FIXTURE_KEYS in apps/site/preview-telemetry.mjs, as tester-path.spec.ts has it.
@@ -29,8 +29,33 @@ function watch(page: Page, origin: string) {
   return { reports, elsewhere }
 }
 
-/** Long enough for a beacon sent at load to be seen. */
-const settle = (page: Page) => page.waitForTimeout(800)
+/**
+ * Past the moment the sender would have posted: the page's load, then an idle callback of the
+ * test's own (the page's, asked for at load, comes first), then the network quiet, so the
+ * sender's chunk and anything it posts are in. Nothing posted after this means nothing.
+ */
+async function settle(page: Page) {
+  await page.waitForLoadState("load")
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        "requestIdleCallback" in window
+          ? requestIdleCallback(() => resolve(), { timeout: 3000 })
+          : setTimeout(resolve, 500)
+      )
+  )
+  await page.waitForLoadState("networkidle")
+}
+
+/** The sender's chunk was fetched, and when: after the page's load. */
+const senderAfterLoad = (page: Page) =>
+  page.evaluate(() => {
+    const [nav] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[]
+    const chunk = performance
+      .getEntriesByType("resource")
+      .find((e) => /\/_astro\/traffic\.[^/]+\.js$/.test(new URL(e.name).pathname))
+    return chunk ? chunk.startTime >= (nav?.loadEventStart ?? Infinity) : null
+  })
 
 test.describe("traffic: page views through the site's own endpoint", () => {
   test("a public page posts one report to its own origin and asks no other host", async ({
@@ -67,6 +92,18 @@ test.describe("traffic: page views through the site's own endpoint", () => {
     await page.goto("/")
     await expect.poll(() => reports.length).toBe(1)
     expect(reports[0]!.url).toBe("/")
+    // The sender costs nothing before the page's load: its chunk comes after.
+    expect(await senderAfterLoad(page)).toBe(true)
+
+    // A named event the page announces: only a name of the list goes.
+    await page.evaluate(() => {
+      dispatchEvent(new CustomEvent("strm:traffic", { detail: "nonsense" }))
+      dispatchEvent(new CustomEvent("strm:traffic", { detail: "game-start" }))
+    })
+    await expect.poll(() => reports.length).toBe(2)
+    expect(reports[1]!.name).toBe("game-start")
+    await settle(page)
+    expect(reports).toHaveLength(2)
     expect(elsewhere).toEqual([])
   })
 
@@ -103,6 +140,8 @@ test.describe("traffic: page views through the site's own endpoint", () => {
     await expect(page.locator("html")).toHaveAttribute("data-traffic", "off")
     await settle(page)
     expect(reports).toEqual([])
+    // A page that says it reports nothing does not fetch the sender at all.
+    expect(await senderAfterLoad(page)).toBeNull()
   })
 
   test("with Global Privacy Control, nothing is posted", async ({ page, baseURL }) => {
@@ -113,6 +152,7 @@ test.describe("traffic: page views through the site's own endpoint", () => {
     const { reports } = watch(page, new URL(baseURL!).origin)
     await page.goto("/cv/")
     await settle(page)
+    expect(await senderAfterLoad(page), "the sender loaded and held back").toBe(true)
     expect(reports).toEqual([])
   })
 
@@ -120,6 +160,7 @@ test.describe("traffic: page views through the site's own endpoint", () => {
     const { reports } = watch(page, new URL(baseURL!).origin)
     await page.goto("/cv/")
     await settle(page)
+    expect(await senderAfterLoad(page), "the sender loaded and held back").toBe(true)
     expect(reports).toEqual([])
   })
 })

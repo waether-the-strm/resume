@@ -126,10 +126,19 @@ async function structuredData(): Promise<string | undefined> {
     <slot />
     <script>
       import { prefetchItalicOnIntent } from "../scripts/prefetch-italic"
-      import { startTraffic } from "../scripts/traffic"
       prefetchItalicOnIntent()
       // One page view per load, to the site's own endpoint (#528); off where the page says so.
-      startTraffic()
+      // The sender is fetched only after the page's load, when the browser is idle, so it costs
+      // nothing before it.
+      if (document.documentElement.dataset.traffic !== "off") {
+        const start = () => void import("../scripts/traffic").then((m) => m.startTraffic())
+        const idle = () =>
+          "requestIdleCallback" in window
+            ? requestIdleCallback(start, { timeout: 2000 })
+            : setTimeout(start, 200)
+        if (document.readyState === "complete") idle()
+        else addEventListener("load", idle, { once: true })
+      }
     </script>
   </body>
 </html>

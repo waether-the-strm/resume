@@ -17,6 +17,10 @@ export const TRAFFIC_PATH = "/api/page"
 export const TRAFFIC_EVENTS = ["game-start", "contact", "cv-download"] as const
 export type TrafficEvent = (typeof TRAFFIC_EVENTS)[number]
 
+/** The window event a page announces a named event with: `detail` is its name. The sender, which
+ *  loads after the page, listens for it; one announced before it has loaded is not reported. */
+export const TRAFFIC_SIGNAL = "strm:traffic"
+
 export const UTM_KEYS = [
   "utm_source",
   "utm_medium",
