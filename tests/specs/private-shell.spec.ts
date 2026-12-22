@@ -1,4 +1,9 @@
 import AxeBuilder from "@axe-core/playwright"
+import { createRequire } from "node:module"
+import { mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { expect, test, type Browser, type Page, type Route } from "@playwright/test"
 import { ROOMS } from "../../apps/site/src/lib/private-rooms.ts"
 import { renderFrame } from "../../apps/site/src/worker/private-frame.ts"
@@ -421,4 +426,62 @@ test.describe("without JavaScript", () => {
       await context.close()
     })
   }
+})
+
+// The specs above draw the frame with this file's own TypeScript loader. The Worker draws it from
+// Wrangler's bundle, built by esbuild with `keepNames`, which wraps each nested function in
+// `__name(fn, "name")`; a function inlined in the page by its source text carries that call with
+// it. So the frame is drawn here from the same kind of bundle (esbuild comes from Wrangler, the
+// version the Worker is built with), and the page must run without one error.
+test.describe("the frame from the Worker's bundle", () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test("the page runs without an error and the Menu opens", async ({ page }) => {
+    const site = new URL("../../apps/site/", import.meta.url).pathname
+    const wrangler = createRequire(join(site, "package.json")).resolve("wrangler/package.json")
+    // Only the call used here; the tests do not depend on esbuild's types.
+    const esbuild = createRequire(wrangler)("esbuild") as {
+      build: (options: Record<string, unknown>) => Promise<unknown>
+    }
+    const out = join(mkdtempSync(join(tmpdir(), "frame-")), "frame.mjs")
+    await esbuild.build({
+      entryPoints: [join(site, "src/worker/private-frame.ts")],
+      absWorkingDir: site,
+      bundle: true,
+      format: "esm",
+      platform: "neutral",
+      keepNames: true,
+      outfile: out,
+      logLevel: "silent",
+    })
+    const bundled = (await import(pathToFileURL(out).href)) as {
+      renderFrame: typeof renderFrame
+    }
+    const stylesheet = await stylesheetOf(page)
+    const room = ROOMS.find((r) => r.path === "/_/docs/")
+    if (!room) throw new Error("no room at /_/docs/")
+    const html = bundled.renderFrame({
+      url: new URL(room.path, "http://localhost"),
+      room,
+      title: room.title,
+      body: renderPlaceholder(room),
+      meta: placeholderMeta(room),
+      style: PLACEHOLDER_STYLE,
+      stylesheet,
+      fresh,
+      signOut: true,
+    })
+    expect(html, "the bundle carries the helper, as the Worker's does").toContain("__name(")
+
+    const errors: string[] = []
+    page.on("pageerror", (error) => errors.push(error.message))
+    await page.route("**/_/docs/", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
+    )
+    await page.goto(room.path)
+    await expect(page.locator("html.js")).toBeAttached()
+    await page.locator("[data-pf-menu]").click()
+    await expect(page.getByRole("dialog", { name: "Menu" })).toBeVisible()
+    expect(errors).toEqual([])
+  })
 })
