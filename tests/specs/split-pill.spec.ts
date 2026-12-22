@@ -5,6 +5,9 @@ import { expect, test, type Page } from "@playwright/test"
 // the motion's own tests opt back in.
 
 const PATH = "/cover/"
+/** The pill alone. With reduced motion the cover shows two plain buttons in its place
+ *  (cover-game.spec.ts), so what the pill itself does without motion is checked here. */
+const LAB = "/lab/split-pill/"
 
 const split = (page: Page) => page.locator("[data-split]")
 const whole = (page: Page) => page.locator(".ui-split__whole")
@@ -37,8 +40,8 @@ async function shortPress(page: Page) {
   })
 }
 
-async function open(page: Page) {
-  await page.goto(PATH)
+async function open(page: Page, path = PATH) {
+  await page.goto(path)
   await expect(split(page)).toHaveAttribute("data-state", "whole")
 }
 
@@ -76,14 +79,14 @@ test.describe("without JavaScript", () => {
 
 test.describe("with reduced motion", () => {
   test("a press shows the pair at once, focus on its first button", async ({ page }) => {
-    await open(page)
+    await open(page, LAB)
     await expect(whole(page)).toHaveRole("link")
     await expect(whole(page)).not.toHaveAttribute("role", "button")
     await expect(whole(page)).not.toHaveAttribute("aria-expanded")
     await press(page)
     await expect(split(page)).toHaveAttribute("data-state", "split")
     await expect(fun(page)).toHaveText("Boring, gimme some fun!")
-    await expect(fun(page)).toHaveAttribute("href", "/play/")
+    await expect(fun(page)).toHaveAttribute("href", "#fun")
     await expect(cv(page)).toHaveText("noo, I really want to see your CV!")
     await expect(cv(page)).toHaveAttribute("href", "/cv/")
     await expect(fun(page)).toBeFocused()
@@ -91,7 +94,7 @@ test.describe("with reduced motion", () => {
   })
 
   test("Space opens it, Escape closes it, focus follows", async ({ page }) => {
-    await open(page)
+    await open(page, LAB)
     await whole(page).focus()
     await page.keyboard.press("Space")
     await expect(split(page)).toHaveAttribute("data-state", "split")
@@ -104,19 +107,19 @@ test.describe("with reduced motion", () => {
   })
 
   test("Enter follows the link to the CV", async ({ page }) => {
-    await open(page)
+    await open(page, LAB)
     await whole(page).focus()
     await page.keyboard.press("Enter")
     await expect(page).toHaveURL(/\/cv\/$/)
   })
 
   test("on a wide screen the pill stays between the two it becomes", async ({ page }) => {
-    await open(page)
+    await open(page, LAB)
     await expect(split(page)).not.toHaveClass(/is-hanging/)
   })
 
   test("the quiet pill goes to the CV", async ({ page }) => {
-    await open(page)
+    await open(page, LAB)
     await press(page)
     await cv(page).click()
     await expect(page).toHaveURL(/\/cv\/$/)
@@ -442,7 +445,7 @@ test.describe("the strain with reduced motion", () => {
   test("holding the mouse does not strain: the press still opens the pair at once", async ({
     page,
   }) => {
-    await open(page)
+    await open(page, LAB)
     const box = await whole(page).boundingBox()
     if (!box) throw new Error("no box")
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -542,12 +545,14 @@ test.describe("on a phone", () => {
 })
 
 test.describe("the idle merge", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
   // The default: the pair merges by itself 3.5 s after it can be pressed, with no input.
   test("the pair merges by itself, and input starts the count again", async ({ page }) => {
     // The page's clock is the test's: the delay is the page's own timer, and it is run, not waited.
     await openOnItsClock(page)
     await press(page)
-    await expect(split(page)).toHaveAttribute("data-state", "split")
+    await runUntilState(page, "split", 5_000)
     // Keep it alive with input for longer than the delay.
     for (let step = 0; step < 6; step++) {
       await page.clock.runFor(1_000)
@@ -558,15 +563,11 @@ test.describe("the idle merge", () => {
     await runUntilState(page, "whole", 8_000)
   })
 
-  test.describe("with motion", () => {
-    test.use({ contextOptions: { reducedMotion: "no-preference" } })
-
-    test("it merges by itself after the motion, through the merge", async ({ page }) => {
-      await openOnItsClock(page)
-      await press(page)
-      await runUntilState(page, "merging", 15_000)
-      await runUntilState(page, "whole", 5_000)
-    })
+  test("it merges by itself after the motion, through the merge", async ({ page }) => {
+    await openOnItsClock(page)
+    await press(page)
+    await runUntilState(page, "merging", 15_000)
+    await runUntilState(page, "whole", 5_000)
   })
 })
 
@@ -975,7 +976,7 @@ test.describe("the hint: the pill plays a round by itself", () => {
 test.describe("the hint with reduced motion", () => {
   test("it never starts: not a twitch, not a word", async ({ page }) => {
     await page.clock.install({ time: 0 })
-    await page.goto(PATH)
+    await page.goto(LAB)
     await expect(split(page)).toHaveAttribute("data-state", "whole")
     await page.clock.pauseAt(1000)
     for (let spent = 0; spent < 40_000; spent += 1000) {
@@ -1081,6 +1082,8 @@ test.describe("the hint's sound", () => {
 })
 
 test.describe("a link for screen readers", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } })
+
   // ADR 0018, #334: while the pill is whole the accessibility tree has one link, "Read the CV".
   // Enter follows it, and so does a click with no pointer event. Space and every pointer press
   // split, however short (amended 19 Dec 2026: a touchpad's tap is as short as a reader's

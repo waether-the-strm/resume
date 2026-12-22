@@ -329,3 +329,25 @@ preview: the waits 40% shorter (#404), and no waiting for the visitor to be idle
    then is Jan's call.
 6. **The pill as a link for screen readers** (ADR 0018, #334): Enter follows the link; a tap and
    Space split.
+
+## Amended, 22 Dec 2026: with reduced motion, two buttons and the game
+
+Decided by Jan (#520). Until now a visitor with reduced motion who chose the game was sent to
+`/play/`, whose words still said there was no game. That was written before the game existed.
+
+- **Two buttons from the start**, in the pill's place: "Read the CV", filled, and "Let's have some
+  fun!", quiet. The pill, its strain and its hint are not there: without the motion they say
+  nothing.
+- **The game starts for whoever asks for it.** A game needs motion, and pressing its button is
+  asking for it; leaving it out would shut people out. Its shakes start off with reduced motion, and
+  the game's menu turns them on. A choice the player made before wins.
+- **`/play/` offers the game** (`?play` on the cover) instead of saying there is none. It is where
+  the buttons lead with a failed load, a modified click or no JavaScript.
+- Without JavaScript only the CV is offered: the game needs the script.
+
+CSS chooses between the pill and the two buttons, by the same two conditions that zero the motion
+tokens, so the right one is painted first and a change of the setting moves nothing.
+
+**Rejected:** a calmer game of its own (two games to keep, and a visitor told they got the lesser
+one); keeping the pill and only opening the game from it (it hides both ways on behind a press whose
+point is the motion).

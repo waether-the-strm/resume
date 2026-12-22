@@ -20,11 +20,69 @@ async function openPair(page: Page, path = PATH) {
 }
 
 test.describe("with reduced motion", () => {
-  test("the filled pill stays the link to /play/", async ({ page }) => {
-    await openPair(page)
-    await fun(page).click()
-    await expect(page).toHaveURL(/\/play\/$/)
+  const calm = (page: Page) => page.locator("[data-calm-pair]")
+
+  test("both ways on are there from the start, and the pill that splits is not", async ({
+    page,
+  }) => {
+    await page.goto(PATH)
+    const cv = calm(page).getByRole("link", { name: "Read the CV" })
+    const play = calm(page).getByRole("link", { name: "Let's have some fun!" })
+    await expect(cv).toBeVisible()
+    await expect(cv).toHaveAttribute("href", "/cv/")
+    await expect(play).toBeVisible()
+    await expect(whole(page)).toBeHidden()
+    const [left, right] = [await cv.boundingBox(), await play.boundingBox()]
+    expect(left!.x + left!.width).toBeLessThan(right!.x)
   })
+
+  test("the game starts there too, its shakes off; Escape gives the two buttons back", async ({
+    page,
+  }) => {
+    await page.goto(PATH)
+    const play = calm(page).getByRole("link", { name: "Let's have some fun!" })
+    await play.click()
+    await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 15_000 })
+    await expect(page).toHaveURL(new RegExp(`${PATH}$`))
+    await page.getByRole("button", { name: "Game menu" }).click()
+    await page.locator(".game__menu .ui-blob__more").click()
+    const shakes = page.locator(".game__menu .ui-blob__strip button", { hasText: "shakes" })
+    await expect(shakes.locator(".is-on")).toHaveText("off")
+    await shakes.click()
+    await expect(shakes.locator(".is-on")).toHaveText("on")
+    await page.keyboard.press("Escape")
+    await page.keyboard.press("Escape")
+    await expect(game(page)).toHaveCount(0)
+    await expect(play).toBeVisible()
+    await expect(play).toBeFocused()
+  })
+
+  test("the page's own full motion brings the pill back in the same place", async ({ page }) => {
+    await page.goto(PATH)
+    const before = await page.locator(".cover__cv").boundingBox()
+    await page.evaluate(() => document.documentElement.setAttribute("data-motion", "full"))
+    await expect(whole(page)).toBeVisible()
+    await expect(calm(page)).toBeHidden()
+    // The words rise in once more as motion comes on; the place is where they come to rest.
+    await expect.poll(() => page.locator(".cover__cv").boundingBox()).toEqual(before)
+  })
+})
+
+test.describe("with reduced motion and no JavaScript", () => {
+  test.use({ javaScriptEnabled: false })
+
+  test("only the CV is offered: the game needs the script", async ({ page }) => {
+    await page.goto(PATH)
+    await expect(page.getByRole("link", { name: "Read the CV" })).toHaveCount(1)
+    await expect(page.locator("[data-calm-pair] .is-quiet")).toBeHidden()
+  })
+})
+
+test("/play/ offers the game and never says there is none", async ({ page }) => {
+  await page.goto("/play/")
+  await expect(page.locator("main")).not.toContainText(/not yet|will be here/i)
+  await page.getByRole("link", { name: "Start the game" }).click()
+  await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 15_000 })
 })
 
 test.describe("with motion", () => {

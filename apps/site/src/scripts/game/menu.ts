@@ -32,6 +32,8 @@ export interface MenuPrefs {
   setSound(on: boolean): void
   theme(): Theme | null
   setTheme(theme: Theme | null): void
+  /** False with reduced motion: the shakes start off. Absent: they start on. */
+  motionAllowed?(): boolean
 }
 
 export interface MenuOptions {
@@ -53,12 +55,19 @@ export interface GameMenu {
   root: HTMLElement
   isOpen(): boolean
   close(): void
-  /** Whether the stage may shake: the reader's setting, on unless turned off. */
+  /** Whether the stage may shake: the reader's setting, or on unless motion is reduced. */
   shakes(): boolean
   contains(node: EventTarget | null): boolean
 }
 
 export const SHAKES_KEY = "strm-play-shakes"
+
+/** The shakes as a game starts: the player's own choice, and without one the reader's motion. */
+export function shakesAtFirst(kept: string | null | undefined, motionAllowed: boolean): boolean {
+  if (kept === "0") return false
+  if (kept === "1") return true
+  return motionAllowed
+}
 
 /** The theme steps through the system's, light, dark: the blob's order (parts/blob.ts). */
 export function nextTheme(theme: Theme | null): Theme | null {
@@ -181,12 +190,13 @@ export function gameMenu(options: MenuOptions): GameMenu {
   root.append(blob)
 
   let open = false
-  let shakesOn = true
+  let kept: string | null | undefined
   try {
-    shakesOn = storage?.getItem(SHAKES_KEY) !== "0"
+    kept = storage?.getItem(SHAKES_KEY)
   } catch {
-    // Unreadable storage: on.
+    // Unreadable storage: nothing was chosen.
   }
+  let shakesOn = shakesAtFirst(kept, prefs?.motionAllowed?.() ?? true)
 
   const showValues = (): void => {
     if (prefs) {
