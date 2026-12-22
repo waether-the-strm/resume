@@ -1,13 +1,13 @@
 # 0022. The site measures its own use, anonymously, in its own database
 
 Status: accepted, 19 Dec 2026, by Jan; amended by Jan the same day, after the first production rows,
-and on 20 Dec (the last two sections). He asked for statistics on the cover and its game before
-`v2.0.1`: where a visitor meets friction, whether they manage to start the game and understand it,
-which control they pick, on a phone or a desktop, whether they waited for the pill's hint or pressed
-before it. Not for him and his friends, who know the page; for a stranger from the internet. He took
-the proposed list of signals and the recommended option of each of three questions (privacy,
-storage, scope). The points under "Decided by the lead session" are the lead's and are his to
-overrule.
+on 20 Dec, and on 22 Dec (the last sections). He asked for statistics on the cover and its game
+before `v2.0.1`: where a visitor meets friction, whether they manage to start the game and
+understand it, which control they pick, on a phone or a desktop, whether they waited for the pill's
+hint or pressed before it. Not for him and his friends, who know the page; for a stranger from the
+internet. He took the proposed list of signals and the recommended option of each of three questions
+(privacy, storage, scope). The points under "Decided by the lead session" are the lead's and are his
+to overrule.
 
 This closes the decision half of #49 ("a provider and a consent model") and builds the events seam
 of #43.
@@ -169,3 +169,47 @@ this record stands for every visitor: nobody is followed.
 welcome Jan asks whether what the site measures of their session may be joined to their name, and
 says why: the whole picture of a session, and a way to ask them about a difficulty they met. Without
 that consent nothing is joined. This is recorded here and built later (#452).
+
+## Amended, 22 Dec 2026: page views also go to Umami, reduced, through the site's own Worker
+
+Jan chose a panel for traffic beside the site's own rows (#516): where visits come from, by address
+and by campaign, and which pages they open. The rows stay the source for what a visit did. The
+option rejected above ("an outside provider") was rejected for behaviour, and still is: no event of
+the cover or the game leaves the site, except three named moments (a game started, a contact link
+followed, the CV's file downloaded).
+
+**How (#528, the lead's design).** Umami's script is never loaded and the browser never talks to
+Umami. The page posts a small report to the site's own Worker, and the Worker builds what Umami
+gets. A third party's code running first-party on every page was the alternative, and was not taken.
+
+**What leaves, and what never does.**
+
+- The path, with only the five `utm_` parameters; no other parameter, no hash.
+- The referrer as an origin only; the page's title, the browser's language, the screen's size.
+- The visitor's address, shortened first (an IPv4 address without its last part, an IPv6 address to
+  its first 48 bits), and the user agent: Umami needs them to tell countries and sessions apart.
+- Nothing from the private part or the tester path: an invitation's key is in that address.
+- Nothing for a visitor who is not measured: the same rule as the rows, in the page and again in the
+  Worker (Global Privacy Control, Do Not Track, the stored switch).
+- Nothing from a preview or a local server.
+- No cookie, no storage, no identifier of the site's; what Umami answers is thrown away.
+
+**It costs the page nothing before its load.** The first build delayed the finished paint on the
+phone profile by about half a second, and CI's budget caught it. The sender is now fetched at idle
+after the page's `load`. The price, accepted: a visit that leaves before the load reports no page
+view to Umami (the rows still see it), and a contact link pressed in the first moments is not
+counted.
+
+**A link's tags are kept with a visit (#530).** A `visit` row gains a source, a medium and a
+campaign, read from the address the visit arrived with and held to a written list
+(`apps/site/src/lib/campaigns.ts`): a word that is not on the list is not kept. A tag names a
+channel or a campaign, never a person or one recipient; whether a link may name a company is a
+separate decision (#540). Once read, the tags leave the address bar, so a link copied from it does
+not carry someone else's tag. Umami gets whatever tags a link carried, cut short.
+
+**For the note to visitors (#152):** the site now tells one outside service which page was opened
+and from which site the visitor came. The words are Jan's.
+
+Options rejected: Google Analytics (cookies, so a consent banner, #516); Umami's own script served
+from the site's address (a third party's code, run as the site's); sending the whole address of the
+visitor (Umami needs a country, not a person).
