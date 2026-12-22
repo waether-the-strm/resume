@@ -103,7 +103,7 @@ test("the list shows each status with its dates, note and controls, in the order
   assert.ok(rows[0]?.includes("Met at a meetup"))
   assert.ok(rows[0]?.includes("Variant A"))
   // The revoked card says what it was, and every card has a checkbox that names its tester.
-  assert.ok(rows[3]?.includes('data-slot="was">· not opened<'))
+  assert.ok(rows[3]?.includes('data-slot="was">not opened<'))
   assert.ok(rows[0]?.includes('<span class="fr-sr">Select Newest</span>'))
   // Copy and Revoke for a live link; Restore alone for a revoked one.
   for (const row of rows.slice(0, 3))

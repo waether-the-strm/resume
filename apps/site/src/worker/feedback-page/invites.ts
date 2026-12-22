@@ -140,7 +140,7 @@ function renderInviteRow(invite: InviteView, noteHref: string | null, off = fals
   <label class="fr-inv-pick"><input type="checkbox" data-pick><span class="fr-sr">${esc(w.select.replace("{name}", invite.name))}</span></label>
   <div class="fr-inv-head" data-slot="variant">${letterMark(variantName(invite.variant))}<span class="fr-name" data-slot="name">${esc(invite.name)}</span></div>
   ${invite.note ? `<p class="fr-inv-note" data-slot="note">${esc(invite.note)}</p>` : `<p class="fr-inv-note" data-slot="note" hidden></p>`}
-  <div class="fr-inv-foot" data-slot="dates" title="${esc(dates.join(" · "))}"><span class="fr-inv-state">${stateSwatch(invite.status)}<span data-slot="status">${esc(card.word)}</span>${revoked ? `<span class="fr-inv-was" data-slot="was">· ${esc(STATE_CARD[was]?.word ?? was)}</span>` : ""}</span><span class="fr-inv-date" data-slot="last">${shortDay(last)}</span></div>
+  <div class="fr-inv-foot" data-slot="dates" title="${esc(dates.join(" · "))}"><span class="fr-inv-state">${stateSwatch(invite.status)}<span${revoked ? ' class="fr-sr"' : ""} data-slot="status">${esc(card.word)}</span>${revoked ? `<span data-slot="was">${esc(STATE_CARD[was]?.word ?? was)}</span>` : ""}</span><span class="fr-inv-date" data-slot="last">${shortDay(last)}</span></div>
   ${noteHref ? `<p class="fr-meta fr-inv-seenote"><a class="fr-inv-notelink" href="${esc(noteHref)}">${w.seeNote}</a></p>` : ""}${tools}
 </li>`
 }
@@ -214,7 +214,7 @@ export function renderInvites(
   )
     .map(
       ([id, href, n]) =>
-        `<a href="${href}" data-view="${id}"${id === view ? ' aria-current="page"' : ""}>${w.views[id]} <span class="fr-count">${n}</span></a>`
+        `<a class="fr-inv-view" href="${href}" data-view="${id}"${id === view ? ' aria-current="page"' : ""}>${w.views[id]} <span class="fr-count">${n}</span></a>`
     )
     .join("")
   const segs = (["", ...STATES] as const)
@@ -371,11 +371,11 @@ html:not(.js) .fr-inv-hideswitch,html:not(.js) .fr-inv-all,html:not(.js) .fr-inv
 .fr-inv-all{display:inline-flex;align-items:center;gap:var(--space-snug);min-block-size:2.75rem;margin-block-end:var(--space-tight);padding-inline:var(--space-base);font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);cursor:pointer}
 .fr-inv-all input,.fr-inv-pick input{inline-size:1.125rem;block-size:1.125rem;margin:0;accent-color:var(--accent-fill);cursor:pointer}
 .fr-inv-pick{position:absolute;inset-block-start:0;inset-inline-end:0;display:flex;align-items:center;justify-content:center;inline-size:2.75rem;block-size:2.75rem;cursor:pointer}
-html.js .fr-inv-head{padding-inline-end:var(--space-block)}
+html.js .fr-inv-head{padding-inline-end:var(--space-loose)}
 .fr-inv-row.is-off .fr-inv-pick{display:none}
-.fr-inv-row:has([data-pick]:checked){box-shadow:inset 0 0 0 2px var(--ink)}
+/* A ring over everything in the card, the actions' band too. */
+.fr-inv-row:has([data-pick]:checked)::after{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:inherit;pointer-events:none}
 .fr-inv-row.is-leaving{opacity:0;scale:.96}
-.fr-inv-was{color:var(--ink-mute);margin-inline-start:var(--space-hair)}
 /* The bar of what is selected stays at the foot of the window while the list is in view. */
 .fr-inv-pickbar{position:sticky;inset-block-end:var(--space-base);z-index:2;display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base);align-items:center;justify-content:space-between;margin-block-end:var(--space-base);padding:var(--space-snug) var(--space-base);background:var(--paper-raised);border:1px solid var(--line);border-radius:var(--radius-panel);box-shadow:var(--shadow-raised);transition:opacity var(--motion-enter) var(--ease-out),translate var(--motion-enter) var(--ease-out),display var(--motion-enter) allow-discrete}
 @starting-style{.fr-inv-pickbar{opacity:0;translate:0 .5rem}}

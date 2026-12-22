@@ -268,7 +268,8 @@ test.describe("views, restore and many at once", () => {
     await expect(cards(page)).toHaveCount(1)
     await expect(page.locator("#fr-inv-filter")).toHaveCount(0)
     const row = page.locator('.fr-inv-row[data-key="DDDDDD"]')
-    await expect(row.locator(".fr-inv-state")).toHaveText("revoked· not opened")
+    // The view says revoked; the card shows what it would go back to.
+    await expect(row.locator('[data-slot="was"]')).toHaveText("not opened")
     await expect(row.getByRole("button")).toHaveText(["Restore"])
 
     const asked = await answer(page)
