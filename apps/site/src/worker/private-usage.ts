@@ -85,10 +85,6 @@ export interface UsagePageOptions {
 
 /** The room's own rules, after the frame's. Tier-2 tokens only. */
 export const USAGE_STYLE = `
-.us-periods { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-snug); margin: 0; padding: 0; list-style: none; }
-.us-periods a { display: inline-block; padding: var(--space-tight) var(--space-snug); border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--ink); text-decoration: none; transition: border-color var(--motion-micro) var(--ease-out); }
-.us-periods a:hover { border-color: var(--ink-soft); }
-.us-periods a[aria-current] { border-color: var(--ink); font-weight: 600; }
 .us-note { max-inline-size: 40rem; margin: 0 0 var(--space-base); color: var(--ink-mute); line-height: var(--type-body-leading); }
 .us-bars { display: grid; gap: var(--space-snug); margin: 0 0 var(--space-base); padding: 0; list-style: none; max-inline-size: 48rem; }
 .us-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-base); row-gap: var(--space-hair); align-items: baseline; }
@@ -112,7 +108,6 @@ export const USAGE_STYLE = `
 .us-back { margin: 0 0 var(--space-base); }
 .us-days-ends { display: flex; justify-content: space-between; max-inline-size: 48rem; margin: var(--space-tight) 0 var(--space-base); color: var(--ink-mute); font-size: var(--type-micro-size); }
 .pf-main:has(> .us) { container-type: inline-size; }
-@container (min-width: 40rem) { .us-device { margin-inline-start: var(--space-base); } }
 /* The tabs: plain links, one drawn at a time by the server. */
 .us-tabs ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-base); margin: 0; padding: 0; list-style: none; border-block-end: 1px solid var(--line); }
 .us-tabs a { display: inline-block; padding: var(--space-snug) 0; border-block-end: 3px solid transparent; margin-block-end: -1px; color: var(--ink-mute); text-decoration: none; transition: color var(--motion-micro) var(--ease-out), border-color var(--motion-micro) var(--ease-out); }
@@ -237,13 +232,30 @@ function query(q: Query): string {
   return s ? `?${s}` : "?"
 }
 
+/** A filter of the room: strm-ui's segments as links, compact and secondary (a setting beside the
+ *  content, not the choice of what the page is), named for assistive technology only: the
+ *  options say what they are. Each address is a page, so the chosen one is `aria-current`. */
+function segments(
+  name: string,
+  options: { href: string; label: string; chosen: boolean }[]
+): string {
+  return `<nav class="ui-segs ui-segs--m ui-segs--secondary" aria-label="${esc(name)}"><div class="ui-segs__track">${options
+    .map(
+      (o) =>
+        `<a class="ui-segs__item" href="${esc(o.href)}"${o.chosen ? ` aria-current="page"` : ""}>${esc(o.label)}</a>`
+    )
+    .join("")}</div></nav>`
+}
+
 function periods(days: number, keep: Omit<Query, "days"> = {}): string {
-  // Each link carries a class (us-pick here, us-tab on the tabs): the frame underlines a link
-  // without one in the page column (private-frame.css).
-  return `<nav aria-label="Period"><ul class="us-periods">${PERIODS.map(
-    (p) =>
-      `<li><a class="us-pick" href="${esc(query({ ...keep, days: p.days }))}"${p.days === days ? ` aria-current="page"` : ""}>${esc(p.label)}</a></li>`
-  ).join("")}</ul></nav>`
+  return segments(
+    "Period",
+    PERIODS.map((p) => ({
+      href: query({ ...keep, days: p.days }),
+      label: p.label,
+      chosen: p.days === days,
+    }))
+  )
 }
 
 // ---- The code for good and bad (usage-standard.ts) ---------------------------------------------
@@ -873,10 +885,14 @@ function deviceSwitch(
   device: DeviceFilter,
   keep: Omit<Query, "days" | "device"> = {}
 ): string {
-  return `<nav class="us-device" aria-label="Device"><ul class="us-periods">${DEVICE_FILTERS.map(
-    (d) =>
-      `<li><a class="us-pick" href="${esc(query({ ...keep, days, device: d }))}"${d === device ? ` aria-current="page"` : ""}>${esc(DEVICE_LABELS[d])}</a></li>`
-  ).join("")}</ul></nav>`
+  return segments(
+    "Device",
+    DEVICE_FILTERS.map((d) => ({
+      href: query({ ...keep, days, device: d }),
+      label: DEVICE_LABELS[d],
+      chosen: d === device,
+    }))
+  )
 }
 
 // The sketches: schematic screens, in two frames. Shapes only; the sentence carries the meaning.
@@ -1208,11 +1224,6 @@ function aiPart(brief: string): string {
  *  too: a filled dot against a hollow one, a ring, words. */
 export const SIMPLE_STYLE = `
 .pf-main:has(> .us) { container-type: inline-size; }
-.us-periods { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-snug); margin: 0; padding: 0; list-style: none; }
-.us-periods a { display: inline-block; padding: var(--space-tight) var(--space-snug); border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--ink); text-decoration: none; transition: border-color var(--motion-micro) var(--ease-out); }
-.us-periods a:hover { border-color: var(--ink-soft); }
-.us-periods a[aria-current] { border-color: var(--ink); font-weight: 600; }
-@container (min-width: 40rem) { .us-device { margin-inline-start: var(--space-base); } }
 .us > .pf-h2:first-child { margin-block-start: 0; }
 .us-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-base); margin: 0; padding: 0; list-style: none; }
 @container (min-width: 52rem) { .us-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
