@@ -147,19 +147,6 @@
   --segs-fade: var(--space-section);
   --segs-slide: var(--motion-move);
 
-  /* code: a sample of code; its colours are roles in the structure scene's language (element,
-     name, token), read by @strm/ui/code-theme.js */
-  --code-paper: var(--paper-raised);
-  --code-ink: var(--ink);
-  --code-quiet: var(--ink-mute);
-  --code-element: var(--note-el-text);
-  --code-name: var(--note-sem-text);
-  --code-token: var(--note-tok-text);
-  --code-pad: var(--space-base);
-  --code-radius: var(--radius-panel);
-  --code-size: var(--type-label-size);
-  --code-leading: 1.6;
-
   /* paths: ways out of a panel */
   --paths-pad: 15px;
   --paths-nudge: 6px;

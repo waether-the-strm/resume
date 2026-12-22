@@ -1,7 +1,7 @@
 /*
  * Code theme: the colours of a code sample, as a TextMate theme that a highlighter (Shiki, the one
- * Astro ships) reads. It names no colour of its own: every role is a component token of
- * `ui-code` (tokens/component.css), so a sample follows the theme and the motion axes like every
+ * Astro ships) reads. It names no colour of its own: every role is a token of
+ * `ui-code`, declared in components/code.css, so a sample follows the theme and the motion axes like every
  * other primitive, and keeps 4.5:1 because the roles read text partners.
  *
  * Colour only where it means something, in the language of the structure scene: elements

@@ -3,11 +3,24 @@
  * a raised panel in the label voice's mono, one line per line, scrolling sideways when a line is
  * longer than the column (keyboard-reachable: the block takes focus). The colours come from
  * `@strm/ui/code-theme.js`, which a highlighter applies; without one the sample is plain ink.
- * App layer: the public page shows no code.
+ * App layer: the public page shows no code. Its decisions are declared here, on the block, rather
+ * than in tokens/component.css, so the public page's CSS budget does not carry them (as segs
+ * reads tier 2 for the same reason); `@strm/ui/code-theme.js` reads the colour roles.
  *
  *   <pre class="ui-code" tabindex="0"><code>…</code></pre>
  */
 .ui-code {
+  --code-paper: var(--paper-raised);
+  --code-ink: var(--ink);
+  --code-quiet: var(--ink-mute);
+  --code-element: var(--note-el-text);
+  --code-name: var(--note-sem-text);
+  --code-token: var(--note-tok-text);
+  --code-pad: var(--space-base);
+  --code-radius: var(--radius-panel);
+  --code-size: var(--type-label-size);
+  --code-leading: 1.6;
+
   box-sizing: border-box;
   max-inline-size: 100%;
   margin: 0;

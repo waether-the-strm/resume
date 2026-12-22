@@ -8,14 +8,14 @@ import Card from "../../components/Card.astro"
 import Message from "../../components/Message.astro"
 import Work from "../../components/Work.astro"
 import CodeSample from "../../components/ui-docs/CodeSample.astro"
-import componentCss from "@strm/ui/tokens/component.css?raw"
+import codeCss from "@strm/ui/components/code.css?raw"
 import statCss from "@strm/ui/components/stat.css?raw"
 import { headerExample } from "../../lib/ui-catalogue"
 import "@strm/ui/utilities/nest.css"
 
 // The Code stage shows the system's own source: a stat's markup, and the code block's own tokens.
 const statMarkup = headerExample(statCss).split("\n").slice(0, 5).join("\n")
-const codeTokens = /^ +--code-paper:[\s\S]*?--code-leading:[^;]*;/m.exec(componentCss)?.[0] ?? ""
+const codeTokens = /^ +--code-paper:[\s\S]*?--code-leading:[^;]*;/m.exec(codeCss)?.[0] ?? ""
 ---
 
 <UiPage page="surfaces" kind="parts">
@@ -196,7 +196,11 @@ const codeTokens = /^ +--code-paper:[\s\S]*?--code-leading:[^;]*;/m.exec(compone
   <Specimen id="code">
     <div class="code-stage">
       <CodeSample code={statMarkup} lang="html" label="A stat's markup" />
-      <CodeSample code={`:root {\n${codeTokens}\n}`} lang="css" label="The code block's tokens" />
+      <CodeSample
+        code={`.ui-code {\n${codeTokens}\n}`}
+        lang="css"
+        label="The code block's tokens"
+      />
     </div>
   </Specimen>
 </UiPage>

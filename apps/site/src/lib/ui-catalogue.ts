@@ -181,7 +181,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
     classes: ["ui-code"],
     page: "surfaces",
     files: ["components/code.css", "code-theme.js"],
-    tokens: ["code"],
+    tokens: [],
     layer: "app",
   },
   // Navigation
