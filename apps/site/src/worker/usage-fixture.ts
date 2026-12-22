@@ -499,7 +499,37 @@ export function usageFixture(): SampleVisit[] {
     visits.push({ receivedAt, batches: batchesOf(visitId(i + 1), page, events) })
   }
   visits.push(...extraVisits(VISITS))
+  tagVisits(visits)
   return visits
+}
+
+/**
+ * Tagged links (#530): some visits arrived by one, from a generator of their own. Only fields are
+ * added to their `visit` event, so no other count of the fixture moves. Channels and a campaign
+ * of the registry only; one link with no campaign, as a post shared on its own.
+ */
+const TAGS: { source: string; medium: string; campaign?: string; share: number }[] = [
+  { source: "linkedin", medium: "post", campaign: "premiere-2027-01", share: 0.08 },
+  { source: "mail", medium: "cv", campaign: "premiere-2027-01", share: 0.05 },
+  { source: "reddit", medium: "post", share: 0.03 },
+]
+
+function tagVisits(visits: SampleVisit[]): void {
+  const random = rng(SEED + 530)
+  for (const visit of visits) {
+    const first = visit.batches[0]?.events[0]
+    if (first?.t !== "visit") continue
+    let roll = random()
+    for (const tag of TAGS) {
+      if (roll < tag.share) {
+        first.f.source = tag.source
+        first.f.medium = tag.medium
+        if (tag.campaign) first.f.campaign = tag.campaign
+        break
+      }
+      roll -= tag.share
+    }
+  }
 }
 
 type ExtraKind = "hint-ignored" | "pressed-again" | "fun-no-game"

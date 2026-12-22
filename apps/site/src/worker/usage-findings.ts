@@ -39,6 +39,9 @@ export type Spot = "pill" | "pair" | "fun" | "cover-words" | "game" | "game-load
 /** What a visit's rows say, once: the predicates of the catalogue read only this. */
 export interface VisitFacts {
   device: Device
+  /** The link's tags (#530), as the visit row kept them; absent with no tag. */
+  source?: string
+  campaign?: string
   reduced: boolean
   acted: boolean
   hintShown: boolean
@@ -272,6 +275,40 @@ export interface UsageFindings {
   perDay: { day: string; count: number }[]
   /** Presses on things that do nothing, by target, in presses. */
   deadTargets: { key: string; count: number }[]
+  /** Visits that came by a tagged link (#530), by source and campaign, most first; "none" for a
+   *  tag the link did not carry. Empty when no visit had one. */
+  campaigns: CampaignCount[]
+}
+
+export interface CampaignCount {
+  source: string
+  campaign: string
+  visits: number
+  /** Of them, the visits that pressed the pill, and that played. */
+  pressed: number
+  played: number
+}
+
+/** The visits of a period by the tags of the link they came by. */
+export function campaignsOf(visits: readonly VisitFacts[]): CampaignCount[] {
+  const groups = new Map<string, CampaignCount>()
+  for (const v of visits) {
+    if (!v.source && !v.campaign) continue
+    const source = v.source ?? "none"
+    const campaign = v.campaign ?? "none"
+    const key = `${source}\u0000${campaign}`
+    const g = groups.get(key) ?? { source, campaign, visits: 0, pressed: 0, played: 0 }
+    g.visits++
+    if (v.presses > 0) g.pressed++
+    if (v.moved) g.played++
+    groups.set(key, g)
+  }
+  return [...groups.values()].sort(
+    (a, b) =>
+      b.visits - a.visits ||
+      a.source.localeCompare(b.source) ||
+      a.campaign.localeCompare(b.campaign)
+  )
 }
 
 export interface FindingsOptions {
@@ -347,8 +384,12 @@ export function factsOf(rows: readonly StoredUsageRow[]): VisitFacts {
     }
   }
 
+  const source = visitRow?.payload.source
+  const campaign = visitRow?.payload.campaign
   return {
     device: deviceOf(visitRow),
+    ...(typeof source === "string" ? { source } : {}),
+    ...(typeof campaign === "string" ? { campaign } : {}),
     reduced: visitRow?.payload.motion === "reduced",
     acted: has("first_input"),
     hintShown: has("pill_hint"),
@@ -503,6 +544,7 @@ export function findUsage(
     lossAt,
     perDay: [...perDay].map(([day, count]) => ({ day, count })),
     deadTargets: targetsOf(visits),
+    campaigns: campaignsOf(visits),
   }
 }
 
@@ -559,6 +601,16 @@ export function usageBrief(findings: UsageFindings, stage = "production"): strin
     "",
     "VISITS PER UTC DAY (this period):",
     ...f.perDay.map((d) => `- ${d.day}: ${d.count}`),
+    ...(f.campaigns.length
+      ? [
+          "",
+          'VISITS BY TAGGED LINK (source, campaign; "none" when the link carried no such tag; this period):',
+          ...f.campaigns.map(
+            (c) =>
+              `- ${c.source}, ${c.campaign}: ${c.visits} visits; ${c.pressed} pressed the pill; ${c.played} played`
+          ),
+        ]
+      : []),
   ]
     .filter((line, i, all) => !(line === "" && all[i - 1] === ""))
     .join("\n")

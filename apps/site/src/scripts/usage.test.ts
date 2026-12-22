@@ -10,6 +10,7 @@ import {
   type UsageBatch,
 } from "../lib/usage.ts"
 import { BATCH_WAIT_MS, createUsage, measuringOff, track } from "./usage.ts"
+import { heldBack } from "./traffic.ts"
 
 const VISIT = "0b9c1d2e-3f40-4a5b-8c6d-7e8f90a1b2c3"
 
@@ -132,4 +133,30 @@ test("the measuring is off for whoever asks, for a driven browser and for the bo
     },
   } as unknown as Window
   assert.equal(measuringOff(blocked), false)
+})
+
+test("the traffic sender holds back exactly when the measuring is off", () => {
+  const views: Window[] = []
+  for (const gpc of [undefined, true, false])
+    for (const dnt of [undefined, "1", "0"])
+      for (const webdriver of [undefined, true, false])
+        for (const search of ["", "?play=bot", "?play", "?x=1&play=bot"])
+          for (const hostname of ["strm.dev", "localhost", "127.0.0.1"])
+            for (const stored of [null, "off", "on"])
+              views.push({
+                navigator: { globalPrivacyControl: gpc, doNotTrack: dnt, webdriver },
+                location: { search, hostname },
+                localStorage: {
+                  getItem: (key: string) => (key === "strm-measure" ? stored : null),
+                },
+              } as unknown as Window)
+  views.push({
+    navigator: {},
+    location: { search: "", hostname: "strm.dev" },
+    get localStorage(): Storage {
+      throw new Error("blocked")
+    },
+  } as unknown as Window)
+  for (const view of views) assert.equal(heldBack(view), measuringOff(view))
+  assert.ok(views.some((v) => measuringOff(v)) && views.some((v) => !measuringOff(v)))
 })

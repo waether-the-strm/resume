@@ -105,6 +105,16 @@ behind the panel's password. `stage` is `production` (the default), `preview` or
 1 to 180, 30 by default. The answer is `{ stage, days, rows }` oldest first, at most 20 000. When
 migration 0005 is not applied the export answers 503 in JSON. The panel's footer links to it.
 
+Tagged links (#530): the `visit` event carries `source`, `medium` and `campaign` when the visit
+arrived by a link with `utm_` tags that the registry (`../lib/campaigns.ts`; what each means is
+`../lib/campaign-meanings.ts`, for the room only) knows; any other value is dropped by the tracker
+and by the contract. The tracker reads them as it starts, before the page's load; the traffic
+sender, after the load, reads the address for its page view and then takes the `utm_` parameters out
+of the address bar (`cleanTags`), keeping every other parameter and the hash. The Audience and
+health tab counts visits by source and campaign (only when there are any; the text copied for an AI
+gains the same lines) and ends with "Make a tagged link", a builder fed from the registry, always on
+production's origin.
+
 Reading the rows: a visit may have several `leave` rows (a tab hidden and shown again). `activeMs`
 is cumulative, so the last one (the largest `atMs`) is the visit's end; its `atMs` counts the time
 away too, which is why it can be hours. Past eight `leave` rows a visit sends no more.
@@ -118,6 +128,27 @@ tests. Nothing serves it in production.
 Locally (`pnpm dev`, the Playwright server) the rows are held in memory by `preview-telemetry.mjs`.
 A browser driven by a program is not measured, so a test that wants to see a batch takes the mark
 off first (`tests/specs/usage.spec.ts`).
+
+## Traffic, forwarded to Umami (#528)
+
+`traffic.ts` is `POST /api/page`: a page view, or one of three named events (`game-start`,
+`contact`, `cv-download`), forwarded to Umami's hosted panel by the Worker. Umami's script is never
+loaded: the page's sender (`../scripts/traffic.ts`, started by `Base.astro`) posts to the site's own
+address only, and the shape of a report is `../lib/traffic.ts`, shared by both sides. The sender is
+fetched only after the page's `load`, at idle, so a visit that leaves before then reports no page
+view; the cover announces the game's start as a window event (`TRAFFIC_SIGNAL`), lost if it comes
+before the sender has loaded.
+
+The Worker forwards only from production and only when `UMAMI_WEBSITE` is set (`wrangler.jsonc`; not
+a secret). Not for `Sec-GPC: 1` or `DNT: 1` (the same `asksNotToBeTracked` as `/api/usage`; the page
+holds back by `measuringOff`), never for a path under `/_` or `/t`. A report carries the path with
+only the five `utm_` parameters, the referrer's origin, the title, the language and the screen size;
+anything else is refused. The Worker sets `website` and `hostname` itself and sends the visitor's
+user agent as a header and their address, shortened (an IPv4 address without its last octet, an IPv6
+address to its first 48 bits), as the payload's `ip`: from a Worker, Umami ignores `X-Forwarded-For`
+and would see Cloudflare's address instead. The answer is 204 whether or not anything was forwarded
+and does not wait for Umami (`waitUntil`); Umami's answer is dropped. The rate limit is
+`USAGE_LIMIT`, under keys of its own. Tests use a fake `fetch`; locally nothing is forwarded.
 
 ## The private part, `/_/`, and its gate (ADR 0025)
 

@@ -197,7 +197,8 @@ test.describe("the invitation cards at 1440", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"])
     await serve(page)
     const row = page.locator('.fr-inv-row[data-key="BBBBBB"]')
-    const tools = row.locator(".fr-inv-tools")
+    // The buttons fade, not the band: a fading band would hold its blur back (Jan, 22 Dec).
+    const tools = row.locator(".fr-inv-actions")
     await expect.poll(() => tools.evaluate((n) => Number(getComputedStyle(n).opacity))).toBe(0)
     await row.hover()
     await expect.poll(() => tools.evaluate((n) => Number(getComputedStyle(n).opacity))).toBe(1)
@@ -504,7 +505,7 @@ test.describe("the invitation cards at 390", () => {
     expect(new Set(lefts).size).toBe(1)
     const row = page.locator('.fr-inv-row[data-key="BBBBBB"]')
     await expect(row.getByRole("button", { name: /^Copy link/ })).toBeVisible()
-    expect(await row.locator(".fr-inv-tools").evaluate((n) => getComputedStyle(n).opacity)).toBe(
+    expect(await row.locator(".fr-inv-actions").evaluate((n) => getComputedStyle(n).opacity)).toBe(
       "1"
     )
     expect(

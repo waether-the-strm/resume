@@ -334,3 +334,38 @@ test("all the numbers: empty, failed and few", () => {
     /only the newest 20,000 rows were read/
   )
 })
+
+test("audience: visits by campaign, drawn only when a visit had a tag; the link builder", () => {
+  const page = numbers("audience")
+  assert.match(page.body, /<h2 class="pf-h2" id="us-campaigns">Visits by campaign<\/h2>/)
+  assert.match(page.body, /<th scope="row">linkedin<\/th><td>premiere-2027-01<\/td><td>\d+<\/td>/)
+  // The builder: production's origin whatever the stage, its script on this tab only.
+  assert.match(page.body, /<summary>Make a tagged link<\/summary>/)
+  assert.match(
+    page.body,
+    /name="link" type="text" readonly value="https:\/\/strm\.dev\/\?utm_source=linkedin&amp;utm_medium=post&amp;utm_campaign=premiere-2027-01"/
+  )
+  assert.match(
+    page.body,
+    /<code>https:\/\/strm\.dev\/cv\/\?utm_source=mail&amp;utm_medium=cv&amp;utm_campaign=premiere-2027-01<\/code>/
+  )
+  assert.match(page.body, /<code>premiere-2027-01<\/code><\/th><td>campaign<\/td>/)
+  assert.match(page.script ?? "", /data-us-builder/)
+  assert.equal(numbers("path").script, undefined)
+  assert.doesNotMatch(numbers("path").body, /Visits by campaign|Make a tagged link/)
+
+  // No tagged visit: no campaign section; the builder stays.
+  const plain = usageFixtureRows().map((r) => {
+    if (r.type !== "visit") return r
+    const { source: _s, medium: _m, campaign: _c, ...payload } = r.payload
+    return { ...r, payload }
+  })
+  const body = renderUsageNumbers(readUsage(plain, { days: 30, now: NOW }), {
+    days: 30,
+    stage: "preview",
+    tab: "audience",
+    findings: findUsage(plain, { days: 30, now: NOW, device: "all" }),
+  }).body
+  assert.doesNotMatch(body, /Visits by campaign/)
+  assert.match(body, /readonly value="https:\/\/strm\.dev\//)
+})

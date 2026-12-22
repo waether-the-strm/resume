@@ -109,7 +109,15 @@ function game(prefs: ReturnType<typeof createPrefs>): () => boolean {
       onLeave: () => {
         running = false
       },
-      report: track,
+      // The site's own rows and the traffic panel hear the game start from this one place.
+      report: (type, fields) => {
+        track(type, fields)
+        if (type === "game_start") {
+          // TRAFFIC_SIGNAL (lib/traffic.ts), written out: an import would put that module, which the
+          // sender loads after the page, into the script loaded before it.
+          dispatchEvent(new CustomEvent("strm:traffic", { detail: "game-start" }))
+        }
+      },
       via: asked.via,
       pressedAt: asked.at,
     })

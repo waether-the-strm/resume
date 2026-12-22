@@ -52,8 +52,13 @@ run_workflow() {
   done
   [[ $status == completed ]] || { echo "board: run $id still $status after 3 minutes" >&2; return 1; }
   job=$(gh api "repos/$REPO/actions/runs/$id/jobs" --jq '.jobs[0].id')
-  # Each log line starts with a timestamp; print what is between the markers.
-  gh api "repos/$REPO/actions/jobs/$job/logs" |
+  # Each log line starts with a timestamp; print what is between the markers. A log carries the
+  # runner's colour codes, and gh 2.10x refuses to print a response with terminal escape sequences
+  # unless told to; an older gh does not know the flag, so it is passed only where gh has it.
+  local esc=()
+  grep -q -- --allow-escape-sequences <<<"$(gh api --help 2>/dev/null)" && esc=(--allow-escape-sequences)
+  # ${esc[@]+...}: an empty array under `set -u` is an error in macOS's bash 3.2.
+  gh api ${esc[@]+"${esc[@]}"} "repos/$REPO/actions/jobs/$job/logs" |
     sed -E 's/^\xEF\xBB\xBF//; s/^[0-9T:.-]+Z //' |
     awk '/^----- end -----$/ { on = 0 } on { print } /^----- board -----$/ { on = 1 }'
   if [[ $conclusion != success ]]; then

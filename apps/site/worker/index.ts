@@ -10,9 +10,16 @@ import { handleTesterPath, isTesterPath, type TesterPathEnv } from "../src/worke
 import { handleTelemetry, type TelemetryEnv } from "../src/worker/telemetry.ts"
 import { handleBoard, isBoardPath, type BoardEnv } from "../src/worker/board.ts"
 import { handleUsage, USAGE_PATH, type UsageEnv } from "../src/worker/usage.ts"
+import { handleTraffic, TRAFFIC_PATH, type TrafficEnv } from "../src/worker/traffic.ts"
 import { handlePrivate, isPrivatePath } from "../src/worker/private.ts"
 
-type Env = TelemetryEnv & NotFoundEnv & FeedbackEnv & TesterPathEnv & BoardEnv & UsageEnv
+type Env = TelemetryEnv &
+  NotFoundEnv &
+  FeedbackEnv &
+  TesterPathEnv &
+  BoardEnv &
+  UsageEnv &
+  TrafficEnv
 
 interface WorkerContext {
   waitUntil(promise: Promise<unknown>): void
@@ -27,6 +34,10 @@ export default {
     // What the cover and the game report about their own use (ADR 0022).
     if (url.pathname === USAGE_PATH) {
       return handleUsage(request, env, { waitUntil: (promise) => ctx.waitUntil(promise) })
+    }
+    // A page view or a named event, forwarded to Umami from production only (#528).
+    if (url.pathname === TRAFFIC_PATH) {
+      return handleTraffic(request, env, { waitUntil: (promise) => ctx.waitUntil(promise) })
     }
     // The game's shared board (#317, ADR 0021).
     if (isBoardPath(url.pathname)) return handleBoard(request, env)

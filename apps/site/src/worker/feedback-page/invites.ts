@@ -478,15 +478,19 @@ html.js .fr-inv-head{padding-inline-end:var(--space-base)}
    (a revoked card is fainter). The veil is a layer behind the buttons, so they stay sharp. */
 .fr-inv-row{--fr-inv-ground:var(--paper-raised)}
 .fr-inv-row[data-status="revoked"]{--fr-inv-ground:color-mix(in oklab,var(--paper-raised) 45%,transparent)}
-.fr-inv-row .fr-inv-tools{display:block;position:absolute;inset-inline:0;inset-block-end:0;isolation:isolate;padding:var(--space-base) var(--space-base) var(--space-snug);opacity:0;transition:opacity var(--motion-micro) var(--ease-out)}
-.fr-inv-row .fr-inv-tools::before{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in oklab,var(--fr-inv-ground) 72%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(transparent,#000 var(--space-base));mask-image:linear-gradient(transparent,#000 var(--space-base))}
-.fr-inv-row:hover .fr-inv-tools,.fr-inv-row:focus-within .fr-inv-tools{opacity:1}
+/* The band itself never fades: an ancestor with opacity below 1 cuts a backdrop filter off, so
+   the blur came in only at the end (Jan). The veil and the buttons fade, each on its own, at once. */
+.fr-inv-row .fr-inv-tools{display:block;position:absolute;inset-inline:0;inset-block-end:0;isolation:isolate;padding:var(--space-base) var(--space-base) var(--space-snug)}
+.fr-inv-row .fr-inv-tools::before{content:"";position:absolute;inset:0;z-index:-1;background:color-mix(in oklab,var(--fr-inv-ground) 72%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(transparent,#000 var(--space-base));mask-image:linear-gradient(transparent,#000 var(--space-base));opacity:0;transition:opacity var(--motion-micro) var(--ease-out)}
+.fr-inv-row .fr-inv-tools>*{opacity:0;transition:opacity var(--motion-micro) var(--ease-out)}
+.fr-inv-row:hover .fr-inv-tools::before,.fr-inv-row:focus-within .fr-inv-tools::before,.fr-inv-row:hover .fr-inv-tools>*,.fr-inv-row:focus-within .fr-inv-tools>*{opacity:1}
 .fr-inv-row .fr-inv-actions{display:flex;gap:var(--space-tight);margin:0}
 .fr-inv-row .fr-button{min-block-size:2.25rem;padding-block:0;padding-inline:var(--space-snug);font-size:var(--type-label-size)}
-@media (hover:none){.fr-inv-row{grid-template-rows:auto minmax(0,1fr) auto auto}.fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0;opacity:1}.fr-inv-row .fr-inv-tools::before{content:none}}
+@media (hover:none){.fr-inv-row{grid-template-rows:auto minmax(0,1fr) auto auto}.fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0}.fr-inv-row .fr-inv-tools::before{content:none}.fr-inv-row .fr-inv-tools>*{opacity:1}}
 html:not(.js) .fr-inv-row{grid-template-rows:auto minmax(0,1fr) auto auto}
-html:not(.js) .fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0;opacity:1}
+html:not(.js) .fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0}
 html:not(.js) .fr-inv-row .fr-inv-tools::before{content:none}
+html:not(.js) .fr-inv-row .fr-inv-tools>*{opacity:1}
 html:not(.js) .fr-inv-row .fr-inv-link{display:block}
 html:not(.js) .fr-inv-row .fr-inv-actions{display:none}
 .fr-gen-counts{display:flex;flex-wrap:wrap;gap:var(--space-tight) var(--space-base)}

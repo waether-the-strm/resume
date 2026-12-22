@@ -80,8 +80,8 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
 - **The Usage room** (#415; ADR 0027, 0028): three findings on a sketch of the screen, the path,
   "Copy for AI", a switch by device; "Every count" in four tabs with a code for good and bad. On
   `rebuild`, not released. Left: a `v2.0.x`, Jan's look (#542); later the filters (#539); #508.
-- **Traffic, before the premiere** (#516, Jan's pick): Umami through the site's own address (#528,
-  after his accounts, #529), Search Console, tagged links (#530). Then #538 and the model (#517).
+- **Traffic** (#516; ADR 0022, amended 22 Dec): page views to Umami through the Worker (#528),
+  tagged links and their builder (#530); on `rebuild`, not released. Left: #551; then #538, #517.
 - **Open pull requests:** #342 (#242; the lead's review and Jan's thumb on a phone, before 8 Jan);
   #427 (conflicting; its content is in the roadmap); #409 stays open for #424 (Access on `/_/`, Jan;
   the Worker's secrets are not known from outside) and #486.
@@ -94,7 +94,7 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
   "Remove", and the two lines of #455.
 - **The pair stays pressable while the game loads** (#450): whether it shows it was pressed.
 - **Before the first invitation:** the welcome line (wrong for an English-only production), #249.
-- **His checks:** #529 (10 min); #540 before the mailing; #542 after the release; the dashboard on
+- **His checks:** #540 before the mailing; #542 and #551 after the release; the dashboard on
   strm.dev (what to look at: #496); the pill under a finger on his phone (2 min); #324 and #366 (25
   min each); #46; #345; the lab's panel and the hint on the `rebuild` preview.
 - **Open choices:** `/lab/`, `/play/`, the share card's alt text and a Polish line for `pl.png`;

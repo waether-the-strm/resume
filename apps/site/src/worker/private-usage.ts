@@ -37,6 +37,15 @@ import {
   type Judgement,
   type TrendMark,
 } from "./usage-standard.ts"
+import {
+  CAMPAIGN_VALUES,
+  LINK_ORIGIN,
+  LINK_PAGES,
+  MEDIUM_VALUES,
+  SOURCE_VALUES,
+  taggedLink,
+} from "../lib/campaigns.ts"
+import { CAMPAIGNS, MEDIUMS, SOURCES } from "../lib/campaign-meanings.ts"
 
 /** The periods the room offers, as `?days=`. "all" is the store's whole window. */
 export const PERIODS = [
@@ -135,6 +144,24 @@ export const USAGE_STYLE = `
 .us-tiles .us-move { text-align: start; }
 .us-how { margin-block-start: var(--space-block); color: var(--ink-mute); font-size: var(--type-label-size); }
 .us-how summary { cursor: pointer; color: var(--ink); }
+.us-builder { margin-block-start: var(--space-block); }
+.us-builder > summary { cursor: pointer; font-weight: 600; }
+.us-builder__form { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--space-base); max-inline-size: 48rem; margin: var(--space-base) 0; }
+.us-builder__field { display: grid; min-inline-size: 0; gap: var(--space-tight); font-size: var(--type-label-size); color: var(--ink-mute); }
+.us-builder__field select, .us-builder__field input { inline-size: 100%; min-inline-size: 0; box-sizing: border-box; min-block-size: 2.5rem; padding: var(--space-tight) var(--space-snug); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--paper-raised); color: var(--ink); font: inherit; font-size: var(--type-body-size); }
+.us-builder__field select:focus-visible, .us-builder__field input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.us-builder__link { grid-column: 1 / -1; }
+.us-builder__link input { font-variation-settings: "MONO" var(--voice-mono); font-size: var(--type-label-size); }
+.us-builder__row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-base); align-items: center; }
+.us-builder__examples ul { margin: 0 0 var(--space-base); padding-inline-start: var(--space-base); }
+.us-builder__examples code { overflow-wrap: anywhere; }
+.us-campaigns { margin-block-end: var(--space-base); }
+.us-campaigns th, .us-campaigns td { white-space: normal; }
+.us-registry td, .us-registry th { white-space: normal; text-align: start; vertical-align: top; }
+.us-copy { min-block-size: 2.5rem; padding: var(--space-snug) var(--space-base); border: 1px solid var(--ink); border-radius: var(--radius-control); background: var(--ink); color: var(--paper); font: inherit; font-weight: 600; cursor: pointer; }
+.us-copy:hover { background: var(--ink-mute); border-color: var(--ink-mute); }
+.us-copy:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.us-copied { color: var(--ink-mute); font-size: var(--type-label-size); }
 .us-how .us-table { margin-block-start: var(--space-snug); max-inline-size: 48rem; }
 .us-how .us-table th, .us-how .us-table td { white-space: normal; text-align: start; vertical-align: top; }
 .us-how .us-table th[scope="row"] { font-weight: 400; }
@@ -414,9 +441,10 @@ export function renderUsageNumbers(
     path: () => pathTab(reading, before),
     cover: () => coverTab(reading, options.findings ?? null),
     game: () => gameTab(reading, before, options.findings ?? null),
-    audience: () => audienceTab(reading, before),
+    audience: () => audienceTab(reading, before, options.findings ?? null),
   }
-  return page(meta, `${tabs}${LEGEND}${parts[tab]()}`)
+  const body = page(meta, `${tabs}${LEGEND}${parts[tab]()}`)
+  return tab === "audience" ? { ...body, script: BUILDER_SCRIPT } : body
 }
 
 /** The share of the step before that went on; `started` is of the visits that chose fun. */
@@ -671,7 +699,113 @@ ${controlTable}
   ])}`
 }
 
-function audienceTab(reading: UsageReading, before: UsageReading | null): string {
+/** Visits by the tagged link they came by (#530): unjudged; drawn only when a visit had a tag. */
+function campaignTable(findings: UsageFindings | null): string {
+  if (!findings || findings.campaigns.length === 0) return ""
+  const rows = findings.campaigns
+    .map(
+      (c) =>
+        `<tr><th scope="row">${esc(c.source)}</th><td>${esc(c.campaign)}</td><td>${n(c.visits)}</td><td>${n(c.pressed)}</td><td>${n(c.played)}</td></tr>`
+    )
+    .join("")
+  return section(
+    "campaigns",
+    "Visits by campaign",
+    `<p class="us-note">Visits that came by a tagged link, by its source and campaign; "none" when the link carried no campaign. Only the registry's tags are kept.</p>
+<table class="us-table us-campaigns"><caption class="ui-visually-hidden">Visits by the tagged link they came by</caption><thead><tr><th scope="col">Source</th><th scope="col">campaign</th><th scope="col">visits</th><th scope="col">pressed the pill</th><th scope="col">played</th></tr></thead><tbody>${rows}</tbody></table>`
+  )
+}
+
+const option = (value: string, label = value): string =>
+  `<option value="${esc(value)}">${esc(label)}</option>`
+
+/** The registry, with what each value means. */
+function registryTable(): string {
+  const rows = (
+    [
+      ["source", SOURCES],
+      ["medium", MEDIUMS],
+      ["campaign", CAMPAIGNS],
+    ] as const
+  )
+    .flatMap(([field, list]) =>
+      Object.entries(list).map(
+        ([value, meaning]) =>
+          `<tr><th scope="row"><code>${esc(value)}</code></th><td>${field}</td><td>${esc(meaning)}</td></tr>`
+      )
+    )
+    .join("")
+  return `<table class="us-table us-registry"><caption class="ui-visually-hidden">The tags a link may carry</caption><thead><tr><th scope="col">Tag</th><th scope="col">as</th><th scope="col">means</th></tr></thead><tbody>${rows}</tbody></table>`
+}
+
+/** The first link the builder shows, and the examples written out for a page without script. */
+export const BUILDER_START = {
+  page: LINK_PAGES[0],
+  source: SOURCE_VALUES[0]!,
+  medium: MEDIUM_VALUES[0]!,
+  campaign: CAMPAIGN_VALUES[0]!,
+}
+const EXAMPLES = [
+  taggedLink("/", { source: "linkedin", medium: "post", campaign: BUILDER_START.campaign }),
+  taggedLink("/cv/", { source: "mail", medium: "cv", campaign: BUILDER_START.campaign }),
+]
+
+/** "Make a tagged link": selects fed from the registry; without script, the registry and two
+ *  links written out. Every link is on production's origin, whatever stage draws this. */
+function linkBuilder(): string {
+  const start = taggedLink(BUILDER_START.page, BUILDER_START)
+  const select = (name: string, label: string, options: string) =>
+    `<label class="us-builder__field"><span>${label}</span><select name="${name}">${options}</select></label>`
+  return `<details class="us-builder"><summary>Make a tagged link</summary>
+<form class="us-builder__form" data-us-builder data-origin="${esc(LINK_ORIGIN)}" hidden>
+${select("page", "Page", LINK_PAGES.map((p) => option(p)).join(""))}
+${select("source", "Source", SOURCE_VALUES.map((v) => option(v)).join(""))}
+${select("medium", "Medium", MEDIUM_VALUES.map((v) => option(v)).join(""))}
+${select("campaign", "Campaign", `${CAMPAIGN_VALUES.map((v) => option(v)).join("")}${option("", "none")}`)}
+<label class="us-builder__field us-builder__link"><span>The link</span><input name="link" type="text" readonly value="${esc(start)}" /></label>
+<div class="us-builder__row"><button type="button" class="us-copy" data-us-copy-link>Copy the link</button><span class="us-copied" data-us-link-copied role="status"></span></div>
+</form>
+<div class="us-builder__examples" data-us-examples><p class="us-note">Two links made from the registry:</p><ul>${EXAMPLES.map((e) => `<li><code>${esc(e)}</code></li>`).join("")}</ul></div>
+<p class="us-note">A tag names a channel or a campaign, never a person. A new value is a word in <code>apps/site/src/lib/campaigns.ts</code> and its meaning in <code>campaign-meanings.ts</code>.</p>
+${registryTable()}
+</details>`
+}
+
+/** The builder's script: the selects make the link; the button copies it. */
+const BUILDER_SCRIPT = `(() => {
+  const form = document.querySelector("[data-us-builder]")
+  if (!form) return
+  form.hidden = false
+  document.querySelector("[data-us-examples]")?.setAttribute("hidden", "")
+  const out = form.elements.namedItem("link")
+  const said = form.querySelector("[data-us-link-copied]")
+  const make = () => {
+    const url = new URL(form.elements.namedItem("page").value, form.dataset.origin)
+    for (const [key, name] of [["utm_source", "source"], ["utm_medium", "medium"], ["utm_campaign", "campaign"]]) {
+      const value = form.elements.namedItem(name).value
+      if (value) url.searchParams.set(key, value)
+    }
+    out.value = url.href
+    if (said) said.textContent = ""
+  }
+  form.addEventListener("change", make)
+  make()
+  form.querySelector("[data-us-copy-link]")?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(out.value)
+      if (said) said.textContent = "Copied"
+    } catch {
+      out.select()
+      if (said) said.textContent = "Selected: copy it with the keyboard"
+    }
+  })
+})()`
+
+function audienceTab(
+  reading: UsageReading,
+  before: UsageReading | null,
+  findings: UsageFindings | null
+): string {
   const f = reading.friction
   const errorsMeasure = measureOf("script-errors")
   const errorRow: JudgedRow = {
@@ -717,7 +851,7 @@ function audienceTab(reading: UsageReading, before: UsageReading | null): string
         )
         .join("")}</tbody></table></div>`
     : `<p class="us-note">None in this period.</p>`
-  return `${section("health", "Visits and health", judged)}${perDay}${where}${section("errors", "Script errors", errors)}${howJudged(["script-errors"])}`
+  return `${section("health", "Visits and health", judged)}${perDay}${campaignTable(findings)}${where}${section("errors", "Script errors", errors)}${howJudged(["script-errors"])}${linkBuilder()}`
 }
 
 // ---- What to look at: the default view -------------------------------------------------------

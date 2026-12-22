@@ -21,7 +21,7 @@ interface Props {
 const { title, heading, meta, tabs, compact = false } = Astro.props
 ---
 
-<Base title={title} locale="en">
+<Base title={title} locale="en" traffic={false}>
   <PrivateFrame title={heading ?? title} meta={meta} tabs={tabs} compact={compact}>
     <slot />
   </PrivateFrame>

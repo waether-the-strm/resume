@@ -1,3 +1,4 @@
+import { TAG_FORM, TAG_MAX } from "./campaigns.ts"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import {
@@ -22,12 +23,17 @@ const batch = (events: unknown[], more: Record<string, unknown> = {}) => ({
   ...more,
 })
 
+const TAG_FIELDS = ["visit.source", "visit.medium", "visit.campaign"]
+
 test("the list keeps to its own rules: words, bounded numbers, yes or no", () => {
   const free: string[] = []
   for (const [type, fields] of Object.entries(USAGE_EVENTS)) {
     for (const [name, spec] of Object.entries(fields)) {
       if (spec === "bool") continue
-      if (Array.isArray(spec)) {
+      if (Array.isArray(spec) && TAG_FIELDS.includes(`${type}.${name}`)) {
+        // A link's tags are the registry's words, which may be longer (a campaign's date).
+        assert.ok(spec.length > 0 && spec.every((w) => TAG_FORM.test(w) && w.length <= TAG_MAX))
+      } else if (Array.isArray(spec)) {
         assert.ok(spec.length > 0 && spec.every((word) => /^[a-z0-9-]{1,12}$/i.test(word)), name)
       } else if ("int" in spec) {
         assert.ok(spec.int[0] <= spec.int[1])
