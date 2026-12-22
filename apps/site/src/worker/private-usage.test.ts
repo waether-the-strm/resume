@@ -2,19 +2,32 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   DOTS_MAX,
+  JUDGED_COLOURS,
+  TABS,
   deviceSplit,
   dotsOf,
   frameOf,
   renderUsage,
   renderUsageNumbers,
   usagePeriod,
+  usageTab,
   usageView,
 } from "./private-usage.ts"
 import { FIXTURE_END, usageFixtureRows } from "./usage-fixture.ts"
 import { TREND_WORDS, findUsage, usageBrief, type DeviceFilter } from "./usage-findings.ts"
-import { readUsage } from "./usage-reading.ts"
+import { DAY_MS, readUsage, rowsOfDevice } from "./usage-reading.ts"
+import { STANDARD, rule } from "./usage-standard.ts"
 
 const NOW = FIXTURE_END + 3_600_000
+
+/** The room's styles use tier-2 tokens only, apart from the one named block of the code's two
+ *  colours (a debt to #351), which holds nothing but those two. */
+function assertTier2(style: string): void {
+  assert.ok(style.includes(JUDGED_COLOURS))
+  assert.doesNotMatch(style.replace(JUDGED_COLOURS, ""), /#[0-9a-f]{3,8}\b|rgb\(|hsl\(|--p-/i)
+  const declared = [...JUDGED_COLOURS.matchAll(/(--[a-z-]+):/g)].map((m) => m[1])
+  assert.deepEqual(declared, ["--us-bad", "--us-good"])
+}
 const reading = readUsage(usageFixtureRows(), { days: 30, now: NOW })
 const simple = (device: DeviceFilter = "all", rows = usageFixtureRows(), days = 7) => {
   const findings = findUsage(rows, { days, now: NOW, device })
@@ -60,7 +73,13 @@ test("what to look at: cards, the path, the brief, the switches", () => {
     (body.match(/<svg class="us-sk us-sk--(phone|desktop)"/g) ?? []).length,
     cards.length
   )
-  const words = [...body.matchAll(/<p class="us-trend__word">([^<]+)<\/p>/g)].map((m) => m[1])
+  const words = [
+    ...body.matchAll(/<p class="us-trend__word(?: is-(good|bad))?">([^<]+)<\/p>/g),
+  ].map((m) => {
+    // Better is green, worse is red, the other two in ink.
+    assert.equal(m[1], m[2] === "better" ? "good" : m[2] === "worse" ? "bad" : undefined)
+    return m[2]
+  })
   assert.equal(words.length, cards.length)
   for (const w of words) assert.ok((TREND_WORDS as readonly string[]).includes(w!), w)
   assert.equal((body.match(/<li class="us-path__step/g) ?? []).length, 5)
@@ -74,7 +93,8 @@ test("what to look at: cards, the path, the brief, the switches", () => {
   assert.match(body, /href="\?view=numbers">Every count</)
   assert.match(script ?? "", /navigator\.clipboard\.writeText/)
   assert.doesNotMatch(body, /samplevisit/)
-  assert.doesNotMatch(style, /#[0-9a-f]{3,8}\b|rgb\(|hsl\(|--p-/i)
+  assertTier2(style)
+  assert.match(simple("phone").body, /href="\?device=phone&amp;view=numbers">Every count</)
 
   // Desktop: the wider frame.
   assert.match(simple("desktop").body, /<svg class="us-sk us-sk--desktop"/)
@@ -149,49 +169,148 @@ test("states: could not read, no visits, too few", () => {
   assert.equal((body.match(/<li class="us-path__step/g) ?? []).length, 5)
 })
 
-test("all the numbers: every section, the period marked, a way back", () => {
-  const { body, style, meta, tools } = renderUsageNumbers(reading, {
-    days: 30,
+const numbers = (tab: (typeof TABS)[number]["id"], device: DeviceFilter = "all", days = 30) => {
+  const rows = rowsOfDevice(usageFixtureRows(), device)
+  return renderUsageNumbers(readUsage(rows, { days, now: NOW }), {
+    days,
     stage: "production",
+    device,
+    tab,
+    before: readUsage(rows, { days, now: NOW - days * DAY_MS }),
+    findings: findUsage(usageFixtureRows(), { days, now: NOW, device }),
   })
+}
+
+test("the tab comes from ?tab=; anything else is the first, Path", () => {
+  const at = (q: string) => usageTab(new URL(`https://strm.dev/_/usage/?view=numbers${q}`))
+  assert.equal(at(""), "path")
+  assert.equal(at("&tab=game"), "game")
+  assert.equal(at("&tab=nope"), "path")
+  assert.deepEqual(
+    TABS.map((t) => t.label),
+    ["Path", "Cover", "Game", "Audience and health"]
+  )
+})
+
+test("all the numbers: four tabs, one drawn; links keep the tab, the period and the device", () => {
+  const { body, style, meta, tools } = numbers("path")
   assert.equal(
     meta,
     "Read 19 Dec 2026, 14:00 (Oslo) · 216 visits in the last 30 days · stage production"
   )
   assert.match(tools, /href="\?days=30&amp;view=numbers" aria-current="page"/)
   assert.match(tools, /href="\?view=numbers">7 days</)
+  assert.match(tools, /href="\?days=30&amp;view=numbers" aria-current="page">All devices</)
+  assert.match(tools, /href="\?days=30&amp;device=phone&amp;view=numbers">Phone</)
   assert.match(body, /<p class="us-back"><a href="\?days=30">Back to what to look at<\/a><\/p>/)
-  assert.match(body, /<ul class="pf-tiles"/)
+  assert.match(body, /<nav class="us-tabs" aria-label="Sections">/)
+  assert.match(body, /href="\?days=30&amp;view=numbers" aria-current="page">Path</)
+  assert.match(body, /href="\?days=30&amp;view=numbers&amp;tab=cover">Cover</)
+  assert.match(body, /class="us-legend"/)
   assert.match(body, /<span class="ui-stat__value">216<\/span><span class="ui-stat__line">visits</)
-  // The count first, then the share; "did anything" is the base.
+  assert.match(body, /<h2 class="pf-h2" id="us-funnel">The funnel<\/h2>/)
+  assert.doesNotMatch(body, /id="us-hint"|id="us-days"/)
+  // "did anything" is the base; a later step is judged on the step before.
+  assert.match(body, /did anything<small>[^<]+<\/small><\/span><span class="us-bars__n">168</)
+  // One row, one share: the bar is the percent, of the row above.
   assert.match(
     body,
-    /did anything<small>[^<]+<\/small><\/span><span class="us-bars__n">168<\/span><span class="us-bars__pct">base</
+    /pressed the pill<small>a pill_press<\/small><\/span><span class="us-bars__n">117 <small>of 168<\/small><\/span><span class="us-bars__pct">70%<\/span>[\s\S]*?inline-size: 69\.6%/
   )
+  assert.match(body, /the game started<small>[^<]+; of the visits that chose fun</)
+  assert.match(body, /did anything<small>[^<]+<\/small>[\s\S]*?inline-size: 100\.0%/)
+  assertTier2(style)
+
+  const game = numbers("game", "phone")
   assert.match(
-    body,
-    /pressed the pill<small>[^<]+<\/small><\/span><span class="us-bars__n">117<\/span><span class="us-bars__pct">70%</
+    game.tools,
+    /href="\?days=30&amp;device=phone&amp;view=numbers&amp;tab=game" aria-current="page">30 days</
   )
-  // "arrived" is above the base: no share.
-  assert.match(
-    body,
-    /arrived<small>[^<]+<\/small><\/span><span class="us-bars__n">216<\/span><span class="us-bars__pct"><\/span>/
-  )
-  for (const h of [
-    "The funnel",
-    "Device and control",
-    "The hint",
-    "Animations played",
-    "Friction",
-    "Visits per day",
-    "Visits by country",
-  ]) {
-    assert.match(body, new RegExp(`<h2 class="pf-h2" id="us-[a-z]+">${h}</h2>`), h)
+  assert.match(game.tools, /href="\?days=30&amp;view=numbers&amp;tab=game">All devices</)
+  assert.match(game.body, /<p class="us-back"><a href="\?days=30&amp;device=phone">Back/)
+  assert.match(game.meta, /\d+ phone visits in the last 30 days/)
+  assert.match(game.body, /aria-current="page">Game</)
+
+  for (const [tab, heads] of [
+    ["cover", ["Where the cover catches", "The hint", "Animations played"]],
+    ["game", ["Where the game catches", "In detail", "Controls"]],
+    [
+      "audience",
+      ["Visits and health", "Visits per day", "Where from, and where to", "Script errors"],
+    ],
+  ] as const) {
+    const b = numbers(tab).body
+    for (const h of heads)
+      assert.match(b, new RegExp(`<h2 class="pf-h2" id="us-[a-z-]+">${h}</h2>`), h)
+    assert.doesNotMatch(b, /id="us-funnel"/)
+    assert.doesNotMatch(b, /samplevisit/)
   }
-  assert.match(body, /by itself \(idle\)/)
-  assert.doesNotMatch(body, /samplevisit/)
-  // Tier-2 tokens only: no raw colour, no primitive.
-  assert.doesNotMatch(style, /#[0-9a-f]{3,8}\b|rgb\(|hsl\(|--p-/i)
+  assert.match(numbers("cover").body, /by itself \(idle\)/)
+})
+
+test("all the numbers: a judged row carries its mark and words; too few carries none", () => {
+  const body = numbers("game").body
+  const rows =
+    body.match(/<li(?: class="[^"]*")?><span class="us-bars__label">[\s\S]*?<\/li>/g) ?? []
+  const judged = rows.filter((r) => /class="is-(good|bad)"/.test(r))
+  assert.ok(judged.length > 0)
+  for (const r of judged) {
+    if (r.startsWith('<li class="is-bad"')) {
+      assert.match(
+        r,
+        /<span class="us-flag is-bad"><span aria-hidden="true">!<\/span><span class="ui-visually-hidden">look at this<\/span>/
+      )
+    } else {
+      assert.match(
+        r,
+        /<span class="us-flag is-good"><span aria-hidden="true"><svg class="us-tick"[^]*?<\/svg><\/span><span class="ui-visually-hidden">good<\/span>/
+      )
+    }
+  }
+  // The last day alone: too few games for any share.
+  const last = usageFixtureRows().filter((r) => r.receivedAt >= "2026-12-19")
+  const few = renderUsageNumbers(readUsage(last, { days: 7, now: NOW }), {
+    days: 7,
+    stage: "production",
+    tab: "game",
+  }).body
+  const fewRows = few.match(/<li class="is-few">[\s\S]*?<\/li>/g) ?? []
+  assert.ok(fewRows.length > 0)
+  for (const r of fewRows) assert.doesNotMatch(r, /us-flag is-|look at this|>good</)
+})
+
+test("all the numbers: moves since the period before, and none without one", () => {
+  const body = numbers("path", "all", 7).body
+  assert.match(body, /<span class="us-move[^"]*"><span aria-hidden="true">[↑↓]/)
+  const alone = renderUsageNumbers(readUsage(usageFixtureRows(), { days: 7, now: NOW }), {
+    days: 7,
+    stage: "production",
+    before: null,
+  }).body
+  assert.doesNotMatch(alone, /<span class="us-move[^"]*"><span aria-hidden/)
+  assert.doesNotMatch(alone, /visually-hidden">[^<]*period before/)
+  // A period before with no visits (the rows start inside it): no moves either.
+  const empty = renderUsageNumbers(readUsage(usageFixtureRows(), { days: 7, now: NOW }), {
+    days: 7,
+    stage: "production",
+    before: readUsage([], { days: 7, now: NOW - 7 * DAY_MS }),
+  }).body
+  assert.doesNotMatch(empty, /<span class="us-move[^"]*"><span aria-hidden/)
+})
+
+test("how this is judged: drawn from the standard", () => {
+  const body = numbers("game").body
+  assert.match(body, /<details class="us-how"><summary>How this is judged<\/summary>/)
+  for (const id of ["never-moved", "under-30-fps"]) {
+    const m = STANDARD.find((s) => s.id === id)!
+    const r = rule(m)
+    assert.ok(
+      body.includes(`<th scope="row">${m.label}</th><td>${r.good}</td><td>${r.bad}</td>`),
+      id
+    )
+  }
+  assert.match(body, /starting values/)
+  assert.match(numbers("audience").body, /visits with a script error<\/th><td>none<\/td>/)
 })
 
 test("all the numbers: empty, failed and few", () => {
