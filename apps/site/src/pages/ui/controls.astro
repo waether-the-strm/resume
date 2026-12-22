@@ -5,6 +5,32 @@
 import UiPage from "../../components/ui-docs/UiPage.astro"
 import Specimen from "../../components/ui-docs/Specimen.astro"
 import "@strm/ui/components/keys-podium.css"
+
+// The set of segments (ADR 0030): three sizes, two weights, a label on top, beside or none.
+const segSizes = [
+  { name: "Large", cls: "" },
+  { name: "Compact", cls: "ui-segs--m" },
+  { name: "Small", cls: "ui-segs--s" },
+]
+const segWeights = [
+  { name: "Primary", cls: "" },
+  { name: "Secondary", cls: "ui-segs--secondary" },
+]
+const segLabels = [
+  {
+    name: "Label on top",
+    field: "ui-segs-field",
+    label: "Theme",
+    values: ["auto", "light", "dark"],
+  },
+  {
+    name: "Label beside",
+    field: "ui-segs-field ui-segs-field--beside",
+    label: "Motion",
+    values: ["auto", "full", "reduced"],
+  },
+  { name: "No label", field: "", label: "View", values: ["List", "One by one"] },
+]
 ---
 
 <UiPage page="controls" kind="parts">
@@ -57,6 +83,57 @@ import "@strm/ui/components/keys-podium.css"
         </div>
       </div>
     </div>
+    {
+      segWeights.map((weight) => (
+        <div class="segs-set">
+          <p class="state">{weight.name}</p>
+          <div class="segs-set__grid">
+            <span />
+            {segLabels.map((label) => (
+              <span class="segs-set__head type-micro">{label.name}</span>
+            ))}
+            {segSizes.map((size) => (
+              <>
+                <span class="segs-set__head type-micro">{size.name}</span>
+                {segLabels.map((label) => {
+                  const id = `segs-${weight.name}-${size.name}-${label.label}`.toLowerCase()
+                  const group = (
+                    <div
+                      class:list={["ui-segs", size.cls, weight.cls]}
+                      role="group"
+                      aria-labelledby={label.field ? id : undefined}
+                      aria-label={label.field ? undefined : label.label}
+                    >
+                      <div class="ui-segs__track">
+                        {label.values.map((value, at) => (
+                          <button
+                            type="button"
+                            class="ui-segs__item"
+                            aria-pressed={at === 0 ? "true" : "false"}
+                          >
+                            {value}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                  return label.field ? (
+                    <div class={label.field}>
+                      <span class="ui-segs-field__label" id={id}>
+                        {label.label}
+                      </span>
+                      {group}
+                    </div>
+                  ) : (
+                    <div>{group}</div>
+                  )
+                })}
+              </>
+            ))}
+          </div>
+        </div>
+      ))
+    }
     <dl class="spec type-micro" slot="spec">
       <dt>Row</dt>
       <dd>never wraps; the track scrolls inside the frame</dd>
@@ -69,10 +146,17 @@ import "@strm/ui/components/keys-podium.css"
       </dd>
       <dt>More to the side</dt>
       <dd>the edge fades over <code>--segs-fade</code>; the cut option is the hint too</dd>
+      <dt>Sizes</dt>
+      <dd>
+        large <code>--segs-hit</code> 44px; <code>ui-segs--m</code> 32px; <code>ui-segs--s</code> 24px
+      </dd>
       <dt>Chosen</dt>
-      <dd><code>--accent-fill</code>, label <code>--on-accent</code></dd>
+      <dd>primary: <code>--accent-fill</code>, label <code>--on-accent</code></dd>
+      <dd><code>ui-segs--secondary</code>: <code>--ink</code> at 12%, label <code>--ink</code></dd>
       <dd>one thumb slides over <code>--segs-slide</code> → <code>--motion-move</code></dd>
       <dd>a label is lit exactly where the thumb covers it</dd>
+      <dt>Label</dt>
+      <dd><code>ui-segs-field</code> on top, <code>--beside</code> beside; it names the group</dd>
       <dt>Script</dt>
       <dd>
         <code>segs()</code> from <code>@strm/ui/segs.js</code>; the page only sets the mark

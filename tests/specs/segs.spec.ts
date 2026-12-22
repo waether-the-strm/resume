@@ -83,6 +83,49 @@ test.describe("segments on /ui/controls", () => {
   })
 })
 
+test.describe("the set of segments on /ui/controls", () => {
+  test("three sizes, a secondary fill, and a label that names its group", async ({ page }) => {
+    await page.goto("/ui/controls/#h-segs")
+    const set = page.locator(".segs-set")
+    await expect(set).toHaveCount(2)
+    const height = (selector: string) =>
+      set
+        .first()
+        .locator(`${selector} .ui-segs__item`)
+        .first()
+        .evaluate((el) => Math.round(el.getBoundingClientRect().height))
+    expect(await height(".ui-segs:not(.ui-segs--m, .ui-segs--s)")).toBe(44)
+    expect(await height(".ui-segs--m")).toBe(32)
+    expect(await height(".ui-segs--s")).toBe(24)
+    // The frame's corner stays concentric at every size: option + pad + border.
+    for (const size of [".ui-segs--m", ".ui-segs--s"]) {
+      const radii = await set
+        .first()
+        .locator(size)
+        .first()
+        .evaluate((el) => {
+          const item = el.querySelector(".ui-segs__item")!
+          const style = getComputedStyle(el)
+          return [
+            parseFloat(style.borderTopLeftRadius),
+            parseFloat(getComputedStyle(item).borderTopLeftRadius) +
+              parseFloat(style.paddingTop) +
+              parseFloat(style.borderTopWidth),
+          ]
+        })
+      expect(Math.abs(radii[0]! - radii[1]!)).toBeLessThan(0.5)
+    }
+    const fill = (group: Locator) =>
+      group.locator(".ui-segs__thumb").evaluate((el) => getComputedStyle(el).backgroundColor)
+    const primary = await fill(set.nth(0).locator(".ui-segs").first())
+    const secondary = await fill(set.nth(1).locator(".ui-segs").first())
+    expect(secondary).not.toBe(primary)
+    const named = set.first().locator(".ui-segs-field .ui-segs").first()
+    await expect(named).toHaveAccessibleName("Theme")
+    await expect(page.getByRole("group", { name: "View" }).first()).toBeVisible()
+  })
+})
+
 test.describe("segments under reduced motion", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } })
 

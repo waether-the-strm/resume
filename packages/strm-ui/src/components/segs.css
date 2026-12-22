@@ -21,6 +21,26 @@
  * without motion on load and on a resize (`data-thumb="still"`). Without the script the chosen
  * option fills itself; under reduced motion the tokens make the move instant.
  *
+ * Three sizes, two weights, and a label (ADR 0030, the set):
+ *   - size: large is the default (44 px, the touch target); `ui-segs--m`, compact (32 px), for a
+ *     head or a toolbar; `ui-segs--s`, small (24 px, the least WCAG 2.2 AA allows for a target),
+ *     where the larger ones do not fit. Prefer large where touch is the main input.
+ *   - weight: primary is the default, the accent fill, for the choice that drives what the page
+ *     shows; `ui-segs--secondary` fills in quiet ink, for a setting beside the content.
+ *   - label: a group's name in the label role, on top (`ui-segs-field`) or beside it
+ *     (`ui-segs-field--beside`), naming the group through `aria-labelledby`; or none, with
+ *     `aria-label` on the group.
+ *
+ *   <div class="ui-segs-field">
+ *     <span class="ui-segs-field__label" id="theme-label">Theme</span>
+ *     <div class="ui-segs ui-segs--m ui-segs--secondary" role="group" aria-labelledby="theme-label">
+ *       <div class="ui-segs__track">…</div>
+ *     </div>
+ *   </div>
+ *
+ * The sizes and the fill are decided here, on the modifiers, rather than in tokens/component.css:
+ * segments live in the app layer, and the public page's CSS budget does not carry them.
+ *
  * Radii (the strm-ui skill, "Radii and nesting"): every option is a soft rectangle, never a pill
  * in a pill, and the frame's corner is computed from it, so the first and the last option sit in
  * the frame's corners concentrically, at any height.
@@ -38,6 +58,8 @@
 }
 
 .ui-segs {
+  --segs-fill: var(--accent-fill);
+  --segs-on: var(--on-accent);
   display: inline-flex;
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -123,8 +145,8 @@
 }
 
 .ui-segs__item:is([aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
-  background: var(--accent-fill);
-  color: var(--on-accent);
+  background: var(--segs-fill);
+  color: var(--segs-on);
 }
 
 /*
@@ -169,7 +191,7 @@
   block-size: var(--segs-h);
   translate: var(--segs-x) var(--segs-y);
   border-radius: var(--segs-radius);
-  background: var(--accent-fill);
+  background: var(--segs-fill);
   pointer-events: none;
 }
 
@@ -181,8 +203,8 @@
   background: linear-gradient(
       to right,
       var(--segs-label) var(--segs-a),
-      var(--on-accent) var(--segs-a),
-      var(--on-accent) var(--segs-b),
+      var(--segs-on) var(--segs-a),
+      var(--segs-on) var(--segs-b),
       var(--segs-label) var(--segs-b)
     )
     padding-box;
@@ -202,4 +224,48 @@
 
 .ui-segs__track[data-thumb="still"] {
   transition: none;
+}
+
+/* Sizes: compact and small. The frame's corner follows from the option's, as at large. */
+.ui-segs--m {
+  --segs-hit: 32px;
+  --segs-item-pad: var(--space-snug);
+  font-size: var(--type-label-size);
+  line-height: 1;
+}
+.ui-segs--s {
+  --segs-hit: 24px;
+  --segs-pad: calc(var(--space-hair) / 2);
+  --segs-item-pad: var(--space-tight);
+  --segs-radius: var(--radius-mark);
+  font-size: var(--type-micro-size);
+  line-height: 1;
+}
+
+/* Secondary: the chosen option in quiet ink, its label in full ink. */
+.ui-segs--secondary {
+  --segs-fill: color-mix(in oklab, var(--ink) 12%, transparent);
+  --segs-on: var(--ink);
+}
+
+/* A group with its name: on top, or beside it. */
+.ui-segs-field {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-tight);
+  min-inline-size: 0;
+}
+.ui-segs-field--beside {
+  display: flex;
+  align-items: center;
+  gap: var(--space-snug);
+}
+.ui-segs-field__label {
+  flex: none;
+  color: var(--ink-mute);
+  font-size: var(--type-micro-size);
+  font-variation-settings: "MONO" var(--voice-mono);
+  line-height: var(--type-micro-leading);
+  letter-spacing: var(--type-micro-tracking);
+  text-transform: uppercase;
 }

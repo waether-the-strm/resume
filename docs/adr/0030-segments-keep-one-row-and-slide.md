@@ -38,3 +38,20 @@ the home page's CSS budget.
 - **A fill that fades from option to option**: it does not say where the choice went.
 - **Label colour switched by a timed transition**: midway the labels sat in the wrong colour over
   the wrong ground; the split at the fill's edge is readable in every frame.
+
+## Addendum, 22 Dec 2026: the set
+
+Jan asked for the whole set, seen on a render first, then built:
+
+- **Three sizes**: large (44 px, the default), `ui-segs--m` compact (32 px), `ui-segs--s` small (24
+  px, the least WCAG 2.2 AA allows for a target). Large stays the choice where touch is the main
+  input.
+- **Two weights**: primary, the accent fill; `ui-segs--secondary`, quiet ink at 12 % with the label
+  in ink, for a setting beside the content.
+- **A label** on top (`ui-segs-field`) or beside (`ui-segs-field--beside`), naming the group through
+  `aria-labelledby`; or none, with `aria-label`.
+- Sizes and fill are decided on the modifiers in `segs.css`, not in `tokens/component.css`: segments
+  are app layer and the public CSS budget does not carry them.
+
+Left for later, sketched only: a group of many choices on several rows (multiple choice, for
+Feedback's tags), each option with its own fill and no sliding thumb.

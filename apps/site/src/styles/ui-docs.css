@@ -178,6 +178,33 @@
   .segs-demo__narrow {
     max-inline-size: 16rem;
   }
+  /* The set: sizes down, labels across, once for each weight. */
+  .segs-set {
+    margin-top: var(--space-section);
+  }
+  .segs-set__grid {
+    display: grid;
+    grid-template-columns: 6rem repeat(3, max-content);
+    gap: var(--space-block) var(--space-loose);
+    align-items: center;
+    margin-top: var(--space-snug);
+  }
+  .segs-set__head {
+    color: var(--ink-mute);
+  }
+  @media (max-width: 760px) {
+    .segs-set__grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-snug);
+    }
+    .segs-set__grid > span:empty,
+    .segs-set__grid > .segs-set__head:nth-child(-n + 4) {
+      display: none;
+    }
+    .segs-set__grid > .segs-set__head {
+      margin-top: var(--space-snug);
+    }
+  }
   .dash [data-planned][hidden] {
     display: none;
   }

@@ -92,12 +92,20 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   {
     id: "segs",
     name: "Segments",
-    classes: ["ui-segs", "ui-segs__track", "ui-segs__item"],
+    classes: [
+      "ui-segs",
+      "ui-segs__track",
+      "ui-segs__item",
+      "ui-segs--m",
+      "ui-segs--s",
+      "ui-segs--secondary",
+      "ui-segs-field",
+    ],
     page: "controls",
     files: ["components/segs.css", "segs.js"],
     tokens: ["segs"],
     layer: "app",
-    lead: "One choice out of a few, side by side in one frame. Always one row: on a narrow column the options scroll sideways, the edge with more behind it fades, and the chosen one is brought into view. Its fill slides to a new choice as one shape.",
+    lead: "One choice out of a few, side by side in one frame. Always one row: on a narrow column the options scroll sideways, the edge with more behind it fades, and the chosen one is brought into view. Its fill slides to a new choice as one shape. Three sizes, a primary and a secondary fill, and a name on top, beside, or none.",
   },
   {
     id: "switch",
