@@ -138,6 +138,18 @@
   --switch-thumb-off: var(--ink-mute);
   --switch-hit: 32px;
 
+  /* segs: one choice out of a few in one row; the frame's corner is computed from the option's */
+  --segs-hit: 44px;
+  --segs-pad: var(--space-hair);
+  --segs-border: 1px;
+  --segs-line: var(--line);
+  --segs-gap: 0px;
+  --segs-radius: var(--radius-control);
+  --segs-item-pad: var(--space-base);
+  --segs-fade: var(--space-section);
+  --segs-on: var(--accent-fill);
+  --segs-on-ink: var(--on-accent);
+
   /* paths: ways out of a panel */
   --paths-pad: 15px;
   --paths-nudge: 6px;
@@ -332,6 +344,7 @@
     --nav-hit: 44px;
     --nav-size: 16px;
     --switch-hit: 44px;
+    --segs-item-pad: var(--space-snug);
 
     /* phone: ticks only, in a 44px gutter on the right */
     --rail-inset: 0px;

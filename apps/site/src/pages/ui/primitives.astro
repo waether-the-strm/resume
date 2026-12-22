@@ -724,6 +724,22 @@ const tabs = [
             <span class="ui-stat__line">days to the premiere</span>
           </div>
         </div>
+        <div class="dash__segs">
+          <div class="ui-segs" role="group" aria-label="View">
+            <div class="ui-segs__track">
+              <button type="button" class="ui-segs__item" aria-pressed="true">List</button>
+              <button type="button" class="ui-segs__item" aria-pressed="false">One by one</button>
+            </div>
+          </div>
+          <div class="ui-segs dash__narrow" role="group" aria-label="State">
+            <div class="ui-segs__track" data-more="end">
+              <a class="ui-segs__item" href="#h-dash" aria-current="true">All 6</a>
+              <a class="ui-segs__item" href="#h-dash">answered 2</a>
+              <a class="ui-segs__item" href="#h-dash">opened 3</a>
+              <a class="ui-segs__item" href="#h-dash">not opened 1</a>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1076,12 +1092,25 @@ const tabs = [
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: var(--space-snug);
   }
+  .dash__segs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-snug);
+    grid-column: 2;
+  }
+  /* A narrow column: the filter keeps one row and scrolls; the end fades. */
+  .dash__narrow {
+    max-inline-size: 16rem;
+  }
   .dash [data-planned][hidden] {
     display: none;
   }
   @media (max-width: 760px) {
     .dash {
       grid-template-columns: 1fr;
+    }
+    .dash__segs {
+      grid-column: auto;
     }
   }
   .badges {

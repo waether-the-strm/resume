@@ -457,6 +457,40 @@ ${freshScript()}
   }
   watchFoot(document.getElementById("pf-rail"))
 
+  // Segments (strm-ui ui-segs): one row that scrolls sideways when the column is narrow. The
+  // track says which edge has more behind it (the CSS fades that edge), and the chosen option is
+  // scrolled into view: at once on load, then with the motion setting after a choice.
+  const still = () => root.dataset.motion === "reduced" || (root.dataset.motion !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches)
+  const chosen = (track) => track.querySelector('[aria-pressed="true"],[aria-current]:not([aria-current="false"])')
+  const more = (track) => {
+    const end = track.scrollWidth - track.clientWidth
+    const left = Math.abs(track.scrollLeft)
+    const value = end < 1 ? "" : left < 1 ? "end" : left > end - 1 ? "start" : "both"
+    if (value) track.dataset.more = value
+    else delete track.dataset.more
+  }
+  const reveal = (track, item, smooth) => {
+    if (!item) return
+    const fade = parseFloat(getComputedStyle(track).scrollPaddingInlineStart) || 0
+    const box = track.getBoundingClientRect()
+    const at = item.getBoundingClientRect()
+    let by = 0
+    if (at.left < box.left + fade) by = at.left - box.left - fade
+    else if (at.right > box.right - fade) by = at.right - box.right + fade
+    if (by) track.scrollBy({ left: by, behavior: smooth && !still() ? "smooth" : "instant" })
+  }
+  for (const track of document.querySelectorAll(".ui-segs__track")) {
+    reveal(track, chosen(track), false)
+    more(track)
+    track.addEventListener("scroll", () => more(track), { passive: true })
+    if (typeof ResizeObserver === "function") new ResizeObserver(() => more(track)).observe(track)
+    // After the page's own handler has marked the new choice.
+    track.addEventListener("click", (event) => {
+      const item = event.target instanceof Element ? event.target.closest(".ui-segs__item") : null
+      if (item) requestAnimationFrame(() => reveal(track, item, true))
+    })
+  }
+
   // The sheet: a copy of the rail, built when first opened, closed by Escape (the dialog does),
   // a link, or the backdrop.
   const sheet = document.getElementById("pf-sheet")
