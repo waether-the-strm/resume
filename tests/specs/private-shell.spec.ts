@@ -87,6 +87,14 @@ async function visibleNav(page: Page) {
   return page.locator("#pf-rail")
 }
 
+/** The island's settings in `nav`, opened: its two switches are inside. */
+async function settingsOf(nav: ReturnType<Page["locator"]>) {
+  const button = nav.locator("[data-pf-settings]")
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click()
+  await expect(button).toHaveAttribute("aria-expanded", "true")
+  return nav.locator(".pf-settings")
+}
+
 function describe(violations: Awaited<ReturnType<AxeBuilder["analyze"]>>["violations"]) {
   return violations
     .map(
@@ -173,7 +181,7 @@ for (const viewport of viewports) {
       const planned = page.locator(".is-planned").filter({ visible: true })
       await expect(planned).toHaveCount(0)
 
-      let nav = await visibleNav(page)
+      let nav = await settingsOf(await visibleNav(page))
       await nav.getByRole("switch", { name: "Show planned" }).click()
       await expect(page.locator("html")).toHaveAttribute("data-show-planned", "")
       await expect(planned.first()).toBeVisible()
@@ -182,23 +190,61 @@ for (const viewport of viewports) {
       await expect(page.locator("html")).toHaveAttribute("data-show-planned", "")
       await expect(planned.first()).toBeVisible()
 
-      nav = await visibleNav(page)
+      nav = await settingsOf(await visibleNav(page))
       await expect(nav.getByRole("switch", { name: "Show planned" })).toBeChecked()
       await nav.getByRole("switch", { name: "Show planned" }).click()
       await expect(page.locator("html")).not.toHaveAttribute("data-show-planned")
       await expect(planned).toHaveCount(0)
     })
 
+    test("the island stays at the bottom while the nav scrolls under it", async ({ page }) => {
+      await page.setViewportSize({ width: viewport.width, height: 560 })
+      await page.addInitScript(() => localStorage.setItem("strm-private-planned", "on"))
+      await open(page, "/_/")
+      const nav = await visibleNav(page)
+      const scroller = phone ? nav.locator(".pf-sheet__body") : nav
+      const island = nav.locator(".pf-controls")
+      const bottom = async () => {
+        const b = await island.boundingBox()
+        return (b?.y ?? 0) + (b?.height ?? 0)
+      }
+      // With every room shown the nav is taller than the window, and the island is in view.
+      expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+      const before = await bottom()
+      expect(before).toBeLessThanOrEqual(560)
+      await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight / 2))
+      expect(Math.abs((await bottom()) - before)).toBeLessThan(1)
+      // Nothing of the nav shows below the island: the foot is the paper to the window's end.
+      const foot = await nav.locator(".pf-foot").boundingBox()
+      expect(Math.abs((foot?.y ?? 0) + (foot?.height ?? 0) - 560)).toBeLessThan(1)
+    })
+
+    test("Settings opens in the island; Escape closes it and returns focus", async ({ page }) => {
+      await open(page, "/_/")
+      const nav = await visibleNav(page)
+      const button = nav.locator("[data-pf-settings]")
+      await expect(nav.getByRole("switch", { name: "Dark theme" })).toBeHidden()
+      await settingsOf(nav)
+      const theme = nav.getByRole("switch", { name: "Dark theme" })
+      await expect(theme).toBeVisible()
+      await theme.focus()
+      await page.keyboard.press("Escape")
+      await expect(button).toHaveAttribute("aria-expanded", "false")
+      await expect(button).toBeFocused()
+      if (phone) await expect(page.locator("#pf-sheet")).toBeVisible()
+    })
+
     test("the theme control switches data-theme and keeps it", async ({ page }) => {
       await open(page, "/_/")
       const html = page.locator("html")
-      const nav = await visibleNav(page)
-      await nav.locator("[data-pf-theme]").click()
+      const nav = await settingsOf(await visibleNav(page))
+      await nav.getByRole("switch", { name: "Dark theme" }).click()
       await expect(html).toHaveAttribute("data-theme", "dark")
       await page.reload()
       await expect(html).toHaveAttribute("data-theme", "dark")
-      const again = await visibleNav(page)
-      await again.locator("[data-pf-theme]").click()
+      const again = await settingsOf(await visibleNav(page))
+      await expect(again.getByRole("switch", { name: "Dark theme" })).toBeChecked()
+      await again.getByRole("switch", { name: "Dark theme" }).click()
       await expect(html).toHaveAttribute("data-theme", "light")
       await page.reload()
       await expect(html).toHaveAttribute("data-theme", "light")
@@ -228,12 +274,12 @@ for (const viewport of viewports) {
     }) => {
       await page.goto("/lab/")
       await expect(page.locator("html.js")).toBeAttached()
-      const nav = await visibleNav(page)
-      const label = nav.locator("[data-pf-theme-label]")
+      const nav = await settingsOf(await visibleNav(page))
+      const control = nav.getByRole("switch", { name: "Dark theme" })
       await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"))
-      await expect(label).toHaveText("Dark")
+      await expect(control).toBeChecked()
       await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"))
-      await expect(label).toHaveText("Light")
+      await expect(control).not.toBeChecked()
     })
 
     // Point 3 of the room's contract (series 4): every room's head and body in the same place.
@@ -287,9 +333,10 @@ for (const viewport of viewports) {
     if (!phone) {
       test("the rail's foot is not cut at the fold, with Sign out drawn", async ({ page }) => {
         await open(page, "/_/")
-        const last = page.locator("#pf-rail .pf-controls__btn").last()
-        await expect(last).toContainText("strm.dev")
-        const b = await last.boundingBox()
+        const buttons = page.locator("#pf-rail .pf-controls__btn")
+        await expect(buttons.first()).toContainText("strm.dev")
+        await expect(buttons.last()).toContainText("Sign out")
+        const b = await buttons.last().boundingBox()
         expect((b?.y ?? 0) + (b?.height ?? 0)).toBeLessThanOrEqual(viewport.height)
       })
     }

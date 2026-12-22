@@ -279,13 +279,14 @@ for (const viewport of viewports) {
       await page.goto("/ui/")
       await expect(page.locator("html.js")).toBeAttached()
       const html = page.locator("html")
-      const label = page.locator("#pf-rail [data-pf-theme-label]")
+      const control = page.locator("[data-pf-theme]").first()
       const dark = page.locator("[data-switch='theme'] button[data-value='dark']")
       await dark.click()
       await expect(html).toHaveAttribute("data-theme", "dark")
-      await expect(label).toHaveText("Dark")
+      await expect(control).toBeChecked()
       if (!phone) {
-        await page.locator("#pf-rail [data-pf-theme]").click()
+        await page.locator("#pf-rail [data-pf-settings]").click()
+        await page.locator("#pf-rail").getByRole("switch", { name: "Dark theme" }).click()
         await expect(html).toHaveAttribute("data-theme", "light")
         await expect(
           page.locator("[data-switch='theme'] button[data-value='light']")

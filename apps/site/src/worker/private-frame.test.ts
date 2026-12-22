@@ -72,10 +72,19 @@ test("Sign out is drawn only when the request came through Access", () => {
   assert.match(frame({ signOut: true }), /href="\/cdn-cgi\/access\/logout"/)
 })
 
-test("the switch, the theme and the sheet exist, and the planned switch needs the script", () => {
+test("the settings, the switches and the sheet exist, and the settings need the script", () => {
   const html = frame()
   assert.match(html, /class="ui-switch__input" data-pf-planned/)
-  assert.match(html, /<label class="ui-switch pf-controls__switch pf-js-only">/)
+  assert.match(html, /class="ui-switch__input" data-pf-theme/)
+  // Both switches are in the island's panel, closed and drawn only with the script.
+  assert.match(
+    html,
+    /<div class="pf-settings pf-js-only" id="pf-settings" role="group" aria-label="Settings" inert>/
+  )
+  assert.match(
+    html,
+    /class="pf-controls__wide pf-js-only" data-pf-settings aria-expanded="false" aria-controls="pf-settings"/
+  )
   assert.match(html, /<dialog class="ui-overlay ui-overlay--from-start pf-sheet"/)
   // Without the script the Menu is a link to the rail.
   assert.match(html, /<a class="pf-menu" href="#pf-rail"/)

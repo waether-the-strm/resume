@@ -96,10 +96,12 @@ function renderNav(ids: string, current: Room | null, counts: Counts, prefix: Pr
 }
 
 /**
- * The rail's foot, pinned to its bottom: the planned foot items, then one module of controls
- * (#496, Jan 21 Dec): "Show planned" on its own row, then a row of buttons that act on this
- * browser or lead out (the theme, Sign out where Access is the gate, back to strm.dev). Each
- * button has its icon and a short word; the theme's word and icon say the theme in use.
+ * The rail's foot: the planned foot items, which scroll with the nav, then the island (#496, Jan
+ * 22 Dec), stuck to the bottom of the rail and of the menu sheet while the nav scrolls under it
+ * and fades out. Settings across the top row opens a panel inside the island, upwards: the theme
+ * and "Show planned" (later: clearing this browser's cache). Below it, side by side, the way back
+ * to strm.dev and Sign out where Access is the gate. Without JavaScript only the bottom row is
+ * drawn, since both settings need a script.
  */
 export function renderFoot(options: Pick<ShellOptions, "signOut">): string {
   const planned = FOOT.map(
@@ -109,14 +111,19 @@ export function renderFoot(options: Pick<ShellOptions, "signOut">): string {
   const signOut = options.signOut
     ? `<a class="pf-controls__btn" href="/cdn-cgi/access/logout">${icon("sign-out")}<span>Sign out</span></a>`
     : ""
-  return `<div class="pf-foot">
-<ul class="ui-nav__list pf-foot__planned">${planned}</ul>
-<div class="pf-controls">
-<label class="ui-switch pf-controls__switch pf-js-only"><input type="checkbox" role="switch" class="ui-switch__input" data-pf-planned><span class="ui-switch__track" aria-hidden="true"></span><span class="ui-switch__label">Show planned</span></label>
+  return `<ul class="ui-nav__list pf-foot__planned">${planned}</ul>
+<div class="pf-foot">
+<div class="pf-controls" data-pf-island>
+<div class="pf-settings pf-js-only" id="pf-settings" role="group" aria-label="Settings" inert>
+<div class="pf-settings__inner">
+<label class="ui-switch pf-controls__switch"><input type="checkbox" role="switch" class="ui-switch__input" data-pf-theme><span class="ui-switch__track" aria-hidden="true"></span><span class="ui-switch__label">${icon("moon")}Dark theme</span></label>
+<label class="ui-switch pf-controls__switch"><input type="checkbox" role="switch" class="ui-switch__input" data-pf-planned><span class="ui-switch__track" aria-hidden="true"></span><span class="ui-switch__label">${icon("plan")}Show planned</span></label>
+</div>
+</div>
+<button type="button" class="pf-controls__wide pf-js-only" data-pf-settings aria-expanded="false" aria-controls="pf-settings">${icon("settings")}<span>Settings</span>${icon("chevron", "pf-ico pf-controls__chev")}</button>
 <div class="pf-controls__row">
-<button type="button" class="pf-controls__btn pf-theme pf-js-only" data-pf-theme>${icon("sun", "pf-ico pf-ico--light")}${icon("moon", "pf-ico pf-ico--dark")}<span class="ui-visually-hidden">Theme: </span><span data-pf-theme-label>Theme</span></button>
-${signOut}
 <a class="pf-controls__btn" href="/">${icon("back")}<span>strm.dev</span></a>
+${signOut}
 </div>
 </div>
 </div>`
@@ -239,24 +246,48 @@ export function frameScript(themeKey: string): string {
   const dark = () => root.dataset.theme === "dark" || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches)
   const sync = () => {
     for (const box of document.querySelectorAll("[data-pf-planned]")) box.checked = planned()
-    for (const label of document.querySelectorAll("[data-pf-theme-label]")) label.textContent = dark() ? "Dark" : "Light"
-    for (const button of document.querySelectorAll("[data-pf-theme]")) button.dataset.mode = dark() ? "dark" : "light"
+    for (const box of document.querySelectorAll("[data-pf-theme]")) box.checked = dark()
   }
   document.addEventListener("change", (event) => {
-    if (!(event.target instanceof Element) || !event.target.matches("[data-pf-planned]")) return
+    if (!(event.target instanceof Element)) return
+    if (event.target.matches("[data-pf-theme]")) {
+      const next = event.target.checked ? "dark" : "light"
+      root.dataset.theme = next
+      store("${themeKey}", next)
+      sync()
+      return
+    }
+    if (!event.target.matches("[data-pf-planned]")) return
     if (event.target.checked) root.setAttribute("data-show-planned", "")
     else root.removeAttribute("data-show-planned")
     store("${PLANNED_KEY}", planned() ? "on" : "off")
     sync()
   })
+  // Settings: the panel unfolds inside the island, upwards. Each copy of the island (the rail's,
+  // the sheet's) opens on its own; Escape inside it closes it and gives the focus back.
+  const setOpen = (island, open) => {
+    const button = island.querySelector("[data-pf-settings]")
+    const panel = island.querySelector(".pf-settings")
+    if (!button || !panel) return
+    button.setAttribute("aria-expanded", String(open))
+    panel.inert = !open
+    island.toggleAttribute("data-open", open)
+  }
   document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null
-    if (target?.closest("[data-pf-theme]")) {
-      const next = dark() ? "light" : "dark"
-      root.dataset.theme = next
-      store("${themeKey}", next)
-      sync()
-    }
+    const button = target?.closest("[data-pf-settings]")
+    if (!button) return
+    const island = button.closest("[data-pf-island]")
+    if (island) setOpen(island, !island.hasAttribute("data-open"))
+  })
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !(event.target instanceof Element)) return
+    const island = event.target.closest("[data-pf-island][data-open]")
+    if (!island) return
+    event.preventDefault()
+    event.stopPropagation()
+    setOpen(island, false)
+    island.querySelector("[data-pf-settings]")?.focus()
   })
   // The control stays true whoever changes the theme: a page's own switch (lib/prefs.ts writes
   // the attribute), the system's scheme, or another tab (the storage event).
@@ -282,6 +313,7 @@ export function frameScript(themeKey: string): string {
         const copy = rail.querySelector(".pf-rail__inner").cloneNode(true)
         for (const el of copy.querySelectorAll("[id]")) el.id = "s-" + el.id
         for (const el of copy.querySelectorAll("[aria-labelledby]")) el.setAttribute("aria-labelledby", "s-" + el.getAttribute("aria-labelledby"))
+        for (const el of copy.querySelectorAll("[aria-controls]")) el.setAttribute("aria-controls", "s-" + el.getAttribute("aria-controls"))
         body.append(copy)
         sync()
       }
