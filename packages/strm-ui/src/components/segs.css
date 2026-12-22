@@ -156,7 +156,8 @@
  * split exactly at the thumb's edges (a gradient clipped to the text), so a label is readable in
  * every frame: light where the thumb is under it, quiet where it is not. Only paint changes; the
  * thumb's width is one absolutely placed box, and its corners stay true (a `scale` would bend
- * them).
+ * them). The gradient opens with a stop at 0: when the thumb is past a label, every other stop
+ * lies beyond 100%, and WebKit then paints the label in the lit colour.
  */
 @property --segs-x {
   syntax: "<length>";
@@ -202,6 +203,7 @@
   --segs-b: calc(var(--segs-a) + var(--segs-w));
   background: linear-gradient(
       to right,
+      var(--segs-label) 0,
       var(--segs-label) var(--segs-a),
       var(--segs-on) var(--segs-a),
       var(--segs-on) var(--segs-b),

@@ -140,6 +140,36 @@ test("between the phone and a wide window, the set folds and the page does not s
   }
 })
 
+test("a label before the chosen option keeps its quiet colour, read from the pixels", async ({
+  page,
+}) => {
+  // The computed colour is transparent (the text is a clipped gradient), so only the rendered
+  // label tells: WebKit painted it in the lit colour, near white on light paper.
+  await page.emulateMedia({ colorScheme: "light" })
+  await page.goto("/ui/controls/#h-segs")
+  const group = page.locator("[data-segs-demo] .ui-segs").first()
+  await group.getByRole("button", { name: "One by one" }).click()
+  await page.waitForTimeout(600)
+  const shot = await group.getByRole("button", { name: "List" }).screenshot()
+  const darkest = await page.evaluate(async (data) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext("2d")!
+    context.drawImage(image, 0, 0)
+    const pixels = context.getImageData(0, 0, image.width, image.height).data
+    let low = 255
+    for (let at = 0; at < pixels.length; at += 4)
+      low = Math.min(low, (pixels[at]! + pixels[at + 1]! + pixels[at + 2]!) / 3)
+    return low
+  }, shot.toString("base64"))
+  // Quiet ink on light paper is mid grey at its darkest; a lit label stays near white.
+  expect(darkest).toBeLessThan(160)
+})
+
 test.describe("segments under reduced motion", () => {
   test.use({ contextOptions: { reducedMotion: "reduce" } })
 
