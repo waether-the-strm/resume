@@ -131,10 +131,11 @@ a secret). Not for `Sec-GPC: 1` or `DNT: 1` (the same `asksNotToBeTracked` as `/
 holds back by `measuringOff`), never for a path under `/_` or `/t`. A report carries the path with
 only the five `utm_` parameters, the referrer's origin, the title, the language and the screen size;
 anything else is refused. The Worker sets `website` and `hostname` itself and sends the visitor's
-user agent and address, shortened (an IPv4 address without its last octet, an IPv6 address to its
-first 48 bits), as `X-Forwarded-For`. The answer is 204 whether or not anything was forwarded and
-does not wait for Umami (`waitUntil`); Umami's answer is dropped. The rate limit is `USAGE_LIMIT`,
-under keys of its own. Tests use a fake `fetch`; locally nothing is forwarded.
+user agent as a header and their address, shortened (an IPv4 address without its last octet, an IPv6
+address to its first 48 bits), as the payload's `ip`: from a Worker, Umami ignores `X-Forwarded-For`
+and would see Cloudflare's address instead. The answer is 204 whether or not anything was forwarded
+and does not wait for Umami (`waitUntil`); Umami's answer is dropped. The rate limit is
+`USAGE_LIMIT`, under keys of its own. Tests use a fake `fetch`; locally nothing is forwarded.
 
 ## The private part, `/_/`, and its gate (ADR 0025)
 

@@ -7,7 +7,9 @@
 //   - never for a path of the private part or the tester path;
 //   - only the fields it knows, checked and bounded again; `website` and `hostname` are its own;
 //   - the visitor's address shortened before it leaves (an IPv4 address without its last octet,
-//     an IPv6 address to its first 48 bits), and their user agent, which Umami needs.
+//     an IPv6 address to its first 48 bits), sent as the payload's `ip`: from a Worker, Umami
+//     ignores X-Forwarded-For and would see Cloudflare's address (measured by the lead); and the
+//     visitor's user agent, as a header, which Umami needs.
 // The answer is 204 whether or not anything was forwarded, and it does not wait for Umami;
 // Umami's answer (a token included) is read and thrown away. No cookie, no storage.
 
@@ -45,7 +47,11 @@ const sharedHits = new Map<string, number[]>()
 const empty = (status = 204): Response => new Response(null, { status })
 
 /** Umami's payload for a report. */
-export function umamiPayload(report: TrafficReport, website: string): Record<string, unknown> {
+export function umamiPayload(
+  report: TrafficReport,
+  website: string,
+  address?: string
+): Record<string, unknown> {
   return {
     type: "event",
     payload: {
@@ -57,6 +63,7 @@ export function umamiPayload(report: TrafficReport, website: string): Record<str
       ...(report.language ? { language: report.language } : {}),
       ...(report.screen ? { screen: report.screen } : {}),
       ...(report.name ? { name: report.name } : {}),
+      ...(address ? { ip: address } : {}),
     },
   }
 }
@@ -130,9 +137,8 @@ export async function handleTraffic(
     headers: {
       "content-type": "application/json",
       "user-agent": agent,
-      "x-forwarded-for": address,
     },
-    body: JSON.stringify(umamiPayload(report, website)),
+    body: JSON.stringify(umamiPayload(report, website, address)),
   })
     // Umami's answer carries a token for its own session; it is read and dropped.
     .then((response) => response.body?.cancel())

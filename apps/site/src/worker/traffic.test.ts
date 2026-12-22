@@ -83,11 +83,13 @@ test("the payload: Umami's shape, website and hostname set by the Worker", async
       title: "Jan Mirecki · CV",
       language: "en-GB",
       screen: "1440x900",
+      ip: "203.0.113.0",
     },
   })
   const headers = new Headers(sent[0]!.init.headers)
   assert.equal(headers.get("user-agent"), AGENT)
-  assert.equal(headers.get("x-forwarded-for"), "203.0.113.0")
+  // The address goes in the payload; Umami ignores a forwarded header from a Worker.
+  assert.equal(headers.get("x-forwarded-for"), null)
   assert.equal(headers.get("cookie"), null)
   // A named event carries its name.
   const named = umamiPayload({ url: "/", name: "game-start" }, WEBSITE)
@@ -166,7 +168,8 @@ test("6. the address that leaves is shortened: IPv4 to /24, IPv6 to its first 48
   const { sent } = await run(
     post(VIEW, { headers: { "cf-connecting-ip": "2a02:a311:4000:1:2:3:4:5" } })
   )
-  assert.equal(new Headers(sent[0]!.init.headers).get("x-forwarded-for"), "2a02:a311:4000::")
+  assert.equal(JSON.parse(String(sent[0]!.init.body)).payload.ip, "2a02:a311:4000::")
+  assert.equal(new Headers(sent[0]!.init.headers).get("x-forwarded-for"), null)
   // With no address or no user agent, nothing leaves.
   assert.equal((await run(post(VIEW, { headers: { "user-agent": "" } }))).sent.length, 0)
 })
