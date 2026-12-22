@@ -44,7 +44,10 @@
     "UMAMI_WEBSITE": "5e6d322d-48b4-4e97-8d5d-629d0ee7425a",
   },
   // Per-address limits, counted by Cloudflare across isolates: TELEMETRY_LIMIT for
-  // POST /api/telemetry, FEEDBACK_LIMIT for credentialed requests to the feedback review (#174).
+  // POST /api/telemetry, FEEDBACK_LIMIT for credentialed requests to the private part (#174):
+  // 120, not 30, because the gate counts every page load of the one signed in, not only guesses,
+  // and a room with filters is clicked faster than a list of notes (#415). The Worker's own
+  // fallback, FEEDBACK_LIMIT_LOCAL in feedback-auth.ts, is the same.
   // A namespace id is any number unique to this account.
   "ratelimits": [
     {
@@ -55,7 +58,7 @@
     {
       "name": "FEEDBACK_LIMIT",
       "namespace_id": "1651",
-      "simple": { "limit": 30, "period": 60 },
+      "simple": { "limit": 120, "period": 60 },
     },
     {
       "name": "BOARD_LIMIT",
@@ -89,9 +92,10 @@
         "simple": { "limit": 100, "period": 60 },
       },
       {
+        // 120: page loads of the one signed in count too, not only guesses (see above).
         "name": "FEEDBACK_LIMIT",
         "namespace_id": "1651",
-        "simple": { "limit": 30, "period": 60 },
+        "simple": { "limit": 120, "period": 60 },
       },
       {
         "name": "BOARD_LIMIT",
