@@ -140,6 +140,14 @@ for (const viewport of viewports) {
         await expect(skip).toBeFocused()
         await page.keyboard.press("Enter")
         await expect(page.locator("main#main")).toBeFocused()
+        // A target, not a control: no ring round the whole view (Jan, 22 Dec); the next link has one.
+        const ring = (selector: string) =>
+          page.locator(selector).evaluate((el) => getComputedStyle(el).outlineStyle)
+        expect(await ring("main#main")).toBe("none")
+        await page.keyboard.press("Tab")
+        expect(
+          await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)
+        ).toBe("solid")
 
         const crumbs = page.getByRole("navigation", { name: "Breadcrumb" })
         await expect(crumbs).toBeVisible()
