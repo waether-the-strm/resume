@@ -186,7 +186,7 @@ test.describe("the creation dialog at 1440", () => {
       "Pia Answered",
     ])
     await expect(page.locator("#fr-inv-list .fr-inv-row.is-new")).toHaveCount(3)
-    await expect(page.locator("#fr-inv-filter .fr-seg").first()).toHaveText("All 6")
+    await expect(page.locator("#fr-inv-filter .fr-seg").first()).toHaveText("Any state 6")
     await expect(page.locator("#fr-inv-answer")).toHaveText("6")
     await expect(page.locator('#fr-inv-counts li[data-variant="b"]')).toContainText("+ 2 open")
     // The success line is in the success colour, and the dialog closes after a beat, not at once.

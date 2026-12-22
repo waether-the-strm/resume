@@ -35,7 +35,14 @@ async function serve(
     return route.fulfill({
       status: 200,
       contentType: "text/html; charset=utf-8",
-      body: renderPage(report, { room, stylesheet: href, config: fixtureConfig, persona, invites }),
+      body: renderPage(report, {
+        room,
+        stylesheet: href,
+        config: fixtureConfig,
+        persona,
+        invites,
+        url: new URL(route.request().url()),
+      }),
     })
   })
   await page.goto(room === "invites" ? "/_/feedback/invites/" : "/_/feedback/")
@@ -333,7 +340,7 @@ async function serveOpen(page: Page, invites: InviteView[] = []): Promise<void> 
 
 const rows = (page: Page) => page.locator("#fr-inv-list .fr-inv-row")
 const filterButton = (page: Page, name: RegExp) =>
-  page.locator("#fr-inv-filter").getByRole("button", { name })
+  page.locator("#fr-inv-filter").getByRole("link", { name })
 
 test.describe("the invitations", () => {
   test.use({ viewport: { width: 1280, height: 900 } })
@@ -362,7 +369,7 @@ test.describe("the invitations", () => {
         }),
       })
     })
-    await expect(rows(page)).toHaveCount(3)
+    await expect(rows(page)).toHaveCount(2)
     await expect(page.locator("#fr-inv-next strong")).toHaveText("B")
     await page.getByRole("button", { name: "Create invitations", exact: true }).click()
     const dialog = page.locator("dialog#fr-inv-dialog")
@@ -371,7 +378,7 @@ test.describe("the invitations", () => {
     await dialog.getByRole("button", { name: "Create 1 invitation" }).click()
 
     expect(bodies).toEqual([{ name: "Zed Tester", note: "From the talk" }])
-    await expect(rows(page)).toHaveCount(4)
+    await expect(rows(page)).toHaveCount(3)
     const first = rows(page).first()
     await expect(first).toContainText("Zed Tester")
     await expect(first).toContainText("From the talk")
@@ -417,38 +424,38 @@ test.describe("the invitations", () => {
     await expect(message).toContainText("That variant is not available.")
     await expect(name).toHaveAttribute("aria-invalid", "true")
     await expect(name).toBeFocused()
-    await expect(rows(page)).toHaveCount(4)
+    await expect(rows(page)).toHaveCount(3)
     // A request that fails says so, and the row's mark goes.
     await page.route("**/_/api/invites", (route) =>
       route.request().method() === "POST" ? route.abort() : route.continue()
     )
     await dialog.getByRole("button", { name: "Create 1 invitation" }).click()
     await expect(message).toContainText("The request failed. No invitation was made.")
-    await expect(rows(page)).toHaveCount(4)
+    await expect(rows(page)).toHaveCount(3)
   })
 
   test("the filter shows a count per state, and the cards that do not match are dimmed", async ({
     page,
   }) => {
     await serveOpen(page, four)
-    await expect(filterButton(page, /^All/)).toHaveText("All 4")
+    await expect(filterButton(page, /^Any state/)).toHaveText("Any state 3")
     await expect(filterButton(page, /^not opened/)).toHaveText("not opened 1")
     await expect(filterButton(page, /^opened/)).toHaveText("opened 1")
     await expect(filterButton(page, /^answered/)).toHaveText("answered 1")
-    await expect(filterButton(page, /^revoked/)).toHaveText("revoked 1")
+    await expect(page.locator(".fr-inv-views a")).toHaveText(["Active 3", "Revoked 1"])
     // The filter dims what does not match (#363): the cards that match are the undimmed ones.
     const matching = () =>
       page.locator("#fr-inv-list .fr-inv-row:not(.is-off) .fr-name").allTextContents()
 
     await filterButton(page, /^not opened/).click()
-    await expect(filterButton(page, /^not opened/)).toHaveAttribute("aria-pressed", "true")
+    await expect(filterButton(page, /^not opened/)).toHaveAttribute("aria-current", "true")
+    await expect(page).toHaveURL(/\/invites\/\?state=created$/)
     await expect.poll(matching).toEqual(["Nina Created"])
     await filterButton(page, /^answered/).click()
     await expect.poll(matching).toEqual(["Pia Answered"])
-    await filterButton(page, /^revoked/).click()
-    await expect.poll(matching).toEqual(["Rolf Revoked"])
-    await filterButton(page, /^All/).click()
-    await expect.poll(matching).toHaveLength(4)
+    await filterButton(page, /^Any state/).click()
+    await expect.poll(matching).toHaveLength(3)
+    await expect(page).toHaveURL(/\/invites\/$/)
   })
 
   test("revoke asks first; Keep it leaves the row, confirming sends the DELETE and changes it", async ({
@@ -479,12 +486,10 @@ test.describe("the invitations", () => {
 
     await row.getByRole("button", { name: /^Revoke/ }).click()
     await dialog.getByRole("button", { name: "Revoke link" }).click()
-    await expect(row).toHaveAttribute("data-status", "revoked")
+    // The card leaves the Active view; the Revoked view counts it.
+    await expect(row).toHaveCount(0)
     expect(deletes).toEqual(["/_/api/invites/BBBBBB"])
-    await expect(row.locator('[data-slot="status"]')).toHaveText("revoked")
-    await expect(row.getByRole("button")).toHaveCount(0)
-    await expect(row.getByRole("link")).toHaveCount(0)
-    await expect(filterButton(page, /^revoked/)).toHaveText("revoked 2")
+    await expect(page.locator(".fr-inv-views a")).toHaveText(["Active 2", "Revoked 2"])
     await expect(filterButton(page, /^opened/)).toHaveText("opened 0")
     // C is no longer an open link, so the split loses it too.
     await expect(page.locator('#fr-inv-counts li[data-variant="c"]')).not.toContainText("open")
@@ -500,13 +505,17 @@ test.describe("the invitations", () => {
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
     await plain.goto("/_/feedback/invites/")
-    await expect(plain.locator("#fr-inv-list .fr-inv-row")).toHaveCount(4)
-    await expect(plain.locator(".fr-inv-row:visible")).toHaveCount(4)
+    await expect(plain.locator("#fr-inv-list .fr-inv-row")).toHaveCount(3)
+    await expect(plain.locator(".fr-inv-row:visible")).toHaveCount(3)
     await expect(plain.getByRole("link", { name: /tester=Nina\+Created/ })).toHaveAttribute(
       "href",
       "/t/?tester=Nina+Created&k=AAAAAA&copy=b"
     )
-    await expect(plain.locator("#fr-inv-bar")).toBeHidden()
+    // The views and the filter are links; what needs the script is not drawn.
+    await expect(plain.locator(".fr-inv-views a")).toHaveCount(2)
+    await expect(plain.locator("#fr-inv-filter a")).toHaveCount(4)
+    await expect(plain.locator(".fr-inv-pick:visible, #fr-inv-all:visible")).toHaveCount(0)
+    await expect(plain.locator("#fr-inv-pickbar")).toBeHidden()
     await expect(plain.locator("#fr-inv-dialog")).toBeHidden()
     await bare.close()
   })
@@ -658,7 +667,7 @@ test.describe("one calm page", () => {
     await expect(page.locator("#fr-status-devices a")).toHaveCount(0)
   })
 
-  test("the invitations count follows a revoke", async ({ page }) => {
+  test("the invitations count stays on a revoke", async ({ page }) => {
     await serveOpen(page, four)
     await page.route("**/_/api/invites/*", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: "{}" })
@@ -666,10 +675,7 @@ test.describe("one calm page", () => {
     await page.locator('.fr-inv-row[data-key="AAAAAA"] [data-revoke]').click()
     await page.getByRole("button", { name: "Revoke link" }).click()
     await expect(page.locator("#fr-inv-answer")).toHaveText("4")
-    await expect(page.locator('.fr-inv-row[data-key="AAAAAA"]')).toHaveAttribute(
-      "data-status",
-      "revoked"
-    )
+    await expect(page.locator('.fr-inv-row[data-key="AAAAAA"]')).toHaveCount(0)
   })
 
   {
