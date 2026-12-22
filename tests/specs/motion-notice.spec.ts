@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// The notice about reduced motion on the cover (#520): once, after the words are in; turning motion
+// The notice about reduced motion on the cover (#520): at once, until it is answered; turning motion
 // on changes the page under the blur. The rest of the suite has it answered (playwright.config.ts).
 
 const PATH = "/cover/"
@@ -64,27 +64,32 @@ test("keeping it off is confirmed, changes nothing and is asked once", async ({ 
   await expect(notice(page)).toBeHidden()
 })
 
-test("Escape closes it, and so does a press beside it", async ({ page }) => {
-  for (const close of [
-    () => page.keyboard.press("Escape"),
-    async () => {
-      await page.waitForTimeout(500)
-      await page.mouse.click(20, 20)
-    },
-  ]) {
-    await page.goto(PATH)
-    await page.evaluate(() => localStorage.clear())
-    await page.reload()
-    await expect(notice(page)).toBeVisible()
-    await close()
-    await expect(notice(page)).toBeHidden()
-    expect(await page.evaluate(() => localStorage.getItem("strm-motion-asked"))).toBe("1")
-  }
+test("it stays until it is answered: a press beside it does nothing, Escape keeps motion off", async ({
+  page,
+}) => {
+  await page.goto(PATH)
+  await expect(notice(page)).toBeVisible()
+  await page.mouse.click(20, 20)
+  await page.waitForTimeout(3_000)
+  await expect(notice(page)).toBeVisible()
+  // Not answered, so a reload asks again.
+  await page.reload()
+  await expect(notice(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("status")).toHaveText(/Motion stays off/)
+  await expect(notice(page)).toBeHidden()
+  await page.reload()
+  await page.waitForTimeout(1_000)
+  await expect(notice(page)).toBeHidden()
 })
 
-test("it leaves a visitor who went straight to the game alone", async ({ page }) => {
-  await page.goto(PATH)
-  await pair(page).locator(".is-quiet").click()
+test("it is there as the page is, with no pause", async ({ page }) => {
+  await page.goto(PATH, { waitUntil: "load" })
+  expect(await notice(page).evaluate((dialog) => (dialog as HTMLDialogElement).open)).toBe(true)
+})
+
+test("an address that starts the game is not held up by it", async ({ page }) => {
+  await page.goto(`${PATH}?play`)
   await expect(page.locator(".game.is-playing")).toBeVisible({ timeout: 15_000 })
   await expect(notice(page)).toBeHidden()
 })

@@ -84,11 +84,12 @@ Decided by Jan (#520), on a render.
 - **A visitor whose system asks for less motion is asked once** whether to turn it on for this site.
   A page cannot change the system's setting, and the browser has no prompt for it; the site's own
   setting wins over the system's (ADR 0004).
-- The notice comes after the cover's words, and the page behind it is lightly blurred. An answer is
-  confirmed in the notice. Turning motion on changes the page under a thicker blur, without a
-  reload, and the blur lifts from the finished cover.
-- Closing it (Escape, a press beside it) keeps motion as it is. It does not come again in that
-  browser, and not to a visitor who went straight to the game.
+- The notice is there at once (with reduced motion there is no entrance to wait for) and stays until
+  it is answered. The page behind it is lightly blurred. An answer is confirmed in the notice.
+  Turning motion on changes the page under a thicker blur, without a reload, and the blur lifts from
+  the finished cover.
+- A press beside it does nothing; Escape keeps motion off. Once answered it does not come again in
+  that browser. An address that starts the game (`?play`) does not show it.
 - Its fades keep a time of their own, since the motion roles are zero there. Nothing travels.
 
 **Rejected:** the setting only for those whose system reduces motion (harder to explain, and others

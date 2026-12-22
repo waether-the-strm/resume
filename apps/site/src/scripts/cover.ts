@@ -25,7 +25,7 @@ function countdown(): void {
  * With reduced motion the button of the plain pair does the same: whoever asks for the game gets
  * it, whatever the motion setting (Jan, 22 Dec 2026); only its shakes start off. Without
  * JavaScript, or with a modified click, the pill stays the link to /play/. The game's code is
- * loaded on the press. Returns whether a game is on or loading. `?play` starts it at once from the button on show (/play/ links to it),
+ * loaded on the press. Returns whether a game is on, loading or asked for by the address. `?play` starts it at once from the button on show (/play/ links to it),
  * and `?play=bot` lets a bot play.
  */
 function game(prefs: ReturnType<typeof createPrefs>): () => boolean {
@@ -146,7 +146,7 @@ function game(prefs: ReturnType<typeof createPrefs>): () => boolean {
       start(prefs.motionAllowed() ? whole : calmFun, asked === "bot", { via: "query", at })
     )
   }
-  return () => running
+  return () => running || asked !== null
 }
 
 /** The words the cover's own parts are reported by, nearest first. A press elsewhere on the
@@ -207,4 +207,4 @@ blobMenu(prefs, track)
 deadClicks()
 countdown()
 const playing = game(prefs)
-void motionNotice(prefs, playing, track)
+motionNotice(prefs, playing, track)
