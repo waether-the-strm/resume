@@ -52,6 +52,7 @@ const contents = blobContents[context]
 const has = {
   sound: contents.settings.includes("sound"),
   theme: contents.settings.includes("theme"),
+  motion: contents.settings.includes("motion"),
   language: contents.settings.includes("language"),
   copy: contents.settings.includes("copy"),
 }
@@ -72,8 +73,11 @@ const nameLabel = `${signature}, ${story.after}`
 const showsLanguage = has.language && launched.length > 1
 // One setting needs no row to ask for it (ADR 0012, amended 16 Dec 2026): the strip stands in
 // the menu, open whenever the menu is, and the `settings` row is not rendered. The cover has
-// the theme alone; so has the CV where one language is launched.
-const standing = [has.sound, has.theme, showsLanguage, has.copy].filter(Boolean).length === 1
+// the theme and the motion, two short ones that fit the one line, so they stand too (#520); the CV
+// has the theme alone where one language is launched.
+const standing =
+  context === "cover" ||
+  [has.sound, has.theme, has.motion, showsLanguage, has.copy].filter(Boolean).length === 1
 
 const rootClass = ["blob", flow ? "is-flow" : ""].filter(Boolean).join(" ")
 const blobClass = [
@@ -210,6 +214,20 @@ const samePage = context === "cv" ? "/cv/" : "/"
                       </span>
                       <span data-v="light">{t(locale, "blob.theme.light")}</span>
                       <span data-v="dark">{t(locale, "blob.theme.dark")}</span>
+                    </span>
+                  </button>
+                )
+              }
+              {
+                has.motion && (
+                  <button type="button" data-blob="motion">
+                    <span>{t(locale, "blob.motion")}</span>
+                    <span class="ui-blob__value">
+                      <span class="is-on" data-v="system">
+                        {t(locale, "blob.theme.system")}
+                      </span>
+                      <span data-v="full">{t(locale, "blob.on")}</span>
+                      <span data-v="reduced">{t(locale, "blob.off")}</span>
                     </span>
                   </button>
                 )

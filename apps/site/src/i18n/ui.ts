@@ -48,6 +48,7 @@ const en = {
   "blob.theme.system": "system",
   "blob.theme.light": "light",
   "blob.theme.dark": "dark",
+  "blob.motion": "motion",
   "blob.language": "language",
   // Temporary (#163): the copy-variant switch. It goes away when one version is chosen.
   "blob.copy": "copy",
@@ -102,6 +103,7 @@ const pl: Record<UiKey, string> = {
   "blob.theme.system": "system",
   "blob.theme.light": "light",
   "blob.theme.dark": "dark",
+  "blob.motion": "motion",
   "blob.language": "language",
   // DRAFT for Jan: English repeated until the Polish is written.
   "blob.copy": "copy",

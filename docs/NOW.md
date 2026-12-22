@@ -1,6 +1,6 @@
 # NOW
 
-Updated 21 Dec 2026. **This file is the state, not the history: about 100 lines, at most 150.**
+Updated 22 Dec 2026. **This file is the state, not the history: about 100 lines, at most 150.**
 Rewrite it; a line added is a line removed. One line per thing, with its issue or ADR. How a thing
 was built and checked goes in `docs/log/`, a decision in `docs/adr/`.
 
@@ -67,6 +67,9 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
 
 ## In progress
 
+- **#520, reduced motion:** choosing the game led to a page that said there was none. #521 (two
+  buttons, the game for everyone, `/play/`) and the notice with the motion setting, stacked on it,
+  wait for Jan's try on a phone; then a `v2.0.x`. Before the premiere: the setting on the home page.
 - **#462, two tests the retry named:** a first sign of a person the test did not make
   (`usage.spec.ts:47`) and A13's lost spark, which may be the page's; first steps on the issue.
 - **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**

@@ -35,6 +35,17 @@ export default defineConfig({
     // asks for reduced motion keeps. With motion allowed the tour takes the page over; its
     // specs opt back in with `test.use({ contextOptions: { reducedMotion: "no-preference" } })`.
     contextOptions: { reducedMotion: "reduce" },
+    // The cover asks a visitor with reduced motion once whether to turn it on, and the page waits
+    // behind it (#520). Here it has been answered; `motion-notice.spec.ts` clears this.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://${host}:${port}`,
+          localStorage: [{ name: "strm-motion-asked", value: "1" }],
+        },
+      ],
+    },
   },
   projects: [
     {

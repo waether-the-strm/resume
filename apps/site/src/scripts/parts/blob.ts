@@ -5,7 +5,7 @@
 // whether the menu and its settings are open, and which value a setting shows. It never
 // builds markup.
 import type { Settle, Store } from "@strm/narrative"
-import type { Prefs, Theme } from "../../lib/prefs"
+import type { Motion, Prefs, Theme } from "../../lib/prefs"
 import type { UsageReport } from "../../lib/usage.ts"
 import { watchCopySelect } from "../copy-variant.ts"
 import { browserMemory, copySwitchWanted } from "../testing/active.ts"
@@ -39,6 +39,16 @@ export function blobView(state: { nearest: number; named: boolean; after: boolea
 export function nextTheme(theme: Theme | null): Theme | null {
   if (theme === null) return "light"
   return theme === "light" ? "dark" : null
+}
+
+/**
+ * The motion setting steps from the system's to its opposite first, so the first press always
+ * shows something, then to the other, then back to the system's.
+ */
+export function nextMotion(motion: Motion | null, systemReduced: boolean): Motion | null {
+  const first = systemReduced ? "full" : "reduced"
+  if (motion === null) return first
+  return motion === first ? (first === "full" ? "reduced" : "full") : null
 }
 
 export interface BlobFold {
@@ -191,6 +201,7 @@ function bindBlob({ prefs, store, settle, report }: BlobDeps): void {
   const menu = root?.querySelector<HTMLElement>(".ui-blob__menu")
   const sound = root?.querySelector<HTMLButtonElement>("[data-blob='sound']")
   const theme = root?.querySelector<HTMLButtonElement>("[data-blob='theme']")
+  const motion = root?.querySelector<HTMLButtonElement>("[data-blob='motion']")
   const more = root?.querySelector<HTMLButtonElement>("[data-blob='settings']")
   const strip = root?.querySelector<HTMLElement>(".ui-blob__settings")
   const start = root?.querySelector<HTMLButtonElement>("[data-blob='start']")
@@ -239,6 +250,10 @@ function bindBlob({ prefs, store, settle, report }: BlobDeps): void {
 
   function paintTheme(value: Theme | null): void {
     if (theme) show(theme, value ?? "system")
+  }
+
+  function paintMotion(value: Motion | null): void {
+    if (motion) show(motion, value ?? "system")
   }
 
   // One setting stands in the menu (Blob.astro, `data-standing`): there is no row to unfold it
@@ -292,6 +307,12 @@ function bindBlob({ prefs, store, settle, report }: BlobDeps): void {
     prefs.setTheme(nextTheme(prefs.theme()))
     report?.("setting", { name: "theme", value: prefs.theme() ?? "system", where: "blob" })
   })
+  motion?.addEventListener("click", () => {
+    prefs.setMotion(
+      nextMotion(prefs.motion(), matchMedia("(prefers-reduced-motion: reduce)").matches)
+    )
+    report?.("setting", { name: "motion", value: prefs.motion() ?? "system", where: "blob" })
+  })
   start?.addEventListener("click", () => {
     fold.close()
     if (store) settle?.goTo(0)
@@ -337,9 +358,11 @@ function bindBlob({ prefs, store, settle, report }: BlobDeps): void {
 
   paintSound(prefs.sound())
   paintTheme(prefs.theme())
+  paintMotion(prefs.motion())
   prefs.subscribe((state) => {
     paintSound(state.sound)
     paintTheme(state.theme)
+    paintMotion(state.motion)
   })
 
   if (!store) {

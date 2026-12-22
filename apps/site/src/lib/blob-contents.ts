@@ -6,7 +6,7 @@
 // points at the card, the start of the story, the CV, and every setting. The CV is a page of its
 // own: its title is the section the reader is in, the grid leads to the start of the site, the
 // PDF and the sections, and sound has nothing to play. The cover (#291) is one screen: its title
-// is a fixed label, the only way on is the CV, and the settings are the theme alone.
+// is a fixed label, the only way on is the CV, and the settings are the theme and the motion.
 
 export type BlobContext = "home" | "cv" | "cover"
 
@@ -24,7 +24,7 @@ export type BlobCell =
   | "sections"
 
 /** A control of the settings strip. */
-export type BlobSetting = "sound" | "theme" | "language" | "copy"
+export type BlobSetting = "sound" | "theme" | "motion" | "language" | "copy"
 
 export interface BlobContents {
   /** What the folded title shows: the tour's stop, the section of the page, or one fixed label. */
@@ -56,6 +56,7 @@ export const blobContents: Record<BlobContext, BlobContents> = {
     navigation: ["cv"],
     // No sound: nothing plays on the cover. No language: the cover exists in English only for
     // now (Polish joins with #12), so there is nothing to switch to.
-    settings: ["theme"],
+    // Motion for everyone (#520): it is also the way back from the notice about reduced motion.
+    settings: ["theme", "motion"],
   },
 }
