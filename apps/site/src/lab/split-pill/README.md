@@ -278,13 +278,15 @@ a swelling envelope, and the tear closes it, at `mergeVolume` of the volume, pla
 backwards clock crosses the snap. Strand pops are not played on the way back. The pair also merges
 by itself: an idle timer starts when the open has landed (state `split`) and merges it after
 `mergeAfter` ms (0: never), so `mergeAfter` is how long the pair stands still, on a row and on a
-column alike. The return never starts mid-flight. Any pointer, key, focus, wheel or touch input,
-inside the pair or outside it, starts the count again. A frame held by the lab's scrubber is not
-merged. Escape merges at once. On a row `mergeAfter` is 3500 ms and `mergeVolume` is 0.6. On a
-column both come from `COLUMN`: 3500 ms of stillness, the row's (it was 1500 ms until 19 Dec, when
-the first production rows showed the pair closing before a choice on phones) and 0.14. A phone tap
-drops focus once the pair can be pressed, so `:focus-visible` does not hold that return off. A
-keyboard open keeps the focus.
+column alike. The return never starts mid-flight. Any pointer, key, focus, wheel, scroll or touch
+input, inside the pair or outside it, and the page coming back into view start the count again. It
+does not end while a mouse rests on a button of the pair, while a keyboard is on it, or while the
+page is hidden. A frame held by the lab's scrubber is not merged. Escape merges at once. On a row
+`mergeAfter` is 12000 ms and `mergeVolume` is 0.6. On a column both come from `COLUMN`: 12000 ms of
+stillness, the row's, and 0.14. The history: 1500 ms on a column until 19 Dec, when the first
+production rows showed the pair closing before a choice on phones; 3500 ms on both until 22 Dec,
+when a visitor said it still closed too soon. A phone tap drops focus once the pair can be pressed,
+so `:focus-visible` does not hold that return off. A keyboard open keeps the focus.
 
 **The column** (#315). On a phone the pair stands one above the other, so the pill splits along the
 vertical axis. Not the row turned round: the bodies are still horizontal capsules, and the neck

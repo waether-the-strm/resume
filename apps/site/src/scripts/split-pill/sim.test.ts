@@ -236,10 +236,10 @@ test("the pair can be pressed once it stands, before the motion has died away", 
   )
 })
 
-test("the merge defaults: 3.6x, idle after 3.5 s on a row, a sound at its own share", () => {
+test("the merge defaults: 3.6x, idle after 12 s on a row, a sound at its own share", () => {
   assert.equal(DEFAULTS.mergeRate, 3.6)
-  assert.equal(DEFAULTS.mergeAfter, 3500)
-  assert.equal(paramsFor(false).mergeAfter, 3500)
+  assert.equal(DEFAULTS.mergeAfter, 12000)
+  assert.equal(paramsFor(false).mergeAfter, 12000)
   assert.ok(DEFAULTS.mergeVolume > 0 && DEFAULTS.mergeVolume <= 1)
 })
 
@@ -269,7 +269,7 @@ test("the row record simulates as DEFAULTS, the column record is the set the ove
     holeSpan: 0.76,
     holeRound: 0.46,
     gap: 13,
-    mergeAfter: 3500,
+    mergeAfter: 12000,
     mergeVolume: 0.14,
   }
   assert.deepEqual(COLUMN, played)
@@ -279,8 +279,8 @@ test("the row record simulates as DEFAULTS, the column record is the set the ove
   assert.equal(COLUMN.columnHang, 1)
   assert.equal(COLUMN.columnBalance, -0.15)
   assert.equal(COLUMN.mergeRate, 3.6)
-  // 19 Dec: the row's 3.5 s (it was 1500 ms, from his 2000 ms of 17 Dec).
-  assert.equal(COLUMN.mergeAfter, 3500)
+  // 22 Dec: 12 s, the row's (3.5 s from 19 Dec; 1500 ms before, from his 2000 ms of 17 Dec).
+  assert.equal(COLUMN.mergeAfter, 12000)
   assert.equal(COLUMN.mergeAfter, DEFAULTS.mergeAfter)
   assert.equal(COLUMN.windup, DEFAULTS.windup)
   assert.deepEqual(simulate(column, COLUMN), simulate(column, played))
