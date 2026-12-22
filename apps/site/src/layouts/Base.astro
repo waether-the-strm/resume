@@ -21,8 +21,17 @@ interface Props {
   path?: string
   /** The typefaces to preload: the site's (Recursive), or the document pair of the CV. */
   fonts?: "site" | "document"
+  /** False: this page reports no traffic (#528): the private pages and the tester path. */
+  traffic?: boolean
 }
-const { title, description, locale = defaultLocale, path, fonts = "site" } = Astro.props
+const {
+  title,
+  description,
+  locale = defaultLocale,
+  path,
+  fonts = "site",
+  traffic = true,
+} = Astro.props
 const noindex = emitsNoindex(Astro.url.pathname, mayBeIndexed(buildStage()))
 const absolute = (to: string) => new URL(to, Astro.site).href
 // The host serves a folder index at the trailing-slash URL. See lib/address.ts.
@@ -53,7 +62,7 @@ async function structuredData(): Promise<string | undefined> {
 ---
 
 <!doctype html>
-<html lang={locale}>
+<html lang={locale} data-traffic={traffic ? undefined : "off"}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -117,7 +126,10 @@ async function structuredData(): Promise<string | undefined> {
     <slot />
     <script>
       import { prefetchItalicOnIntent } from "../scripts/prefetch-italic"
+      import { startTraffic } from "../scripts/traffic"
       prefetchItalicOnIntent()
+      // One page view per load, to the site's own endpoint (#528); off where the page says so.
+      startTraffic()
     </script>
   </body>
 </html>

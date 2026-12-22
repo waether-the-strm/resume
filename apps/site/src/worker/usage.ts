@@ -23,7 +23,7 @@ export { USAGE_PATH } from "../lib/usage.ts"
 export const RETENTION_DAYS = 180
 /** One request in this many also sweeps the old rows. */
 const SWEEP_ONE_IN = 50
-const LOCAL_LIMIT = 60
+export const LOCAL_LIMIT = 60
 
 export interface UsageRow {
   stage: Stage
@@ -137,6 +137,12 @@ export function rowsOf(
   })
 }
 
+/** True when the request says its visitor asks not to be tracked: Global Privacy Control or Do
+ *  Not Track. The server's half of `measuringOff`; the traffic endpoint asks it too. */
+export function asksNotToBeTracked(request: Request): boolean {
+  return request.headers.get("sec-gpc") === "1" || request.headers.get("dnt") === "1"
+}
+
 export async function handleUsage(
   request: Request,
   env: UsageEnv,
@@ -147,7 +153,7 @@ export async function handleUsage(
   // The page posts from the same origin; another site cannot post through a visitor.
   const origin = request.headers.get("origin")
   if (origin !== null && origin !== url.origin) return refuse(403, "origin")
-  if (request.headers.get("sec-gpc") === "1" || request.headers.get("dnt") === "1") return empty()
+  if (asksNotToBeTracked(request)) return empty()
 
   const now = options.now ?? Date.now
   const log = options.log ?? ((line: string) => console.log(line))

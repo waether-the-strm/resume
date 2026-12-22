@@ -8,6 +8,7 @@ import {
   respondBoard,
   respondTelemetry,
   respondTesterPath,
+  respondTraffic,
   respondUsage,
   respondUsageExport,
 } from "./preview-telemetry.mjs"
@@ -44,6 +45,7 @@ httpServer.on("request", (req, res) => {
   respondTelemetry(req, res)
     .then((handled) => handled || respondBoard(req, res))
     .then((handled) => handled || respondUsage(req, res))
+    .then((handled) => handled || respondTraffic(req, res))
     .then((handled) => handled || respondUsageExport(req, res))
     .then((handled) => handled || respondTesterPath(req, res))
     .then((handled) => {

@@ -6,6 +6,7 @@ import { daysUntil } from "../lib/premiere"
 import { blobMenu } from "./parts/blob"
 import { motionNotice } from "./motion-notice.ts"
 import { pressMemory } from "./split-pill/report.ts"
+import { trafficEvent } from "./traffic.ts"
 import { startUsage, track } from "./usage.ts"
 
 function countdown(): void {
@@ -109,7 +110,11 @@ function game(prefs: ReturnType<typeof createPrefs>): () => boolean {
       onLeave: () => {
         running = false
       },
-      report: track,
+      // The site's own rows and the traffic panel hear the game start from this one place.
+      report: (type, fields) => {
+        track(type, fields)
+        if (type === "game_start") trafficEvent("game-start")
+      },
       via: asked.via,
       pressedAt: asked.at,
     })

@@ -9,6 +9,7 @@ import { checkTesterPath, isTesterPath } from "./src/worker/tester-path.ts"
 import { handleTelemetry } from "./src/worker/telemetry.ts"
 import { handleFeedback } from "./src/worker/feedback.ts"
 import { handleUsage, memoryUsage, USAGE_EXPORT_PATH, USAGE_PATH } from "./src/worker/usage.ts"
+import { handleTraffic, TRAFFIC_PATH } from "./src/worker/traffic.ts"
 
 // The tester path's gate (#291) with two fixture invitations, so the Playwright suite meets the
 // same refusals the Worker gives. Documented in tests/README.md.
@@ -36,6 +37,7 @@ export function telemetryPreview() {
         if (await respondTelemetry(req, res)) return
         if (await respondBoard(req, res)) return
         if (await respondUsage(req, res)) return
+        if (await respondTraffic(req, res)) return
         if (await respondUsageExport(req, res)) return
         if (await respondTesterPath(req, res)) return
         next()
@@ -77,6 +79,22 @@ export async function respondUsage(req, res) {
     const type = response.headers.get("content-type")
     if (type) res.setHeader("content-type", type)
     res.end(Buffer.from(await response.arrayBuffer()))
+  } catch {
+    res.statusCode = 500
+    res.end()
+  }
+  return true
+}
+
+// Traffic (#528): the Worker's handler. A local host is not production, so nothing is forwarded;
+// the answer is the Worker's 204, and the specs see what the page posted.
+export async function respondTraffic(req, res) {
+  const path = (req.url ?? "").split("?")[0]
+  if (path !== TRAFFIC_PATH) return false
+  try {
+    const response = await handleTraffic(await toRequest(req), {})
+    res.statusCode = response.status
+    res.end()
   } catch {
     res.statusCode = 500
     res.end()

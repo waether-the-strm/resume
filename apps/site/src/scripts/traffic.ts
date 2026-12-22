@@ -1,0 +1,98 @@
+// Traffic (#528), in the browser: one page view per load (the site has no client-side
+// navigation), and at most three named events (`TRAFFIC_EVENTS`), posted to the site's own
+// endpoint. The Worker decides whether anything goes on to Umami (src/worker/traffic.ts); this
+// never loads Umami's script or asks Umami's hosts for anything.
+//
+// Off when the site's own measuring is off (`measuringOff`: Global Privacy Control, Do Not Track,
+// a browser driven by a program, the game's bot, the stored switch), on a page that says so
+// (`data-traffic="off"` on <html>: the private pages, the tester path), and on any path of the
+// private part or the tester path. No cookie, no storage, no identifier.
+import {
+  TRAFFIC_PATH,
+  isUnreported,
+  reduceAddress,
+  referrerOrigin,
+  type TrafficEvent,
+  type TrafficReport,
+} from "../lib/traffic.ts"
+import { measuringOff } from "./usage.ts"
+
+let on = false
+
+/** A `keepalive` fetch: it outlives the page when a followed link unloads it. */
+function post(report: TrafficReport): void {
+  try {
+    void fetch(TRAFFIC_PATH, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(report),
+      keepalive: true,
+    }).catch(() => undefined)
+  } catch {
+    // Traffic never gets in the page's way.
+  }
+}
+
+/** The report of this page as it is now; null on a page that is never reported. */
+function reportOf(name?: TrafficEvent): TrafficReport | null {
+  const url = reduceAddress(location.pathname + location.search, location.origin)
+  if (!url) return null
+  const referrer = referrerOrigin(document.referrer, location.origin)
+  return {
+    url,
+    ...(referrer ? { referrer } : {}),
+    ...(document.title ? { title: document.title.slice(0, 120) } : {}),
+    ...(navigator.language ? { language: navigator.language } : {}),
+    screen: `${screen.width}x${screen.height}`,
+    ...(name ? { name } : {}),
+  }
+}
+
+/** A named event. Does nothing on a page that has not started the traffic. */
+export function trafficEvent(name: TrafficEvent): void {
+  if (!on) return
+  const report = reportOf(name)
+  if (report) post(report)
+}
+
+/** The named event of a followed link: a contact (mail, LinkedIn) or the CV's PDF. */
+export function linkEvent(link: HTMLAnchorElement): TrafficEvent | undefined {
+  const href = link.getAttribute("href") ?? ""
+  if (href.startsWith("mailto:")) return "contact"
+  try {
+    const url = new URL(href, location.href)
+    if (/(^|\.)linkedin\.com$/.test(url.hostname)) return "contact"
+    if (url.origin === location.origin && url.pathname.toLowerCase().endsWith(".pdf")) {
+      return "cv-download"
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
+/** Reports this page's view, once, and listens for the followed links. */
+export function startTraffic(): void {
+  try {
+    if (on || measuringOff()) return
+    if (document.documentElement.dataset.traffic === "off") return
+    if (isUnreported(location.pathname)) return
+    const report = reportOf()
+    if (!report) return
+    on = true
+    post(report)
+    // One listener for every link of the page: a press that follows a link, by any button or key.
+    addEventListener(
+      "click",
+      (event) => {
+        const link = (event.target as Element | null)?.closest?.("a[href]")
+        if (!(link instanceof HTMLAnchorElement)) return
+        const name = linkEvent(link)
+        if (name) trafficEvent(name)
+      },
+      { capture: true, passive: true }
+    )
+  } catch {
+    // Traffic never gets in the page's way.
+  }
+}
