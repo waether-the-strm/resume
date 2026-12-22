@@ -29,6 +29,8 @@ for (const ui of UI_PAGES.filter((each) => each.id !== "overview" && each.id !==
       await expect(section.locator(`#h-${entry.id}`)).toHaveText(entry.name)
       await expect(section.locator(".ui-spec__classes code").first()).toHaveText(entry.classes[0]!)
       await expect(section.locator(".ui-spec__lead").first()).not.toBeEmpty()
+      // Code in a lead is set as code, never left as markdown.
+      await expect(section.locator(".ui-spec__lead").first()).not.toContainText("`")
       await expect(section.locator(".ui-spec__reads summary")).toContainText(
         `${entry.files.length} file`
       )

@@ -23,6 +23,10 @@ const source = (file: string) =>
   Object.entries(sources).find(([path]) => path.endsWith(`/strm-ui/src/${file}`))?.[1] ?? ""
 const first = entry.files[0] ?? ""
 const lead = entry.lead ?? headerLead(source(first))
+// A lead is plain text in which `backticks` mark code, as in the CSS headers it comes from.
+const escape = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+const leadHtml = escape(lead).replace(/`([^`]+)`/g, "<code>$1</code>")
 const tokens = entry.tokens.flatMap((prefix) => componentTokens(componentCss, prefix))
 const missing = entry.files.filter((file) => source(file) === "")
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
@@ -42,7 +46,7 @@ if (missing.length) throw new Error(`ui entry ${id}: no file ${missing.join(", "
       {entry.classes.map((name) => <code>{name}</code>)}
       {entry.layer === "app" && <span class="ui-tag">app layer</span>}
     </p>
-    {lead && <p class="ui-spec__lead">{lead}</p>}
+    {lead && <p class="ui-spec__lead" set:html={leadHtml} />}
   </header>
   <slot />
   <slot name="spec" />

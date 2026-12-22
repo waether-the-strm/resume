@@ -73,7 +73,7 @@ export interface UiEntry {
   tokens: string[]
   /** `public` ships in index.css; `app` only in the private app layer (app.css). */
   layer: UiLayer
-  /** Better than the file's header, when it is. Plain text. */
+  /** Better than the file's header, when it is. Plain text; `backticks` mark code. */
   lead?: string
 }
 
