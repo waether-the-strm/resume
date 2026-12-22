@@ -57,6 +57,10 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
   first Usage room (#496, ADR 0026). In `v2.0.6`: the private part behind Cloudflare Access (#410;
   `/lab/` is a 404), the Board workflow (#484). Since `v2.0.5`: Start over fits the stones (#476);
   the boards as tabs, the end card (#477); the card opening smoothly on an iPhone (#478).
+- **On `rebuild`, not released** (22 Dec): the design system as six tabbed pages drawn from a
+  catalogue (#557, ADR 0031), code samples in the system's colours (`ui-code`), the segments' set
+  (three sizes, secondary, a label; ADR 0030) and its WebKit label fix. Later: #561 theme and motion
+  in the settings, #562 readable tables for the docs.
 - **The full page**, public from the premiere, at `/t/` for testers with an invitation until then
   (ADR 0013, 0015): the tour (`packages/narrative`, ADR 0009), the blob with the settings (ADR
   0012), the notation (ADR 0011), `/cv`. English only in production. The panel `/_feedback-review`
