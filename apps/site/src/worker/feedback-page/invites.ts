@@ -371,7 +371,7 @@ html:not(.js) .fr-inv-hideswitch,html:not(.js) .fr-inv-all,html:not(.js) .fr-inv
 .fr-inv-all{display:inline-flex;align-items:center;gap:var(--space-snug);min-block-size:2.75rem;margin-block-end:var(--space-tight);padding-inline:var(--space-base);font-size:var(--type-label-size);letter-spacing:var(--type-label-tracking);color:var(--ink-mute);cursor:pointer}
 .fr-inv-all input,.fr-inv-pick input{inline-size:1.125rem;block-size:1.125rem;margin:0;accent-color:var(--accent-fill);cursor:pointer}
 .fr-inv-pick{position:absolute;inset-block-start:0;inset-inline-end:0;display:flex;align-items:center;justify-content:center;inline-size:2.75rem;block-size:2.75rem;cursor:pointer}
-html.js .fr-inv-head{padding-inline-end:var(--space-loose)}
+html.js .fr-inv-head{padding-inline-end:var(--space-base)}
 .fr-inv-row.is-off .fr-inv-pick{display:none}
 /* A ring over everything in the card, the actions' band too. */
 .fr-inv-row:has([data-pick]:checked)::after{content:"";position:absolute;inset:0;border:2px solid var(--ink);border-radius:inherit;pointer-events:none}
@@ -417,7 +417,7 @@ html.js .fr-inv-head{padding-inline-end:var(--space-loose)}
 .fr-inv-row:hover .fr-inv-tools,.fr-inv-row:focus-within .fr-inv-tools{opacity:1}
 .fr-inv-row .fr-inv-actions{display:flex;gap:var(--space-tight);margin:0}
 .fr-inv-row .fr-button{min-block-size:2.25rem;padding-block:0;padding-inline:var(--space-snug);font-size:var(--type-label-size)}
-@media (hover:none){.fr-inv-row{grid-template-rows:auto minmax(0,1fr) auto auto}.fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0;opacity:1}}
+@media (hover:none){.fr-inv-row{grid-template-rows:auto minmax(0,1fr) auto auto}.fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0;background:none;opacity:1}}
 html:not(.js) .fr-inv-row{grid-template-rows:auto minmax(0,1fr) auto auto}
 html:not(.js) .fr-inv-row .fr-inv-tools{position:static;grid-row:4;padding:0;opacity:1}
 html:not(.js) .fr-inv-row .fr-inv-link{display:block}
