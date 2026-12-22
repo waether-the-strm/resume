@@ -87,6 +87,52 @@ test.describe("what the cover reports about its own use", () => {
     expect(JSON.stringify(sent)).not.toContain("Mozilla")
   })
 
+  test("a tagged link: the visit keeps the registry's tags; the bar loses them", async ({
+    page,
+  }) => {
+    await asVisitor(page)
+    const sent = batches(page)
+    const pages: Record<string, unknown>[] = []
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/page") {
+        pages.push(JSON.parse(request.postData() ?? "{}") as Record<string, unknown>)
+      }
+    })
+    await page.goto(
+      `${PATH}?utm_source=linkedin&utm_medium=post&utm_campaign=premiere-2027-01&keep=1#x`
+    )
+    // The tags leave the address bar; another parameter and the hash stay.
+    await expect.poll(() => page.evaluate(() => location.search + location.hash)).toBe("?keep=1#x")
+    const answered = page.waitForResponse((response) => response.url().endsWith(API))
+    await page.mouse.move(200, 200)
+    await answered
+    expect(sent[0]?.events[0]?.t).toBe("visit")
+    expect(sent[0]?.events[0]?.f).toMatchObject({
+      source: "linkedin",
+      medium: "post",
+      campaign: "premiere-2027-01",
+    })
+    // The page view read the address before it was cleaned.
+    await expect.poll(() => pages.length).toBe(1)
+    expect(pages[0]?.url).toBe(
+      `${PATH}?utm_source=linkedin&utm_medium=post&utm_campaign=premiere-2027-01`
+    )
+  })
+
+  test("an unknown tag is not in the batch", async ({ page }) => {
+    await asVisitor(page)
+    const sent = batches(page)
+    await page.goto(`${PATH}?utm_source=LinkedIn&utm_medium=someone&utm_campaign=acme-corp`)
+    await expect.poll(() => page.evaluate(() => location.search)).toBe("")
+    const answered = page.waitForResponse((response) => response.url().endsWith(API))
+    await page.mouse.move(200, 200)
+    await answered
+    const visit = sent[0]?.events[0]?.f ?? {}
+    expect(visit).not.toHaveProperty("source")
+    expect(visit).not.toHaveProperty("medium")
+    expect(visit).not.toHaveProperty("campaign")
+  })
+
   test("leaving without a touch still says so, as the page is hidden", async ({ page }) => {
     await asVisitor(page)
     // The last batch goes by a beacon, whose body the runner does not show: it is read here.

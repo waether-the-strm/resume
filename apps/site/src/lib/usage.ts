@@ -6,10 +6,14 @@
 //   - a field is one of a fixed set of words, a whole number within bounds, or yes/no;
 //   - no free text, except the two fields of `error`, which are cut short and name our own code;
 //   - nothing that names a person, a device or a place, and nothing that joins two visits. The one
-//     place is the visit's country, two letters the Worker writes (ADR 0022, amended).
+//     place is the visit's country, two letters the Worker writes (ADR 0022, amended);
+//   - a link's tags (`source`, `medium`, `campaign`) are words of the registry, `campaigns.ts`.
 // A visit is one load of a page. Its id is random, made in the page, kept nowhere.
 
-/** The version of the batch the browser sends. */
+import { CAMPAIGN_VALUES, MEDIUM_VALUES, SOURCE_VALUES } from "./campaigns.ts"
+
+/** The version of the batch the browser sends. A new optional field does not move it: a field
+ *  the Worker does not know is dropped, not refused (`parseBatch`). */
 export const USAGE_VERSION = 1
 export const USAGE_PATH = "/api/usage"
 /** The pages that report. */
@@ -76,6 +80,11 @@ export const USAGE_EVENTS = {
     sound: "bool",
     lang: ["en", "pl", "no"],
     ref: ["direct", "search", "social", "internal", "other"],
+    /** The link's tags (#530), read from the address the visit arrived with: only values of the
+     *  registry (`campaigns.ts`). A tag names a channel or a campaign, never a person. */
+    source: SOURCE_VALUES,
+    medium: MEDIUM_VALUES,
+    campaign: CAMPAIGN_VALUES,
     browser: { text: 24 },
     os: { text: 16 },
     country: { text: 2 },

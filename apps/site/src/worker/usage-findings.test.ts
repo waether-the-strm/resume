@@ -321,3 +321,32 @@ test("the text for an AI: aggregates only, no visit id", () => {
   assert.match(usageBrief(find(rows, "phone")), /Device filter: phones only/)
   assert.doesNotMatch(JSON.stringify(find(rows)), /samplevisit/)
 })
+
+test("visits by tagged link: source and campaign, with what they did", () => {
+  const f = findUsage(usageFixtureRows(), { days: 30, now: NOW, device: "all" })
+  assert.ok(f.campaigns.length > 0)
+  const tagged = usageFixtureRows().filter(
+    (r) =>
+      r.type === "visit" && (r.payload.source !== undefined || r.payload.campaign !== undefined)
+  )
+  assert.equal(
+    f.campaigns.reduce((a, c) => a + c.visits, 0),
+    new Set(tagged.map((r) => r.visit)).size
+  )
+  for (const c of f.campaigns) {
+    assert.ok(c.pressed <= c.visits && c.played <= c.visits)
+    assert.ok(c.source === "none" || c.source.length > 0)
+  }
+  assert.ok(f.campaigns.some((c) => c.campaign === "premiere-2027-01"))
+  assert.ok(f.campaigns.some((c) => c.campaign === "none"))
+  assert.match(usageBrief(f), /VISITS BY TAGGED LINK/)
+  // No tagged visit: no lines.
+  const plain = usageFixtureRows().map((r) => {
+    if (r.type !== "visit") return r
+    const { source: _s, medium: _m, campaign: _c, ...payload } = r.payload
+    return { ...r, payload }
+  })
+  const none = findUsage(plain, { days: 30, now: NOW, device: "all" })
+  assert.deepEqual(none.campaigns, [])
+  assert.doesNotMatch(usageBrief(none), /TAGGED LINK/)
+})

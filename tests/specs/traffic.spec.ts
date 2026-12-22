@@ -150,10 +150,12 @@ test.describe("traffic: page views through the site's own endpoint", () => {
       Object.defineProperty(Navigator.prototype, "globalPrivacyControl", { get: () => true })
     })
     const { reports } = watch(page, new URL(baseURL!).origin)
-    await page.goto("/cv/")
+    await page.goto("/cv/?utm_source=mail&x=1#work")
     await settle(page)
     expect(await senderAfterLoad(page), "the sender loaded and held back").toBe(true)
     expect(reports).toEqual([])
+    // Held back, the sender still takes the link's tags out of the address bar (#530).
+    expect(await page.evaluate(() => location.search + location.hash)).toBe("?x=1#work")
   })
 
   test("a browser driven by a program posts nothing", async ({ page, baseURL }) => {

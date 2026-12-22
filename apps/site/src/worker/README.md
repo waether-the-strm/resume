@@ -105,6 +105,16 @@ behind the panel's password. `stage` is `production` (the default), `preview` or
 1 to 180, 30 by default. The answer is `{ stage, days, rows }` oldest first, at most 20 000. When
 migration 0005 is not applied the export answers 503 in JSON. The panel's footer links to it.
 
+Tagged links (#530): the `visit` event carries `source`, `medium` and `campaign` when the visit
+arrived by a link with `utm_` tags that the registry (`../lib/campaigns.ts`; what each means is
+`../lib/campaign-meanings.ts`, for the room only) knows; any other value is dropped by the tracker
+and by the contract. The tracker reads them as it starts, before the page's load; the traffic
+sender, after the load, reads the address for its page view and then takes the `utm_` parameters out
+of the address bar (`cleanTags`), keeping every other parameter and the hash. The Audience and
+health tab counts visits by source and campaign (only when there are any; the text copied for an AI
+gains the same lines) and ends with "Make a tagged link", a builder fed from the registry, always on
+production's origin.
+
 Reading the rows: a visit may have several `leave` rows (a tab hidden and shown again). `activeMs`
 is cumulative, so the last one (the largest `atMs`) is the visit's end; its `atMs` counts the time
 away too, which is why it can be hours. Past eight `leave` rows a visit sends no more.
