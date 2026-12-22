@@ -212,12 +212,12 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
     // perf-budget.ts). The reading above is taken first, as it always was (layout shift and paint
     // are those of the first scene on show); then the page is given the time to fetch the chunk,
     // and only the resource timings are read again, so the chunk is in them.
-    let late: { resources: RawMeasurement["resources"]; cls: number } | undefined
-    if (state === "tour") {
-      await expect(page.locator(".intro")).toBeVisible({ timeout: 20_000 })
-      await page.waitForLoadState("networkidle")
-      late = await readLate(page)
-    }
+    // The finished page too: the traffic sender (#528) loads at idle after the page's load, and
+    // its response may come in after the reading. A script is a script there, whenever it was
+    // asked for (`assemble`); its paint and layout shift stay those of the first reading.
+    if (state === "tour") await expect(page.locator(".intro")).toBeVisible({ timeout: 20_000 })
+    await page.waitForLoadState("networkidle")
+    const late = await readLate(page)
     const sample = assemble(
       path,
       {
@@ -227,7 +227,7 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
         lcpMs: reading.lcpMs,
         navigation: reading.navigation,
         loadStartMs: reading.loadStartMs,
-        resources: late?.resources ?? reading.resources,
+        resources: late.resources,
         responses,
       },
       state
@@ -235,7 +235,7 @@ async function measure(page: Page, state: PageState, path: PagePath): Promise<Sa
     if (!reading.observed) sample.gaps.push(`${state} ${path} layout-shift observer did not run`)
     sample.notes.push(`${state} ${path} layout-shift entries observed: ${reading.shiftCount}`)
     if (state === "tour") sample.notes.push(`${state} ${path} ${reading.tourStatus}`)
-    if (late) {
+    if (state === "tour") {
       // The opening question's own lines arrive after that moment and move each other: reported,
       // not budgeted (the budget is the first scene on show).
       sample.notes.push(
