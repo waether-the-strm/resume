@@ -149,6 +149,8 @@
   --segs-fade: var(--space-section);
   --segs-on: var(--accent-fill);
   --segs-on-ink: var(--on-accent);
+  --segs-slide: var(--motion-move);
+  --segs-ease: var(--ease-out);
 
   /* paths: ways out of a panel */
   --paths-pad: 15px;

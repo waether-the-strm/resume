@@ -15,6 +15,12 @@
  * track, kept by the page's script; without it the cut option is the hint). The script also
  * scrolls the chosen option into view.
  *
+ * With the script, the chosen option's fill is one shape, `ui-segs__thumb`, that slides and
+ * resizes from the old option to the new one (`--segs-slide`), with each label lit exactly where
+ * the thumb covers it. It sits inside the track, so it scrolls with the row. The script places it
+ * without motion on load and on a resize (`data-thumb="still"`). Without the script the chosen
+ * option fills itself; under reduced motion the tokens make the move instant.
+ *
  * Radii (the strm-ui skill, "Radii and nesting"): every option is a soft rectangle, never a pill
  * in a pill, and the frame's corner is computed from it, so the first and the last option sit in
  * the frame's corners concentrically, at any height.
@@ -42,6 +48,7 @@
 }
 
 .ui-segs__track {
+  position: relative;
   display: flex;
   gap: var(--segs-gap);
   min-inline-size: 0;
@@ -101,6 +108,12 @@
     background-color var(--motion-micro) var(--ease-out);
 }
 
+/* Labels sit over the thumb. */
+.ui-segs__item {
+  position: relative;
+  z-index: 1;
+}
+
 .ui-segs__item:hover {
   color: var(--ink);
 }
@@ -113,4 +126,81 @@
 .ui-segs__item:is([aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
   background: var(--segs-on);
   color: var(--segs-on-ink);
+}
+
+/*
+ * The sliding fill. The script sets the chosen option's place in the track on the track
+ * (--segs-x, --segs-w) and each option's own start (--segs-at). The track transitions the two
+ * registered lengths; the thumb moves by them, and every label draws its text in two colours
+ * split exactly at the thumb's edges (a gradient clipped to the text), so a label is readable in
+ * every frame: light where the thumb is under it, quiet where it is not. Only paint changes; the
+ * thumb's width is one absolutely placed box, and its corners stay true (a `scale` would bend
+ * them).
+ */
+@property --segs-x {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --segs-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.ui-segs__track:has(> .ui-segs__thumb) {
+  --segs-x: 0px;
+  --segs-w: 0px;
+  transition:
+    --segs-fade-start var(--motion-micro) var(--ease-out),
+    --segs-fade-end var(--motion-micro) var(--ease-out),
+    --segs-x var(--segs-slide) var(--segs-ease),
+    --segs-w var(--segs-slide) var(--segs-ease);
+}
+
+.ui-segs__thumb {
+  --segs-y: 0px;
+  --segs-h: 0px;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 0;
+  inline-size: var(--segs-w);
+  block-size: var(--segs-h);
+  translate: var(--segs-x) var(--segs-y);
+  border-radius: var(--segs-radius);
+  background: var(--segs-on);
+  pointer-events: none;
+}
+
+.ui-segs__track:has(> .ui-segs__thumb) > .ui-segs__item {
+  --segs-at: 0px;
+  --segs-label: var(--ink-mute);
+  --segs-a: calc(var(--segs-x) - var(--segs-at));
+  --segs-b: calc(var(--segs-a) + var(--segs-w));
+  background: linear-gradient(
+      to right,
+      var(--segs-label) var(--segs-a),
+      var(--segs-on-ink) var(--segs-a),
+      var(--segs-on-ink) var(--segs-b),
+      var(--segs-label) var(--segs-b)
+    )
+    padding-box;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  transition: none;
+}
+
+.ui-segs__track:has(> .ui-segs__thumb) > .ui-segs__item * {
+  color: transparent;
+}
+
+.ui-segs__track:has(> .ui-segs__thumb) > .ui-segs__item:hover {
+  --segs-label: var(--ink);
+}
+
+.ui-segs__track[data-thumb="still"] {
+  transition: none;
 }
