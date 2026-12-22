@@ -1,4 +1,4 @@
-# 0028. Invitations can be deleted from the panel, and their rows are kept
+# 0029. Invitations can be deleted from the panel, and their rows are kept
 
 Status: accepted, 22 Dec 2026. Decided by Jan on #532, after using the Invitations room.
 

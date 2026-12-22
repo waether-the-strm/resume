@@ -139,7 +139,7 @@ export function renderPage(report: FeedbackReport, options: PageOptions = {}): s
   const room = options.room ?? "notes"
   const roomModel = ROOMS.find((r) => r.id === ROOM_ID[room]) ?? null
   const invites = options.invites === undefined ? [] : options.invites
-  // A deleted invitation counts nowhere (ADR 0028); the Invitations room lists it on its own.
+  // A deleted invitation counts nowhere (ADR 0029); the Invitations room lists it on its own.
   const kept = invites?.filter((invite) => !invite.deletedAt) ?? null
   const url = options.url ?? new URL(roomModel?.path ?? "/_/feedback/", "https://strm.dev")
   const common = {

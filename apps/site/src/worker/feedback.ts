@@ -1,7 +1,7 @@
 // The private review of testing notes (#174): GET /_/feedback/, GET /_/api/feedback-list,
 // DELETE /_/api/feedback/<sessionId>. The invitations for testers (#291): GET and POST
 // /_/api/invites, DELETE /_/api/invites/<key> (revoke), POST /_/api/invites/<key>/restore, and
-// POST /_/api/invites/<key>/delete (a revoked one; 503 before migration 0007, ADR 0028), and POST
+// POST /_/api/invites/<key>/delete (a revoked one; 503 before migration 0007, ADR 0029), and POST
 // /_/api/invites/revoke|restore|delete with `{ keys }` for many at once (#532). The usage rows
 // (#414): GET /_/api/usage.json.
 // Everything goes through `authorize` first, and every answer, errors included, carries the

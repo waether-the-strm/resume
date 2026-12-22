@@ -13,7 +13,7 @@ export interface Invite {
   firstSeenAt: string | null
   lastSeenAt: string | null
   revokedAt: string | null
-  /** Set when a revoked invitation was deleted (ADR 0028). Absent until migration 0007 is applied. */
+  /** Set when a revoked invitation was deleted (ADR 0029). Absent until migration 0007 is applied. */
   deletedAt?: string | null
 }
 
