@@ -74,6 +74,9 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
 
 - **#520, reduced motion:** live in `v2.0.8`. Left, before the premiere: the motion setting in the
   home page's menu, since the cover and its menu go away.
+- **The pair stands 12 s** (was 3.5 s; on `rebuild`, not released): it waits for real inactivity,
+  and a resting mouse or a hidden page holds it. Its idle merges' `openMs` tell the two apart; Jan's
+  own reading waits for more visits (#539).
 - **#462, two tests the retry named:** a first sign of a person the test did not make
   (`usage.spec.ts:47`) and A13's lost spark, which may be the page's; first steps on the issue.
 - **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**
