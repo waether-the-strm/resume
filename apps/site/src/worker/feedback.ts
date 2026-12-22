@@ -1,7 +1,8 @@
 // The private review of testing notes (#174): GET /_/feedback/, GET /_/api/feedback-list,
 // DELETE /_/api/feedback/<sessionId>. The invitations for testers (#291): GET and POST
 // /_/api/invites, DELETE /_/api/invites/<key> (revoke), POST /_/api/invites/<key>/restore, and
-// POST /_/api/invites/revoke|restore with `{ keys }` for many at once (#532). The usage rows
+// POST /_/api/invites/<key>/delete (a revoked one; 503 before migration 0007, ADR 0028), and POST
+// /_/api/invites/revoke|restore|delete with `{ keys }` for many at once (#532). The usage rows
 // (#414): GET /_/api/usage.json.
 // Everything goes through `authorize` first, and every answer, errors included, carries the
 // private headers.
@@ -15,6 +16,7 @@ import { countsOf } from "./private-overview.ts"
 import { privatePrefix } from "../lib/stage.ts"
 import {
   d1Invites,
+  DeleteUnavailable,
   inviteStatus,
   readKey,
   type Invite,
@@ -53,11 +55,13 @@ export const INVITES_PATH = "/_/api/invites"
 const INVITES_PREFIX = "/_/api/invites/"
 const MAX_INVITE_NOTE = 200
 const MAX_BODY = 4_000
+const NOT_MIGRATED = "Deleting is not available yet: migration 0007 has not been applied."
 /** How many invitations one bulk request may name; the body limit follows from it. */
 const MAX_KEYS = 500
 const MAX_KEYS_BODY = 10_000
-const BULK_ACTIONS = ["revoke", "restore"] as const
+const BULK_ACTIONS = ["revoke", "restore", "delete"] as const
 type BulkAction = (typeof BULK_ACTIONS)[number]
+const PAST = { revoke: "revoked", restore: "restored", delete: "deleted" } as const
 
 /** An invitation as the panel reads it: the row, its status and the time of its newest note. */
 export type InviteView = Invite & { status: InviteStatus; feedbackAt: string | null }
@@ -188,7 +192,9 @@ async function invitesRoute(
     if (request.method === "GET" || request.method === "HEAD") {
       const report = await loadReport(db, new Date(), config)
       const feedback = feedbackTimes(report)
-      const invites = (await store.list()).map((invite) => view(invite, feedback))
+      const invites = (await store.list())
+        .filter((invite) => !invite.deletedAt)
+        .map((invite) => view(invite, feedback))
       return json(200, { invites })
     }
     if (request.method !== "POST") return json(405, { error: "method" })
@@ -213,7 +219,9 @@ async function invitesRoute(
     return bulkRoute(request, store, bulk)
   }
 
-  if (action !== undefined && action !== "restore") return json(404, { error: "not found" })
+  if (action !== undefined && action !== "restore" && action !== "delete") {
+    return json(404, { error: "not found" })
+  }
   if (request.method !== (action === undefined ? "DELETE" : "POST")) {
     return json(405, { error: "method" })
   }
@@ -225,9 +233,14 @@ async function invitesRoute(
     // A malformed escape is an unknown key.
   }
   const key = readKey(decoded)
-  const act = action === undefined ? "revoke" : "restore"
-  if (!key || !(await store[act](key))) return json(404, { error: "not found" })
-  return json(200, act === "revoke" ? { revoked: true } : { restored: true })
+  const act: BulkAction = action ?? "revoke"
+  try {
+    if (!key || !(await store[act](key))) return json(404, { error: "not found" })
+  } catch (error) {
+    if (error instanceof DeleteUnavailable) return json(503, { error: NOT_MIGRATED })
+    throw error
+  }
+  return json(200, { [PAST[act]]: true })
 }
 
 /** One request for many invitations. Answers which keys were done and which were not. */
@@ -245,7 +258,8 @@ async function bulkRoute(
     let ok = false
     try {
       ok = key !== "" && (await store[action](key))
-    } catch {
+    } catch (error) {
+      if (error instanceof DeleteUnavailable) return json(503, { error: NOT_MIGRATED })
       console.log(JSON.stringify({ error: `invite_${action}_failed` }))
     }
     if (ok) done.push(key)

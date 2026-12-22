@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page, type Route } from "@playwright/test"
 import { buildReport } from "../../apps/site/src/worker/feedback-data.ts"
 import { fixtureConfig, fixtureRows } from "../../apps/site/src/worker/feedback-fixture.ts"
@@ -5,9 +6,25 @@ import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
 import type { InviteView } from "../../apps/site/src/worker/feedback.ts"
 
 // The invitations as cards (#363): the grid, the filter that dims, "Hide dimmed", the actions; the
-// Active and Revoked views, restore and many at once (#532).
+// Active and Revoked views, restore and many at once, delete, the deleted list and the way to a
+// session (#532).
 
-const report = buildReport(fixtureRows(), new Date("2026-12-14T09:00:00Z"), fixtureConfig)
+// Pia's key is on Ada's note and on one more session without a note.
+const rows = [
+  ...fixtureRows().map((row) =>
+    row.session_id === "fixture-ada" && row.event === "feedback_submitted"
+      ? { ...row, payload: JSON.stringify({ ...JSON.parse(row.payload), inviteKey: "CCCCCC" }) }
+      : row
+  ),
+  {
+    id: 9001,
+    received_at: "2026-12-14 08:30:00",
+    event: "session_start",
+    session_id: "fixture-again",
+    payload: JSON.stringify({ inviteKey: "CCCCCC" }),
+  },
+]
+const report = buildReport(rows, new Date("2026-12-14T09:00:00Z"), fixtureConfig)
 
 const invite = (over: Partial<InviteView>): InviteView => ({
   key: "AAAAAA",
@@ -36,6 +53,7 @@ const invites: InviteView[] = [
   invite({
     key: "CCCCCC",
     name: "Pia Answered",
+    note: "Sent by mail after the talk, a long line",
     variant: "a",
     status: "feedback",
     firstSeenAt: "2026-12-15 10:00:00",
@@ -59,7 +77,11 @@ const invites: InviteView[] = [
   }),
 ]
 
-async function serve(page: Page, address = "/_/feedback/invites/"): Promise<void> {
+async function serve(
+  page: Page,
+  address = "/_/feedback/invites/",
+  list: InviteView[] = invites
+): Promise<void> {
   await page.goto("/")
   const href = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => {
     for (const link of links) {
@@ -75,17 +97,17 @@ async function serve(page: Page, address = "/_/feedback/invites/"): Promise<void
       status: 200,
       contentType: "text/html; charset=utf-8",
       body: renderPage(report, {
-        room: "invites",
+        room: new URL(route.request().url()).pathname.includes("/invites/") ? "invites" : "notes",
         stylesheet: href,
         config: fixtureConfig,
-        invites,
+        invites: list,
         url: new URL(route.request().url()),
       }),
     })
   })
   await page.goto(address)
   // The room is the section itself: no fold to open first.
-  await expect(page.locator("#fr-invites")).toBeVisible()
+  await expect(page.locator(".pf-title")).toBeVisible()
 }
 
 const cards = (page: Page) => page.locator("#fr-inv-list .fr-inv-row")
@@ -270,7 +292,7 @@ test.describe("views, restore and many at once", () => {
     const row = page.locator('.fr-inv-row[data-key="DDDDDD"]')
     // The view says revoked; the card shows what it would go back to.
     await expect(row.locator('[data-slot="was"]')).toHaveText("not opened")
-    await expect(row.getByRole("button")).toHaveText(["Restore"])
+    await expect(row.getByRole("button")).toHaveText(["Restore", "Delete"])
 
     const asked = await answer(page)
     await row.hover()
@@ -340,7 +362,7 @@ test.describe("views, restore and many at once", () => {
     await serve(page, "/_/feedback/invites/?view=revoked")
     const asked = await answer(page)
     await every(page).check()
-    await expect(bar(page).getByRole("button")).toHaveText(["Restore", "Clear selection"])
+    await expect(bar(page).getByRole("button")).toHaveText(["Restore", "Delete", "Clear selection"])
     await bar(page).getByRole("button", { name: "Restore" }).click()
     await expect(cards(page)).toHaveCount(0)
     expect(asked).toEqual(['POST restore {"keys":["DDDDDD"]}'])
@@ -352,6 +374,122 @@ test.describe("views, restore and many at once", () => {
     await expect(page.locator(".fr-inv-row.is-off")).toHaveCount(3)
   })
 })
+
+const revoked = (key: string, name: string, over: Partial<InviteView> = {}): InviteView =>
+  invite({ key, name, status: "revoked", revokedAt: "2026-12-16 11:00:00", ...over })
+const three = [
+  invite({ key: "AAAAAA", name: "Ann Live" }),
+  revoked("DDDDDD", "Rolf"),
+  revoked("FFFFFF", "Mia"),
+  revoked("GGGGGG", "Tor"),
+  revoked("HHHHHH", "Ela", { deletedAt: "2026-12-18 09:00:00" }),
+]
+
+for (const [width, height] of [
+  [1280, 800],
+  [390, 844],
+] as const) {
+  test.describe(`delete and sessions at ${width}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: width === 390 })
+    const revokedView = "/_/feedback/invites/?view=revoked"
+    const dialog = (page: Page) => page.locator("dialog#confirm")
+    const goneLink = (page: Page) => page.locator("#fr-inv-gonelink a")
+
+    test("delete one, then many: one question each, naming the count", async ({ page }) => {
+      await serve(page, revokedView, three)
+      const asked = await answer(page)
+      await expect(goneLink(page)).toHaveText("Deleted (1)")
+      const row = page.locator('.fr-inv-row[data-key="DDDDDD"]')
+      await row.hover()
+      await row.getByRole("button", { name: /^Delete/ }).click()
+      await expect(dialog(page)).toContainText("Delete 1 invitation for good?")
+      await dialog(page).getByRole("button", { name: "Keep it" }).click()
+      expect(asked).toEqual([])
+      await row.getByRole("button", { name: /^Delete/ }).click()
+      await dialog(page).getByRole("button", { name: "Delete 1 invitation" }).click()
+      await expect(row).toHaveCount(0)
+      await expect(goneLink(page)).toHaveText("Deleted (2)")
+
+      await every(page).check()
+      await bar(page).getByRole("button", { name: "Delete" }).click()
+      await expect(dialog(page)).toContainText("Delete 2 invitations for good?")
+      await expect(dialog(page)).toContainText(
+        "Their links never work again; their notes and sessions stay."
+      )
+      await dialog(page).getByRole("button", { name: "Delete 2 invitations" }).click()
+      await expect(cards(page)).toHaveCount(0)
+      expect(asked).toEqual(["POST DDDDDD/delete", 'POST delete {"keys":["FFFFFF","GGGGGG"]}'])
+      await expect(goneLink(page)).toHaveText("Deleted (4)")
+      await expect(views(page)).toHaveText(["Active 1", "Revoked 0"])
+      await expect(page.locator("#fr-inv-answer")).toHaveText("1")
+    })
+
+    test("before the migration the refusal says why, and the card stays", async ({ page }) => {
+      await serve(page, revokedView, three)
+      await page.route("**/_/api/invites/**", (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "Deleting is not available yet." }),
+        })
+      )
+      await every(page).check()
+      await bar(page).getByRole("button", { name: "Delete" }).click()
+      await dialog(page).getByRole("button", { name: "Delete 3 invitations" }).click()
+      await expect(page.locator("#fr-inv-status")).toHaveText("Deleting is not available yet.")
+      await expect(cards(page)).toHaveCount(3)
+    })
+
+    test("the deleted list is one link away, plain, with a way back", async ({ page }) => {
+      await serve(page, revokedView, three)
+      await goneLink(page).click()
+      await expect(page).toHaveURL(/\?view=deleted$/)
+      const gone = page.locator(".fr-inv-gone")
+      await expect(gone).toHaveCount(1)
+      await expect(gone).toContainText("Ela")
+      await expect(gone).toContainText("Deleted 18 Dec 2026")
+      await expect(page.locator(".fr-inv-gonelist").getByRole("button")).toHaveCount(0)
+      await expect(cards(page)).toHaveCount(0)
+      await expect(every(page)).toBeHidden()
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+      ).toBe(true)
+      expect((await new AxeBuilder({ page }).include("#fr-invites").analyze()).violations).toEqual(
+        []
+      )
+      await page.getByRole("link", { name: "Back to revoked" }).click()
+      await expect(cards(page)).toHaveCount(3)
+    })
+
+    test("a card with sessions leads to them; the Notes room is filtered and says so", async ({
+      page,
+    }) => {
+      const errors: string[] = []
+      page.on("pageerror", (error) => errors.push(error.message))
+      await serve(page)
+      await expect(page.locator(".fr-inv-notelink")).toHaveCount(1)
+      const link = page.locator('.fr-inv-row[data-key="CCCCCC"] .fr-inv-notelink')
+      await page.locator('.fr-inv-row[data-key="CCCCCC"]').hover()
+      await expect(link).toHaveText("Sessions (2)")
+      await link.click()
+      await expect(page).toHaveURL(/\/_\/feedback\/\?invite=CCCCCC$/)
+      await expect(page.locator(".fr-invite-on")).toContainText(
+        "Showing one invitation: Pia Answered. 1 note, 1 session without a note."
+      )
+      await expect(page.locator("article.fr-card")).toHaveCount(1)
+      await expect(page.locator(".fr-silent-row")).toHaveCount(1)
+      await expect(page.locator(".fr-silent-row")).toBeVisible()
+      await expect(page.locator(".fr-status, .fr-filters, #variants")).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true
+      )
+      expect((await new AxeBuilder({ page }).include(".fr").analyze()).violations).toEqual([])
+      await page.getByRole("link", { name: "Show every note" }).click()
+      await expect(page.locator(".fr-invite-on")).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+  })
+}
 
 test.describe("the invitation cards at 390", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })

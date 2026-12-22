@@ -11,7 +11,8 @@ import {
 import { parseEvent } from "@strm/feedback"
 import { fixtureConfig, fixtureRows } from "./feedback-fixture.ts"
 import { handleFeedback, isFeedbackPath, type FeedbackEnv } from "./feedback.ts"
-import { memoryInvites, type Invite, type InviteStore } from "./invites.ts"
+import { DeleteUnavailable, memoryInvites, type Invite, type InviteStore } from "./invites.ts"
+import { checkTesterPath } from "./tester-path.ts"
 
 const PASSWORD = "correct horse"
 const AUTH = `Basic ${btoa(`jan:${PASSWORD}`)}`
@@ -107,6 +108,8 @@ test("each route answers 401 without credentials, and the answer is private", as
     ["POST", "/_/api/invites", { name: "Bo" }],
     ["DELETE", "/_/api/invites/7KQ2MX"],
     ["POST", "/_/api/invites/7KQ2MX/restore"],
+    ["POST", "/_/api/invites/7KQ2MX/delete"],
+    ["POST", "/_/api/invites/delete", { keys: ["7KQ2MX"] }],
     ["POST", "/_/api/invites/revoke", { keys: ["7KQ2MX"] }],
     ["POST", "/_/api/invites/restore", { keys: ["7KQ2MX"] }],
   ]
@@ -354,7 +357,12 @@ test("revoke and restore many: one request, and it says which were done", async 
 
 test("restore and the bulk routes refuse a foreign Origin", async () => {
   const store = memoryInvites([invite({ revokedAt: "2026-12-16 11:00:00" })])
-  for (const path of ["/_/api/invites/7KQ2MX/restore", "/_/api/invites/restore"]) {
+  for (const path of [
+    "/_/api/invites/7KQ2MX/restore",
+    "/_/api/invites/restore",
+    "/_/api/invites/7KQ2MX/delete",
+    "/_/api/invites/delete",
+  ]) {
     const response = await call("POST", path, store, {
       body: { keys: ["7KQ2MX"] },
       origin: "https://evil.example",
@@ -362,4 +370,52 @@ test("restore and the bulk routes refuse a foreign Origin", async () => {
     assert.equal(response.status, 403, path)
   }
   assert.notEqual((await store.find("7KQ2MX"))?.revokedAt, null)
+})
+
+const gate = async (key: string, store: InviteStore) => {
+  const checked = await checkTesterPath(new Request(`https://strm.dev/t/?k=${key}`), store)
+  return "refuse" in checked ? checked.refuse.status : 200
+}
+
+test("delete: only a revoked one; gone from the list, never restored, its link stays closed", async () => {
+  const store = memoryInvites([invite({ key: "AAAAAA" }), invite({ key: "BBBBBB" })])
+  assert.equal((await call("POST", "/_/api/invites/AAAAAA/delete", store)).status, 404, "live")
+  assert.equal(await gate("AAAAAA", store), 200)
+  await store.revoke("AAAAAA")
+  const response = await call("POST", "/_/api/invites/AAAAAA/delete", store)
+  assert.deepEqual(await response.json(), { deleted: true })
+  const list = (await (await call("GET", "/_/api/invites", store)).json()) as { invites: Invite[] }
+  assert.deepEqual(
+    list.invites.map((i) => i.key),
+    ["BBBBBB"]
+  )
+  assert.equal((await call("POST", "/_/api/invites/AAAAAA/restore", store)).status, 404)
+  assert.equal(await gate("AAAAAA", store), 302)
+})
+
+test("delete many says which were done", async () => {
+  const store = memoryInvites([
+    invite({ key: "AAAAAA", revokedAt: "2026-12-16 11:00:00" }),
+    invite({ key: "BBBBBB" }),
+  ])
+  const body = { keys: ["AAAAAA", "BBBBBB"] }
+  const response = await call("POST", "/_/api/invites/delete", store, { body })
+  assert.deepEqual(await response.json(), { done: ["AAAAAA"], failed: ["BBBBBB"] })
+})
+
+test("before migration 0007 the delete routes answer 503 in words", async () => {
+  const store: InviteStore = {
+    ...memoryInvites([invite({ revokedAt: "2026-12-16 11:00:00" })]),
+    delete: async () => {
+      throw new DeleteUnavailable()
+    },
+  }
+  for (const [path, body] of [
+    ["/_/api/invites/7KQ2MX/delete", undefined],
+    ["/_/api/invites/delete", { keys: ["7KQ2MX"] }],
+  ] as const) {
+    const response = await call("POST", path, store, { body })
+    assert.equal(response.status, 503, path)
+    assert.match(((await response.json()) as { error: string }).error, /migration 0007/)
+  }
 })

@@ -140,40 +140,98 @@ test("a hostile name and note cannot close a tag or the script", () => {
   assert.ok(!data.slice(0, data.indexOf("</script>")).includes(hostile))
 })
 
-test("an invitation with feedback links to its note, and a revoked one keeps that link", () => {
-  const rows = keyed("CCCCCC")
-  const html = section(
-    page(
-      [
-        invite({
-          key: "CCCCCC",
-          name: "Ada",
-          status: "feedback",
-          feedbackAt: "2026-12-14T08:06:00Z",
-        }),
-        invite({ key: "EEEEEE", name: "Quiet", status: "opened" }),
-      ],
-      rows
-    )
-  )
-  assert.ok(html.includes('class="fr-inv-notelink" href="/_/feedback/#note-sub-ada-0001"'))
-  assert.equal((html.match(/fr-inv-notelink/g) ?? []).length, 1)
-  const revoked = section(
-    page(
-      [invite({ key: "CCCCCC", status: "revoked", revokedAt: "2026-12-16 11:00:00" })],
-      rows,
-      "?view=revoked"
-    )
-  )
-  assert.ok(revoked.includes("fr-inv-notelink"))
-  // Under a persona filter the hash may point at a hidden card, so the link asks for the note.
-  const filtered = renderPage(report(rows), {
-    room: "invites",
-    config: fixtureConfig,
-    persona: "founder",
-    invites: [invite({ key: "CCCCCC", status: "feedback", feedbackAt: "2026-12-14T08:06:00Z" })],
-  })
-  assert.ok(section(filtered).includes('href="/_/feedback/?note=sub-ada-0001"'))
+const sessionLinks = (html: string): (string | undefined)[][] =>
+  [...html.matchAll(/class="fr-inv-notelink" href="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]])
+
+test("a key with one note and nothing else links to the note; more goes to the filtered Notes", () => {
+  const live = [
+    invite({ key: "CCCCCC", status: "feedback", feedbackAt: "2026-12-14T08:06:00Z" }),
+    invite({ key: "EEEEEE", name: "Quiet", status: "opened" }),
+  ]
+  assert.deepEqual(sessionLinks(section(page(live, keyed("CCCCCC")))), [
+    ["/_/feedback/?note=sub-ada-0001", "Sessions (1)"],
+  ])
+  // A second session under the key, with no note: the link leads to both.
+  const two: Row[] = [
+    ...keyed("CCCCCC"),
+    {
+      id: 9001,
+      received_at: "2026-12-14 08:30:00",
+      event: "session_start",
+      session_id: "fixture-again",
+      payload: JSON.stringify({ inviteKey: "CCCCCC" }),
+    },
+  ]
+  assert.deepEqual(sessionLinks(section(page(live, two))), [
+    ["/_/feedback/?invite=CCCCCC", "Sessions (2)"],
+  ])
+  const gone = [invite({ key: "CCCCCC", status: "revoked", revokedAt: "2026-12-16 11:00:00" })]
+  assert.equal(sessionLinks(section(page(gone, two, "?view=revoked"))).length, 1)
+})
+
+test("the Notes room filtered to one invitation says so, and can be cleared", () => {
+  const two: Row[] = [
+    ...keyed("CCCCCC"),
+    {
+      id: 9001,
+      received_at: "2026-12-14 08:30:00",
+      event: "session_start",
+      session_id: "fixture-again",
+      payload: JSON.stringify({ inviteKey: "CCCCCC" }),
+    },
+  ]
+  const notes = (search: string) =>
+    renderPage(report(two), {
+      config: fixtureConfig,
+      invites: [invite({ key: "CCCCCC", name: "Pia" })],
+      url: new URL(`https://strm.dev/_/feedback/${search}`),
+    })
+  const html = notes("?invite=CCCCCC")
+  assert.ok(html.includes("Showing one invitation: Pia. 1 note, 1 session without a note."))
+  assert.ok(html.includes('<a href="/_/feedback/">Show every note</a>'))
+  assert.equal((html.match(/<article class="fr-card /g) ?? []).length, 1)
+  assert.equal((html.match(/<li class="fr-silent-row/g) ?? []).length, 1)
+  assert.ok(!html.includes('class="fr-filters"') && !html.includes('id="variants"'))
+  // Not a visit that has "seen" the other notes.
+  assert.ok(!html.includes("fr-since"))
+  assert.ok(notes("?invite=junk").includes("fr-since"))
+  assert.ok(notes("?invite=AAAAAA").includes("No note from this invitation."))
+})
+
+const goneRows = [
+  invite({ key: "AAAAAA", name: "Live" }),
+  invite({ key: "BBBBBB", name: "Off", status: "revoked", revokedAt: "2026-12-16 11:00:00" }),
+  invite({
+    key: "CCCCCC",
+    name: "Gone",
+    status: "revoked",
+    firstSeenAt: "2026-12-15 10:00:00",
+    revokedAt: "2026-12-16 11:00:00",
+    deletedAt: "2026-12-18 09:00:00",
+  }),
+]
+
+test("a deleted invitation is in neither view and counts nowhere; Revoked links to the list", () => {
+  const active = section(page(goneRows))
+  assert.deepEqual(keys(active), ["AAAAAA"])
+  const revoked = section(page(goneRows, undefined, "?view=revoked"))
+  assert.deepEqual(keys(revoked), ["BBBBBB"])
+  assert.ok(revoked.includes('href="/_/feedback/invites/?view=deleted">Deleted ('))
+  assert.ok(revoked.includes('data-slot="gone">1<'))
+  assert.ok(revoked.includes("data-restore") && revoked.includes("data-remove"))
+  assert.ok(page(goneRows).includes('<span id="fr-inv-answer">2</span>'))
+})
+
+test("the deleted list: name, last state, created, deleted, and nothing to do", () => {
+  const html = page(goneRows, undefined, "?view=deleted")
+  const list = html.slice(html.indexOf('class="fr-inv-gonelist"'))
+  const row = list.slice(0, list.indexOf("</ul>"))
+  for (const part of ["Gone", "opened", "Created 16 Dec 2026", "Deleted 18 Dec 2026, 10:00"]) {
+    assert.ok(row.includes(part), part)
+  }
+  assert.ok(!row.includes("<button") && !row.includes("<a ") && !row.includes("Live"))
+  assert.equal(rowsOf(section(html)).length, 0)
+  assert.ok(page([], undefined, "?view=deleted").includes("Nothing deleted."))
 })
 
 const five = [
