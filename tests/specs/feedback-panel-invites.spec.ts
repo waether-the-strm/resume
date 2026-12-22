@@ -162,7 +162,7 @@ test.describe("the invitation cards at 1440", () => {
       "Omar Opened",
       "Olga Opened",
     ])
-    await seg(page, /^Any state/).click()
+    await seg(page, /^All/).click()
     await expect(hide).toBeHidden()
     await expect(cards(page).locator("visible=true")).toHaveCount(4)
   })
@@ -173,7 +173,7 @@ test.describe("the invitation cards at 1440", () => {
       Number((await seg(page, name).locator(".fr-count").textContent()) ?? "NaN")
     const sum = async () =>
       (await count(/^answered/)) + (await count(/^opened/)) + (await count(/^not opened/))
-    expect(await count(/^Any state/)).toBe(4)
+    expect(await count(/^All/)).toBe(4)
     expect(await sum()).toBe(4)
     await page.route("**/_/api/invites/*", (route) =>
       route.request().method() === "DELETE"
@@ -238,7 +238,7 @@ test.describe("the invitation cards at 1440", () => {
     await expect(first.locator(".fr-letter")).toHaveText("B")
     await expect(first.locator(".fr-sw.fr-tone")).toHaveCount(1)
     await expect(first.locator('[data-slot="status"]')).toHaveText("not opened")
-    await expect(seg(page, /^Any state/)).toHaveText("Any state 5")
+    await expect(seg(page, /^All/)).toHaveText("All 5")
     await expect(page.locator("#fr-inv-answer")).toHaveText("6")
     const same = await page.evaluate(() => {
       const rows = [...document.querySelectorAll(".fr-inv-row")]
