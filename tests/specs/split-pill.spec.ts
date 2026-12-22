@@ -784,7 +784,10 @@ test.describe("the hint: the pill plays a round by itself", () => {
       expect(tree).not.toMatch(/pssst|hold me/)
       await expect(page.getByText(/pssst|hold me/)).toHaveCount(2)
       await expect(page.locator(".ui-split__hint")).toHaveAttribute("aria-hidden", "true")
-      await expect(page.locator("[aria-live], [role='status'], [role='alert']")).toHaveCount(0)
+      // On the cover itself: the closed notice about reduced motion has a status of its own (#520).
+      await expect(
+        page.locator(".cover").locator("[aria-live], [role='status'], [role='alert']")
+      ).toHaveCount(0)
       await expect(whole(page)).not.toHaveAttribute("aria-label")
       // The link's text is its own too: the hint's words are beside it, not in it.
       await expect(whole(page)).toHaveText("Read the CV")

@@ -94,7 +94,7 @@ test.describe("the days to go", () => {
 })
 
 test.describe("the blob on the cover", () => {
-  test("opens, offers the CV and the theme, and the theme steps", async ({ page }) => {
+  test("opens, offers the CV, the theme and the motion, and the theme steps", async ({ page }) => {
     await open(page)
     const title = page.locator(".ui-blob__title")
     await expect(page.locator(".ui-blob__stop.is-current .ui-blob__label")).toHaveText(
@@ -113,10 +113,11 @@ test.describe("the blob on the cover", () => {
     const cv = page.locator("[data-blob='cv']")
     await expect(cv).toHaveText(/the CV/i)
     await expect(cv).toHaveAttribute("href", "/cv/")
-    // One setting: no `settings` row to ask for it, the theme stands in the open menu.
+    // Two short settings: no `settings` row to ask for them, they stand in the open menu.
     await expect(page.locator("[data-blob='settings']")).toHaveCount(0)
-    await expect(page.locator(".ui-blob__strip").locator("button, a")).toHaveCount(1)
+    await expect(page.locator(".ui-blob__strip").locator("button, a")).toHaveCount(2)
     await expect(page.locator("[data-blob='theme']")).toBeVisible()
+    await expect(page.locator("[data-blob='motion']")).toBeVisible()
     await expect(page.locator("[data-blob='sound']")).toHaveCount(0)
     await expect(page.locator("[data-blob='language']")).toHaveCount(0)
 

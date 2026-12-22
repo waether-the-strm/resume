@@ -4,6 +4,7 @@
 import { createPrefs } from "../lib/prefs"
 import { daysUntil } from "../lib/premiere"
 import { blobMenu } from "./parts/blob"
+import { motionNotice } from "./motion-notice.ts"
 import { pressMemory } from "./split-pill/report.ts"
 import { startUsage, track } from "./usage.ts"
 
@@ -24,10 +25,10 @@ function countdown(): void {
  * With reduced motion the button of the plain pair does the same: whoever asks for the game gets
  * it, whatever the motion setting (Jan, 22 Dec 2026); only its shakes start off. Without
  * JavaScript, or with a modified click, the pill stays the link to /play/. The game's code is
- * loaded on the press. `?play` starts it at once from the button on show (/play/ links to it),
+ * loaded on the press. Returns whether a game is on or loading. `?play` starts it at once from the button on show (/play/ links to it),
  * and `?play=bot` lets a bot play.
  */
-function game(prefs: ReturnType<typeof createPrefs>): void {
+function game(prefs: ReturnType<typeof createPrefs>): () => boolean {
   const source = document.querySelector<HTMLScriptElement>("script[data-game-words]")
   const fun = document.querySelector<HTMLElement>(
     ".cover__cv .ui-split__parts .ui-pill:not(.is-quiet)"
@@ -35,7 +36,7 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
   const whole = document.querySelector<HTMLElement>(".cover__cv .ui-split__whole")
   const calm = document.querySelector<HTMLElement>("[data-calm-pair]")
   const calmFun = calm?.querySelector<HTMLElement>(".ui-pill.is-quiet")
-  if (!source || !fun || !whole || !calm || !calmFun) return
+  if (!source || !fun || !whole || !calm || !calmFun) return () => false
   let running = false
   /** Made inside the press, while the browser still counts it as a gesture; only with sound on. */
   const audio = (): AudioContext | undefined => {
@@ -145,6 +146,7 @@ function game(prefs: ReturnType<typeof createPrefs>): void {
       start(prefs.motionAllowed() ? whole : calmFun, asked === "bot", { via: "query", at })
     )
   }
+  return () => running
 }
 
 /** The words the cover's own parts are reported by, nearest first. A press elsewhere on the
@@ -204,4 +206,5 @@ const prefs = createPrefs()
 blobMenu(prefs, track)
 deadClicks()
 countdown()
-game(prefs)
+const playing = game(prefs)
+void motionNotice(prefs, playing, track)

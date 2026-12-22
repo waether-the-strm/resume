@@ -73,3 +73,26 @@ theme. A `settings` row that unfolds a strip with a single control is a step tha
 Rejected: keeping the row for a single setting, so every blob unfolds the same way (a second step
 for one control); the theme as a cell of the grid (ADR 0012 keeps the grid for what leads
 somewhere).
+
+## Amended, 22 Dec 2026: motion on the cover, and a notice that offers it
+
+Decided by Jan (#520), on a render.
+
+- **The cover's settings are the theme and the motion**, for everyone: `system`, `on`, `off`. The
+  first press goes to the opposite of the system's, so it always shows something. They are two short
+  controls that fit one line, so on the cover they stand in the menu without a `settings` row.
+- **A visitor whose system asks for less motion is asked once** whether to turn it on for this site.
+  A page cannot change the system's setting, and the browser has no prompt for it; the site's own
+  setting wins over the system's (ADR 0004).
+- The notice comes after the cover's words, and the page behind it is lightly blurred. An answer is
+  confirmed in the notice. Turning motion on changes the page under a thicker blur, without a
+  reload, and the blur lifts from the finished cover.
+- Closing it (Escape, a press beside it) keeps motion as it is. It does not come again in that
+  browser, and not to a visitor who went straight to the game.
+- Its fades keep a time of their own, since the motion roles are zero there. Nothing travels.
+
+**Rejected:** the setting only for those whose system reduces motion (harder to explain, and others
+may want less motion too); a reload after turning it on (the choice would be lost where storage is
+blocked).
+
+**Open:** the cover goes away at the premiere. The setting must then be in the home page's menu.

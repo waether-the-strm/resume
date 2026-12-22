@@ -26,6 +26,6 @@ test("the cover is one screen: a fixed label, the way to the CV, the theme alone
     title: "label",
     card: false,
     navigation: ["cv"],
-    settings: ["theme"],
+    settings: ["theme", "motion"],
   })
 })

@@ -129,7 +129,7 @@ export const USAGE_EVENTS = {
   setting: {
     name: ["theme", "sound", "motion", "shake", "lang"],
     value: ["light", "dark", "system", "on", "off", "full", "reduced", "en", "pl", "no"],
-    where: ["blob", "game"],
+    where: ["blob", "game", "notice"],
   },
   /** A press on something that does nothing. */
   dead_click: { target: ["title", "line", "when", "days", "sky", "other"], pointer: POINTER },

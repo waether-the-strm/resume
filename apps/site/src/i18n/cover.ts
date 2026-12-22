@@ -23,6 +23,16 @@ const en = {
    * splits (Jan, 22 Dec 2026): "Read the CV" (`cv`, filled) and this one, which opens the game.
    */
   calm: { fun: "Let's have some fun!" },
+  /** The notice about reduced motion (#520). The question in Jan's tone, 22 Dec 2026; the note and
+   *  the two confirmations are drafts for him. */
+  motion: {
+    ask: "Your device asks for less motion, so this page is calmer. Want to see it in full?",
+    note: "For this site only; the menu can change it back. The game always moves.",
+    on: "Turn motion on",
+    off: "Keep motion off",
+    toldOn: "Motion is on for this site. You can change it back in the menu.",
+    toldOff: "Motion stays off. You can turn it on in the menu.",
+  },
   /**
    * What the pill says by itself, in place of its own words, while it is whole (#394).
    * Jan's words, 19 Dec 2026: "pssst…", and then "hold me!" added to it. For a reader the link

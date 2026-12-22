@@ -9,6 +9,7 @@
 // (data attributes on `[data-days]`), not in the script.
 import Base from "../layouts/Base.astro"
 import Blob from "./Blob.astro"
+import MotionNotice from "./MotionNotice.astro"
 import SplitPill from "./SplitPill.astro"
 import WayBack from "./WayBack.astro"
 import { coverCopy } from "../i18n/cover"
@@ -97,6 +98,7 @@ const cv = localePath(locale, "/cv/")
     </div>
   </main>
   <Blob locale={locale} context="cover" label={copy.blob} />
+  <MotionNotice copy={copy.motion} />
 </Base>
 
 <script>
