@@ -161,7 +161,7 @@ export function renderPage(report: FeedbackReport, options: PageOptions = {}): s
       // The creation dialog's opener is the room's action; the script puts it here (none without JavaScript).
       tools: invites === null ? "" : INVITE_CREATE_SLOT,
       body: `<div class="fr">
-${renderInvites(report, config, invites, options.persona ?? null)}
+${renderInvites(report, config, invites, options.persona ?? null, url.searchParams)}
 ${CONFIRM_DIALOG}
 </div>`,
       script: `${SCRIPT_HEAD}\n${invitesScript}\n\n${sharedScriptMotion}`,

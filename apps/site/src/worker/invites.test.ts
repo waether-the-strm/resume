@@ -155,6 +155,8 @@ test("d1 list, find, seen and revoke send the SQL and the bound key", async () =
   await store.seen("7KQ2MX")
   assert.equal(await store.revoke("7KQ2MX"), true)
   assert.equal(await store.revoke("NOPE22"), false)
+  assert.equal(await store.restore("7KQ2MX"), true)
+  assert.equal(await store.restore("NOPE22"), false)
   assert.deepEqual(
     db.calls.map((c) => [c.sql, c.values]),
     [
@@ -164,6 +166,8 @@ test("d1 list, find, seen and revoke send the SQL and the bound key", async () =
       [SQL.seen, ["7KQ2MX"]],
       [SQL.revoke, ["7KQ2MX"]],
       [SQL.revoke, ["NOPE22"]],
+      [SQL.restore, ["7KQ2MX"]],
+      [SQL.restore, ["NOPE22"]],
     ]
   )
 })
@@ -212,6 +216,10 @@ test("the memory store creates, finds, marks seen once, revokes once and lists n
   assert.equal(await store.revoke(cy.key), true)
   assert.equal((await store.find(cy.key))?.revokedAt, first)
   assert.equal(await store.revoke("NOPE22"), false)
+
+  assert.equal(await store.restore(cy.key), true)
+  assert.equal((await store.find(cy.key))?.revokedAt, null)
+  assert.equal(await store.restore("NOPE22"), false)
 })
 
 test("the memory store draws again on a collision and does not share its rows with the caller", async () => {

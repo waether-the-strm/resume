@@ -36,16 +36,16 @@ the panel starts with `fr-`.
 re-exports `esc`, `formatDate`, `formatDuration` and `inviteHref`, and joins the sections' style and
 script. The rest is in `feedback-page/`, one file for each section of the page:
 
-| File             | Holds                                                                                                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status.ts`      | `renderStatus`: the five tiles; their style; the "new since the last visit" script                                                                                   |
-| `variants.ts`    | `renderMatrix`: the rail, the cards (folded to strips by the script), the quotes, the key popover; the empty line; its style and script                              |
-| `notes.ts`       | the view toggle, the pager, `renderNote` (a one-line row and the open note), `deviceCell`; the reader's script                                                       |
-| `invites.ts`     | `renderInvites`, `inviteHref`; the cards, the filter and the create dialog (a footer that stays in view); create/copy/revoke                                         |
-| `board.ts`       | `renderBoard`: the game's shared board (#317, ADR 0021), every time by stage, folded; Hide after the confirm dialog                                                  |
-| `quiet-lists.ts` | `renderSilent` (sessions without a note), `renderLegacy` (the first form's notes): rows of the notes' grid (`fr-quiet-row`)                                          |
-| `codes.ts`       | the shared codes, below                                                                                                                                              |
-| `shared.ts`      | `esc`, `formatDate`, `formatDuration`, the persona filter, `noteId`, `isoAt`; the base style, buttons, folds, confirm dialog, delete, motion, fold and theme scripts |
+| File             | Holds                                                                                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status.ts`      | `renderStatus`: the five tiles; their style; the "new since the last visit" script                                                                                                                  |
+| `variants.ts`    | `renderMatrix`: the rail, the cards (folded to strips by the script), the quotes, the key popover; the empty line; its style and script                                                             |
+| `notes.ts`       | the view toggle, the pager, `renderNote` (a one-line row and the open note), `deviceCell`; the reader's script                                                                                      |
+| `invites.ts`     | `renderInvites`, `inviteHref`; the Active and Revoked views and the state filter (both in the address), the cards, the selection bar and the create dialog; create/copy/revoke/restore, one or many |
+| `board.ts`       | `renderBoard`: the game's shared board (#317, ADR 0021), every time by stage, folded; Hide after the confirm dialog                                                                                 |
+| `quiet-lists.ts` | `renderSilent` (sessions without a note), `renderLegacy` (the first form's notes): rows of the notes' grid (`fr-quiet-row`)                                                                         |
+| `codes.ts`       | the shared codes, below                                                                                                                                                                             |
+| `shared.ts`      | `esc`, `formatDate`, `formatDuration`, the persona filter, `noteId`, `isoAt`; the base style, buttons, folds, confirm dialog, delete, motion, fold and theme scripts                                |
 
 A section's style and script are exported as constants (`notesStyleCards`, `invitesScript`, ...).
 The original sheet and script interleave sections, so a section may have more than one slice; the

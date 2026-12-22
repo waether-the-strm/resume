@@ -99,9 +99,30 @@ export const INVITE_WORDS = {
   status: {
     revoked: "revoked",
   },
-  filters: {
-    all: "All",
+  /** The two views and the state filter of the first one (#532). The view tabs say Active and Revoked; the filter's first chip is "All" (Jan, 22 Dec). */
+  views: { label: "Which invitations", active: "Active", revoked: "Revoked" },
+  filterLabel: "Filter by state",
+  anyState: "All",
+  viewEmpty: { active: "No active invitations.", revoked: "No revoked invitations." },
+  select: "Select {name}",
+  selectEvery: "Select every invitation in this view",
+  selectedBar: "Selected invitations",
+  selected: "{n} selected",
+  clear: "Clear selection",
+  restore: "Restore",
+  restored: "The link for {name} works again.",
+  restoredMany: { one: "{n} link works again.", other: "{n} links work again." },
+  restoreFailed: "Could not restore the link. Try again.",
+  revoked: "The link for {name} is revoked.",
+  revokedMany: { one: "{n} link revoked.", other: "{n} links revoked." },
+  revokeManyTitle: { one: "Revoke {n} link?", other: "Revoke {n} links?" },
+  revokeManyText: {
+    one: "The link of the {n} selected invitation stops working. The invitation and its notes stay here.",
+    other:
+      "The links of the {n} selected invitations stop working. The invitations and their notes stay here.",
   },
+  revokeManyOk: { one: "Revoke {n} link", other: "Revoke {n} links" },
+  someFailed: { one: "{n} was not done. Try again.", other: "{n} were not done. Try again." },
   errors: {
     name: "A name is needed.",
     note: "The note is too long: 200 characters at most.",

@@ -4,7 +4,8 @@ import { fixtureConfig, fixtureRows } from "../../apps/site/src/worker/feedback-
 import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
 import type { InviteView } from "../../apps/site/src/worker/feedback.ts"
 
-// The invitations as cards (#363): the grid, the filter that dims, "Hide dimmed", the actions.
+// The invitations as cards (#363): the grid, the filter that dims, "Hide dimmed", the actions; the
+// Active and Revoked views, restore and many at once (#532).
 
 const report = buildReport(fixtureRows(), new Date("2026-12-14T09:00:00Z"), fixtureConfig)
 
@@ -58,7 +59,11 @@ const invites: InviteView[] = [
   }),
 ]
 
-async function serve(page: Page): Promise<void> {
+async function serve(
+  page: Page,
+  address = "/_/feedback/invites/",
+  list: InviteView[] = invites
+): Promise<void> {
   await page.goto("/")
   const href = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => {
     for (const link of links) {
@@ -77,18 +82,18 @@ async function serve(page: Page): Promise<void> {
         room: "invites",
         stylesheet: href,
         config: fixtureConfig,
-        invites,
+        invites: list,
+        url: new URL(route.request().url()),
       }),
     })
   })
-  await page.goto("/_/feedback/invites/")
+  await page.goto(address)
   // The room is the section itself: no fold to open first.
   await expect(page.locator("#fr-invites")).toBeVisible()
 }
 
 const cards = (page: Page) => page.locator("#fr-inv-list .fr-inv-row")
-const seg = (page: Page, name: RegExp) =>
-  page.locator("#fr-inv-filter").getByRole("button", { name })
+const seg = (page: Page, name: RegExp) => page.locator("#fr-inv-filter").getByRole("link", { name })
 const opacity = (page: Page, key: string) =>
   page
     .locator(`.fr-inv-row[data-key="${key}"]`)
@@ -102,8 +107,8 @@ test.describe("the invitation cards at 1440", () => {
     const tops = await cards(page).evaluateAll((nodes) =>
       nodes.map((node) => Math.round(node.getBoundingClientRect().top))
     )
-    expect(tops.slice(0, 4).every((top) => top === tops[0])).toBe(true)
-    expect(tops[4]).toBeGreaterThan(tops[0]!)
+    expect(tops).toHaveLength(4)
+    expect(tops.every((top) => top === tops[0])).toBe(true)
     await expect(page.locator("#fr-inv-answer")).toHaveText("5")
     const bar = await page
       .locator("#fr-inv-bar")
@@ -118,7 +123,7 @@ test.describe("the invitation cards at 1440", () => {
     await seg(page, /^opened/).click()
     await expect.poll(() => opacity(page, "AAAAAA")).toBeCloseTo(0.1, 2)
     await expect.poll(() => opacity(page, "BBBBBB")).toBe(1)
-    await expect.poll(() => opacity(page, "DDDDDD")).toBeCloseTo(0.1, 2)
+    await expect.poll(() => opacity(page, "CCCCCC")).toBeCloseTo(0.1, 2)
     expect(await page.locator(".fr-inv-row[inert]").count()).toBe(0)
     expect(await page.locator(".fr-inv-row[hidden]").count()).toBe(0)
     await page.locator('.fr-inv-row[data-key="AAAAAA"]').hover()
@@ -141,20 +146,17 @@ test.describe("the invitation cards at 1440", () => {
     ])
     await seg(page, /^All/).click()
     await expect(hide).toBeHidden()
-    await expect(cards(page).locator("visible=true")).toHaveCount(5)
+    await expect(cards(page).locator("visible=true")).toHaveCount(4)
   })
 
-  test("the counts add up to All, and follow a revoke", async ({ page }) => {
+  test("the state counts add up to Active, and follow a revoke", async ({ page }) => {
     await serve(page)
     const count = async (name: RegExp) =>
       Number((await seg(page, name).locator(".fr-count").textContent()) ?? "NaN")
     const sum = async () =>
-      (await count(/^answered/)) +
-      (await count(/^opened/)) +
-      (await count(/^not opened/)) +
-      (await count(/^revoked/))
-    expect(await count(/^All/)).toBe(5)
-    expect(await sum()).toBe(5)
+      (await count(/^answered/)) + (await count(/^opened/)) + (await count(/^not opened/))
+    expect(await count(/^All/)).toBe(4)
+    expect(await sum()).toBe(4)
     await page.route("**/_/api/invites/*", (route) =>
       route.request().method() === "DELETE"
         ? route.fulfill({ status: 200, contentType: "application/json", body: '{"revoked":true}' })
@@ -163,10 +165,11 @@ test.describe("the invitation cards at 1440", () => {
     const row = page.locator('.fr-inv-row[data-key="BBBBBB"]')
     await row.getByRole("button", { name: /^Revoke/ }).click()
     await page.locator("dialog#confirm").getByRole("button", { name: "Revoke link" }).click()
-    await expect(row).toHaveAttribute("data-status", "revoked")
+    await expect(row).toHaveCount(0)
     expect(await count(/^opened/)).toBe(1)
-    expect(await count(/^revoked/)).toBe(2)
-    expect(await sum()).toBe(5)
+    expect(await sum()).toBe(3)
+    await expect(page.locator(".fr-inv-views a")).toHaveText(["Active 3", "Revoked 2"])
+    await expect(page.locator("#fr-inv-answer")).toHaveText("5")
   })
 
   test("on hover the state row gives way to the actions; copy and revoke work from the keyboard", async ({
@@ -217,7 +220,7 @@ test.describe("the invitation cards at 1440", () => {
     await expect(first.locator(".fr-letter")).toHaveText("B")
     await expect(first.locator(".fr-sw.fr-tone")).toHaveCount(1)
     await expect(first.locator('[data-slot="status"]')).toHaveText("not opened")
-    await expect(seg(page, /^All/)).toHaveText("All 6")
+    await expect(seg(page, /^All/)).toHaveText("All 5")
     await expect(page.locator("#fr-inv-answer")).toHaveText("6")
     const same = await page.evaluate(() => {
       const rows = [...document.querySelectorAll(".fr-inv-row")]
@@ -225,6 +228,132 @@ test.describe("the invitation cards at 1440", () => {
       return [shape(rows[0]!), shape(rows[1]!)]
     })
     expect(same[0]).toBe(same[1])
+  })
+})
+
+const views = (page: Page) => page.locator(".fr-inv-views a")
+const bar = (page: Page) => page.locator("#fr-inv-pickbar")
+const pick = (page: Page, name: string) => page.getByRole("checkbox", { name: `Select ${name}` })
+const every = (page: Page) =>
+  page.getByRole("checkbox", { name: "Select every invitation in this view" })
+
+/** Answers the bulk and single routes, and records what was asked. */
+async function answer(page: Page, fail: string[] = []): Promise<string[]> {
+  const asked: string[] = []
+  await page.route("**/_/api/invites/**", (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname.replace("/_/api/invites/", "")
+    const body = request.postData()
+    asked.push(`${request.method()} ${path}${body ? ` ${body}` : ""}`)
+    const keys: string[] = body ? request.postDataJSON().keys : []
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        done: keys.filter((k) => !fail.includes(k)),
+        failed: keys.filter((k) => fail.includes(k)),
+      }),
+    })
+  })
+  return asked
+}
+
+test.describe("views, restore and many at once", () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test("Active is the default; Revoked is an address of its own, and Restore needs no dialog", async ({
+    page,
+  }) => {
+    await serve(page)
+    await expect(views(page)).toHaveText(["Active 4", "Revoked 1"])
+    await expect(views(page).first()).toHaveAttribute("aria-current", "page")
+    await views(page).nth(1).click()
+    await expect(page).toHaveURL(/\/invites\/\?view=revoked$/)
+    await expect(cards(page)).toHaveCount(1)
+    await expect(page.locator("#fr-inv-filter")).toHaveCount(0)
+    const row = page.locator('.fr-inv-row[data-key="DDDDDD"]')
+    // The view says revoked; the card shows what it would go back to.
+    await expect(row.locator('[data-slot="was"]')).toHaveText("not opened")
+    await expect(row.getByRole("button")).toHaveText(["Restore"])
+
+    const asked = await answer(page)
+    await row.hover()
+    await row.getByRole("button", { name: /^Restore/ }).click()
+    await expect(row).toHaveCount(0)
+    expect(asked).toEqual(["POST DDDDDD/restore"])
+    await expect(page.locator("dialog#confirm")).toBeHidden()
+    await expect(views(page)).toHaveText(["Active 5", "Revoked 0"])
+    await expect(page.locator("#fr-inv-viewempty")).toHaveText("No revoked invitations.")
+    await expect(every(page)).toBeHidden()
+    await expect(page.locator("#fr-inv-status")).toHaveText(
+      "The link for Rolf Revoked works again."
+    )
+  })
+
+  test("the bar appears with a selection; Revoke asks once and names the count", async ({
+    page,
+  }) => {
+    await serve(page)
+    await expect(bar(page)).toBeHidden()
+    await pick(page, "Nina Created").check()
+    await pick(page, "Omar Opened").check()
+    await expect(bar(page)).toBeVisible()
+    await expect(bar(page)).toContainText("2 selected")
+    await expect(bar(page).getByRole("button")).toHaveText(["Revoke", "Clear selection"])
+    await expect(every(page)).toHaveJSProperty("indeterminate", true)
+
+    const asked = await answer(page)
+    const dialog = page.locator("dialog#confirm")
+    await bar(page).getByRole("button", { name: "Revoke" }).click()
+    await expect(dialog).toContainText("Revoke 2 links?")
+    await dialog.getByRole("button", { name: "Keep it" }).click()
+    expect(asked).toEqual([])
+    await bar(page).getByRole("button", { name: "Revoke" }).click()
+    await dialog.getByRole("button", { name: "Revoke 2 links" }).click()
+    await expect(cards(page)).toHaveCount(2)
+    expect(asked).toEqual(['POST revoke {"keys":["AAAAAA","BBBBBB"]}'])
+    await expect(views(page)).toHaveText(["Active 2", "Revoked 3"])
+    await expect(bar(page)).toBeHidden()
+    await expect(page.locator("#fr-inv-status")).toHaveText("2 links revoked.")
+  })
+
+  test("every invitation in the view, never a dimmed one; what failed stays selected", async ({
+    page,
+  }) => {
+    await serve(page)
+    await every(page).check()
+    await expect(bar(page)).toContainText("4 selected")
+    await seg(page, /^opened/).click()
+    await expect(bar(page)).toContainText("2 selected")
+    await expect(pick(page, "Nina Created")).toBeHidden()
+    await every(page).check()
+    await expect(bar(page)).toContainText("2 selected")
+    await answer(page, ["EEEEEE"])
+    await bar(page).getByRole("button", { name: "Revoke" }).click()
+    await page.getByRole("button", { name: "Revoke 2 links" }).click()
+    await expect(cards(page)).toHaveCount(3)
+    await expect(pick(page, "Olga Opened")).toBeChecked()
+    await expect(page.locator("#fr-inv-status")).toHaveText(
+      "1 link revoked. 1 was not done. Try again."
+    )
+    await bar(page).getByRole("button", { name: "Clear selection" }).click()
+    await expect(bar(page)).toBeHidden()
+  })
+
+  test("many restored at once from the Revoked view, with no dialog", async ({ page }) => {
+    await serve(page, "/_/feedback/invites/?view=revoked")
+    const asked = await answer(page)
+    await every(page).check()
+    await expect(bar(page).getByRole("button")).toHaveText(["Restore", "Clear selection"])
+    await bar(page).getByRole("button", { name: "Restore" }).click()
+    await expect(cards(page)).toHaveCount(0)
+    expect(asked).toEqual(['POST restore {"keys":["DDDDDD"]}'])
+  })
+
+  test("the state filter's address opens the same view", async ({ page }) => {
+    await serve(page, "/_/feedback/invites/?state=feedback")
+    await expect(seg(page, /^answered/)).toHaveAttribute("aria-current", "true")
+    await expect(page.locator(".fr-inv-row.is-off")).toHaveCount(3)
   })
 })
 
@@ -248,4 +377,51 @@ test.describe("the invitation cards at 390", () => {
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true)
   })
+
+  test("a selection at 390: the bar stays inside the window", async ({ page }) => {
+    await serve(page)
+    await pick(page, "Omar Opened").check()
+    await expect(bar(page)).toBeVisible()
+    await expect
+      .poll(async () => {
+        const box = await bar(page).boundingBox()
+        return box !== null && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844
+      })
+      .toBe(true)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    ).toBe(true)
+  })
 })
+
+// The selection bar is sticky at the window's foot. Tab must never land behind it (#534 review).
+const many: InviteView[] = Array.from({ length: 40 }, (_, i) =>
+  invite({ key: `T${String(i).padStart(5, "0")}`, name: `Tester ${i}` })
+)
+for (const viewport of [
+  { width: 390, height: 664 },
+  { width: 1280, height: 720 },
+]) {
+  test(`at ${viewport.width}, Tab never lands behind the selection bar`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await serve(page, "/_/feedback/invites/", many)
+    await pick(page, "Tester 0").check()
+    await expect(bar(page)).toBeVisible()
+    await pick(page, "Tester 0").focus()
+    const hidden: string[] = []
+    for (let step = 0; step < 60; step++) {
+      await page.keyboard.press("Tab")
+      const covered = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null
+        const bar = document.getElementById("fr-inv-pickbar")
+        if (!el || !bar || bar.hidden || bar.contains(el)) return null
+        const box = el.getBoundingClientRect()
+        const top = bar.getBoundingClientRect().top
+        if (box.height === 0 || box.bottom <= top) return null
+        return el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName
+      })
+      if (covered) hidden.push(covered)
+    }
+    expect(hidden, "controls focused behind the bar").toEqual([])
+  })
+}
