@@ -119,15 +119,16 @@ export interface ReadingPeriod {
   now: number
 }
 
-const DAY_MS = 86_400_000
+export const DAY_MS = 86_400_000
 
 /** A stored time ("2026-12-21 10:00:00", UTC) in milliseconds. */
-const timeOf = (receivedAt: string): number =>
+export const timeOf = (receivedAt: string): number =>
   Date.parse(
     /[zZ]|[+-]\d\d:?\d\d$/.test(receivedAt) ? receivedAt : `${receivedAt.replace(" ", "T")}Z`
   )
 
-const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10)
+/** The UTC day of an instant, "2026-12-21". */
+export const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10)
 
 function tally(values: Iterable<string>, order?: readonly string[]): Tally {
   const counts = new Map<string, number>()

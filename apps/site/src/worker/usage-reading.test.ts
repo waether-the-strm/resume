@@ -10,14 +10,15 @@ const step = (r: ReturnType<typeof all>, id: string) => r.funnel.find((s) => s.i
 
 test("the funnel counts each visit once per step, in the fixture's numbers", () => {
   const r = all()
-  assert.equal(r.visits, 200)
-  assert.equal(step(r, "arrived"), 200)
+  assert.equal(r.visits, 216)
+  assert.equal(step(r, "arrived"), 216)
   // 48 bounces never touched the page.
-  assert.equal(step(r, "acted"), 152)
-  assert.equal(step(r, "pressed"), 110)
-  assert.equal(step(r, "split"), 100)
-  assert.equal(step(r, "chose"), 66)
-  assert.deepEqual(r.choices, { fun: 50, cv: 16 })
+  assert.equal(step(r, "acted"), 168)
+  assert.equal(step(r, "pressed"), 117)
+  assert.equal(step(r, "split"), 107)
+  assert.equal(step(r, "chose"), 76)
+  // Five of the fun choices got no game (the visits added for the Usage room's frictions).
+  assert.deepEqual(r.choices, { fun: 55, cv: 21 })
   assert.equal(step(r, "started"), 50)
   // Every step is at most the one before it, in this fixture.
   for (let i = 1; i < r.funnel.length; i++) {
@@ -28,7 +29,7 @@ test("the funnel counts each visit once per step, in the fixture's numbers", () 
 
 test("the hint: visits by how far the hint got before their first press", () => {
   const byMoment = Object.fromEntries(all().hint.byMoment.map((g) => [g.moment, g]))
-  assert.deepEqual(byMoment.none, { moment: "none", pressed: 16, split: 16, chose: 0 })
+  assert.deepEqual(byMoment.none, { moment: "none", pressed: 23, split: 23, chose: 7 })
   assert.deepEqual(byMoment.pssst, { moment: "pssst", pressed: 18, split: 18, chose: 0 })
   assert.deepEqual(byMoment.hold, { moment: "hold", pressed: 76, split: 66, chose: 66 })
   assert.equal(byMoment.twitch!.pressed, 0)
@@ -37,10 +38,10 @@ test("the hint: visits by how far the hint got before their first press", () => 
 test("animations, device, control and friction are counted from the rows", () => {
   const r = all()
   const sum = (t: { count: number }[]) => t.reduce((a, b) => a + b.count, 0)
-  assert.equal(sum(r.animations.split), 100)
+  assert.equal(sum(r.animations.split), 112)
   assert.ok(r.animations.strain.some((e) => e.key === "back" && e.count === 10))
   assert.ok(r.animations.merge.some((e) => e.key === "idle"))
-  assert.equal(r.device.visits.phone + r.device.visits.desktop + r.device.visits.other, 200)
+  assert.equal(r.device.visits.phone + r.device.visits.desktop + r.device.visits.other, 216)
   assert.ok(r.device.visits.phone > 0 && r.device.visits.desktop > 0)
   for (const row of r.device.funnel) {
     assert.equal(row.counts.phone + row.counts.desktop + row.counts.other, step(r, row.id))
@@ -66,14 +67,14 @@ test("visits per day cover the period; countries are counts per code", () => {
   assert.equal(r.perDay.length, 31) // 30 days back from the end, both ends' days
   assert.equal(
     r.perDay.reduce((a, d) => a + d.count, 0),
-    200
+    216
   )
   const unknown = r.countries.find((c) => c.key === "unknown")
   assert.ok(unknown && unknown.count > 0)
   assert.ok(r.countries.every((c) => c.key === "unknown" || /^[A-Z]{2}$/.test(c.key)))
   assert.equal(
     r.countries.reduce((a, c) => a + c.count, 0),
-    200
+    216
   )
   // "all": the series starts at the first visit's day, not 180 days back.
   const long = readUsage(usageFixtureRows(), { days: 180, now: NOW })
@@ -82,7 +83,7 @@ test("visits per day cover the period; countries are counts per code", () => {
 
 test("the period leaves out older and later rows; nothing names a visit", () => {
   const week = readUsage(usageFixtureRows(), { days: 7, now: NOW })
-  assert.ok(week.visits > 0 && week.visits < 200)
+  assert.ok(week.visits > 0 && week.visits < 216)
   assert.equal(week.funnel[0]!.count, week.visits)
   const json = JSON.stringify(all())
   assert.doesNotMatch(json, /samplevisit/)

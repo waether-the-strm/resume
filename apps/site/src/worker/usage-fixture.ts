@@ -1,6 +1,7 @@
 // Sample visits for the design of the reading and for tests (#414). Deterministic: a seeded
-// generator, no Math.random. About 200 visits over 14 days, covering every event of the
-// contract with a plausible drop-off. Nothing serves this in production.
+// generator, no Math.random. About 200 visits over 14 days, covering every event of the contract
+// with a plausible drop-off, and a few more in the last week for the Usage room's frictions.
+// Nothing serves this in production.
 
 import {
   BATCH_MAX,
@@ -497,7 +498,91 @@ export function usageFixture(): SampleVisit[] {
     }
     visits.push({ receivedAt, batches: batchesOf(visitId(i + 1), page, events) })
   }
+  visits.push(...extraVisits(VISITS))
   return visits
+}
+
+type ExtraKind = "hint-ignored" | "pressed-again" | "fun-no-game"
+
+/**
+ * Visits added for the Usage room's frictions (#415) that the first two hundred do not have: the
+ * hint played and the pill never pressed, the pill pressed again before a choice, and the game
+ * chosen with no game coming up (mostly with reduced motion). In the last week, from a generator
+ * of their own, so the visits above stay exactly as they were.
+ */
+const EXTRA: { kind: ExtraKind; phone: boolean; reduced?: boolean }[] = [
+  { kind: "hint-ignored", phone: true },
+  { kind: "hint-ignored", phone: false },
+  { kind: "hint-ignored", phone: true },
+  { kind: "hint-ignored", phone: false },
+  { kind: "hint-ignored", phone: true },
+  { kind: "hint-ignored", phone: false },
+  { kind: "pressed-again", phone: true },
+  { kind: "pressed-again", phone: false },
+  { kind: "pressed-again", phone: true },
+  { kind: "pressed-again", phone: false },
+  { kind: "pressed-again", phone: true },
+  { kind: "fun-no-game", phone: true, reduced: true },
+  { kind: "fun-no-game", phone: false, reduced: true },
+  { kind: "fun-no-game", phone: true, reduced: true },
+  { kind: "fun-no-game", phone: true },
+  { kind: "fun-no-game", phone: false },
+]
+
+function extraVisits(offset: number): SampleVisit[] {
+  const random = rng(SEED + 1)
+  return EXTRA.map(({ kind, phone, reduced }, i) => {
+    const fields = visitFields(random, phone)
+    fields.motion = reduced ? "reduced" : "full"
+    const pointer = phone ? "touch" : "mouse"
+    const events: UsageEvent[] = [event("visit", 4, fields)]
+    let at = 4 + between(random, 200, 1800)
+    events.push(event("first_input", at, { kind: phone ? "touch" : "pointer" }))
+    if (kind === "hint-ignored") {
+      for (const moment of ["twitch", "pssst", "hold"] as const) {
+        at += between(random, 1200, 6000)
+        events.push(event("pill_hint", at, { moment, round: 1 }))
+      }
+    } else if (kind === "pressed-again") {
+      at += between(random, 400, 2000)
+      events.push(event("pill_press", at, { pointer, hint: "none", seen: "none", n: 1 }))
+      at += 300
+      events.push(event("pill_split", at, { via: "press", layout: phone ? "column" : "row", n: 1 }))
+      const open = between(random, 2000, 4000)
+      at += open
+      events.push(event("pill_merge", at, { via: "idle", openMs: open }))
+      at += between(random, 600, 3000)
+      events.push(event("pill_press", at, { pointer, hint: "none", seen: "none", n: 2 }))
+      at += 300
+      events.push(event("pill_split", at, { via: "press", layout: phone ? "column" : "row", n: 2 }))
+      at += 900
+      events.push(
+        event("pill_choice", at, { choice: "cv", pointer, openMs: 900, pressMs: 1200, n: 1 })
+      )
+      at += 100
+      events.push(event("nav", at, { to: "cv", from: "pair" }))
+    } else {
+      if (!reduced) {
+        at += between(random, 400, 2000)
+        events.push(event("pill_press", at, { pointer, hint: "none", seen: "none", n: 1 }))
+        at += 300
+        events.push(
+          event("pill_split", at, { via: "press", layout: phone ? "column" : "row", n: 1 })
+        )
+      }
+      at += between(random, 500, 1500)
+      events.push(event("pill_choice", at, { choice: "fun", pointer, openMs: 0, pressMs: 0, n: 1 }))
+      at += 100
+      events.push(event("nav", at, { to: "play", from: "pair" }))
+    }
+    at += between(random, 1000, 4000)
+    events.push(event("leave", at, { activeMs: at, acted: true }))
+    const age = 6 * 86_400_000 - Math.floor((i / EXTRA.length) * 6 * 86_400_000)
+    const receivedAt = stamp(END - age + between(random, 0, 3_600_000))
+    const country = countryOf(offset + i)
+    if (country) events[0]!.f.country = country
+    return { receivedAt, batches: batchesOf(visitId(offset + i + 1), "cover", events) }
+  })
 }
 
 /**

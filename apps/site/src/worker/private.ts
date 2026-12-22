@@ -6,7 +6,8 @@
 // nothing, not even which ones exist.
 //
 //   /_/                 the Overview: a number for each room, the way into every one
-//   /_/usage/           the Usage room: the reading of this stage's usage rows (#415), ?days=
+//   /_/usage/           the Usage room: what to look at in this stage's usage rows (#415),
+//                       ?days=, ?device=; ?view=numbers is every count
 //   /_/docs/ …         a room that is not built yet: the frame and a placeholder (private-rooms.ts)
 //   /_/feedback/        the notes (was /_feedback-review), in the frame
 //   /_/feedback/invites/, /_/game/board/  the invitations and the board, rooms of their own
@@ -26,9 +27,23 @@ import type { BoardStore } from "./board.ts"
 import { renderFrame } from "./private-frame.ts"
 import { loadOverview, renderOverview } from "./private-overview.ts"
 import { PLACEHOLDER_STYLE, placeholderMeta, renderPlaceholder } from "./private-placeholder.ts"
-import { renderUsage, usagePeriod, type UsagePage } from "./private-usage.ts"
+import {
+  renderUsage,
+  renderUsageNumbers,
+  usagePeriod,
+  usageView,
+  type UsagePage,
+} from "./private-usage.ts"
+import { deviceFilter, findUsage, usageBrief, type UsageFindings } from "./usage-findings.ts"
 import { readUsage, type UsageReading } from "./usage-reading.ts"
-import { READ_CAP, d1Usage, type UsageDb, type UsageStore } from "./usage.ts"
+import {
+  DAYS_MAX,
+  READ_CAP,
+  d1Usage,
+  type StoredUsageRow,
+  type UsageDb,
+  type UsageStore,
+} from "./usage.ts"
 import { handle, type Env as NotFoundEnv } from "./not-found.ts"
 
 export type PrivateEnv = FeedbackAuthEnv & FeedbackEnv & BoardEnv & NotFoundEnv
@@ -180,22 +195,39 @@ function usageStoreOf(env: PrivateEnv, options: PrivateOptions): UsageStore | nu
   )
 }
 
-/** The Usage room: this stage's rows of the chosen period, read through the usage store. A read
- *  that fails is "could not read", never a failed page. */
+/** The Usage room: this stage's rows of the chosen period and the period before it, read
+ *  through the usage store. A read that fails is "could not read", never a failed page. */
 async function usagePage(env: PrivateEnv, options: PrivateOptions, url: URL): Promise<UsagePage> {
   const stage = stageOf(url)
   const days = usagePeriod(url)
+  const view = usageView(url)
+  const device = deviceFilter(url)
   const store = usageStoreOf(env, options)
-  let reading: UsageReading | null = null
-  let capped = false
+  const now = (options.now ?? Date.now)()
+  // Twice the period, to compare with the one before; never past the store's window.
+  const compare = 2 * days <= DAYS_MAX
+  let rows: StoredUsageRow[] | null = null
   if (store) {
     try {
-      const rows = await store.read({ stage, days })
-      capped = rows.length >= READ_CAP
-      reading = readUsage(rows, { days, now: (options.now ?? Date.now)() })
+      rows = await store.read({ stage, days: compare ? 2 * days : DAYS_MAX })
     } catch {
-      reading = null
+      rows = null
     }
   }
-  return renderUsage(reading, { days, stage, capped, cap: READ_CAP })
+  const capped = rows !== null && rows.length >= READ_CAP
+  if (view === "numbers") {
+    const reading: UsageReading | null = rows ? readUsage(rows, { days, now }) : null
+    return renderUsageNumbers(reading, { days, stage, capped, cap: READ_CAP })
+  }
+  const findings: UsageFindings | null = rows
+    ? findUsage(rows, { days, now, device, compare })
+    : null
+  return renderUsage(findings, {
+    days,
+    stage,
+    device,
+    capped,
+    cap: READ_CAP,
+    brief: findings ? usageBrief(findings, stage) : "",
+  })
 }
