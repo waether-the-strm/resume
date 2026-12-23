@@ -1,6 +1,6 @@
 # NOW
 
-Updated 22 Dec 2026. **This file is the state, not the history: about 100 lines, at most 150.**
+Updated 23 Dec 2026. **This file is the state, not the history: about 100 lines, at most 150.**
 Rewrite it; a line added is a line removed. One line per thing, with its issue or ADR. How a thing
 was built and checked goes in `docs/log/`, a decision in `docs/adr/`.
 
@@ -48,19 +48,17 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
 - **Live on strm.dev:** the cover (ADR 0015) with the pill that splits, strains under a mouse, a pen
   or a finger, and hints (ADR 0016, 0018); the game behind it, with its stones and its shared board
   (ADR 0021); the site measuring its own use, anonymously (ADR 0022); the share image (#156).
-- **In `v2.0.9`** (22 Dec, live): the private frame's left menu, icon buttons and settings island
-  (#496); invitations with views, restore, many at once and delete (#532, ADR 0029; migration 0007
-  by hand after it); the Usage room in tabs (#535); badges only for what is new (#545); page views
-  to Umami through the Worker (#528) and tagged links (#530). In `v2.0.8`: with reduced motion two
-  plain buttons, the game for everyone and a notice that offers motion; the motion setting in the
-  cover's menu (#520). In `v2.0.7`: the private dashboard, rooms in one frame under `/_/` with a
-  first Usage room (#496, ADR 0026). In `v2.0.6`: the private part behind Cloudflare Access (#410;
-  `/lab/` is a 404), the Board workflow (#484). Since `v2.0.5`: Start over fits the stones (#476);
-  the boards as tabs, the end card (#477); the card opening smoothly on an iPhone (#478).
-- **On `rebuild`, not released** (22 Dec): the design system as six tabbed pages drawn from a
-  catalogue (#557, ADR 0031), code samples in the system's colours (`ui-code`), the segments' set
-  (three sizes, secondary, a label; ADR 0030) and its WebKit label fix. Later: #561 theme and motion
-  in the settings, #562 readable tables for the docs.
+- **`v2.0.10` waits for Jan's approval** (the Release run of 23 Dec; nothing is live until he
+  approves it in the browser): the design system as six tabbed pages drawn from a catalogue (#557,
+  ADR 0031) with code samples (`ui-code`) and the segments' set (ADR 0030); the pair waits 12 s
+  (#555); the password gate fits a room with filters (#559); the Usage room's filters as segments,
+  with device marks and a small form on a narrow column (#564, #566).
+- **In `v2.0.9`** (22 Dec, live): the private frame's left menu and settings island (#496);
+  invitations with views, restore, many at once and delete (#532, ADR 0029); the Usage room in tabs
+  (#535); badges only for what is new (#545); page views to Umami through the Worker (#528) and
+  tagged links (#530). In `v2.0.8`: reduced motion gets two plain buttons, the game and a notice
+  that offers motion (#520). Earlier: the private dashboard under `/_/` behind Cloudflare Access
+  (#496, #410, ADR 0026), the Board workflow (#484).
 - **The full page**, public from the premiere, at `/t/` for testers with an invitation until then
   (ADR 0013, 0015): the tour (`packages/narrative`, ADR 0009), the blob with the settings (ADR
   0012), the notation (ADR 0011), `/cv`. English only in production. The panel `/_feedback-review`
@@ -78,16 +76,16 @@ same step. A session reads and sets it with `scripts/board.sh` (#484; runs since
 
 - **#520, reduced motion:** live in `v2.0.8`. Left, before the premiere: the motion setting in the
   home page's menu, since the cover and its menu go away.
-- **The pair stands 12 s** (was 3.5 s; on `rebuild`, not released): it waits for real inactivity,
-  and a resting mouse or a hidden page holds it. Its idle merges' `openMs` tell the two apart; Jan's
-  own reading waits for more visits (#539).
+- **The pair stands 12 s** (was 3.5 s; in `v2.0.10`): it waits for real inactivity. Its idle merges'
+  `openMs` tell the two apart; Jan's own reading waits for more visits (#539).
 - **#462, two tests the retry named:** a first sign of a person the test did not make
   (`usage.spec.ts:47`) and A13's lost spark, which may be the page's; first steps on the issue.
 - **Parked:** #467, where a card's actions go, until Jan has used the end card. **Usage analysis**
   (19 Dec): due 26 and 31 Dec; reports and rows stay local.
 - **The Usage room** (#415; ADR 0027, 0028): three findings on a sketch of the screen, the path,
-  "Copy for AI", a switch by device; "Every count" in four tabs with a code for good and bad. Live
-  in `v2.0.9`. Left: Jan's look (#542); later the filters (#539); #508.
+  "Copy for AI", filters by period and device; "Every count" in four tabs with a code for good and
+  bad. Live in `v2.0.9`; the filters as segments in `v2.0.10`. Left: Jan's look (#542); #539; the
+  tabs, the button and the fields wait for strm-ui (#351, #565).
 - **Traffic** (#516; ADR 0022, amended 22 Dec): page views to Umami through the Worker (#528),
   tagged links and their builder (#530); live in `v2.0.9`. Left: #551; then #538, #517.
 - **Open pull requests:** #342 (#242; the lead's review and Jan's thumb on a phone, before 8 Jan);
