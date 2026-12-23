@@ -1,6 +1,8 @@
 ---
-// The pill that splits (ADR 0016): one filled pill, a plain link, with the two buttons it tears
-// into hidden beside it. The script takes it over; without it, or before it, it is the link.
+// The pill that splits (ADR 0016, ADR 0018): one filled pill, a plain link, with the two buttons
+// it tears into hidden beside it. The script takes it over; without it, or before it, it is the
+// link. For a screen reader it stays that link: Enter follows it, a press that lasts and Space
+// split. A synthesized reader press follows the link.
 // Its script is rendered with it, so a page that does not render this loads none of it.
 // The look and states are strm-ui's `ui-split`; the motion is scripts/split-pill.
 interface Props {
@@ -10,12 +12,19 @@ interface Props {
   left: { text: string; href: string }
   /** The quiet button of the pair, on the right. */
   right: { text: string; href: string }
+  /**
+   * What the pill says by itself while it is whole (#394). Written on the root and read by the
+   * script, which adds the words over the pill's, hidden from readers. Absent: no hint.
+   */
+  hint?: { pssst: string; hold: string }
 }
-const { whole, left, right } = Astro.props
+const { whole, left, right, hint } = Astro.props
 ---
 
-<span class="ui-split" data-split>
-  <a class="ui-pill ui-split__whole" href={whole.href}>{whole.text}</a>
+<span class="ui-split" data-split data-hint-pssst={hint?.pssst} data-hint-hold={hint?.hold}>
+  <a class="ui-pill ui-split__whole" href={whole.href}
+    ><span class="ui-split__label">{whole.text}</span></a
+  >
   <span class="ui-split__parts" hidden>
     <a class="ui-pill" href={left.href}>{left.text}</a>
     <a class="ui-pill is-quiet" href={right.href}>{right.text}</a>
@@ -24,15 +33,19 @@ const { whole, left, right } = Astro.props
 
 <script>
   import { createPrefs } from "../lib/prefs"
-  import { DEFAULTS } from "../scripts/split-pill/params"
+  import { COLUMN, DEFAULTS } from "../scripts/split-pill/params"
   import { splitPill } from "../scripts/split-pill/split-pill"
+  import { track } from "../scripts/usage"
 
   const prefs = createPrefs()
   for (const root of document.querySelectorAll<HTMLElement>("[data-split]")) {
     splitPill(root, {
       params: DEFAULTS,
+      column: COLUMN,
       motion: () => prefs.motionAllowed(),
       sound: () => prefs.sound(),
+      // Does nothing on a page that has not started the measuring (ADR 0022).
+      report: track,
     })
   }
 </script>

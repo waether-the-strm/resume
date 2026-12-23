@@ -13,8 +13,21 @@ export default defineConfig({
   globalTeardown: "./global-teardown.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: 0,
-  reporter: process.env.CI ? [["github"], ["list"], ["blob"]] : [["list"]],
+  // In CI a failed test is run once more, alone: a test that fails now and then costs its own
+  // seconds again and not the whole suite (ADR 0023, amended). `flaky-reporter.ts` names every
+  // test that needed it in the job summary. Locally a failure is a failure at once.
+  retries: process.env.CI ? 1 : 0,
+  // Unset, Playwright takes half the cores. The self-hosted runner sets it to fit its CPU share.
+  ...(process.env.E2E_WORKERS ? { workers: Number(process.env.E2E_WORKERS) } : {}),
+  reporter: process.env.CI
+    ? [
+        ["github"],
+        ["list"],
+        // One job writes the HTML report itself; several write blobs that CI merges into one.
+        process.env.E2E_SHARDED ? ["blob"] : ["html", { open: "never" }],
+        ["./flaky-reporter.ts"],
+      ]
+    : [["list"]],
   use: {
     baseURL: `http://${host}:${port}`,
     trace: "retain-on-failure",
@@ -22,6 +35,17 @@ export default defineConfig({
     // asks for reduced motion keeps. With motion allowed the tour takes the page over; its
     // specs opt back in with `test.use({ contextOptions: { reducedMotion: "no-preference" } })`.
     contextOptions: { reducedMotion: "reduce" },
+    // The cover asks a visitor with reduced motion once whether to turn it on, and the page waits
+    // behind it (#520). Here it has been answered; `motion-notice.spec.ts` clears this.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://${host}:${port}`,
+          localStorage: [{ name: "strm-motion-asked", value: "1" }],
+        },
+      ],
+    },
   },
   projects: [
     {
@@ -40,6 +64,8 @@ export default defineConfig({
       // A timed cold load. It starts after the other projects so those browsers are gone.
       name: "performance",
       testMatch: "**/perf-budget.spec.ts",
+      // A measurement: a second try would report a warm machine.
+      retries: 0,
       dependencies: ["chromium", "scenarios-g"],
       use: {
         viewport: phoneProfile.viewport,

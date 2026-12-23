@@ -9,6 +9,7 @@
 // (data attributes on `[data-days]`), not in the script.
 import Base from "../layouts/Base.astro"
 import Blob from "./Blob.astro"
+import MotionNotice from "./MotionNotice.astro"
 import SplitPill from "./SplitPill.astro"
 import WayBack from "./WayBack.astro"
 import { coverCopy } from "../i18n/cover"
@@ -17,7 +18,6 @@ import { t } from "../i18n/ui"
 import { typeset } from "../i18n/typography"
 import { PREMIERE, writtenDate } from "../lib/premiere"
 import { sky, starStyle } from "../lib/sky"
-import { buildStage, splitsPill } from "../lib/stage"
 
 interface Props {
   locale: Locale
@@ -29,9 +29,9 @@ const copy = coverCopy(locale)
 const say = (text: string) => typeset(text, locale)
 const stars = sky()
 const cv = localePath(locale, "/cv/")
-// The pill that splits (ADR 0016, #305): where it is on, "Read the CV" is still a plain link to
-// the CV, with the two buttons it tears into hidden beside it; SplitPill's script takes it over.
-const splits = splitsPill(buildStage())
+// The pill that splits (ADR 0016, ADR 0018): "Read the CV" is still a plain link to the CV, with
+// the two buttons it tears into hidden beside it; SplitPill's script takes it over. Without
+// JavaScript it stays the one link.
 ---
 
 <Base
@@ -73,26 +73,32 @@ const splits = splitsPill(buildStage())
           {copy.opens}{" "}<time datetime={PREMIERE}>{writtenDate(PREMIERE)}</time>
         </p>
       </div>
-      {
-        splits ? (
-          // In an element of the cover's own: its scoped styles (the room above, the rise) do not
-          // reach into another component.
-          <div class="cover__cv">
-            <SplitPill
-              whole={{ text: say(copy.cv), href: cv }}
-              left={{ text: say(copy.split.fun), href: localePath(locale, "/play/") }}
-              right={{ text: say(copy.split.cv), href: cv }}
-            />
-          </div>
-        ) : (
-          <a class="ui-pill cover__cv" href={cv}>
-            {say(copy.cv)}
-          </a>
-        )
-      }
+      <!--
+        In an element of the cover's own: its scoped styles (the room above, the rise) do not
+        reach into another component.
+      -->
+      <div class="cover__cv">
+        {/* The game's words (#317), for the script that loads on "Boring, gimme some fun!". */}
+        <script type="application/json" data-game-words set:html={JSON.stringify(copy.game)} />
+        <SplitPill
+          whole={{ text: say(copy.cv), href: cv }}
+          hint={{ pssst: say(copy.hint.pssst), hold: say(copy.hint.hold) }}
+          left={{ text: say(copy.split.fun), href: localePath(locale, "/play/") }}
+          right={{ text: say(copy.split.cv), href: cv }}
+        />
+        {
+          /* With reduced motion: both ways on, from the start, in the pill's place. CSS chooses
+             which of the two is there, so the right one is painted first. */
+        }
+        <span class="cover__pair" data-calm-pair>
+          <a class="ui-pill" href={cv}>{say(copy.cv)}</a>
+          <a class="ui-pill is-quiet" href={localePath(locale, "/play/")}>{say(copy.calm.fun)}</a>
+        </span>
+      </div>
     </div>
   </main>
   <Blob locale={locale} context="cover" label={copy.blob} />
+  <MotionNotice copy={copy.motion} />
 </Base>
 
 <script>
@@ -262,6 +268,55 @@ const splits = splitsPill(buildStage())
   }
   :global(:root[data-motion="reduced"]) .cover__star {
     animation: none;
+  }
+  /*
+   * The pill that splits, or with reduced motion the two buttons: in one cell, so changing the
+   * motion moves nothing. The one that is away keeps its box (the pill's script measures it) and
+   * is out of sight, of reach and of a reader's way.
+   */
+  .cover__cv {
+    display: grid;
+    justify-items: center;
+    align-items: center;
+  }
+  .cover__cv > :global(.ui-split),
+  .cover__pair {
+    grid-area: 1 / 1;
+  }
+  .cover__pair {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--split-gap);
+    visibility: hidden;
+  }
+  @media (max-width: 760px) {
+    .cover__pair {
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      text-align: center;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(:root:not([data-motion="full"])) .cover__pair {
+      visibility: inherit;
+    }
+    :global(:root:not([data-motion="full"])) .cover__cv > :global(.ui-split) {
+      visibility: hidden;
+    }
+  }
+  :global(:root[data-motion="reduced"]) .cover__pair {
+    visibility: inherit;
+  }
+  :global(:root[data-motion="reduced"]) .cover__cv > :global(.ui-split) {
+    visibility: hidden;
+  }
+  /* The game needs the script. */
+  @media (scripting: none) {
+    .cover__pair .is-quiet {
+      display: none;
+    }
   }
   @keyframes cover-rise {
     from {

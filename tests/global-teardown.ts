@@ -19,7 +19,9 @@ export default function globalTeardown(): void {
   ].join("\n")
   const combined = fileURLToPath(new URL("./test-results/rest.md", import.meta.url))
   writeFileSync(combined, body)
-  const summary = process.env.GITHUB_STEP_SUMMARY
+  // Off for CI's second run (the performance project), which would write the same text again.
+  const summary =
+    process.env.E2E_REST_SUMMARY === "off" ? undefined : process.env.GITHUB_STEP_SUMMARY
   if (summary) appendFileSync(summary, `\n${body}`)
   console.log(`\nScenario G measurements: ${files.length} written to ${combined}`)
 }

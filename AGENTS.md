@@ -11,8 +11,10 @@ This repository is public. Only public facts go in.
 1. **Work from an issue labelled `delegable`.** One issue, one branch, one pull request. If the
    issue says "Blocked by #n" and #n is open, stop and say so on the issue.
 2. **Base branch is `rebuild`.** It is the default branch. Branch from it and open the pull request
-   into it, with `Closes #<issue>` in the body. `main` is the live v1 site: never target it, never
-   tag.
+   into it, with `Closes #<issue>` in the body. `main` is the released line: never target it.
+   Release a v2 version only when Jan explicitly asks: start the Release workflow (`release.yml`)
+   with the version (ADR 0023; `dry_run` first). Jan approves the run in GitHub. Do not push `main`
+   or a tag yourself.
 3. **Stay inside the issue.** Do what "Do" says and respect "Do not". If the task needs something
    outside its scope, write that in the pull request instead of doing it.
 4. **Before you push:** `pnpm format`, `pnpm check`, `pnpm test`, `pnpm build`. Node 24, pnpm.
@@ -102,7 +104,14 @@ the live preview where they point. Rules:
 Screenshots speed review up; they do not replace it. The reviewer still opens the preview.
 
 **Never**, in addition to "Not yours to change": push to `rebuild` or `main` (the branch refuses
-it), merge, tag, run `wrangler deploy`, or edit `docs/NOW.md` or `docs/log`.
+it), merge, run `wrangler deploy`, or edit `docs/NOW.md` or `docs/log`. Tag only as item 2 says.
+
+## The board
+
+The plan is the project board "strm.dev v2". To read it or set an issue's fields, use
+`scripts/board.sh` (`list`, `show`, `set`; usage at its top). Read the list first, narrowed by a
+filter, and `show` only the issues you need. What `list` and `set` print is in a public log. An
+agent working on one delegated issue does not change the board; the lead session does.
 
 ## The spec
 
@@ -137,10 +146,17 @@ Stop and ask on the issue instead:
 - `apps/site`: Astro, static output. Content is data in `src/content`, validated by
   `src/content.config.ts`; rules in `.claude/skills/content-and-facts/SKILL.md`. Text with roles is
   rendered with `<Words>`, never by hand. Styles select by role, never by word position.
+- What the site measures about its own use (ADR 0022) is one list, `apps/site/src/lib/usage.ts`. A
+  part of the page says what happened through a `report` function it is handed; it never posts by
+  itself and never imports the tracker. A new field is a word from a fixed set, a bounded whole
+  number or yes/no: no free text, no identifier, nothing that joins two visits.
 - Overlays, floating controls, forms and tools laid over the page (the testing layer first) follow
   `.claude/skills/interaction-coherence/SKILL.md`: one object in several states, close folds rather
   than closes, copy that names a place is true, screenshots of every state in the PR; every change
   of state has a subtle transition timed by `--motion-*` tokens (Motion in the strm-ui skill).
+- The private part (`/_/`: the Overview, the panel's rooms, Usage, the lab's and `/ui`'s frame)
+  follows `.claude/skills/private-dashboard/SKILL.md`: the frame draws every room's head, one
+  column, the panel's look, and a room's numbers are read for the request's stage.
 - Any Polish text (UI, microcopy, testing layer, content) follows `.claude/skills/pl-copy/SKILL.md`;
   agent-written Polish is a draft for Jan until he reviews it.
 - The server renders the finished page in every language. It must stay complete without JavaScript

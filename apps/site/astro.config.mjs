@@ -1,16 +1,16 @@
 import { execFileSync } from "node:child_process"
-import { rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import sitemap from "@astrojs/sitemap"
 import { defineConfig } from "astro/config"
 import { telemetryPreview } from "./preview-telemetry.mjs"
+import { inlineImports } from "./src/lib/app-css.ts"
 import { launched } from "./src/i18n/locales.ts"
 import { staysUnindexed } from "./src/lib/indexing.ts"
-import { buildStage, showsCover, showsLab, splitsPill } from "./src/lib/stage.ts"
+import { buildStage, privatePrefix, showsCover } from "./src/lib/stage.ts"
 import {
   redirectsFile,
   removedWhenCoverIsHome,
-  removedWhenLabIsHidden,
-  removedWhenPillIsWhole,
+  movedUnderPrivate,
   unlaunchedShareImages,
 } from "./src/lib/stage-files.ts"
 
@@ -33,12 +33,24 @@ function stageFiles() {
         // The cover is the home page here, so its own address is not shipped (#291).
         for (const path of removedWhenCoverIsHome(showsCover(stage)))
           rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
-        // The lab is not shown here (ADR 0017), so it is not shipped.
-        for (const path of removedWhenLabIsHidden(showsLab(stage)))
-          rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
-        // The cover's pill is one link here (#305), so the game's stand-in is not shipped.
-        for (const path of removedWhenPillIsWhole(splitsPill(stage)))
-          rmSync(new URL(`${path}/`, dir), { recursive: true, force: true })
+        // Jan's private pages go under /_/ here, behind the Worker's gate (ADR 0025); their own
+        // paths are not shipped.
+        for (const [from, to] of movedUnderPrivate(privatePrefix(stage))) {
+          const source = new URL(`${from}/`, dir)
+          if (!existsSync(source)) continue
+          const target = new URL(`${to}/`, dir)
+          mkdirSync(new URL("../", target), { recursive: true })
+          renameSync(source, target)
+        }
+        // The app layer of strm-ui and then the frame's layout, for the Worker's private pages,
+        // behind the gate (#496). The same two files are imported by components/PrivateFrame.astro.
+        mkdirSync(new URL("_/", dir), { recursive: true })
+        writeFileSync(
+          new URL("_/app.css", dir),
+          inlineImports(new URL(import.meta.resolve("@strm/ui/app.css"))) +
+            "\n" +
+            readFileSync(new URL("./src/styles/private-frame.css", import.meta.url), "utf8")
+        )
       },
     },
   }

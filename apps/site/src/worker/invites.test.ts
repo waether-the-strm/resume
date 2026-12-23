@@ -9,6 +9,7 @@ import {
   newKey,
   readKey,
   SQL,
+  DeleteUnavailable,
   type Invite,
   type InviteDb,
 } from "./invites.ts"
@@ -155,15 +156,19 @@ test("d1 list, find, seen and revoke send the SQL and the bound key", async () =
   await store.seen("7KQ2MX")
   assert.equal(await store.revoke("7KQ2MX"), true)
   assert.equal(await store.revoke("NOPE22"), false)
+  assert.equal(await store.restore("7KQ2MX"), true)
+  assert.equal(await store.restore("NOPE22"), false)
   assert.deepEqual(
     db.calls.map((c) => [c.sql, c.values]),
     [
-      [SQL.list, null],
+      [SQL.listWithDeleted, null],
       [SQL.find, ["7KQ2MX"]],
       [SQL.find, ["NOPE22"]],
       [SQL.seen, ["7KQ2MX"]],
       [SQL.revoke, ["7KQ2MX"]],
       [SQL.revoke, ["NOPE22"]],
+      [SQL.restoreKept, ["7KQ2MX"]],
+      [SQL.restoreKept, ["NOPE22"]],
     ]
   )
 })
@@ -212,6 +217,10 @@ test("the memory store creates, finds, marks seen once, revokes once and lists n
   assert.equal(await store.revoke(cy.key), true)
   assert.equal((await store.find(cy.key))?.revokedAt, first)
   assert.equal(await store.revoke("NOPE22"), false)
+
+  assert.equal(await store.restore(cy.key), true)
+  assert.equal((await store.find(cy.key))?.revokedAt, null)
+  assert.equal(await store.restore("NOPE22"), false)
 })
 
 test("the memory store draws again on a collision and does not share its rows with the caller", async () => {
@@ -224,4 +233,66 @@ test("the memory store draws again on a collision and does not share its rows wi
   assert.equal((await store.find("BBBBBB"))?.name, "Bo")
   const seeded = memoryInvites([blank])
   assert.equal((await seeded.find("7KQ2MX"))?.name, "Ada")
+})
+
+/** D1 before migration 0007: any statement that names the column fails, as D1 words it. */
+const unmigrated = () =>
+  fakeD1((call) => {
+    if (call.sql.includes("deleted_at")) {
+      throw new Error("D1_ERROR: no such column: deleted_at: SQLITE_ERROR")
+    }
+    if (call.how === "all") return { results: [{ ...blank }] }
+    return call.how === "first" ? { ...blank } : { meta: { changes: 1 } }
+  })
+
+test("d1 before migration 0007: reads and restore fall back, delete says it cannot", async () => {
+  const db = unmigrated()
+  const store = d1Invites(db)
+  assert.deepEqual(await store.list(), [blank], "nothing is treated as deleted")
+  assert.equal(await store.restore("7KQ2MX"), true)
+  await assert.rejects(store.delete("7KQ2MX"), DeleteUnavailable)
+  assert.deepEqual(
+    db.calls.map((c) => c.sql),
+    [SQL.listWithDeleted, SQL.list, SQL.restoreKept, SQL.restore, SQL.delete]
+  )
+})
+
+test("the lookup the tester path makes never names deleted_at", async () => {
+  const store = d1Invites(unmigrated())
+  assert.equal((await store.find("7KQ2MX"))?.name, "Ada")
+  await store.seen("7KQ2MX")
+  assert.equal(await store.revoke("7KQ2MX"), true)
+  for (const sql of [SQL.find, SQL.seen, SQL.revoke, SQL.create]) {
+    assert.ok(!sql.includes("deleted_at"), sql)
+  }
+})
+
+test("another database error is not read as a missing column", async () => {
+  const store = d1Invites(
+    fakeD1(() => {
+      throw new Error("D1_ERROR: database is locked")
+    })
+  )
+  await assert.rejects(store.list(), /locked/)
+  await assert.rejects(store.restore("7KQ2MX"), /locked/)
+  await assert.rejects(store.delete("7KQ2MX"), /locked/)
+})
+
+test("d1 delete marks only a revoked, not yet deleted row", async () => {
+  const db = fakeD1(() => ({ meta: { changes: 1 } }))
+  assert.equal(await d1Invites(db).delete("7KQ2MX"), true)
+  assert.deepEqual([db.calls[0]?.sql, db.calls[0]?.values], [SQL.delete, ["7KQ2MX"]])
+  assert.match(SQL.delete, /revoked_at IS NOT NULL AND deleted_at IS NULL/)
+  assert.ok(!/\bDELETE FROM\b/i.test(Object.values(SQL).join(" ")), "a row is never removed")
+})
+
+test("the memory store deletes only a revoked invitation, once, and never restores it", async () => {
+  const store = memoryInvites([blank])
+  assert.equal(await store.delete("7KQ2MX"), false, "live")
+  await store.revoke("7KQ2MX")
+  assert.equal(await store.delete("7KQ2MX"), true)
+  assert.equal(await store.delete("7KQ2MX"), false)
+  assert.equal(await store.restore("7KQ2MX"), false)
+  const row = await store.find("7KQ2MX")
+  assert.ok(row?.deletedAt && row.revokedAt, "kept, and still revoked")
 })

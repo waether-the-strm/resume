@@ -1,0 +1,29 @@
+---
+// A sample of code in the design system's pages: strm-ui's `ui-code` block, coloured at build time
+// by Shiki (the highlighter Astro ships) with strm-ui's own theme, whose colours are ui-code tokens.
+// No script and no colour of its own reach the page: the roles follow the theme.
+import { Code } from "astro:components"
+import { codeTheme } from "@strm/ui/code-theme.js"
+import type { ComponentProps } from "astro/types"
+
+type Transformer = NonNullable<ComponentProps<typeof Code>["transformers"]>[number]
+
+interface Props {
+  code: string
+  lang: "html" | "css" | "js" | "ts" | "astro"
+  /** What the sample is, for a reader who reaches it by keyboard. */
+  label?: string
+}
+
+const { code, lang, label } = Astro.props
+// The block is a ui-code: its own class, no inline frame from the highlighter, a name when given.
+const asUiCode: Transformer = {
+  pre(node) {
+    node.properties["class"] = "ui-code"
+    delete node.properties["style"]
+    if (label) node.properties["aria-label"] = label
+  },
+}
+---
+
+<Code code={code.trimEnd()} lang={lang} theme={codeTheme} transformers={[asUiCode]} />

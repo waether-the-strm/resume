@@ -1,0 +1,714 @@
+/* The frame of the private part (#496): the layout of the rail, the bar, the sheet and the page
+   column. Appended to dist/_/app.css by the build (astro.config.mjs), after strm-ui's app layer,
+   and imported by components/PrivateFrame.astro for the lab and /ui. Tier 2 tokens only. */
+html.pf-doc {
+  interpolate-size: allow-keywords;
+  color-scheme: light dark;
+}
+html.pf-doc[data-theme="light"] {
+  color-scheme: light;
+}
+html.pf-doc[data-theme="dark"] {
+  color-scheme: dark;
+}
+html.pf-doc *,
+html.pf-doc *::before,
+html.pf-doc *::after {
+  box-sizing: border-box;
+}
+html.pf-doc body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font, system-ui, sans-serif);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-leading);
+}
+/* :where keeps this at the lowest weight, so a primitive's own colour wins. */
+:where(html.pf-doc) a {
+  color: var(--link);
+}
+/* A link in the page column of the Worker's pages: the text's colour, a quiet underline, the accent
+   on hover. Primitives (tiles, tags, nav) have classes and keep their own colour; the crumbs
+   have theirs below. Astro pages (the lab, /ui) are not .pf-doc and keep their own. */
+html.pf-doc .pf-main a:not([class]):not(.pf-crumbs a) {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.2em;
+  transition:
+    color var(--motion-micro) var(--ease-out),
+    text-decoration-color var(--motion-micro) var(--ease-out);
+}
+html.pf-doc .pf-main a:not([class]):not(.pf-crumbs a):hover {
+  color: var(--accent-text);
+  text-decoration-color: currentColor;
+}
+.pf-skip {
+  position: absolute;
+  inset-inline-start: var(--space-snug);
+  inset-block-start: var(--space-snug);
+  z-index: 30;
+  padding: var(--space-tight) var(--space-snug);
+  border-radius: var(--radius-control);
+  background: var(--paper-raised);
+  color: var(--ink);
+  translate: 0 -200%;
+  transition: translate var(--motion-micro) var(--ease-out);
+}
+.pf-skip:focus-visible {
+  translate: 0 0;
+}
+html.pf-doc :focus-visible,
+.pf-skip:focus-visible,
+.pf-bar :focus-visible,
+.pf-rail :focus-visible,
+.pf-sheet :focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* Segments scroll inside their frame, which would cut a ring drawn outside an option: the ring
+   goes inside, as strm-ui draws it (the rule above outranks the primitive's own). */
+html.pf-doc .ui-segs__item:focus-visible {
+  outline-offset: -2px;
+}
+/* The main column takes the focus only as a target (the skip link, a script moving the focus
+   back), never as a control: it draws no ring round the whole view (Jan, 22 Dec). Its links,
+   buttons and cards keep theirs. */
+.pf-main[tabindex="-1"]:focus,
+.pf-main[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+/* Phone first: the bar on top, the content, then (without JS) the rail. The rows take their
+   content's height; the content's row takes a short page's spare height (shared out, it made
+   the bar 275px high on the lab at 390 and 74px on the Board). On a desktop the rail and the
+   content share the first row and the rail is the viewport's height. */
+.pf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  min-block-size: 100dvh;
+}
+/* --pf-bar is the bar's whole height (the Menu's 2.75rem, its padding, its hairline): what is
+   sticky or scrolled to under the bar reads it. --pf-gutter is the main column's inline padding:
+   what bleeds to the column's edges (the panel's variants row) reads it. */
+.pf {
+  --pf-bar: calc(2.75rem + 2 * var(--space-snug) + 1px);
+  --pf-gutter: var(--space-base);
+}
+.pf-bar {
+  position: sticky;
+  box-sizing: border-box;
+  min-block-size: var(--pf-bar);
+  inset-block-start: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-base);
+  padding: var(--space-snug) var(--space-base);
+  background: var(--paper);
+  border-block-end: 1px solid var(--line);
+}
+.pf-bar__title {
+  margin: 0;
+  font-size: var(--type-label-size);
+  font-weight: 600;
+  letter-spacing: var(--type-label-tracking);
+}
+.pf-bar__brand {
+  color: var(--ink-mute);
+  font-weight: 400;
+}
+.pf-menu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  box-sizing: border-box;
+  padding-inline: var(--space-base);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: var(--type-label-size);
+  transition:
+    border-color var(--motion-micro) var(--ease-out),
+    background-color var(--motion-micro) var(--ease-out);
+}
+.pf-menu:hover {
+  border-color: var(--ink-mute);
+}
+.pf-main {
+  min-inline-size: 0;
+  padding: var(--space-block) var(--pf-gutter) var(--space-section);
+}
+/* The page column: every room's head and body share one left edge and one widest measure. A
+   room narrower than the measure starts at the same edge; none centres itself. */
+.pf {
+  --pf-column: 62rem;
+}
+.pf-main > * {
+  max-inline-size: var(--pf-column);
+}
+.pf-rail {
+  order: 3;
+  padding: var(--space-block) var(--space-base);
+  border-block-start: 1px solid var(--line);
+}
+.pf-rail__inner {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+.pf-nav-gap {
+  block-size: var(--space-base);
+}
+.pf-brand {
+  margin: 0 0 var(--space-base);
+  font-size: var(--type-label-size);
+  line-height: 1.3;
+}
+.pf-brand a {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.pf-brand span {
+  display: block;
+  color: var(--ink-mute);
+}
+.pf-foot__planned:not(:has(> li)) {
+  display: none;
+}
+/* The foot: the island stuck to the bottom of the rail (desktop) and of the menu sheet, on the
+   paper, so nothing shows below it; the nav scrolls under it and fades out in the band above it.
+   --pf-pad-start, --pf-pad-end are its container's inline padding: the paper and the fade reach
+   its edges. On a phone without JavaScript the rail is at the page's end and nothing sticks. */
+.pf-foot {
+  margin-block-start: auto;
+  padding-block-start: var(--space-base);
+}
+.pf,
+.pf-sheet {
+  --pf-fade: 2.5rem;
+}
+.pf-rail__inner,
+.pf-sheet__body {
+  --pf-pad-start: var(--space-base);
+  --pf-pad-end: var(--space-base);
+}
+/* A link that takes the focus is scrolled clear of the island and its fade: the script keeps the
+   island's height in --pf-foot-block (the fallback is the closed island's). */
+.pf-sheet__body,
+html.js .pf-rail {
+  scroll-padding-block-end: calc(var(--pf-foot-block, 9rem) + var(--pf-fade));
+}
+.pf-sheet .pf-foot,
+html.js .pf-rail .pf-foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--pf-pad-start)) calc(-1 * var(--pf-pad-end));
+  /* Clear of an iPhone's home indicator where the page is drawn under it (viewport-fit=cover). */
+  padding: var(--space-snug) var(--pf-pad-end)
+    max(var(--space-base), env(safe-area-inset-bottom, 0px)) var(--pf-pad-start);
+  background: var(--paper);
+}
+.pf-sheet .pf-foot::before,
+html.js .pf-rail .pf-foot::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  block-size: var(--pf-fade);
+  background: linear-gradient(to top, var(--paper), transparent);
+  pointer-events: none;
+}
+/* The island: one raised module (#496, Jan 21 and 22 Dec). Its rows: the settings panel (closed),
+   Settings across the module, then strm.dev and Sign out side by side. The corner is computed
+   from the buttons' radius, the inset and the border (strm-ui, "Radii and nesting"). */
+.pf-controls {
+  min-inline-size: 0;
+  --pf-ctl-inset: var(--space-hair);
+  --pf-ctl-r: var(--radius-control);
+  display: grid;
+  padding: var(--pf-ctl-inset);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--pf-ctl-r) + var(--pf-ctl-inset) + 1px);
+  background: var(--paper-raised);
+  font-size: var(--type-label-size);
+}
+/* The panel opens by its rows' height: 0fr to 1fr, so nothing is measured by a script. */
+.pf-settings {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--expand-close, var(--motion-micro)) var(--ease-out);
+}
+.pf-controls[data-open] .pf-settings {
+  grid-template-rows: 1fr;
+  transition-duration: var(--expand-open, var(--motion-enter));
+}
+.pf-settings__inner {
+  display: grid;
+  gap: var(--pf-ctl-inset);
+  min-block-size: 0;
+  overflow: clip;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-micro) var(--ease-out),
+    visibility var(--motion-micro) allow-discrete;
+}
+.pf-controls[data-open] .pf-settings__inner {
+  padding-block-end: var(--pf-ctl-inset);
+  margin-block-end: var(--pf-ctl-inset);
+  border-block-end: 1px solid var(--line);
+  opacity: 1;
+  visibility: visible;
+}
+.pf-controls__switch {
+  display: flex;
+  inline-size: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-snug);
+  min-block-size: var(--nav-hit);
+  padding: 0 var(--space-snug);
+  border-radius: var(--pf-ctl-r);
+  cursor: pointer;
+  transition: background-color var(--motion-micro) var(--ease-out);
+}
+.pf-controls__switch:hover {
+  background: var(--nav-hover);
+}
+/* strm-ui's switch, its word moved first, so the track lines up at the module's end. */
+.pf-controls__switch .ui-switch__label {
+  order: -1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-snug);
+}
+.pf-controls__switch .ui-switch__label .pf-ico {
+  color: var(--ink-mute);
+}
+.pf-controls__switch .ui-switch__track {
+  flex: none;
+}
+.pf-controls__switch:has(.ui-switch__input:focus-visible) .ui-switch__track {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+/* Settings: one button across the module, its icon and word together, the chevron at the end. */
+.pf-controls__wide {
+  display: flex;
+  align-items: center;
+  gap: var(--space-snug);
+  min-block-size: var(--nav-hit);
+  padding: 0 var(--space-snug);
+  border: 0;
+  border-radius: var(--pf-ctl-r);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--motion-micro) var(--ease-out);
+}
+.pf-controls__wide:hover,
+.pf-controls[data-open] .pf-controls__wide {
+  background: var(--nav-hover);
+}
+.pf-controls__wide .pf-ico {
+  color: var(--ink-mute);
+}
+.pf-controls__wide > span {
+  flex: 1;
+}
+.pf-controls__chev {
+  rotate: 180deg;
+  transition: rotate var(--motion-enter) var(--ease-out);
+}
+.pf-controls[data-open] .pf-controls__chev {
+  rotate: 0deg;
+}
+.pf-controls__row {
+  display: flex;
+  gap: var(--pf-ctl-inset);
+  margin-block-start: var(--pf-ctl-inset);
+  padding-block-start: var(--pf-ctl-inset);
+  border-block-start: 1px solid var(--line);
+}
+html:not(.js) .pf-controls__row {
+  margin-block-start: 0;
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+/* A button is its icon over its word, so two sit side by side and read at a glance. */
+.pf-controls__btn {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-hair);
+  min-inline-size: 0;
+  min-block-size: calc(var(--nav-hit) + var(--space-snug));
+  padding: var(--space-tight) var(--space-hair);
+  letter-spacing: var(--type-label-tracking);
+  border: 0;
+  border-radius: var(--pf-ctl-r);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--motion-micro) var(--ease-out);
+}
+/* Between the two buttons, a short hairline in the gap, as in Jan's sketch. */
+.pf-controls__btn + .pf-controls__btn {
+  position: relative;
+}
+.pf-controls__btn + .pf-controls__btn::before {
+  content: "";
+  position: absolute;
+  inset-block: 25%;
+  inset-inline-start: calc(-0.5 * var(--pf-ctl-inset) - 0.5px);
+  inline-size: 1px;
+  background: var(--line);
+}
+.pf-controls__btn:hover {
+  background: var(--nav-hover);
+}
+.pf-controls__btn .pf-ico {
+  color: var(--ink-mute);
+}
+.pf-ico {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+.pf-menu {
+  padding-inline: 0;
+}
+.pf-menu .pf-ico,
+.pf-sheet__close .pf-ico {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+.pf-rooms li > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+.pf-rooms__icon {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--ink-mute);
+  translate: 0 0.0625rem;
+}
+html:not(.js) .pf-js-only {
+  display: none;
+}
+html.js .pf-rail {
+  display: none;
+}
+
+.pf-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  margin: 0 0 var(--space-snug);
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-micro-size);
+  color: var(--ink-mute);
+}
+.pf-crumbs li + li::before {
+  content: "/";
+  margin-inline-end: var(--space-tight);
+  color: var(--ink-soft);
+}
+.pf-crumbs a {
+  color: inherit;
+}
+/* The head of a room (worker/private-frame.ts): crumbs, the title's row, one line under it. */
+.pf-head {
+  margin: 0 0 var(--space-block);
+}
+/* The row starts at the title's top, so the title is at the same height in every room, with
+   or without actions beside it. */
+.pf-head__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-snug) var(--space-base);
+}
+.pf-head .pf-title {
+  margin: 0;
+}
+.pf-head__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-snug);
+}
+.pf-head__meta {
+  margin: var(--space-snug) 0 0;
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  letter-spacing: var(--type-label-tracking);
+}
+.pf-title {
+  margin: 0 0 var(--space-block);
+  font-size: var(--type-title-size);
+  font-weight: var(--type-title-weight);
+  line-height: var(--type-title-leading);
+  letter-spacing: var(--type-title-tracking);
+}
+
+/* The sheet: from the start edge, where the rail is on a desktop, over the page. */
+.pf-sheet {
+  margin: 0;
+  margin-inline-end: auto;
+  inline-size: min(20rem, 88vw);
+  max-inline-size: none;
+  block-size: 100dvh;
+  max-block-size: none;
+  background: var(--paper);
+  color: var(--ink);
+  border-inline-end: 1px solid var(--line);
+}
+.pf-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.pf-sheet__body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* No padding at the bottom: the foot's island sticks there and brings its own. */
+  padding: 0 var(--space-base);
+}
+.pf-sheet__body > .pf-rail__inner {
+  flex: 1 0 auto;
+}
+.pf-sheet__close {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-snug) var(--space-base);
+}
+.pf-sheet__close button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  padding-inline: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Planned: hidden unless the switch is on; it fades and grows in place. */
+.pf .is-planned,
+.pf-sheet .is-planned {
+  transition:
+    opacity var(--motion-enter) var(--ease-out),
+    block-size var(--motion-enter) var(--ease-out),
+    display var(--motion-enter) allow-discrete;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+html:not([data-show-planned]) .pf .is-planned,
+html:not([data-show-planned]) .pf-sheet .is-planned {
+  display: none;
+  opacity: 0;
+  block-size: 0;
+}
+@starting-style {
+  html[data-show-planned] .pf .is-planned {
+    opacity: 0;
+    block-size: 0;
+  }
+}
+
+/* The Overview and the placeholder rooms share these. They take the feedback panel's roles
+   (worker/feedback-page): its tiles' grid and gap, its section heading (`.fr-h2`), its line
+   (`.fr-meta`), its rhythm (a block's space between the head and the tiles, and between
+   sections). */
+.pf-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-snug);
+  margin: 0 0 var(--space-block);
+  padding: 0;
+  list-style: none;
+}
+.pf-tiles > li {
+  display: grid;
+}
+.pf-rooms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--line);
+}
+.pf-rooms li {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  gap: var(--space-base);
+  align-items: baseline;
+  padding: var(--space-snug) 0;
+  border-block-end: 1px solid var(--line);
+}
+.pf-rooms li.is-soon {
+  color: var(--ink-mute);
+}
+.pf-rooms p {
+  margin: 0;
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  letter-spacing: var(--type-label-tracking);
+}
+/* A room's section heading: the panel's `.fr-h2`. */
+.pf-h2 {
+  margin: var(--space-block) 0 var(--space-snug);
+  color: var(--ink);
+  font-size: var(--type-lead-size);
+  font-weight: 400;
+  line-height: var(--type-lead-leading);
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" 600;
+}
+.pf-lead {
+  max-inline-size: 40rem;
+  margin: 0;
+  font-size: var(--type-lead-size);
+  line-height: var(--type-lead-leading);
+}
+/* A lead straight above a list of rows (the Lab's experiments) keeps a gap from its first rule. */
+.pf-lead + .pf-rooms {
+  margin-block-start: var(--space-block);
+}
+/* A quiet line in a room's body: the panel's `.fr-meta`. */
+.pf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-snug);
+  align-items: center;
+  margin: 0 0 var(--space-base);
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  letter-spacing: var(--type-label-tracking);
+}
+
+/* What is new (#545): a row the rail's badge counts, marked by the frame's script in the badge's
+   colour (Jan, 22 Dec): a soft wash, a light frame, and the row's arrow (or an icon on its left,
+   `data-fresh-icon`) in the same colour. The wash is an image over the row's own background and
+   the frame an outline drawn inside the edge, so no room's background, shadow or size changes;
+   the main column's class in front, because a room's `background` shorthand would reset the
+   image. When the row is seen (`pf-fresh-out`) the mark fades in place, timed by the motion
+   roles, so at once under reduced motion. --pf-fresh is the strength of the mark, 1 to 0. A
+   focus ring keeps its own outline. */
+@property --pf-fresh {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.pf-main .pf-fresh {
+  --pf-fresh: 1;
+  --pf-fresh-wash: color-mix(in oklab, var(--count-ground) calc(var(--pf-fresh) * 9%), transparent);
+  --pf-fresh-ink: color-mix(
+    in oklab,
+    var(--count-ground) calc(var(--pf-fresh) * 100%),
+    currentColor
+  );
+  background-image: linear-gradient(var(--pf-fresh-wash), var(--pf-fresh-wash));
+}
+.pf-main .pf-fresh:not(:focus-visible) {
+  outline: 1px solid
+    color-mix(in oklab, var(--count-ground) calc(var(--pf-fresh) * 55%), transparent);
+  outline-offset: -1px;
+}
+.pf-main .pf-fresh > .ui-expand__trigger::before {
+  border-color: var(--pf-fresh-ink);
+}
+.pf-main .pf-fresh [data-fresh-icon] {
+  color: var(--pf-fresh-ink);
+}
+.pf-main .pf-fresh-out {
+  --pf-fresh: 0;
+  transition: --pf-fresh var(--motion-move) var(--ease-out);
+}
+/* A folded list with a new row inside: its arrow in the badge's colour. */
+.pf-main .pf-fresh-fold::before {
+  border-color: var(--count-ground);
+}
+
+@media (max-width: 520px) {
+  .pf-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pf-tiles .ui-stat {
+    --stat-pad: 0 var(--space-snug) var(--space-snug);
+  }
+  .pf-rooms li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* Desktop: the rail on the left, sticky; the bar and the sheet are not drawn. */
+@media (min-width: 761px) {
+  .pf {
+    --pf-gutter: var(--space-block);
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .pf-bar,
+  .pf-sheet {
+    display: none;
+  }
+  .pf-rail,
+  html.js .pf-rail {
+    display: block;
+    order: 0;
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky;
+    inset-block-start: 0;
+    block-size: 100dvh;
+    overflow-y: auto;
+    /* No padding at the bottom: the foot's island sticks there and brings its own. */
+    padding: var(--space-block) var(--space-snug) 0 var(--space-base);
+    border-block-start: 0;
+    border-inline-end: 1px solid var(--line);
+  }
+  .pf-rail__inner {
+    --pf-pad-end: var(--space-snug);
+  }
+  .pf-main {
+    grid-column: 2;
+    grid-row: 1;
+    padding: var(--space-section) var(--pf-gutter) var(--space-stage);
+  }
+}

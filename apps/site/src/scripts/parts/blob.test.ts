@@ -5,6 +5,7 @@ import {
   BLOB_STAY_MS,
   blobView,
   createBlobFold,
+  nextMotion,
   nextTheme,
   type BlobClock,
 } from "./blob.ts"
@@ -158,4 +159,13 @@ test("a press on the title under a resting mouse does not fold what the mouse op
   assert.equal(fold.isOpen(), true)
   fold.toggle()
   assert.equal(fold.isOpen(), false)
+})
+
+test("motion steps to the opposite of the system's first, then the other, then the system's", () => {
+  assert.equal(nextMotion(null, true), "full")
+  assert.equal(nextMotion("full", true), "reduced")
+  assert.equal(nextMotion("reduced", true), null)
+  assert.equal(nextMotion(null, false), "reduced")
+  assert.equal(nextMotion("reduced", false), "full")
+  assert.equal(nextMotion("full", false), null)
 })

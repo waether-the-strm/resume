@@ -15,8 +15,9 @@ lost when the session ends. Everything here is public: no private notes, no empl
 
 1. `git switch rebuild && git pull`, then `nvm use` (Node 24; Astro does not support odd majors).
 2. Read `docs/NOW.md`. Read the latest file in `docs/log/` if NOW leaves a question open.
-3. Look at the "now" column of the board and the open issues of the current milestone:
-   `gh issue list --milestone "<milestone>"`.
+3. Read the board and check it against NOW: `scripts/board.sh list days:14` (what is current), or
+   `scripts/board.sh list` (every open item). Then `scripts/board.sh show <n>...` for the issues the
+   work needs ("The board" below).
 4. Brief Jan before the first change, and again whenever a new batch of work starts within the
    session: what it is about, why now, what to expect once it is merged, how it fits the
    architecture. Three to five sentences, as `AGENTS.md` ("The briefing") describes. If the batch
@@ -36,7 +37,12 @@ lost when the session ends. Everything here is public: no private notes, no empl
   rejected and why.
 - A time given to Jan (in a briefing, a plan, a timebox) is written into the table in
   `docs/estimates.md` when it is given, in minutes, with who gave it.
-- Never tag from `rebuild`. A `v*.*.*` tag deploys to production.
+- A release only on Jan's word, as one run (ADR 0023, #487): start the Release workflow
+  (`release.yml`) on `rebuild` with the version. Try `dry_run` first: checks and CI, nothing
+  written, no approval. A real run tests the commit, then waits for Jan to approve in GitHub
+  (environment `production`; approve in the browser, the iOS app only offers Cancel), then moves
+  `main`, tags, deploys, makes the GitHub Release and checks strm.dev/version.txt. Never tag from
+  `rebuild`. Fallback by hand: push `main`, wait for its CI, push the tag.
 - **Stacked pull requests:** retarget the upper one to `rebuild` _before_ merging the one under it
   with `--delete-branch`. Deleting a base closes the pull requests on it, and one whose branch has
   been rebased since cannot be reopened (#309, 16 Dec).
@@ -51,7 +57,11 @@ lost when the session ends. Everything here is public: no private notes, no empl
 2. **Close what is finished**, with a sentence of evidence in the closing comment. `rebuild` is the
    default branch, so `Closes #n` in a pull request closes the issue on merge and links the two.
 3. **`docs/NOW.md`**: rewrite, do not append. The goal of the phase, the state, what is in progress,
-   one next step. A few lines; it is read first by every session.
+   the next step. **About 100 lines, at most 150** (Jan, 21 Dec 2026; `wc -l docs/NOW.md`): it is
+   read first by every session, and several sessions edit it. A line added is a line removed. One
+   line per thing, with its issue or ADR; how it was built, what was checked and what went wrong go
+   in the log. Something that is done and released leaves "In progress". It grew to 384 lines in a
+   month by being used as a second log (cut on 20 Dec 2026).
 4. **`docs/log/YYYY-MM-DD.md`**: add to today's file or create it. Sections: Planned, What happened,
    Decided (who decided, link to the ADR), Open, Next. Write for a reader who was not there. Include
    what went wrong and what it taught; that is the useful part.
@@ -104,6 +114,36 @@ labelled `delegable`. Their contract is `AGENTS.md`.
   issue, `AGENTS.md` and what changed on `rebuild` since the branch was cut. The decision to merge
   stays with the lead session.
 
+## Several agents on one integration branch
+
+For a feature too large for one pull request that Jan wants to see whole before it reaches `rebuild`
+(the private dashboard, #496, 21 Dec: eight pull requests in 40 minutes).
+
+- **The branch.** One unprotected integration branch with a draft pull request into `rebuild`. The
+  agents' pull requests go into the branch; CI and the preview run on the draft after each merge, so
+  a merge into the branch takes seconds and the whole suite still runs on every state. Jan looks at
+  one preview. The draft goes into `rebuild` on his word.
+- **Render and measure before planning.** A cheap subagent draws every affected view at 1280 and 390
+  and measures its edges. The plan is written from those numbers.
+- **The contract first, as the lead's own pull request**, merged before any agent starts: the shared
+  interface (an option on a function, a custom property, a file split) and nothing else. Then each
+  agent owns whole files, named in a table on the issue. Two agents never edit one file; what an
+  agent needs from another's file it reports, and the lead does it in a last tidy pull request.
+- **The brief** names the contract, the agent's files, the files it must not touch, the evidence,
+  and: cut your own worktree from the integration branch; when the base moves, rebase, never
+  `git reset` onto it (a soft reset onto a moved base puts the reverse of what merged in between
+  into the commit).
+- **Reviewing.** Check the merge base and the list of changed files against the agent's table before
+  reading the diff. Merge in the order that keeps the suite green, and expect one named interim
+  failure when one agent renames what another's spec reads.
+- **`gh pr merge --delete-branch` removes the local worktree of the branch it deletes**, with its
+  installed modules. Merge without the flag when the worktree is to be used again.
+- **Before the release**, build once for production and read the output
+  (`STRM_STAGE=production pnpm build`): the specs run on a build without production's paths (the
+  `private-dashboard` skill, "The two renderers").
+- **What the lead decided without Jan** is listed for him in one place (the draft's description and
+  the issue), each as one look with the possible answers, and becomes an ADR only on his word.
+
 ## Jan's queue
 
 Jan's own work is short and specific: a decision, a brief for the agents, a piece of copy, a check
@@ -128,14 +168,27 @@ long.
 
 Project 3 of `waether-the-strm`, private for now. It holds the whole plan: every issue has a
 milestone, a Status, a Horizon (now / next / later), a Who (Delegate / Lead / Jan), and Start and
-Target dates. Needs the `project` scope on the `gh` token.
+Target dates; Jan's issues also a kind (field `Jan`: Decide / Brief / Write / Verify) and a Timebox.
+
+A cloud session's GitHub token reaches only this repository's routes; a user's project is refused
+over REST and GraphQL alike. `scripts/board.sh` goes around it: `list` and `set` start the Board
+workflow (`board.yml`, about 20 s) on `rebuild`, whose environment `board` holds Jan's token
+(`PROJECTS_TOKEN`), and print its result. **What a run prints is public** (the repository is): this
+repository's issues with their fields; drafts and other repositories' items are only counted. One
+`list` at the start of a session, not one per question: once the repository is private (#420) each
+run is a billed minute. Read narrow first, then only what you need:
 
 ```
-gh project item-add 3 --owner waether-the-strm --url <issue url> --format json -q .id
-gh project field-list 3 --owner waether-the-strm --format json   # Horizon field and option ids
-gh project item-edit --project-id <project id> --id <item id> \
-  --field-id <Horizon field id> --single-select-option-id <now|next|later id>
+scripts/board.sh list days:14              # milestones; items overdue or current in 14 days
+scripts/board.sh list horizon:now who:Jan  # any field by name; milestone:4; closed; jan:-
+scripts/board.sh show 441 453              # those issues in full, with their board row
+scripts/board.sh show 441 --comments       # and their comments
+scripts/board.sh set 441 Horizon=now Target=2027-01-08 Timebox=20   # adds it if missing
+scripts/board.sh fields                    # the fields and their options
 ```
+
+`list` has no bodies; `show` reads them over REST, without a run. A local `gh` with the `project`
+scope can use `gh project` instead.
 
 "Now" holds the goal of the week and stays short. Moving something to "later" is a decision, not a
 failure; say it in the log.

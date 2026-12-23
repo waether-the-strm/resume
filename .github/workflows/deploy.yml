@@ -1,11 +1,20 @@
 name: Deploy
 
 # Production deploys only from a version tag (ADR 0002). Work in progress cannot reach the site.
+# A tag pushed by hand starts this; a tag made by release.yml calls it with that tag.
+# After a deploy it makes the tag's GitHub Release (#485), so a hand-pushed tag gets one too, and
+# checks that strm.dev serves the version (/version.txt, written into the build just before).
 
 on:
   push:
     tags:
       - "v*.*.*"
+  workflow_call:
+    inputs:
+      ref:
+        description: "The version tag to deploy."
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -23,6 +32,8 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -36,4 +47,48 @@ jobs:
           STRM_STAGE: production
       - name: Deploy to Cloudflare
         working-directory: apps/site
-        run: pnpm exec wrangler deploy --message "${GITHUB_REF_NAME}"
+        env:
+          RELEASE: ${{ inputs.ref || github.ref_name }}
+        # The version in the build, so `live` can tell this deploy from the one before it.
+        run: |
+          echo "${RELEASE}" > dist/version.txt
+          pnpm exec wrangler deploy --message "${RELEASE}"
+
+  # The Release object, once the site is live. Kept apart from deploy: a failure here must not
+  # read as a failed deploy, and "Re-run failed jobs" repeats only this (the script skips a
+  # Release that exists). The checkout is only for the script.
+  github-release:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          sparse-checkout: .github/scripts
+      - name: Make the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.ref || github.ref_name }}
+        run: .github/scripts/github-release.sh "$TAG"
+
+  # strm.dev serves this version: /version.txt says the tag. A 200 alone would pass on the old
+  # site. A few tries, for the edge to take the new assets.
+  live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check strm.dev
+        env:
+          TAG: ${{ inputs.ref || github.ref_name }}
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            got=$(curl -fsS -H 'Cache-Control: no-cache' "https://strm.dev/version.txt?run=$GITHUB_RUN_ID-$i" || true)
+            if [ "$got" = "$TAG" ]; then echo "strm.dev serves $TAG." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+            echo "Try $i: got '${got:0:40}'"; sleep 15
+          done
+          echo "::error::strm.dev does not serve $TAG after 10 tries"; exit 1

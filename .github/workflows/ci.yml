@@ -1,15 +1,41 @@
 name: CI
 
+# A merge into rebuild runs only verify: the pull request already ran e2e on the same code
+# (ADR 0023). The full suite runs on rebuild once a night instead, and on a push to main.
 on:
   pull_request:
   push:
     branches: [main, rebuild]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      workers:
+        description: "Playwright workers for e2e. Empty: the variable E2E_WORKERS, else the runner's own setting."
+        required: false
+        type: string
+      shards:
+        description: "Jobs the functional suite is split over. Empty: the variable E2E_SHARDS, else one job."
+        required: false
+        type: string
+  # The Release workflow tests the commit it is about to release here, before main moves to it
+  # (release.yml). In a called workflow the event is the caller's, workflow_dispatch: so the
+  # input, not the event, says "a release" below.
+  workflow_call:
+    inputs:
+      release:
+        description: "Called by release.yml: e2e unless these files passed it; no ci-broken issue."
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # The event too, so a merge into rebuild does not cancel the nightly run. A run started by
+  # hand has a group of its own: several can measure one branch side by side.
+  group: ci-${{ github.ref }}-${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -30,22 +56,49 @@ jobs:
         run: pnpm check
       - name: Unit tests
         run: pnpm test
+      - name: Board script tests
+        run: node --test .github/board/board.test.mjs
       - name: Build
         run: pnpm build
 
-  # Decides whether the e2e jobs run. A push always runs everything; a pull request runs them
-  # unless every changed file is docs-only. When in doubt the filter says "run".
+  # Decides whether e2e runs, and over how many jobs. A pull request runs it unless every
+  # changed file is docs-only; a manual run always runs it; a push to main, and a release run
+  # (release.yml), run it unless these very files have passed it already; the nightly run only when rebuild moved in the last day,
+  # and with the same exception; a push to rebuild never does. When in doubt it says "run".
+  #
+  # "These very files": the tree of the commit, the hash of every file in it. A run that passed
+  # the suite leaves an artifact named after the tree it tested (the job `playwright`), and for a
+  # pull request that is the tree of the merge. So when main is moved to a rebuild whose last
+  # pull request was up to date, the release does not wait for the same suite on the same files
+  # a second time (ADR 0023, amended). Any other tree has no artifact, and the suite runs.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
+      # To look for the artifact of a run that tested this tree.
+      actions: read
     outputs:
-      e2e: ${{ github.event_name == 'push' || steps.filter.outputs.e2e == 'true' }}
+      e2e: ${{ (github.event_name == 'push' && github.ref != 'refs/heads/rebuild' && steps.tree.outputs.tested != 'true') || (steps.nightly.outputs.e2e == 'true' && steps.tree.outputs.tested != 'true') || (inputs.release && steps.tree.outputs.tested != 'true') || (github.event_name == 'workflow_dispatch' && !inputs.release) || steps.filter.outputs.e2e == 'true' }}
+      tree: ${{ steps.tree.outputs.tree }}
+      matrix: ${{ steps.shards.outputs.matrix }}
+      sharded: ${{ steps.shards.outputs.sharded }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ github.event_name == 'schedule' && 50 || 1 }}
+      - name: Did rebuild move since the last night
+        if: github.event_name == 'schedule'
+        id: nightly
+        run: |
+          if [ -n "$(git log --since='25 hours ago' --format=%h -n 1)" ]; then
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rebuild did not move in the last day: no nightly e2e." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: dorny/paths-filter@v4
+        if: github.event_name == 'pull_request'
         id: filter
         with:
           # Every pattern must match, so the exclusions below really exclude.
@@ -59,17 +112,60 @@ jobs:
               # (apps/site/src/content/projects/**/*.md).
               - '!*.md'
               - '!.github/*.md'
+      - name: Has this tree passed e2e already
+        id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+          EVENT: ${{ github.event_name }}
+          RELEASE: ${{ inputs.release && 'true' || '' }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          # Only a release (a push to main, or a run of release.yml) and the nightly run may skip. A run from a fork does not count, and a
+          # lookup that fails counts as "not tested".
+          if [ "$EVENT" = "push" ] || [ "$EVENT" = "schedule" ] || [ "$RELEASE" = "true" ]; then
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=e2e-passed-$tree&per_page=30" \
+              --jq "[.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == $REPOSITORY_ID)][0].workflow_run.id // empty" || true)
+            if [ -n "$run" ]; then
+              echo "tested=true" >> "$GITHUB_OUTPUT"
+              echo "e2e is not run again: these files (tree \`${tree:0:12}\`) passed it in [run $run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run)." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+      - name: How the functional suite is split
+        id: shards
+        # The run's own input, else the repository variable E2E_SHARDS, else one job.
+        env:
+          COUNT: ${{ inputs.shards || vars.E2E_SHARDS }}
+        run: node tests/e2e-matrix.mjs "$COUNT" | tee -a "$GITHUB_OUTPUT"
 
+  # The suite, in as many jobs as `changes` says (tests/e2e-matrix.mjs; ADR 0023, amended).
+  #
+  # One job, the setting for a runner of our own: the two functional projects in one Playwright
+  # run, then the performance project in a run of its own, after their browsers are closed, so
+  # the timed cold load still has the machine to itself and is measured even when a functional
+  # test failed. On GitHub's machines every job is billed its own setup and rounded up to a
+  # minute, so one job costs the fewest minutes, at the cost of the longest wait.
+  #
+  # Several jobs, the setting while the repository is public and minutes cost nothing: the wait
+  # is the slowest job's. Each writes a blob report, `merge` joins them into one HTML report, and
+  # the first job times the cold load after its own run.
+  #
+  # Where it runs is switchable too. The repository variable E2E_RUNNER, a JSON array of labels
+  # such as ["self-hosted","strm-e2e"], sends the jobs to the self-hosted runner (infra/runner).
+  # Unset, or for a pull request from a fork, they run on ubuntu-latest.
   e2e:
-    name: e2e (${{ matrix.shard }}/3)
+    name: ${{ matrix.name != '' && format('e2e ({0})', matrix.name) || 'e2e' }}
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ${{ vars.E2E_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON(vars.E2E_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    env:
+      # Read by tests/playwright.config.ts: a blob report to merge, not the HTML report.
+      E2E_SHARDED: ${{ needs.changes.outputs.sharded == 'true' && '1' || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -81,16 +177,61 @@ jobs:
       - name: Build
         run: pnpm build
       - name: Install Chromium
-        run: pnpm --filter @strm/tests exec playwright install --with-deps chromium
+        id: install
+        # The self-hosted image carries the system libraries and has no sudo; it only needs
+        # the browser, and none at all when the image matches the pinned Playwright.
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" = "self-hosted" ]; then
+            pnpm --filter @strm/tests exec playwright install chromium
+          else
+            pnpm --filter @strm/tests exec playwright install --with-deps chromium
+          fi
       - name: Playwright
-        # The performance project depends on the other two, and Playwright keeps a project and
-        # its dependencies in one shard, so it runs in its own job below.
-        run: pnpm --filter @strm/tests e2e --project=chromium --project=scenarios-g --shard=${{ matrix.shard }}/3
-      - name: Upload blob report
-        if: always()
+        # How many workers: the run's own input, else the repository variable E2E_WORKERS, else
+        # what the machine says (the self-hosted container sets E2E_WORKERS itself; a
+        # GitHub-hosted one leaves it to Playwright, half the cores). An empty value must not
+        # reach the environment, or it would hide the container's.
+        env:
+          WORKERS: ${{ inputs.workers || vars.E2E_WORKERS }}
+          ARGS: ${{ matrix.args }}
+          # Two jobs can be shard 1 of their own project: the file's name is the job's.
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.index }}.zip
+        run: |
+          if [ -n "$WORKERS" ]; then export E2E_WORKERS="$WORKERS"; fi
+          echo "E2E_WORKERS=${E2E_WORKERS:-unset}"
+          pnpm --filter @strm/tests e2e $ARGS
+      - name: Playwright, performance
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && matrix.perf }}
+        # Its own output and report folders, so this run does not clear the first one's; and the
+        # global teardown does not write scenario G to the summary a second time.
+        env:
+          E2E_REST_SUMMARY: "off"
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-performance
+          PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report-performance
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-performance.zip
+        run: pnpm --filter @strm/tests e2e --project=performance --no-deps --output=test-results-performance
+      - name: The performance run's blob goes with the others
+        if: ${{ always() && needs.changes.outputs.sharded == 'true' && matrix.perf }}
+        run: |
+          if [ -f tests/blob-report-performance/report-performance.zip ]; then
+            mkdir -p tests/blob-report
+            cp tests/blob-report-performance/report-performance.zip tests/blob-report/
+          fi
+      - name: Upload HTML report
+        if: ${{ always() && needs.changes.outputs.sharded != 'true' }}
         uses: actions/upload-artifact@v7
         with:
-          name: blob-report-${{ matrix.shard }}
+          name: playwright-report
+          path: |
+            tests/playwright-report
+            tests/playwright-report-performance
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload blob report
+        if: ${{ always() && needs.changes.outputs.sharded == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: blob-report-${{ matrix.index }}
           path: tests/blob-report
           if-no-files-found: ignore
           retention-days: 7
@@ -98,55 +239,31 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-diagnostics-${{ matrix.shard }}
-          path: tests/test-results
+          name: playwright-diagnostics${{ needs.changes.outputs.sharded == 'true' && format('-{0}', matrix.index) || '' }}
+          path: |
+            tests/test-results
+            tests/test-results-performance
           if-no-files-found: ignore
           retention-days: 7
+      - name: Performance budget summary
+        if: ${{ always() && matrix.perf }}
+        run: |
+          if [ -s tests/test-results/perf-budget-warnings.txt ]; then
+            cat tests/test-results/perf-budget-warnings.txt
+          fi
+          if [ -f tests/test-results/perf-budget.md ]; then
+            cat tests/test-results/perf-budget.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The performance budget did not write a summary." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
-  # The timed cold load. Alone on its own machine, after nothing else, as it was meant to run.
-  perf:
-    name: e2e (performance)
-    needs: changes
-    if: needs.changes.outputs.e2e == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Build
-        run: pnpm build
-      - name: Install Chromium
-        run: pnpm --filter @strm/tests exec playwright install --with-deps chromium
-      - name: Playwright
-        run: pnpm --filter @strm/tests e2e --project=performance --no-deps
-      - name: Upload blob report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: blob-report-performance
-          path: tests/blob-report
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload Playwright diagnostics
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-diagnostics-performance
-          path: tests/test-results
-          if-no-files-found: ignore
-          retention-days: 7
-
-  # Joins the shards: one HTML report, and the performance budget summary from whichever
-  # shard ran perf-budget.spec.
+  # Several jobs only: one HTML report from their blob reports. Not a required check; a job
+  # that failed is red by itself.
   merge:
     name: merge reports
-    needs: [changes, e2e, perf]
-    if: always() && needs.changes.outputs.e2e == 'true'
+    needs: [changes, e2e]
+    if: always() && needs.changes.outputs.e2e == 'true' && needs.changes.outputs.sharded == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -163,11 +280,6 @@ jobs:
           pattern: blob-report-*
           path: tests/all-blob-reports
           merge-multiple: true
-      - name: Download diagnostics
-        uses: actions/download-artifact@v8
-        with:
-          pattern: playwright-diagnostics-*
-          path: tests/diagnostics
       - name: Merge reports
         run: pnpm --filter @strm/tests exec playwright merge-reports --reporter html ./all-blob-reports
       - name: Upload merged HTML report
@@ -178,23 +290,12 @@ jobs:
           path: tests/playwright-report
           if-no-files-found: ignore
           retention-days: 7
-      - name: Performance budget summary
-        if: always()
-        run: |
-          summary=$(find tests/diagnostics -name perf-budget.md | head -n 1)
-          warnings=$(find tests/diagnostics -name perf-budget-warnings.txt | head -n 1)
-          if [ -n "$warnings" ] && [ -s "$warnings" ]; then cat "$warnings"; fi
-          if [ -n "$summary" ]; then
-            cat "$summary" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "The performance budget did not write a summary." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
 
-  # The required check. Passes when the e2e jobs passed or were skipped because only docs
-  # changed; fails otherwise, so a path-filtered run never leaves it pending.
+  # The required check. Passes when e2e passed, or was skipped because only docs changed or
+  # because the push to rebuild was already tested as a pull request; fails otherwise, so a
+  # filtered run never leaves it pending.
   playwright:
-    needs: [changes, e2e, perf, merge]
+    needs: [changes, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -203,22 +304,34 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           E2E: ${{ needs.e2e.result }}
-          PERF: ${{ needs.perf.result }}
-          MERGE: ${{ needs.merge.result }}
           RUN_E2E: ${{ needs.changes.outputs.e2e }}
         run: |
-          echo "changes=$CHANGES e2e=$E2E perf=$PERF merge=$MERGE run_e2e=$RUN_E2E"
+          echo "changes=$CHANGES e2e=$E2E run_e2e=$RUN_E2E"
           if [ "$CHANGES" != "success" ]; then exit 1; fi
           if [ "$RUN_E2E" = "true" ]; then
-            [ "$E2E" = "success" ] && [ "$PERF" = "success" ] && [ "$MERGE" = "success" ]
+            [ "$E2E" = "success" ]
           else
-            [ "$E2E" = "skipped" ] && [ "$PERF" = "skipped" ] && [ "$MERGE" = "skipped" ]
+            [ "$E2E" = "skipped" ]
           fi
+      # The mark that `changes` looks for: the whole suite passed on these files.
+      - name: Note the tree that passed
+        if: needs.changes.outputs.e2e == 'true' && needs.e2e.result == 'success' && needs.changes.outputs.tree != ''
+        env:
+          TREE: ${{ needs.changes.outputs.tree }}
+        run: echo "e2e passed on tree $TREE in run $GITHUB_RUN_ID" > e2e-passed.txt
+      - name: Upload the mark
+        if: needs.changes.outputs.e2e == 'true' && needs.e2e.result == 'success' && needs.changes.outputs.tree != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-passed-${{ needs.changes.outputs.tree }}
+          path: e2e-passed.txt
+          retention-days: 14
 
-  # A failing full run on rebuild must not wait a day to be noticed.
+  # A red nightly run on rebuild, or a red verify after a merge, opens an issue. Not a release
+  # run: it runs on rebuild too, but a red one stops the release and says so itself.
   ci-broken:
-    needs: playwright
-    if: always() && needs.playwright.result == 'failure' && github.event_name == 'push' && github.ref == 'refs/heads/rebuild'
+    needs: [verify, playwright]
+    if: always() && (needs.verify.result == 'failure' || needs.playwright.result == 'failure') && github.event_name != 'pull_request' && github.ref == 'refs/heads/rebuild' && !inputs.release
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -230,8 +343,8 @@ jobs:
       - name: Open or update the ci-broken issue
         run: |
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          gh label create ci-broken --color B60205 --description "The full CI run on rebuild failed" 2>/dev/null || true
-          body="The full run on \`rebuild\` failed at ${GITHUB_SHA::7}: $run_url"
+          gh label create ci-broken --color B60205 --description "CI on rebuild failed" 2>/dev/null || true
+          body="The ${GITHUB_EVENT_NAME} run on \`rebuild\` failed at ${GITHUB_SHA::7}: $run_url"
           existing=$(gh issue list --label ci-broken --state open --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body "$body"

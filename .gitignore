@@ -28,7 +28,9 @@ pnpm-debug.log*
 
 # playwright
 test-results/
+test-results-performance/
 playwright-report/
+playwright-report-performance/
 blob-report/
 
 # local scratch of an agent; never part of a hand-over
@@ -36,3 +38,5 @@ blob-report/
 
 # worktrees of subagents of a lead session
 .claude/worktrees/
+blob-report-performance/
+all-blob-reports/

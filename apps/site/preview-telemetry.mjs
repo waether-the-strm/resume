@@ -3,9 +3,13 @@
 // command instead (preview-with-telemetry.mjs). The handler is the Worker's;
 // without a D1 binding it logs the event and answers 200.
 
+import { handleBoard, isBoardPath, memoryBoard } from "./src/worker/board.ts"
 import { memoryInvites } from "./src/worker/invites.ts"
 import { checkTesterPath, isTesterPath } from "./src/worker/tester-path.ts"
 import { handleTelemetry } from "./src/worker/telemetry.ts"
+import { handleFeedback } from "./src/worker/feedback.ts"
+import { handleUsage, memoryUsage, USAGE_EXPORT_PATH, USAGE_PATH } from "./src/worker/usage.ts"
+import { handleTraffic, TRAFFIC_PATH } from "./src/worker/traffic.ts"
 
 // The tester path's gate (#291) with two fixture invitations, so the Playwright suite meets the
 // same refusals the Worker gives. Documented in tests/README.md.
@@ -31,11 +35,88 @@ export function telemetryPreview() {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (await respondTelemetry(req, res)) return
+        if (await respondBoard(req, res)) return
+        if (await respondUsage(req, res)) return
+        if (await respondTraffic(req, res)) return
+        if (await respondUsageExport(req, res)) return
         if (await respondTesterPath(req, res)) return
         next()
       })
     },
   }
+}
+
+// The game's shared board (#317) in memory, one per server: the Worker's handler. A restart
+// empties it.
+const board = memoryBoard()
+
+export async function respondBoard(req, res) {
+  const path = (req.url ?? "").split("?")[0]
+  if (!isBoardPath(path)) return false
+  try {
+    const response = await handleBoard(await toRequest(req), {}, { store: board })
+    res.statusCode = response.status
+    const type = response.headers.get("content-type")
+    if (type) res.setHeader("content-type", type)
+    res.end(Buffer.from(await response.arrayBuffer()))
+  } catch {
+    res.statusCode = 500
+    res.end()
+  }
+  return true
+}
+
+// What the cover and the game report about their own use (ADR 0022), in memory, one per
+// server: the Worker's handler. A restart empties it.
+const usage = memoryUsage()
+
+export async function respondUsage(req, res) {
+  const path = (req.url ?? "").split("?")[0]
+  if (path !== USAGE_PATH) return false
+  try {
+    const response = await handleUsage(await toRequest(req), {}, { store: usage })
+    res.statusCode = response.status
+    const type = response.headers.get("content-type")
+    if (type) res.setHeader("content-type", type)
+    res.end(Buffer.from(await response.arrayBuffer()))
+  } catch {
+    res.statusCode = 500
+    res.end()
+  }
+  return true
+}
+
+// Traffic (#528): the Worker's handler. A local host is not production, so nothing is forwarded;
+// the answer is the Worker's 204, and the specs see what the page posted.
+export async function respondTraffic(req, res) {
+  const path = (req.url ?? "").split("?")[0]
+  if (path !== TRAFFIC_PATH) return false
+  try {
+    const response = await handleTraffic(await toRequest(req), {})
+    res.statusCode = response.status
+    res.end()
+  } catch {
+    res.statusCode = 500
+    res.end()
+  }
+  return true
+}
+
+// The usage export (#414), behind the same handler the Worker uses. Localhost is open
+// (`FEEDBACK_DEV`), as `astro dev` is for the panel.
+export async function respondUsageExport(req, res) {
+  const path = (req.url ?? "").split("?")[0]
+  if (path !== USAGE_EXPORT_PATH) return false
+  try {
+    const response = await handleFeedback(await toRequest(req), { FEEDBACK_DEV: "1" }, { usage })
+    res.statusCode = response.status
+    response.headers.forEach((value, name) => res.setHeader(name, value))
+    res.end(Buffer.from(await response.arrayBuffer()))
+  } catch {
+    res.statusCode = 500
+    res.end()
+  }
+  return true
 }
 
 export async function respondTelemetry(req, res) {

@@ -16,32 +16,36 @@ Details: the `session` skill (`.claude/skills/session`).
 
 Before touching `packages/strm-ui` or writing styles in the site: the `strm-ui` skill. Before
 changing copy, content files or schemas: the `content-and-facts` skill. Before trying out an
-animated interaction, or building a panel to tune one: the `motion-lab` skill.
+animated interaction, or building a panel to tune one: the `motion-lab` skill. Before adding a room,
+a tile or a page under `/_/`, or changing its frame: the `private-dashboard` skill.
 
 Other agents work here too, on issues labelled `delegable`. Their contract is `AGENTS.md`; the lead
 session reviews and merges (see the `session` skill, "Delegated work").
 
 ## Where things are
 
-| Path                  | What                                                              |
-| --------------------- | ----------------------------------------------------------------- |
-| `apps/site/`          | Astro: pages, layouts, content collections, i18n routing          |
-| `packages/strm-ui/`   | the design system: tokens, themes, primitives                     |
-| `packages/narrative/` | the scroll engine: pure TypeScript, no framework, no Astro        |
-| `apps/site/src/lab/`  | labs: the panels of Jan's experiments, at `/lab/` (ADR 0017)      |
-| `tests/`              | Playwright: scenarios, rest measurements, accessibility           |
-| `docs/NOW.md`         | current state                                                     |
-| `docs/log/`           | the working log, one file per day                                 |
-| `docs/estimates.md`   | estimates against actual time; read before giving Jan a time      |
-| `docs/adr/`           | one record per architectural decision, with the options rejected  |
-| `docs/v1-content/`    | the v1 pages, the source for the v2 content collections (phase 3) |
+| Path                  | What                                                                |
+| --------------------- | ------------------------------------------------------------------- |
+| `apps/site/`          | Astro: pages, layouts, content collections, i18n routing            |
+| `packages/strm-ui/`   | the design system: tokens, themes, primitives                       |
+| `packages/narrative/` | the scroll engine: pure TypeScript, no framework, no Astro          |
+| `apps/site/src/lab/`  | labs: Jan's experiments, at `/lab/`; on production `/_/lab/` (0025) |
+| `tests/`              | Playwright: scenarios, rest measurements, accessibility             |
+| `docs/NOW.md`         | current state                                                       |
+| `docs/log/`           | the working log, one file per day                                   |
+| `docs/estimates.md`   | estimates against actual time; read before giving Jan a time        |
+| `docs/adr/`           | one record per architectural decision, with the options rejected    |
+| `docs/v1-content/`    | the v1 pages, the source for the v2 content collections (phase 3)   |
 
 `narrative` and `strm-ui` depend on nothing. `site` depends on both. Do not cross that line.
 
 ## Rules
 
-- **Branches.** `main` is v1, the live site. `rebuild` is v2 and the default branch. Production
-  deploys only from a `v*.*.*` tag; the swap is `v2.0.0`. Never tag from `rebuild` before parity.
+- **Branches.** `main` is the released line. `rebuild` is v2 and the default branch. Production
+  deploys only from a `v*.*.*` tag on `main`. A release happens only on Jan's word, as one run of
+  the Release workflow (`release.yml`, ADR 0023): `dry_run` first, then the real run, which Jan
+  approves in GitHub before it moves `main`, tags and deploys. By hand is the fallback. Never tag
+  from `rebuild`.
 - **HTML is the product.** The server renders the finished page in every language. No JS and
   `prefers-reduced-motion` get that page. Motion is a layer on top.
 - **Facts only.** No invented claims, no metrics. The only numbers: 15 years designing, 11 building.
@@ -64,6 +68,7 @@ pnpm check    # type check every package
 pnpm test     # unit tests
 pnpm build    # static build to apps/site/dist
 pnpm format   # prettier
+scripts/board.sh list days:14   # the board: what is current; then `show <n>`, `set` (session skill)
 ```
 
 ## The spec

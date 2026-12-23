@@ -46,6 +46,7 @@ const scenes = [story.guide.scenes.words, story.guide.scenes.structure, story.gu
   description={t(locale, "site.description")}
   locale={locale}
   {...unlisted ? {} : { path: "/" }}
+  traffic={!unlisted}
 >
   <!--
     Before the first paint: if the tour may run, say so, so the finished page does not flash

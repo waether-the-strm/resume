@@ -90,21 +90,17 @@ export function testingNeedsInvite(stage: Stage): boolean {
 }
 
 /**
- * The lab (ADR 0017): Jan's experiments, at /lab/, each a bench on the real tokens with a panel to
- * tune it. Built everywhere but production until Jan opens it to everyone; even then it is not
- * indexed (lib/indexing.ts). Delete this function when it opens; the type checker lists the
- * places that asked.
+ * Where Jan's private pages live (ADR 0025, which replaces the flag of ADR 0017): the lab, `/ui`
+ * and the work. A production build moves them under the private prefix, `/_/`, where the Worker
+ * serves them only through its gate, and nothing is left at their own paths. Previews and local
+ * builds keep them where they are, open, so Jan and the agents can work on them. Links between
+ * these pages go through `privateHref`.
  */
-export function showsLab(stage: Stage): boolean {
-  return stage !== "production"
+export function privatePrefix(stage: Stage): "" | "/_" {
+  return stage === "production" ? "/_" : ""
 }
 
-/**
- * The pill that splits (ADR 0016, #305): the cover's "Read the CV" tears into two buttons, the
- * left one opening a micro game. Until the game exists, production keeps the one link to the CV;
- * previews and local builds have the split, the left button going to a stand-in page (/play/).
- * Delete this function when the game is in; the type checker lists the places that asked.
- */
-export function splitsPill(stage: Stage): boolean {
-  return stage !== "production"
+/** The address of a private page (`/lab/`, `/ui/controls/`, `/work/x/`) on this stage. */
+export function privateHref(path: string, stage: Stage = buildStage()): string {
+  return `${privatePrefix(stage)}${path}`
 }

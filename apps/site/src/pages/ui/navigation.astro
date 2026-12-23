@@ -1,0 +1,163 @@
+---
+// The design system, where the reader is. Each section is a Specimen: its head, tokens and files come
+// from the catalogue (lib/ui-catalogue.ts); the stage is the real primitive, often assembled by the
+// same component the home page uses.
+import UiPage from "../../components/ui-docs/UiPage.astro"
+import Specimen from "../../components/ui-docs/Specimen.astro"
+import { roomIcon } from "../../lib/private-icons"
+---
+
+<UiPage page="navigation" kind="parts">
+  <Specimen id="rail">
+    <p class="ui-spec__lead">
+      Hover or focus a tick on the right for its label. The section on show has the long tick; the
+      arrows step to the section before or after, and a stop lands with the rail's cue.
+    </p>
+    <dl class="spec type-micro" slot="spec">
+      <dt>On the home page</dt>
+      <dd>chapters as ticks, the stops between them as dots, the tl;dr link under the arrows</dd>
+      <dt>States</dt>
+      <dd><code>aria-current="true"</code>: the section or chapter on show</dd>
+      <dd>
+        <code>is-nearest</code>: the nearest stop; <code>is-landed</code>: the landing cue, once
+      </dd>
+      <dd><code>is-after</code>: the rail fades once the tour is behind the reader</dd>
+      <dt>Hidden</dt>
+      <dd>
+        until an ancestor has <code>data-tour</code>; this page sets it on the rail's own wrapper
+      </dd>
+      <dt>Phone</dt>
+      <dd>ticks only, in a 44px gutter on the right</dd>
+    </dl>
+  </Specimen>
+  <Specimen id="nav">
+    <div class="dash">
+      <nav class="ui-nav" aria-label="Private (example)">
+        <ul class="ui-nav__list">
+          <li>
+            <a class="ui-nav__item" href="#h-dash" aria-current="page"
+              ><Fragment set:html={roomIcon("overview", "ui-nav__icon")} /><span
+                class="ui-nav__label">Overview</span
+              ></a
+            >
+          </li>
+        </ul>
+        <div class="ui-nav__group">
+          <p class="ui-nav__heading" id="nav-testing">Testing</p>
+          <ul class="ui-nav__list" aria-labelledby="nav-testing">
+            <li>
+              <a class="ui-nav__item" href="#h-dash"
+                ><Fragment set:html={roomIcon("notes", "ui-nav__icon")} /><span
+                  class="ui-nav__label">Notes</span
+                ><span class="ui-count">3<span class="ui-visually-hidden"> new</span></span></a
+              >
+            </li>
+            <li>
+              <a class="ui-nav__item" href="#h-dash"
+                ><Fragment set:html={roomIcon("invitations", "ui-nav__icon")} /><span
+                  class="ui-nav__label">Invitations</span
+                ></a
+              >
+            </li>
+          </ul>
+        </div>
+        <div class="ui-nav__group">
+          <p class="ui-nav__heading" id="nav-reading">Reading</p>
+          <ul class="ui-nav__list" aria-labelledby="nav-reading">
+            <li>
+              <a class="ui-nav__item is-soon" href="#h-dash"
+                ><Fragment set:html={roomIcon("usage", "ui-nav__icon")} /><span
+                  class="ui-nav__label">Usage</span
+                ><span class="ui-tag">soon</span></a
+              >
+            </li>
+          </ul>
+        </div>
+        <div class="ui-nav__group">
+          <p class="ui-nav__heading" id="nav-making">Making</p>
+          <ul class="ui-nav__list" aria-labelledby="nav-making">
+            <li>
+              <a class="ui-nav__item" href="#h-dash"
+                ><Fragment set:html={roomIcon("lab", "ui-nav__icon")} /><span class="ui-nav__label"
+                  >Lab</span
+                ></a
+              >
+            </li>
+            <li>
+              <a class="ui-nav__item" href="#h-dash"
+                ><Fragment set:html={roomIcon("design-system", "ui-nav__icon")} /><span
+                  class="ui-nav__label">Design system</span
+                ></a
+              >
+            </li>
+            <li>
+              <a class="ui-nav__item is-soon" href="#h-dash"
+                ><Fragment set:html={roomIcon("docs", "ui-nav__icon")} /><span class="ui-nav__label"
+                  >Docs</span
+                ><span class="ui-tag">soon</span></a
+              >
+            </li>
+            <li data-planned hidden>
+              <a class="ui-nav__item is-planned" href="#h-dash"
+                ><Fragment set:html={roomIcon("releases", "ui-nav__icon")} /><span
+                  class="ui-nav__label">Releases</span
+                ><span class="ui-tag ui-tag--planned">planned</span></a
+              >
+            </li>
+          </ul>
+        </div>
+        <label class="ui-switch">
+          <input type="checkbox" role="switch" class="ui-switch__input" data-show-planned />
+          <span class="ui-switch__track" aria-hidden="true"></span>
+          <span class="ui-switch__label">Show planned</span>
+        </label>
+      </nav>
+      <div class="dash__stats">
+        <a class="ui-stat" href="#h-dash">
+          <span class="ui-stat__room">Notes</span>
+          <span class="ui-stat__value">3</span>
+          <span class="ui-stat__line">new notes since your last visit</span>
+        </a>
+        <a class="ui-stat" href="#h-dash">
+          <span class="ui-stat__room">Invitations</span>
+          <span class="ui-stat__value">2</span>
+          <span class="ui-stat__line">invitations open</span>
+        </a>
+        <div class="ui-stat">
+          <span class="ui-stat__value">200</span>
+          <span class="ui-stat__line">visits</span>
+        </div>
+        <a class="ui-stat is-soon" href="#h-dash">
+          <span class="ui-stat__room">Usage <span class="ui-tag">soon</span></span>
+          <span class="ui-stat__value">–</span>
+          <span class="ui-stat__line">visits this week</span>
+        </a>
+        <div class="ui-stat is-planned">
+          <span class="ui-stat__room">Plan <span class="ui-tag ui-tag--planned">planned</span></span
+          >
+          <span class="ui-stat__value">–</span>
+          <span class="ui-stat__line">days to the premiere</span>
+        </div>
+      </div>
+    </div>
+  </Specimen>
+  <Specimen id="badge">
+    <ul class="badges">
+      <li><span class="ui-badge" data-mark="0" aria-hidden="true"></span> w+w+w</li>
+      <li><span class="ui-badge" data-mark="+" aria-hidden="true"></span> what?</li>
+      <li><span class="ui-badge" data-mark="=" aria-hidden="true"></span> the equation</li>
+      <li><span class="ui-badge" data-mark="1" aria-hidden="true"></span> the words</li>
+      <li><span class="ui-badge" data-mark="2.3" aria-hidden="true"></span> tokens</li>
+      <li><span class="ui-badge" data-mark="3.2" aria-hidden="true"></span> the look</li>
+    </ul>
+  </Specimen>
+</UiPage>
+
+<script>
+  const showPlanned = document.querySelector<HTMLInputElement>("[data-show-planned]")
+  showPlanned?.addEventListener("change", () => {
+    document.querySelectorAll<HTMLElement>("[data-planned]").forEach((el) => {
+      el.hidden = !showPlanned.checked
+    })
+  })
+</script>

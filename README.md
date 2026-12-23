@@ -2,9 +2,10 @@
 
 The site of Jan Mirecki, design engineer.
 
-- `main` is v1, the live site (tags `v1.0.1` to `v1.2.0`).
-- `rebuild` is v2: a home page that builds itself as you scroll, on its own design system, in
-  English and Polish. It replaces v1 at the tag `v2.0.0`.
+- `main` is the released line: v1 until `v1.2.0`, v2 since `v2.0.0`. A `v*.*.*` tag on `main`
+  deploys to production.
+- `rebuild` is v2 and the default branch: a home page that builds itself as you scroll, on its own
+  design system, in English and Polish.
 
 The repository documents itself: [`docs/NOW.md`](docs/NOW.md) for the current state,
 [`docs/log/`](docs/log) for the working log, [`docs/adr/`](docs/adr) for the decisions.

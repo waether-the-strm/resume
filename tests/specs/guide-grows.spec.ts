@@ -291,6 +291,32 @@ test("the added words never start a line with a space", async ({ page }) => {
   expect(await title(page).locator(".grow").textContent()).toBe("i z zasadami")
 })
 
+/** Waits for the page to draw `count` frames: what a scroll needs to be painted by the engine. */
+async function frames(page: Page, count: number) {
+  await page.evaluate(
+    (n) =>
+      new Promise<void>((done) => {
+        const tick = (left: number) =>
+          left === 0 ? done() : requestAnimationFrame(() => tick(left - 1))
+        tick(n)
+      }),
+    count
+  )
+}
+
+/**
+ * The page has caught up with where it was scrolled: a frame has painted the new place, the glide
+ * of a cut (`data-jump`, a CSS transition) is over, and no animation is running. It stands for the
+ * fixed wait this replaced, which was the glide's length and a margin.
+ */
+async function settled(page: Page) {
+  await frames(page, 2)
+  await expect(page.locator("html")).not.toHaveAttribute("data-jump", /.*/)
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null)))
+  )
+}
+
 // The flight of each title between the middle and its corner keeps the box it has always had: it
 // never goes left of the corner slot or off the screen, and it does not reflow on the way.
 for (const viewport of [
@@ -358,11 +384,11 @@ for (const viewport of [
           const steps = Array.from({ length: 21 }, (_, index) => index / 20)
           const order = direction === "in" ? steps : [...steps].reverse()
           await goto(from + (direction === "in" ? 0 : over))
-          await page.waitForTimeout(1300)
+          await settled(page)
           const rows: Awaited<ReturnType<typeof sample>>[] = []
           for (const f of order) {
             await goto(from + over * f)
-            await page.waitForTimeout(70)
+            await frames(page, 2)
             rows.push(await sample())
           }
           const rest = rows.find((row) => row.arrive === 0)

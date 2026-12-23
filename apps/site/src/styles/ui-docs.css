@@ -1,0 +1,654 @@
+/*
+ * The design system's pages (/ui, ADR 0005): the head with the theme and motion switches, the
+ * anatomy every primitive's section shares (components/ui-docs/Specimen.astro), the rail of
+ * sections, then each kind of page's own specimens. Scoped to the pages with @scope, so nothing
+ * here reaches the frame. Tier-2 and component tokens only.
+ */
+@scope (.ui-page) {
+  /* The page's line, then the switches, one block apart; the section rule follows. */
+  .ui-top {
+    display: grid;
+    gap: var(--space-block);
+    padding-bottom: var(--space-section);
+  }
+  .ui-top > .pf-lead {
+    margin: 0;
+  }
+  /* A primitive's section: its head (name, classes, what it is for), the stage, then what it
+     reads, folded. */
+  .ui-spec__head {
+    display: grid;
+    gap: var(--space-tight);
+    max-width: 62ch;
+    margin-bottom: var(--space-block);
+  }
+  .ui-spec__head .pf-h2 {
+    margin: 0;
+  }
+  .ui-spec__classes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-hair) var(--space-snug);
+    color: var(--ink-mute);
+  }
+  .ui-spec__classes code {
+    font: inherit;
+  }
+  .ui-spec__lead {
+    color: var(--ink-mute);
+  }
+  .ui-spec__lead code {
+    font-size: 0.9em;
+    font-variation-settings:
+      "MONO" var(--voice-mono),
+      "wght" 400;
+  }
+  .code-stage {
+    display: grid;
+    gap: var(--space-snug);
+    max-width: 72ch;
+  }
+  .ui-spec__markup {
+    margin-top: var(--space-block);
+    max-width: 72ch;
+  }
+  .ui-spec__markup .ui-code {
+    margin-top: var(--space-snug);
+  }
+  .ui-spec__markup + .ui-spec__reads {
+    margin-top: var(--space-snug);
+  }
+  .ui-spec__reads {
+    margin-top: var(--space-block);
+    max-width: 72ch;
+  }
+  .ui-spec__reads .spec {
+    margin-top: var(--space-snug);
+  }
+  /* A long value or path wraps inside the fold rather than run out of it. */
+  .ui-spec__reads .spec code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* What a link or the rail scrolls to lands below the frame's sticky bar on a phone (--pf-bar),
+     as the panel's rooms do. */
+  @media (max-width: 760.98px) {
+    [id] {
+      scroll-margin-block-start: calc(var(--pf-bar, 0px) + var(--space-base));
+    }
+  }
+}
+
+/* The rail of sections stands in the page's right gutter: the column leaves it room. */
+.ui-page {
+  padding-inline-end: calc(var(--rail-inset) + var(--rail-hit));
+}
+@media (max-width: 760px) {
+  .ui-page {
+    padding-inline-end: var(--rail-gutter);
+  }
+}
+
+@scope (.ui-page--parts) {
+  .keys-stages {
+    display: grid;
+    gap: var(--space-base);
+    margin-top: var(--space-block);
+  }
+  .keys-stage {
+    padding: var(--space-loose);
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+  }
+  .keys-theme {
+    margin-bottom: var(--space-base);
+    color: var(--ink-mute);
+    text-transform: uppercase;
+  }
+  .keys-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-block);
+  }
+  .keys-row .state {
+    margin-bottom: var(--space-snug);
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  /* The lead, then the switches, one block apart: the gap is the column's, not the lead's. */
+  section {
+    border-top: 1px solid var(--line);
+    padding: var(--space-section) 0 var(--space-page);
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-snug);
+    margin-top: var(--space-block);
+  }
+  .spec {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 6px var(--space-loose);
+    max-width: 72ch;
+    margin: var(--space-block) 0 0;
+    color: var(--ink-mute);
+  }
+  .spec dt {
+    grid-column: 1;
+    color: var(--ink);
+  }
+  .spec dd {
+    grid-column: 2;
+    margin: 0;
+  }
+  .spec code {
+    font: inherit;
+    white-space: nowrap;
+  }
+  .dash {
+    display: grid;
+    grid-template-columns: minmax(200px, 260px) 1fr;
+    gap: var(--space-block);
+    align-items: start;
+    margin-top: var(--space-block);
+  }
+  .dash .ui-nav {
+    gap: var(--space-loose);
+  }
+  .dash__stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-snug);
+  }
+  .segs-demo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-block);
+    margin-top: var(--space-block);
+  }
+  /* A column narrower than the options: the filter keeps one row and scrolls. */
+  .segs-demo__narrow {
+    max-inline-size: 16rem;
+  }
+  /* The set: sizes down, labels across, once for each weight. */
+  .segs-set {
+    margin-top: var(--space-section);
+    container-type: inline-size;
+  }
+  .segs-set__grid {
+    display: grid;
+    grid-template-columns: 6rem repeat(3, max-content);
+    gap: var(--space-block) var(--space-loose);
+    align-items: center;
+    margin-top: var(--space-snug);
+  }
+  .segs-set__head {
+    color: var(--ink-mute);
+  }
+  /* Folds on the column's width, not the window's: from 761px the frame's rail takes its share. */
+  @container (max-width: 52rem) {
+    .segs-set__grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-snug);
+    }
+    .segs-set__grid > span:empty,
+    .segs-set__grid > .segs-set__head:nth-child(-n + 4) {
+      display: none;
+    }
+    .segs-set__grid > .segs-set__head {
+      margin-top: var(--space-snug);
+    }
+  }
+  .dash [data-planned][hidden] {
+    display: none;
+  }
+  @media (max-width: 760px) {
+    .dash {
+      grid-template-columns: 1fr;
+    }
+  }
+  .badges {
+    list-style: none;
+    margin: var(--space-block) 0 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-snug);
+    justify-items: start;
+    font-size: 13px;
+    font-variation-settings:
+      "MONO" var(--voice-mono),
+      "wght" 400;
+    color: var(--ink);
+  }
+  .badges li {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+  }
+  .sparks {
+    display: flex;
+    align-items: center;
+    gap: var(--space-block);
+    margin-top: var(--space-block);
+  }
+  .sparks .still {
+    position: relative;
+    width: 64px;
+    height: 64px;
+  }
+  .sparks .still .ui-spark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    animation: none;
+    scale: var(--spark-peak);
+  }
+  .sparks .again,
+  .replays .again {
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 1px solid var(--line);
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+  }
+  .entrances {
+    margin-top: var(--space-block);
+    display: grid;
+    justify-items: start;
+    gap: var(--space-snug);
+  }
+  .entrance {
+    margin: 0 0 var(--space-base);
+    min-height: 1.25em;
+    font-size: clamp(22px, 3.4vw, 36px);
+    font-weight: 500;
+    line-height: 1.25;
+    font-variation-settings:
+      "MONO" var(--voice-mono),
+      "wght" 500;
+    color: var(--ink);
+  }
+  .replays {
+    display: flex;
+    gap: var(--space-base);
+  }
+  .rules {
+    display: grid;
+    gap: var(--space-block);
+    max-width: 46ch;
+  }
+  .blob-states {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-block);
+  }
+  .motion {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-base);
+    max-width: 46ch;
+    margin-top: var(--space-block);
+  }
+  .motion p {
+    color: var(--ink-mute);
+  }
+  .motion-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-snug);
+  }
+  .motion-open {
+    font: inherit;
+    color: var(--ink);
+    background: none;
+    border: 1px solid var(--line);
+    padding: var(--space-tight) var(--space-snug);
+    border-radius: var(--radius-pill);
+    min-height: 44px;
+    cursor: pointer;
+  }
+  .motion-anchor {
+    anchor-name: --motion-menu;
+  }
+  .motion-card {
+    display: grid;
+    gap: var(--space-snug);
+    justify-items: start;
+  }
+  .motion-card p {
+    margin: 0;
+    max-width: 36ch;
+  }
+  dialog.ui-overlay.motion-sheet {
+    inset: auto 0 var(--space-base) 0;
+    width: min(28rem, calc(100% - var(--space-block)));
+    height: fit-content;
+    margin: 0 auto;
+  }
+  dialog.ui-overlay.motion-side {
+    inset: var(--space-base) var(--space-base) var(--space-base) auto;
+    width: min(20rem, 72vw);
+    height: fit-content;
+    max-height: calc(100dvh - var(--space-block));
+    margin: auto 0;
+  }
+  [popover].ui-overlay.motion-menu {
+    position-anchor: --motion-menu;
+    position-area: block-start center;
+    position-try-fallbacks: flip-block;
+    inset: auto;
+    width: max-content;
+    height: fit-content;
+    max-width: min(24rem, calc(100vw - var(--space-block)));
+    margin: 0 0 var(--space-tight);
+    --overlay-origin: bottom center;
+  }
+  .state {
+    color: var(--ink-mute);
+    text-transform: uppercase;
+    margin-bottom: var(--space-snug);
+  }
+  .nest-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-snug) var(--space-base);
+    margin-bottom: var(--space-section);
+  }
+  .nest-controls label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-tight);
+  }
+  .nest-controls input[type="range"] {
+    width: min(220px, 100%);
+    accent-color: var(--accent);
+  }
+  .nest-pad-readout {
+    color: var(--ink-mute);
+    font-variation-settings:
+      "MONO" var(--voice-mono),
+      "wght" 400;
+  }
+  .nest-specimens {
+    display: grid;
+    gap: var(--space-page);
+    justify-items: start;
+  }
+  .nest-panel {
+    width: min(24rem, 100%);
+  }
+  .nest-panel__body {
+    margin: 0;
+    padding: var(--space-base) var(--space-loose) var(--space-block);
+    color: var(--ink-mute);
+  }
+  @media (max-width: 760px) {
+    [popover].ui-overlay.motion-menu {
+      margin-inline: var(--space-tight);
+    }
+  }
+}
+
+@scope (.ui-page--tokens) {
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  /* The lead, then the switches, one block apart: the gap is the column's, not the lead's. */
+  section {
+    border-top: 1px solid var(--line);
+    padding: var(--space-section) 0;
+  }
+  .note {
+    max-width: 62ch;
+    margin-top: var(--space-snug);
+    color: var(--ink-mute);
+  }
+  .schemes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+    gap: var(--space-loose);
+    margin-top: var(--space-block);
+  }
+  .scheme {
+    background: var(--paper);
+    color: var(--ink);
+    padding: var(--space-loose);
+    border-radius: var(--radius-control);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .scheme h3 {
+    color: var(--ink-mute);
+    text-transform: uppercase;
+    margin-bottom: var(--space-base);
+  }
+  .colours li {
+    display: grid;
+    grid-template-columns: 20px 1fr auto auto;
+    column-gap: var(--space-snug);
+    align-items: center;
+    padding: var(--space-tight) 0;
+    border-top: 1px solid var(--line);
+  }
+  .swatch {
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-mark);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .hex {
+    color: var(--ink-mute);
+  }
+  .ratio {
+    min-width: 11ch;
+    text-align: right;
+    color: var(--ink-mute);
+  }
+  .ratio[data-pass="false"] {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+  .use {
+    grid-column: 2 / -1;
+    font-size: var(--type-label-size);
+    color: var(--ink-mute);
+  }
+  .specimen {
+    margin-top: var(--space-loose);
+    padding-top: var(--space-base);
+    border-top: 1px solid var(--line);
+  }
+  .specimen-accent {
+    margin-top: var(--space-base);
+  }
+  .types li {
+    padding: var(--space-loose) 0;
+    border-top: 1px solid var(--line);
+  }
+  .types li:first-child {
+    border-top: 0;
+  }
+  .meta {
+    color: var(--ink-mute);
+    margin-bottom: var(--space-tight);
+  }
+  .sample {
+    max-width: 30em;
+  }
+  .spaces {
+    margin-top: var(--space-block);
+  }
+  .spaces li {
+    display: grid;
+    grid-template-columns: minmax(14ch, 18ch) 6ch 1fr;
+    align-items: center;
+    column-gap: var(--space-base);
+    padding: var(--space-hair) 0;
+  }
+  .bar {
+    height: 8px;
+    background: var(--ink);
+    border-radius: 1px;
+  }
+  .radii {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-block);
+    margin-top: var(--space-block);
+  }
+  .radii li {
+    display: grid;
+    gap: var(--space-hair);
+  }
+  .corner {
+    width: 72px;
+    height: 48px;
+    border: 1px solid var(--ink);
+    margin-bottom: var(--space-tight);
+  }
+  .motions {
+    margin-top: var(--space-block);
+  }
+  .motions li {
+    border-top: 1px solid var(--line);
+  }
+  .play {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    width: 100%;
+    min-height: 44px;
+    padding: var(--space-tight) 0;
+    display: grid;
+    grid-template-columns: minmax(0, 34ch) 7ch 1fr;
+    align-items: center;
+    column-gap: var(--space-base);
+    text-align: left;
+    cursor: pointer;
+  }
+  .lane {
+    position: relative;
+    height: 12px;
+    container-type: inline-size;
+  }
+  .dot {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    transition: translate var(--d) var(--e);
+  }
+  .play.on .dot {
+    translate: calc(100cqw - 12px) 0;
+  }
+  @media (max-width: 520px) {
+    .colours li {
+      grid-template-columns: 20px 1fr auto;
+    }
+    .colours .hex {
+      display: none;
+    }
+    .spaces li {
+      grid-template-columns: 1fr 6ch;
+    }
+    .spaces .bar {
+      grid-column: 1 / -1;
+    }
+    .play {
+      grid-template-columns: 1fr auto;
+    }
+    .lane {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+@scope (.ui-page--overview) {
+  .ui-overview__part {
+    padding-block-start: var(--space-block);
+  }
+  .ui-overview__group {
+    margin: var(--space-loose) 0 var(--space-tight);
+    color: var(--ink-mute);
+    text-transform: uppercase;
+  }
+  .ui-overview__group a,
+  .pf-rooms a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.2em;
+    transition:
+      color var(--motion-micro) var(--ease-out),
+      text-decoration-color var(--motion-micro) var(--ease-out);
+  }
+  .ui-overview__group a {
+    color: inherit;
+  }
+  .ui-overview__group a:hover,
+  .pf-rooms a:hover {
+    color: var(--accent-text);
+    text-decoration-color: currentColor;
+  }
+  .pf-rooms li > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-tight);
+  }
+  .pf-rooms p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-hair) var(--space-snug);
+  }
+  .pf-rooms code,
+  .ui-overview__rules code,
+  .ui-tiles code {
+    font: inherit;
+    font-variation-settings:
+      "MONO" var(--voice-mono),
+      "wght" 400;
+  }
+  .ui-overview__rules {
+    display: grid;
+    gap: var(--space-snug);
+    max-width: 62ch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--ink-mute);
+  }
+  .ui-overview__rules b {
+    color: var(--ink);
+    font-weight: inherit;
+    font-variation-settings:
+      "MONO" var(--voice-sans),
+      "wght" 600;
+  }
+  .ui-tiles {
+    max-width: 62ch;
+  }
+}

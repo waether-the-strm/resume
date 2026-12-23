@@ -1,0 +1,17 @@
+/*
+ * strm-ui, the app layer: the primitives of working tools (the private dashboard under /_/,
+ * #496), not of the public page. A page that is a tool imports it after index.css; the public
+ * pages never load it, so their CSS budget does not pay for it (tests/perf-budget.ts).
+ * Their tokens stay in tokens/component.css with every other component's.
+ *   import "@strm/ui/index.css"
+ *   import "@strm/ui/app.css"
+ */
+@import "./utilities/visually-hidden.css";
+@import "./components/count.css";
+@import "./components/tag.css";
+@import "./components/nav.css";
+@import "./components/stat.css";
+@import "./components/switch.css";
+@import "./components/segs.css";
+@import "./components/rail-beside.css";
+@import "./components/code.css";

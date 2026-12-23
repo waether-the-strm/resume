@@ -1,0 +1,16 @@
+# Applies firewall.sh after Docker, which rebuilds its chains when it starts, and before any
+# runner. Restarting Docker restarts this too.
+[Unit]
+Description=strm.dev e2e runner firewall
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+Before=strm-runner@1.service strm-runner@2.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/strm-runner/firewall.sh
+
+[Install]
+WantedBy=multi-user.target

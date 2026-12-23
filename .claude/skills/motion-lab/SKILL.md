@@ -168,10 +168,12 @@ You cannot watch the motion; Jan can. So:
 When Jan says it is going in:
 
 1. An ADR: what was decided, the options rejected, what is still open. Proposed until Jan accepts.
-2. His JSON replaces the defaults.
-3. Small pull requests into `rebuild`, each with a render: the strm-ui pieces first (shown at
-   `/ui/primitives`), then the modules, then the page that uses them, then Playwright specs and the
-   performance budget.
+2. His JSON replaces the defaults. A lab with more than one layout keeps a record per layout and
+   copies them together (`{ "row": {...}, "column": {...} }`); each record replaces the defaults of
+   its own layout, and a single pasted record goes to the layout in effect (the split pill, #335).
+3. Small pull requests into `rebuild`, each with a render: the strm-ui pieces first (shown at `/ui/`
+   (its page in the catalogue)), then the modules, then the page that uses them, then Playwright
+   specs and the performance budget.
 4. `docs/NOW.md` names the branch, where it stopped and the first step, as for any unfinished work.
 
 To park one instead: the README says so, the branch stays, `docs/NOW.md` drops it.

@@ -2,17 +2,23 @@
 // motion to watch, and what a change does. Only the lab reads this; the pill ships with
 // params.ts alone. A test keeps the two in step: every setting has exactly one knob here.
 
+import { hintLength, hintMarks, type HintStage } from "./hint.ts"
 import { DEFAULTS, type SplitParams } from "./params.ts"
 import type { Timeline } from "./sim.ts"
+import { jerks, strainLimits } from "./strain.ts"
+
+/** The three motions of the one object. Each has a clock of its own, and so a line in the panel. */
+export type Motion = "split" | "strain" | "hint"
 
 /**
- * When in the motion a setting shows: a stage. Some are spans of time (the wind-up, the pull,
- * after the snap), some are moments (each strand letting go, the snap, the pair pressable, the
- * pair at rest). The merge is the motion played backwards, later, so it has no place on the
- * split's clock. The panel prints a setting's stage over its explanation ("When"), marks the
- * stages on the scrubber, and shows only one stage's settings when it is chosen there.
+ * When in a motion a setting shows: a stage. Some are spans of time (the wind-up, the pull, after
+ * the snap), some are moments (each strand letting go, the snap, the pair pressable, the pair at
+ * rest). The merge (the split played backwards, later) and the letting go (the strain's end) are
+ * not on a clock, so they are stages of their own. The panel prints a setting's stage over its
+ * explanation ("When"), marks the stages on the scrubber, and shows only one stage's settings
+ * when it is chosen there.
  */
-export type Stage =
+export type SplitStage =
   | "Wind-up"
   | "Pull"
   | "Strands let go"
@@ -22,16 +28,37 @@ export type Stage =
   | "Rest"
   | "Merge"
 
-/** Every stage, in the order of the motion. */
+/**
+ * The strain's stages, as moments of a press held on the pill. The wind-up is the split's own, and
+ * is set there.
+ */
+export type StrainStage = "Wait" | "Wind-up" | "Pull in" | "Hold" | "Letting go"
+
+/**
+ * The hint's stages, as steps of one round by itself (#394): the wait before the first twitch,
+ * each twitch, the two sets of words, and the pill's own words coming back.
+ */
+export type Stage = SplitStage | StrainStage | HintStage
+
+/** Every stage of each motion, in the order it happens. */
+export const STAGES_OF: Record<Motion, Stage[]> = {
+  split: [
+    "Wind-up",
+    "Pull",
+    "Strands let go",
+    "Snap",
+    "After the snap",
+    "Pressable",
+    "Rest",
+    "Merge",
+  ],
+  strain: ["Wait", "Wind-up", "Pull in", "Hold", "Letting go"],
+  hint: ["Wait", "Twitch", "pssst…", "hold me!", "Back"],
+}
+
+/** Every stage there is. */
 export const STAGES: Stage[] = [
-  "Wind-up",
-  "Pull",
-  "Strands let go",
-  "Snap",
-  "After the snap",
-  "Pressable",
-  "Rest",
-  "Merge",
+  ...new Set([...STAGES_OF.split, ...STAGES_OF.strain, ...STAGES_OF.hint]),
 ]
 
 /** Where a stage is on the split's clock, in milliseconds. A moment has `from` equal to `to`. */
@@ -71,6 +98,64 @@ export function stagesOf(timeline: Timeline, params: SplitParams): StageMark[] {
   return marks
 }
 
+/** How long the strain's line runs past the end of the pull in, in milliseconds. */
+const HOLD_MS = 2000
+/** The strain's line is rounded up to a multiple of this, so its scale holds still. */
+const ROUND_MS = 500
+
+/**
+ * The length of the strain's line, in milliseconds since the press: the wait, the wind-up, the
+ * pull in and two seconds of hold, rounded up to a round number.
+ */
+export function strainLength(timeline: Timeline, params: SplitParams): number {
+  const limits = strainLimits(timeline, params)
+  const raw = params.strainDelay + limits.windup * 1000 + Math.max(1, params.strainRise) + HOLD_MS
+  return Math.ceil(raw / ROUND_MS) * ROUND_MS
+}
+
+/**
+ * The stages of one press held on the pill, on its own clock, in milliseconds since the press:
+ * spans for the wait before the strain starts, the wind-up, the pull in and the hold to the end of
+ * the line, and a moment for each jerk inside the hold. A reach of 0 is a strain that is off: no
+ * jerks. The letting go is not on this clock. A stage that does not happen (no wind-up) is left
+ * out.
+ */
+export function strainStagesOf(timeline: Timeline, params: SplitParams): StageMark[] {
+  const limits = strainLimits(timeline, params)
+  const end = strainLength(timeline, params)
+  const wait = Math.round(params.strainDelay)
+  const windup = wait + Math.round(limits.windup * 1000)
+  const rise = windup + Math.round(Math.max(1, params.strainRise))
+  const marks: StageMark[] = []
+  const span = (stage: Stage, from: number, to: number): void => {
+    if (to > from) marks.push({ stage, from, to })
+  }
+  span("Wait", 0, wait)
+  span("Wind-up", wait, windup)
+  span("Pull in", windup, rise)
+  span("Hold", rise, end)
+  for (const jerk of jerks(end - params.strainDelay, limits, params)) {
+    const at = Math.round(jerk.at + params.strainDelay)
+    if (at <= end) marks.push({ stage: "Hold", from: at, to: at })
+  }
+  return marks
+}
+
+/**
+ * The stages of one round of the hint, on its own clock, in milliseconds from the start of
+ * its count: spans for the wait, each twitch, "pssst…", "hold me!" and the way back.
+ * `holdMe` is whether the strain can happen (it is on, and its reach is not 0); without it the
+ * round says "pssst…" only. A round with no twitches (`hintTwitches` 0) has none on its line.
+ */
+export function hintStagesOf(params: SplitParams, holdMe: boolean): StageMark[] {
+  return hintMarks(params, { holdMe })
+}
+
+/** The length of the hint's line, in milliseconds: to the pill's own words back. */
+export function hintLengthOf(params: SplitParams, holdMe: boolean): number {
+  return hintLength(params, { holdMe })
+}
+
 /** What decides whether a setting does anything: the settings, and the pair's layout. */
 export interface Context {
   params: SplitParams
@@ -101,6 +186,13 @@ export interface Knob {
 
 export interface KnobGroup {
   title: string
+  /** The motion whose line, stages and panel the group belongs to. */
+  motion: Motion
+  /**
+   * Where it sits among its motion's groups: the groups in the order they happen ("motion"), what
+   * returns it ("back": the merge, the letting go) and its sound.
+   */
+  part: "motion" | "back" | "sound"
   /** True for the groups that change the timeline; the sound's group does not. */
   moves: boolean
   knobs: Knob[]
@@ -117,11 +209,25 @@ const aSheet = ({ params, column }: Context): boolean => column || Math.round(pa
 const waves = ({ params }: Context): boolean => params.wave > 0
 const tears = ({ params }: Context): boolean => params.tear > 0
 const bubbles = ({ params }: Context): boolean => params.bubble > 0
+/** A strain that is on: a reach of 0 turns it off, and its other settings do nothing. */
+const strains = ({ params }: Context): boolean => params.strainReach > 0
+/** A creak that can be heard: the strain is on, and its volume is above 0. */
+const creaks = ({ params }: Context): boolean => params.strainReach > 0 && params.creakVolume > 0
 
-/** The panel, in the order the motion happens. */
+/** A twitch that can be seen: the round has one. */
+const twitches = ({ params }: Context): boolean => params.hintTwitches >= 1
+/** More than one twitch: the time between them counts. */
+const severalTwitches = ({ params }: Context): boolean => params.hintTwitches >= 2
+/** A twitch that has a creak to make: the strain's own creak is not set to silent. */
+const twitchCreaks = ({ params, column }: Context): boolean =>
+  twitches({ params, column }) && params.creakVolume > 0
+
+/** The panel: each motion's groups in the order they happen, then what returns it, then its sound. */
 export const GROUPS: KnobGroup[] = [
   {
     title: "Wind-up",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -149,6 +255,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Pull",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -226,6 +334,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Neck",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -288,6 +398,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Cheese",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -374,6 +486,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Swell",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -398,6 +512,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Recoil",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -442,6 +558,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Wave",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -501,6 +619,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Two pills",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -547,6 +667,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Labels",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -583,6 +705,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Pressable",
+    motion: "split",
+    part: "motion",
     moves: true,
     knobs: [
       {
@@ -599,6 +723,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Merge",
+    motion: "split",
+    part: "back",
     moves: false,
     knobs: [
       {
@@ -615,11 +741,11 @@ export const GROUPS: KnobGroup[] = [
         key: "mergeAfter",
         label: "merges after",
         min: 0,
-        max: 10000,
-        step: 100,
+        max: 30000,
+        step: 500,
         unit: "ms",
         stage: "Merge",
-        hint: "The pair merges back into one by itself once this long has passed with no pointer, key, focus or scroll input, counted from the moment the open has landed, so it is how long the pair stands still. Any input starts the count again. Short: barely time to choose. Long: it waits. 0: it never merges by itself.",
+        hint: "The pair merges back into one by itself once this long has passed with no pointer, key, focus or scroll input, counted from the moment the open has landed, so it is how long the pair stands still. Any input starts the count again; a mouse resting on the pair, a keyboard on it or a hidden page holds it off. Short: barely time to choose. Long: it waits. 0: it never merges by itself.",
       },
       {
         key: "mergeVolume",
@@ -634,6 +760,8 @@ export const GROUPS: KnobGroup[] = [
   },
   {
     title: "Ploop",
+    motion: "split",
+    part: "sound",
     moves: false,
     knobs: [
       {
@@ -759,15 +887,281 @@ export const GROUPS: KnobGroup[] = [
       },
     ],
   },
+  {
+    title: "Pull in",
+    motion: "strain",
+    part: "motion",
+    moves: false,
+    knobs: [
+      {
+        key: "strainDelay",
+        label: "starts after",
+        min: 60,
+        max: 600,
+        step: 10,
+        unit: "ms",
+        stage: "Wait",
+        shows: strains,
+        hint: "How long the button must be held before the pill starts to strain. A press that ends sooner is a click and splits it as before. Short: it strains at once, on any firm press. Long: only a deliberate hold.",
+      },
+      {
+        key: "strainReach",
+        label: "reach",
+        min: 0,
+        max: 1,
+        step: 0.01,
+        stage: "Pull in",
+        hint: "How far the gum is pulled while the mouse is held, as a share of the way from the end of the wind-up to the first strand letting go. It never gets further than that: a held pill strains and does not tear. Higher: nearly at the point of tearing. Lower: a gentle tug. 0: holding does nothing, and the settings below are hidden.",
+      },
+      {
+        key: "strainRise",
+        label: "pull in",
+        min: 150,
+        max: 2000,
+        step: 10,
+        unit: "ms",
+        stage: "Pull in",
+        shows: strains,
+        hint: "How long the gum takes to be pulled to its reach, after the wind-up. It starts fast and slows as it tightens. Short: a yank. Long: a slow, heavy pull.",
+      },
+    ],
+  },
+  {
+    title: "Hold",
+    motion: "strain",
+    part: "motion",
+    moves: false,
+    knobs: [
+      {
+        key: "strainSlip",
+        label: "slip",
+        min: 0.02,
+        max: 0.5,
+        step: 0.01,
+        stage: "Hold",
+        shows: strains,
+        hint: "Once there, the gum creeps on, slips back and creeps again. This is how far it slips each time, as a share of the way pulled. Higher: it gives a lot, and tightens again. Lower: it barely gives.",
+      },
+      {
+        key: "strainPace",
+        label: "jerks",
+        min: 1,
+        max: 8,
+        step: 0.1,
+        unit: "/s",
+        stage: "Hold",
+        shows: strains,
+        hint: "How many times a second the gum slips, on average. Each one is a little sooner or later than the last. Higher: a nervous judder. Lower: long, slow creeps between the slips.",
+      },
+      {
+        key: "strainTremble",
+        label: "tremble",
+        min: 0.005,
+        max: 0.06,
+        step: 0.005,
+        stage: "Hold",
+        shows: strains,
+        hint: "A fine shiver of the gum on top of the jerks, as a share of the way pulled. It is what keeps it from ever standing dead still. Higher: it shakes. Lower: a smooth creep.",
+      },
+    ],
+  },
+  {
+    title: "Letting go",
+    motion: "strain",
+    part: "back",
+    moves: false,
+    knobs: [
+      {
+        key: "strainReturn",
+        label: "return",
+        min: 1,
+        max: 12,
+        step: 0.5,
+        unit: "×",
+        stage: "Letting go",
+        shows: strains,
+        hint: "Letting go anywhere but on the pill (the pointer leaves it, Escape) eases the gum back to the one pill, this many times faster than it was pulled. Letting go on the pill tears it instead. Higher: it snaps back. Lower: it sags back.",
+      },
+    ],
+  },
+  {
+    title: "Creak",
+    motion: "strain",
+    part: "sound",
+    moves: false,
+    knobs: [
+      {
+        key: "creakVolume",
+        label: "volume",
+        min: 0,
+        max: 0.5,
+        step: 0.01,
+        stage: "Hold",
+        shows: strains,
+        hint: "How loud the stretched rubber creaks while the gum is held. It creaks while the gum moves and goes quiet where it holds. 0: the strain is silent.",
+      },
+      {
+        key: "creakPitch",
+        label: "pitch",
+        min: 150,
+        max: 1200,
+        step: 10,
+        unit: "Hz",
+        stage: "Hold",
+        shows: creaks,
+        hint: "Where the creak sits when the gum is slack. Its pitch rises from here as the gum tightens. Higher: a thin squeak. Lower: a groan.",
+      },
+      {
+        key: "creakRough",
+        label: "roughness",
+        min: 0,
+        max: 1,
+        step: 0.01,
+        stage: "Hold",
+        shows: creaks,
+        hint: "How coarse the creak is. Lower: a smooth squeal, like a wet finger on glass. Higher: a rough stick and slip, like a rubber glove pulled apart.",
+      },
+    ],
+  },
+  {
+    title: "Wait",
+    motion: "hint",
+    part: "motion",
+    moves: false,
+    knobs: [
+      {
+        key: "hintWait",
+        label: "wait",
+        min: 1000,
+        max: 20000,
+        step: 100,
+        unit: "ms",
+        stage: "Wait",
+        hint: "How long after the page is rendered, or after the pair has merged back into the pill, the pill first twitches. What the visitor does on the page does not delay it; only a press on the pill starts the count again. Short: it hints soon. Long: only for someone who stays.",
+      },
+    ],
+  },
+  {
+    title: "Twitch",
+    motion: "hint",
+    part: "motion",
+    moves: false,
+    knobs: [
+      {
+        key: "hintTwitches",
+        label: "twitches",
+        min: 0,
+        max: 4,
+        step: 1,
+        stage: "Twitch",
+        hint: "How many times the pill twitches in a round, before it says anything. A twitch is a small rubber wobble: the pill gets wider, then narrower, and settles. 0: no twitch, the round is the words only.",
+      },
+      {
+        key: "hintGap",
+        label: "apart",
+        min: 600,
+        max: 8000,
+        step: 100,
+        unit: "ms",
+        stage: "Twitch",
+        shows: severalTwitches,
+        hint: "The time from the start of one twitch to the start of the next. Short: a double flinch. Long: two separate nudges.",
+      },
+    ],
+  },
+  {
+    title: "Words",
+    motion: "hint",
+    part: "motion",
+    moves: false,
+    knobs: [
+      {
+        key: "hintPssst",
+        label: "pssst… after",
+        min: 300,
+        max: 8000,
+        step: 100,
+        unit: "ms",
+        stage: "pssst…",
+        hint: 'How long after the last twitch has settled the pill\'s words give way to "pssst…". Short: the words follow the twitch at once. Long: the pill goes still first.',
+      },
+      {
+        key: "hintHold",
+        label: "hold me! after",
+        min: 300,
+        max: 8000,
+        step: 100,
+        unit: "ms",
+        stage: "hold me!",
+        hint: 'How long after "pssst…" "hold me!" is added to it. Only while the strain is on: with it off the round ends with "pssst…", because nothing can be held.',
+      },
+      {
+        key: "hintRise",
+        label: "rise",
+        min: 100,
+        max: 2000,
+        step: 50,
+        unit: "ms",
+        stage: "pssst…",
+        hint: 'How long each change of words takes: the words rise in from below, as the cover\'s own words did, and the old ones leave first. It is the same for "pssst…", "hold me!" and the way back. Short: a snap. Long: a slow swap.',
+      },
+      {
+        key: "hintStay",
+        label: "stay",
+        min: 1000,
+        max: 12000,
+        step: 100,
+        unit: "ms",
+        stage: "hold me!",
+        hint: "How long the words stay, counted from the last of them coming in, before the pill's own words come back. Short: a flash. Long: time to read it and hold the button.",
+      },
+    ],
+  },
+  {
+    title: "Back",
+    motion: "hint",
+    part: "back",
+    moves: false,
+    knobs: [
+      {
+        key: "hintRest",
+        label: "rest",
+        min: 1000,
+        max: 20000,
+        step: 100,
+        unit: "ms",
+        stage: "Back",
+        hint: "How long after the pill's own words are back the next round begins. Short: it nags. Long: it is a rare treat.",
+      },
+    ],
+  },
+  {
+    title: "Creak",
+    motion: "hint",
+    part: "sound",
+    moves: false,
+    knobs: [
+      {
+        key: "hintVolume",
+        label: "volume",
+        min: 0,
+        max: 1,
+        step: 0.01,
+        stage: "Twitch",
+        shows: twitchCreaks,
+        hint: "How loud a twitch creaks, as a share of the strain's own creak (set under Strain). 0: the twitch is silent. It is heard only where a sound is already allowed to play: a page that has not been pressed yet is silent, because a browser starts no sound without a gesture.",
+      },
+    ],
+  },
 ]
 
 /**
- * A pasted record over the defaults: known keys with finite numbers are taken, clamped to
- * their slider, and everything else is ignored. So an old JSON still loads after a setting is
- * added or renamed.
+ * A pasted record over a layout's defaults: known keys with finite numbers are taken, clamped
+ * to their slider, and everything else is ignored. So an old JSON still loads after a setting
+ * is added or renamed. The row fills from `DEFAULTS`; the column from `COLUMN`.
  */
-export function withDefaults(given: unknown): SplitParams {
-  const params = { ...DEFAULTS }
+export function withDefaults(given: unknown, base: SplitParams = DEFAULTS): SplitParams {
+  const params = { ...base }
   if (typeof given !== "object" || given === null) return params
   const record = given as Record<string, unknown>
   for (const group of GROUPS) {

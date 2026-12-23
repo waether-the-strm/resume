@@ -1,0 +1,214 @@
+// What more than one section of the feedback page uses: escaping and formatting, the persona
+// filter, the flags, the note anchor, and the style and script that are not one section's.
+// Each section file imports from here; this file imports from no section.
+
+import type { FeedbackConfig } from "@strm/feedback"
+import type { FeedbackReport, Note } from "../feedback-data.ts"
+import { freshLine, inviteLine } from "../feedback-status.ts"
+import { STATUS_WORDS } from "../feedback-labels.ts"
+
+const MILESTONE_NAMES: Record<string, string> = {
+  equation: "Equation",
+  words: "Words",
+  structure: "Structure",
+  look: "Look",
+  card: "Card",
+  work: "Work",
+  depth: "Depth",
+}
+
+export function esc(value: unknown): string {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+}
+
+export function formatDate(iso: string): string {
+  const date = new Date(iso)
+  if (iso === "" || Number.isNaN(date.getTime()) || date.getTime() === 0) return "unknown time"
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Oslo",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date)
+}
+
+export function formatDuration(seconds: number | null): string {
+  if (seconds === null) return "unknown"
+  if (seconds < 60) return `${seconds} s`
+  const minutes = Math.floor(seconds / 60)
+  const rest = seconds % 60
+  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`
+}
+
+export function furthestText(value: { milestone: string; depth: number } | null): string {
+  if (!value) return "no scroll recorded"
+  return `${MILESTONE_NAMES[value.milestone] ?? value.milestone}, ${value.depth}% deep`
+}
+
+/* Closes a disclosure with the same selectors as ui-expand, before the site stylesheet.
+   Same specificity, so strm-ui wins when it loads and adds the fade. */
+export const FALLBACK = `.ui-expand__panel{display:grid;grid-template-rows:0fr}.ui-expand__content{min-height:0;overflow:hidden}.ui-expand:is([open],:has(> .ui-expand__trigger[aria-expanded="true"]))>.ui-expand__panel{grid-template-rows:1fr}`
+
+/** A time as ISO for a `data-at`, or none when it cannot be read. */
+export function isoAt(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) || date.getTime() === 0 ? "" : date.toISOString()
+}
+
+export function renderFilters(
+  report: FeedbackReport,
+  config: FeedbackConfig,
+  persona: string | null
+): string {
+  const chip = (id: string | null, label: string, count: number): string => {
+    const href = id === null ? "/_/feedback/" : `/_/feedback/?persona=${encodeURIComponent(id)}`
+    return `<a class="fr-chip" href="${href}"${id === persona ? ' aria-current="true"' : ""}>${esc(label)} <span class="fr-count">${count}</span></a>`
+  }
+  const chips = [
+    chip(null, "All", report.notes.length),
+    ...config.personas.map((p) =>
+      chip(p.id, p.label.en, report.notes.filter((n) => n.persona === p.id).length)
+    ),
+  ]
+  return `<nav class="fr-filters" aria-label="Filter by persona">${chips.join("")}</nav>`
+}
+
+/** A stable anchor per note, from its `submissionId`. The mail links to it (#273). */
+export function noteId(notes: Note[], index: number): string {
+  const note = notes[index]
+  if (!note) return "note"
+  const earlier = notes.slice(0, index).filter((n) => n.submissionId === note.submissionId).length
+  return `note-${note.submissionId}${earlier === 0 ? "" : `-${earlier + 1}`}`
+}
+
+/** Style: the room's place in the frame, the type roles, the persona chips (first in the sheet). */
+export const sharedStyleBase = `html{overflow-anchor:none}
+/* The panel's rooms sit in the frame's main column (private-frame.ts): its column (--pf-column) is
+   the measure and the panel starts at the head's left edge. The main column is the container the
+   panel's layout queries, so a breakpoint counts the room's width, not the window's (the rail
+   takes 15.5rem of the window from 761px). */
+.fr{min-inline-size:0}
+.pf-main:has(>.fr){container-type:inline-size}
+/* What a link or a script scrolls to lands below the frame's sticky top bar on a phone. --pf-bar
+   is the frame's (on .pf); the bar is drawn below 761px only. */
+:is(#variants,#notes-h,#fr-invites,.fr-card,.fr-notes,.fr-inv-row,.fr-board-row){scroll-margin-block-start:var(--space-base)}
+@media (max-width:760.98px){:is(#variants,#notes-h,#fr-invites,.fr-card,.fr-notes,.fr-inv-row,.fr-board-row){scroll-margin-block-start:calc(var(--pf-bar,0px) + var(--space-base))}}
+:where(.fr) :where(h1,h2,h3,p,dl,dd,ul){margin:0;padding:0}
+:where(.fr) :where(ul){list-style:none}
+.fr-eyebrow,.fr-meta,.fr-count,.fr-facts,.fr-score dt,.fr-ctx dt{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking)}
+.fr-eyebrow,.fr-score dt,.fr-ctx dt{color:var(--ink-mute)}
+.fr-meta,.fr-count,.fr-empty{color:var(--ink-mute)}
+.fr-title{font-size:var(--type-title-size);line-height:var(--type-title-leading);letter-spacing:var(--type-title-tracking);font-variation-settings:"MONO" var(--type-title-voice),"wght" var(--type-title-weight)}
+.fr-h2{font-size:var(--type-lead-size);line-height:var(--type-lead-leading);font-variation-settings:"MONO" var(--voice-sans),"wght" 600;margin-block-end:var(--space-snug)}
+.fr-filters{margin-block-end:var(--space-block)}
+.fr-filters{display:flex;flex-wrap:wrap;gap:var(--space-tight)}
+.fr-chip{display:inline-flex;gap:var(--space-tight);align-items:center;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--line);border-radius:var(--radius-pill);color:var(--ink);text-decoration:none;background:var(--paper)}
+.fr-chip[aria-current]{background:var(--accent-fill);color:var(--on-accent);border-color:var(--accent-fill)}
+.fr-chip[aria-current] .fr-count{color:inherit}`
+
+/** Style: buttons. */
+export const sharedStyleButtons = `.fr-button{font:inherit;font-variation-settings:inherit;display:inline-flex;align-items:center;justify-content:center;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--ink);border-radius:var(--radius-pill);background:var(--paper);color:var(--ink);cursor:pointer;text-decoration:none}
+.fr-quiet{border-color:var(--line);color:var(--ink-mute)}
+/* Danger in two volumes. Quiet: calm at rest, the danger tone on hover or focus (at rest where
+   there is no hover). Loud: the dialog's confirming button, filled at rest. */
+.fr-danger-quiet:is(:hover,:focus-visible){color:var(--fr-danger-text);border-color:color-mix(in oklab,var(--fr-danger-text) 55%,transparent);background:color-mix(in oklab,var(--fr-danger-text) 9%,transparent)}
+@media (hover:none){.fr-danger-quiet{color:var(--fr-danger-text);border-color:color-mix(in oklab,var(--fr-danger-text) 55%,transparent);background:color-mix(in oklab,var(--fr-danger-text) 9%,transparent)}}
+.fr-danger{background:var(--fr-danger-fill);border-color:var(--fr-danger-fill);color:var(--fr-danger-on)}
+.fr-danger:hover{background:color-mix(in oklab,var(--fr-danger-fill) 85%,black);border-color:color-mix(in oklab,var(--fr-danger-fill) 85%,black)}`
+
+/** Style: the confirm dialog, the actions row, the export row, labels and inputs. */
+export const sharedStyleFields = `.fr-dialog{border:0;border-radius:var(--radius-panel);background:var(--paper-raised);color:var(--ink);padding:var(--space-loose);max-inline-size:min(26rem,calc(100vw - 2 * var(--space-base)));box-shadow:var(--shadow-raised)}
+.fr-dialog::backdrop{background:var(--veil)}
+.fr-actions{display:flex;flex-wrap:wrap;gap:var(--space-snug);justify-content:flex-end;margin-block-start:var(--space-loose)}
+/* The export group sits in the frame's head, at the end of the title's row: both exports are its flex items and wrap under the title when they do not fit. */
+.fr-export{display:contents}
+.fr-label{font-size:var(--type-label-size);line-height:var(--type-label-leading);letter-spacing:var(--type-label-tracking);color:var(--ink-mute)}
+.fr-input{font:inherit;font-variation-settings:inherit;flex:1 1 12rem;min-inline-size:0;min-block-size:2.75rem;padding-inline:var(--space-base);border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--paper);color:var(--ink)}`
+
+/** Style: the footer line and the screen-reader-only class. */
+export const sharedStyleUtility = `.fr-foot{margin-block-start:var(--space-loose)}
+.fr-sr{position:absolute;inline-size:1px;block-size:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}`
+
+/** Style: a folded quiet list (a hairline, a heading, a chevron), and a room that is one section. */
+export const sharedStyleFolds = `/* A quiet list is a hairline and a heading with a chevron; the rows fold under it. */
+.fr-silent{border-block-start:1px solid var(--line);margin-block-start:var(--space-block)}
+.fr-silent>details>summary.ui-expand__trigger{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:var(--space-base);align-items:center;inline-size:100%;min-block-size:3.5rem;padding-block:var(--space-snug);box-sizing:border-box}
+.fr-silent>details>summary.ui-expand__trigger::before{grid-column:3;grid-row:1}
+/* A room that is one thing (Invitations, Board): the section itself, flat, right under the head. */
+.fr-room{display:grid;gap:var(--space-snug);padding-block-end:var(--space-base)}
+.fr-silent>details>summary.ui-expand__trigger{color:var(--ink-mute)}
+.fr-silent>details>summary.ui-expand__trigger:is(#legacy-h,#silent-h){display:grid;grid-template-columns:minmax(0,1fr) auto}
+.fr-silent>details>summary.ui-expand__trigger::before{grid-column:2}`
+
+/** Style: the footer link, and the rules for a phone that reach into several sections. */
+export const sharedStyleTail = `.fr-foot a{color:var(--ink-mute)}
+/* Without JavaScript the view toggle does nothing: it is not drawn. */
+html:not(.js) .fr-notes-head .fr-mode{display:none}
+/* Without JavaScript the panel cannot turn measuring off. */
+html:not(.js) .fr-measure-off{display:none}
+/* A fade on every hover and dimming, from the tokens, so reduced motion keeps working. */
+.fr-button,.fr-chip,.fr-row,.fr-foot a,.fr-quote-by a,.fr-inv-notelink,summary.ui-expand__trigger{transition:color var(--motion-micro) var(--ease-out),background-color var(--motion-micro) var(--ease-out),border-color var(--motion-micro) var(--ease-out),opacity var(--motion-micro) var(--ease-out)}
+@media (max-width:30rem){.pf-head__tools .fr-button{flex:0 1 auto;min-inline-size:0;padding-inline:var(--space-snug);font-size:var(--type-label-size);white-space:nowrap}.fr-scores{gap:var(--space-snug)}.fr-row{padding:var(--space-base)}.fr-body{padding:0 var(--space-base) var(--space-base)}.fr-notes[data-mode="one"] .fr-body{padding-block-start:var(--space-base)}}`
+
+/** Script: the sentences the server also writes, the confirm dialog and the delete button. */
+export const sharedScriptHead = `// Jan's browser is not counted: the tracker honours this key (ADR 0022).
+try { localStorage.setItem("strm-measure", "off") } catch {}
+// The sentences the server also writes, from the same source and the same words.
+const inviteLine = (${inviteLine.toString()})
+const freshLine = (${freshLine.toString()})
+const STATUS_WORDS = ${JSON.stringify(STATUS_WORDS)}
+const dialog = document.getElementById("confirm")
+const text = document.getElementById("confirm-text")
+const heading = document.getElementById("confirm-h")
+const okButton = dialog.querySelector('button[value="delete"]')
+let pending = null
+// The one confirm dialog: a title, a sentence and what the red button says. It runs the action
+// only when that button closed it; Keep it and Escape leave everything as it was.
+function confirmAction(spec) {
+  heading.textContent = spec.title
+  text.textContent = spec.text
+  okButton.textContent = spec.ok
+  pending = spec.run
+  dialog.returnValue = ""
+  dialog.showModal()
+}
+dialog.addEventListener("close", () => {
+  const run = pending
+  pending = null
+  if (dialog.returnValue === "delete" && run) run()
+})
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-delete]") : null
+  if (!button) return
+  confirmAction({
+    title: "Delete this session?",
+    text: "This removes every stored event of " + button.dataset.label + "'s session. It cannot be undone.",
+    ok: "Delete session",
+    run: async () => {
+      button.disabled = true
+      const response = await fetch("/_/api/feedback/" + encodeURIComponent(button.dataset.delete), { method: "DELETE" })
+      if (response.ok) { history.replaceState(null, "", location.pathname + location.search); location.reload() }
+      else { button.disabled = false; button.textContent = "Failed, try again" }
+    },
+  })
+})`
+
+/** Script: whether motion is on, and the scroll that follows it. */
+export const sharedScriptMotion = `function motionOn() {
+  let stored = null
+  try { stored = localStorage.getItem("strm-motion") } catch {}
+  if (stored === "reduced" || stored === "full") document.documentElement.dataset.motion = stored
+  if (stored === "reduced") return false
+  if (stored === "full") return true
+  try { return !matchMedia("(prefers-reduced-motion: reduce)").matches } catch { return true }
+}
+const scroll = (el, block) => el.scrollIntoView({ block, behavior: motionOn() ? "smooth" : "auto" })
+motionOn()`

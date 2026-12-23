@@ -32,7 +32,8 @@ test("a session from before the setting shows nothing; one that said no shows a 
   assert.deepEqual(environmentGroups(older), [])
   assert.deepEqual(environmentGroups(NO_ENVIRONMENT), [])
   const html = renderPage(report(), { config: fixtureConfig })
-  assert.equal((html.match(/device not shared/g) ?? []).length, 1)
+  // The note is the device icon's tooltip now (#362): one icon says it, once.
+  assert.equal((html.match(/aria-label="device not shared"/g) ?? []).length, 1)
   assert.ok(html.includes("PL · Kraków · UPC Polska"))
 })
 

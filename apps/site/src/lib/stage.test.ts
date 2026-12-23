@@ -7,15 +7,14 @@ import {
   showsCover,
   testingNeedsInvite,
   showsWork,
-  showsLab,
-  splitsPill,
+  privateHref,
+  privatePrefix,
   parseStage,
 } from "./stage.ts"
 import {
   redirectsFile,
   removedWhenCoverIsHome,
-  removedWhenLabIsHidden,
-  removedWhenPillIsWhole,
+  movedUnderPrivate,
   unlaunched,
   unlaunchedShareImages,
 } from "./stage-files.ts"
@@ -84,18 +83,16 @@ test("the testing layer needs an invitation key in production only", () => {
   assert.equal(testingNeedsInvite("local"), false)
 })
 
-test("the lab is built everywhere but production, and not shipped where it is hidden", () => {
-  assert.equal(showsLab("production"), false)
-  assert.equal(showsLab("preview"), true)
-  assert.equal(showsLab("local"), true)
-  assert.deepEqual(removedWhenLabIsHidden(false), ["lab"])
-  assert.deepEqual(removedWhenLabIsHidden(true), [])
-})
-
-test("the cover's pill splits everywhere but production, and the game's stand-in goes with it", () => {
-  assert.equal(splitsPill("production"), false)
-  assert.equal(splitsPill("preview"), true)
-  assert.equal(splitsPill("local"), true)
-  assert.deepEqual(removedWhenPillIsWhole(false), ["play"])
-  assert.deepEqual(removedWhenPillIsWhole(true), [])
+test("production moves the private pages under /_/; previews and local builds keep them", () => {
+  assert.equal(privatePrefix("production"), "/_")
+  assert.equal(privatePrefix("preview"), "")
+  assert.equal(privatePrefix("local"), "")
+  assert.equal(privateHref("/lab/split-pill/", "production"), "/_/lab/split-pill/")
+  assert.equal(privateHref("/ui/", "preview"), "/ui/")
+  assert.deepEqual(movedUnderPrivate(privatePrefix("production")), [
+    ["lab", "_/lab"],
+    ["ui", "_/ui"],
+    ["work", "_/work"],
+  ])
+  assert.deepEqual(movedUnderPrivate(privatePrefix("preview")), [])
 })

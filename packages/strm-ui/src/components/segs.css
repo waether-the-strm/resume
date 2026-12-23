@@ -1,0 +1,273 @@
+/*
+ * Segments: one choice out of a few, side by side in one frame (a view toggle, a filter).
+ *
+ *   <div class="ui-segs" role="group" aria-label="View">
+ *     <div class="ui-segs__track">
+ *       <button type="button" class="ui-segs__item" aria-pressed="true">List</button>
+ *       <button type="button" class="ui-segs__item" aria-pressed="false">One by one</button>
+ *     </div>
+ *   </div>
+ *
+ * Links work the same, with `aria-current` on the chosen one.
+ *
+ * Always one row. When the column is narrower than the options, the track scrolls sideways
+ * inside the frame, and an edge with more behind it fades (`data-more="start|end|both"` on the
+ * track, kept by the page's script; without it the cut option is the hint). The script also
+ * scrolls the chosen option into view.
+ *
+ * With the script, the chosen option's fill is one shape, `ui-segs__thumb`, that slides and
+ * resizes from the old option to the new one (`--segs-slide`), with each label lit exactly where
+ * the thumb covers it. It sits inside the track, so it scrolls with the row. The script places it
+ * without motion on load and on a resize (`data-thumb="still"`). Without the script the chosen
+ * option fills itself; under reduced motion the tokens make the move instant.
+ *
+ * Three sizes, two weights, and a label (ADR 0030, the set):
+ *   - size: large is the default (44 px, the touch target); `ui-segs--m`, compact (32 px), for a
+ *     head or a toolbar; `ui-segs--s`, small (24 px, the least WCAG 2.2 AA allows for a target),
+ *     where the larger ones do not fit. Prefer large where touch is the main input.
+ *   - weight: primary is the default, the accent fill, for the choice that drives what the page
+ *     shows; `ui-segs--secondary` fills in quiet ink, for a setting beside the content.
+ *   - label: a group's name in the label role, on top (`ui-segs-field`) or beside it
+ *     (`ui-segs-field--beside`), naming the group through `aria-labelledby`; or none, with
+ *     `aria-label` on the group.
+ *
+ *   <div class="ui-segs-field">
+ *     <span class="ui-segs-field__label" id="theme-label">Theme</span>
+ *     <div class="ui-segs ui-segs--m ui-segs--secondary" role="group" aria-labelledby="theme-label">
+ *       <div class="ui-segs__track">…</div>
+ *     </div>
+ *   </div>
+ *
+ * The sizes and the fill are decided here, on the modifiers, rather than in tokens/component.css:
+ * segments live in the app layer, and the public page's CSS budget does not carry them.
+ *
+ * Radii (the strm-ui skill, "Radii and nesting"): every option is a soft rectangle, never a pill
+ * in a pill, and the frame's corner is computed from it, so the first and the last option sit in
+ * the frame's corners concentrically, at any height.
+ */
+@property --segs-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --segs-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.ui-segs {
+  --segs-fill: var(--accent-fill);
+  --segs-on: var(--on-accent);
+  display: inline-flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: var(--segs-pad);
+  border: var(--segs-border) solid var(--line);
+  border-radius: calc(var(--segs-radius) + var(--segs-pad) + var(--segs-border));
+  box-sizing: border-box;
+}
+
+.ui-segs__track {
+  position: relative;
+  display: flex;
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--segs-fade);
+  /* The option's own corners round the scrolled edge too. */
+  border-radius: var(--segs-radius);
+  --segs-fade-start: 0px;
+  --segs-fade-end: 0px;
+  /* A mask reads only the alpha: any opaque colour draws the option. */
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--ink) var(--segs-fade-start),
+    var(--ink) calc(100% - var(--segs-fade-end)),
+    transparent
+  );
+  transition:
+    --segs-fade-start var(--motion-micro) var(--ease-out),
+    --segs-fade-end var(--motion-micro) var(--ease-out);
+}
+
+.ui-segs__track::-webkit-scrollbar {
+  display: none;
+}
+
+.ui-segs__track:is([data-more="start"], [data-more="both"]) {
+  --segs-fade-start: var(--segs-fade);
+}
+
+.ui-segs__track:is([data-more="end"], [data-more="both"]) {
+  --segs-fade-end: var(--segs-fade);
+}
+
+.ui-segs__item {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-tight);
+  min-block-size: var(--segs-hit);
+  padding-inline: var(--segs-item-pad);
+  border: 0;
+  border-radius: var(--segs-radius);
+  background: transparent;
+  color: var(--ink-mute);
+  font: inherit;
+  font-variation-settings: inherit;
+  white-space: nowrap;
+  text-decoration: none;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition:
+    color var(--motion-micro) var(--ease-out),
+    background-color var(--motion-micro) var(--ease-out);
+}
+
+/* Labels sit over the thumb. */
+.ui-segs__item {
+  position: relative;
+  z-index: 1;
+}
+
+.ui-segs__item:hover {
+  color: var(--ink);
+}
+
+.ui-segs__item:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.ui-segs__item:is([aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
+  background: var(--segs-fill);
+  color: var(--segs-on);
+}
+
+/*
+ * The sliding fill. The script sets the chosen option's place in the track on the track
+ * (--segs-x, --segs-w) and each option's own start (--segs-at). The track transitions the two
+ * registered lengths; the thumb moves by them, and every label draws its text in two colours
+ * split exactly at the thumb's edges (a gradient clipped to the text), so a label is readable in
+ * every frame: light where the thumb is under it, quiet where it is not. Only paint changes; the
+ * thumb's width is one absolutely placed box, and its corners stay true (a `scale` would bend
+ * them). The gradient opens with a stop at 0: when the thumb is past a label, every other stop
+ * lies beyond 100%, and WebKit then paints the label in the lit colour.
+ */
+@property --segs-x {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --segs-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.ui-segs__track:has(> .ui-segs__thumb) {
+  --segs-x: 0px;
+  --segs-w: 0px;
+  transition:
+    --segs-fade-start var(--motion-micro) var(--ease-out),
+    --segs-fade-end var(--motion-micro) var(--ease-out),
+    --segs-x var(--segs-slide) var(--ease-out),
+    --segs-w var(--segs-slide) var(--ease-out);
+}
+
+.ui-segs__thumb {
+  --segs-y: 0px;
+  --segs-h: 0px;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 0;
+  inline-size: var(--segs-w);
+  block-size: var(--segs-h);
+  translate: var(--segs-x) var(--segs-y);
+  border-radius: var(--segs-radius);
+  background: var(--segs-fill);
+  pointer-events: none;
+}
+
+.ui-segs__track:has(> .ui-segs__thumb) > .ui-segs__item {
+  --segs-at: 0px;
+  --segs-label: var(--ink-mute);
+  --segs-a: calc(var(--segs-x) - var(--segs-at));
+  --segs-b: calc(var(--segs-a) + var(--segs-w));
+  background: linear-gradient(
+      to right,
+      var(--segs-label) 0,
+      var(--segs-label) var(--segs-a),
+      var(--segs-on) var(--segs-a),
+      var(--segs-on) var(--segs-b),
+      var(--segs-label) var(--segs-b)
+    )
+    padding-box;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  transition: none;
+}
+
+.ui-segs__track:has(> .ui-segs__thumb) > .ui-segs__item * {
+  color: transparent;
+}
+
+.ui-segs__track:has(> .ui-segs__thumb) > .ui-segs__item:hover {
+  --segs-label: var(--ink);
+}
+
+.ui-segs__track[data-thumb="still"] {
+  transition: none;
+}
+
+/* Sizes: compact and small. The frame's corner follows from the option's, as at large. */
+.ui-segs--m {
+  --segs-hit: 32px;
+  --segs-item-pad: var(--space-snug);
+  font-size: var(--type-label-size);
+  line-height: 1;
+}
+.ui-segs--s {
+  --segs-hit: 24px;
+  --segs-pad: calc(var(--space-hair) / 2);
+  --segs-item-pad: var(--space-tight);
+  --segs-radius: var(--radius-mark);
+  font-size: var(--type-micro-size);
+  line-height: 1;
+}
+
+/* Secondary: the chosen option in quiet ink, its label in full ink. */
+.ui-segs--secondary {
+  --segs-fill: color-mix(in oklab, var(--ink) 12%, transparent);
+  --segs-on: var(--ink);
+}
+
+/* A group with its name: on top, or beside it. */
+.ui-segs-field {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-tight);
+  min-inline-size: 0;
+}
+.ui-segs-field--beside {
+  display: flex;
+  align-items: center;
+  gap: var(--space-snug);
+}
+.ui-segs-field__label {
+  flex: none;
+  color: var(--ink-mute);
+  font-size: var(--type-micro-size);
+  font-variation-settings: "MONO" var(--voice-mono);
+  line-height: var(--type-micro-leading);
+  letter-spacing: var(--type-micro-tracking);
+  text-transform: uppercase;
+}

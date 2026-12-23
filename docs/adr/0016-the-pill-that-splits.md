@@ -1,10 +1,13 @@
 # 0016. The pill that splits: a motion worked out ahead of time, with no animation library
 
-Status: proposed, 16 Dec 2026. Jan asked for the interaction, saw it run in the lab and said it is
-going into the site; the same evening he answered the open questions (below, "Jan's answers"). The
-points marked _default_ were settled by the lead session while building the lab and are open to his
-review; he will accept or correct this record. Code and how to run it:
-`apps/site/src/lab/split-pill/README.md`. Bringing it in: #305.
+Status: accepted by Jan, 19 Dec 2026 (proposed on 16 Dec). Jan asked for the interaction, saw it run
+in the lab and said it is going into the site; the same evening he answered the open questions
+(below, "Jan's answers"). The points marked _default_ were settled by the lead session while
+building the lab; he accepted the record with them. With the acceptance he sent the hint back for
+more work; its section below records the second build (#401), which he has not yet seen in motion.
+What changed since 16 Dec is in "The strain (18 Dec 2026)", "The release (19 Dec 2026)" and "The
+hint (19 Dec 2026)". Code and how to run it: `apps/site/src/lab/split-pill/README.md`. Bringing it
+in: #305.
 
 ## Context
 
@@ -64,7 +67,8 @@ quiet one, "noo, I really want to see your CV!", goes to the CV.
 
 **Behind a flag until the game exists** (Jan). `splitsPill(stage)` (ADR 0013): production's cover
 keeps the one link to the CV and loads none of the pill's code; previews and local builds have the
-split, the left button going to a stand-in, `/play/`.
+split, the left button going to a stand-in, `/play/`. **Ended on 19 Dec 2026**: the game exists, the
+flag is deleted and production gets the split ("The release", below).
 
 **The column** (#315; Jan's answer 7, the rest _default_). Where the pair stands one above the
 other, the pill splits along the vertical axis, by the same model with its axis turned: the bodies
@@ -106,8 +110,9 @@ method is the `motion-lab` skill. Labs live on `rebuild`, behind `showsLab(stage
 
 ## Consequences
 
-- Where the pill splits the cover gains a script of 7.6 KB gzip (17.5 KB raw); production, where it
-  does not, loads none of it. Its cost on a mid-range phone is not measured yet.
+- The cover gains the pill's script: 7.6 KB gzip (17.5 KB raw) when this record was written, about
+  11.7 KB gzip (30.7 KB raw) with the merge, the column and the strain. Until 19 Dec production
+  loaded none of it. Its cost on a mid-range phone is not measured yet.
 - The pair cannot be pressed until it stands (`ready`), about 0.84 s at Jan's settings.
 - The tear is drawn along one row or one column. A row that wraps, above 760 px, has no gum.
 - Tuning is by eye and by ear. Nobody but Jan has heard the sound.
@@ -134,17 +139,216 @@ To the questions this record left open, the same evening:
 7. **Phones**: the pair stands in a column there, so the split should run along the vertical axis.
    Much more code, worth it for the effect.
 
+## The strain (18 Dec 2026)
+
+Jan's idea, 18 Dec 2026 (#382): while the mouse button is held on "Read the CV", the pill moves as
+if it were trying to tear in half and does not, creaking like stretched rubber: a hint that there is
+more behind the button. His decision the same day: **letting go on the pill tears it**, from where
+the gum had got to.
+
+**Decision.** Holding the mouse or a pen on the pill for longer than `strainDelay` (150 ms) strains
+it; letting go on the pill plays the split on from there; letting go anywhere else (the pointer
+leaves the pill, the press is cancelled, Escape) eases the gum back to the one pill and nothing
+happens, and the click that still arrives is swallowed. The strain is a playhead on the split's own
+frames, a pure function of the time held (`strain.ts`): through the wind-up, a rise towards a share
+of the way to the first strand letting go (`strainReach`), then stick and slip in uneven jerks with
+a tremble. Its ceiling is a few frames before the first strand lets go, so no torn strand is on
+screen while it is held, at any setting; a reach of 0 turns it off. There is no second shape model,
+and the tear has nothing to match: the frame after the release is the frame before it, moved on. The
+creak is synthesised (`creak.ts`, as the ploop is), follows the gum's speed and tension, and follows
+the reader's sound preference. The pill's words, which the split fades in 120 ms from the click,
+stay through the wind-up for a split that began as a strain, so a held pill is not an empty blob.
+Every setting is in the lab's panel under the stage "Strain", with a Hold toggle that keeps it going
+without a mouse.
+
+**Option rejected: letting go springs back, and only a short click splits.** The hold would then be
+only a tease: a long press would never pay off, the reader who held it to the end would be sent back
+to where they started, and the click that ends a press would have to be silenced, which is the event
+a pointer user expects to do something. With the decision above, holding is a slow way of the same
+action, and a quick click is unchanged.
+
+**Not changed.** The split's own motion and defaults, the merge, the keyboard (Space and Enter stay
+as ADR 0018 has them), a reader's synthesized press (shorter than 10 ms, it follows the link), and
+reduced motion (no strain, no creak).
+
+**Cost.** The cover's script grows by 2.3 KB gzip (6.7 KB raw).
+
+**Answered by Jan, 19 Dec 2026**, after trying it on the preview:
+
+- **The look and the creak**: accepted as they are, the sounds too. They were set from stills and by
+  synthesis; he may polish them in the lab later.
+- **Production**: the strain goes out with the split ("The release", below).
+
+**A finger strains it too** (Jan, 19 Dec 2026, after `v2.0.1` was out and his phone showed "pssst…"
+with no "hold me!"). Until then a touch press did not strain, because a long press on a phone opens
+the system's menu on a link, and the question was left open for him. His answer: the strain on touch
+as well, with the system's menu blocked, because "this button opens nothing, it is only a control of
+the interface". So:
+
+- a touch press strains like a mouse's or a pen's: held past `strainDelay`, let go on the pill to
+  tear it, slid off it or cancelled (a scroll that starts under the finger) to ease back;
+- on the pill the script has taken over, a finger that stays opens no menu and no sheet for the
+  link, selects no words and does not lift the link to drag it: `contextmenu` is cancelled for a
+  touch, and strm-ui's `ui-split` sets `-webkit-touch-callout: none` and `user-select: none` once
+  the script has written `data-state`. A mouse's right click and the menu key keep the menu of a
+  link, and without the script the pill is a plain link with everything a link has;
+- the hint says "hold me!" wherever the strain is on, a phone included.
+
+What it costs: on a phone the pill's link can no longer be opened in a new tab or copied from the
+pill. It was the way to the CV only for a reader with no script, who keeps it.
+
+**Options rejected:** other words on a phone ("tap me!"), which would name a lesser thing than the
+pill does; leaving the round at "pssst…", which promises something and shows no way to it.
+
+Not checked on a device when this was written: the block of the system's sheet on iOS Safari is a
+CSS property that only that browser reads, and no test here runs it. A trusted touch in Chromium's
+phone emulation strains, tears on letting go, eases back when it slides off, and a tap still splits.
+
+## The release (19 Dec 2026)
+
+The game the filled button opens is built (#317: the game, its shared board by ADR 0021, its menu;
+on `rebuild` since 19 Dec). Jan's decisions that day:
+
+- **The flag goes.** `splitsPill` and `removedWhenPillIsWhole` are deleted: production's cover has
+  the pill that splits, its strain and the game. `/play/` ships as the place the filled button's
+  link goes with no JavaScript and under reduced motion; it is not indexed.
+- **It goes out as `v2.0.1`**, on Jan's signal. `v2.1.0` stays the premiere's.
+- **The words stand for now**: "Boring, gimme some fun!", "noo, I really want to see your CV!" and
+  the game's words. If he changes them, later.
+- **Other browsers and devices are checked after the release, not before.** His reason: the site is
+  in development and the campaign has not started, so a quick release is worth more than a perfect
+  check. Not checked when it went out: iOS Safari, Android, Firefox, a pen, a screen reader during
+  the game.
+
+**In the lab** (#387, the same day): the panel shows the split and the strain as two motions with a
+line each, has a show mode without the panel, and the stage has a switch for each animation. None of
+it changes the motion or what the cover loads beyond two optional callbacks of the controller.
+
+## The hint (19 Dec 2026)
+
+Jan, before `v2.0.1`: after a moment of inactivity the pill may, once in a while, move by itself, to
+suggest that something hides under it, with the sound. After a while it says "pssst…", after another
+"hold me!" is added to it; the words come onto the pill by the cover's rise, in place of the words
+about the CV; a few seconds later those come back, and so on, round and round.
+
+Built twice the same day. The first build (#397, issue #394) played the strain's first 300 ms as the
+twitch and kept the pill's box as it was. Jan saw it and sent it back: the pill should stretch a
+little like rubber, one way and the other, which is a new animation and not the strain's beginning;
+and a change in the length of the words should stretch or shrink the pill too, in a jelly, rubber
+way; no settings for that motion in the lab's panel for now. The second build (#401, issue #399) is
+what this section records, with two changes he asked for the same day after seeing it on the
+preview: the waits 40% shorter (#404), and no waiting for the visitor to be idle (below).
+
+**Decision.**
+
+- **A round is a pure function of the time since its count began** (`hint.ts`; `hinter.ts` keeps the
+  clock): the wait, the twitches, "pssst…", "hold me!", back.
+- **The pill is rubber** (`rubber.ts`). A twitch is a kick to a damped spring: the pill goes wider,
+  back through narrower, and settles (on the cover's 146.5 px pill about +12.5, -6.8, +3.2 px, in
+  under a second). A change of the words is a step of the same kind: the pill shrinks to "pssst…"
+  (89.7 px), grows to "pssst… hold me!" (167.3 px) and returns to its own width, each time past the
+  mark by about a fifth and back. The widths are measured from the words and the pill's own room at
+  its ends. The height answers only while the width is on its way: the pill has its own height at
+  every settled width. Linear springs in closed form, so the shape needs no moment before it.
+- **Drawn, not laid out.** The pill's box and the root's box do not move or resize: the gum draws a
+  real pill of the width and height of the moment, with round ends, and the real pill takes over at
+  rest, the same pixels as before the round. "pssst…" moves aside for "hold me!" as far as the pill
+  has grown, so the words stand centred in the pill as it is drawn.
+- **Beside the state, not in it.** The root says `data-hint` (`twitch`, `pssst`, `hold`, `back`)
+  while a round shows something; `data-state` stays `whole`. A press at any moment of the hint is a
+  press at rest: the hint stops at once, the pill's own shape and words are back with no animation,
+  and only then is anything measured.
+- **It does not wait for the visitor** (Jan, 19 Dec 2026, replacing "after a moment of inactivity"
+  above: the hint matters, so everyone gets it, whatever they are doing). The count to the first
+  twitch starts when the page is rendered, and again when the pair has merged back into the pill. A
+  move of the mouse, a key, a scroll or a touch elsewhere changes neither the count nor a round that
+  is running; only a press on the pill ends one. Rejected with it: the first build's rule, where any
+  input started the wait again and cut a round short, because a visitor who reads with the mouse in
+  hand never saw the hint.
+- **The link keeps its name** (ADR 0018). The hint's words stand over the pill's in a box of their
+  own, beside the link and hidden from readers; the link's text stays "Read the CV".
+- **Not at all** with motion off, with no JavaScript, while the pair is open or moving, while the
+  game runs, while the document is hidden.
+- **The words are Jan's**: "pssst…" and "hold me!" (`i18n/cover.ts`).
+
+**Set by the lead, for Jan to tune or correct.**
+
+- The times, each a setting of the lab's third motion, `Hint`: the first twitch 3.6 s after the page
+  is rendered, two twitches 1.8 s apart, "pssst…" 1.2 s after the last, "hold me!" 1.2 s later, the
+  words stay 4 s, the next round 3.6 s after they are back. The waits were 6, 3, 2, 2 and 6 s until
+  Jan asked for them 40% shorter (#404); how long the words stay was left, as the time to read them.
+- The spring's numbers, named constants in `rubber.ts` and not settings, as Jan asked: a twitch of
+  about a tenth of the width with a damping of 0.2 (each swing about half the one before); the steps
+  with a damping of 0.42; 280 ms a swing; the height answering by a third.
+- **Where the strain cannot happen the pill does not say "hold me!"**: with the strain off or its
+  reach at 0 the round is the twitches and "pssst…". Until 19 Dec 2026 that was also every device
+  with no fine pointer that hovers; since a finger strains the pill too ("A finger strains it too",
+  above), a phone's round ends with "hold me!" like any other.
+- **The creak of the twitch sounds only through an audio context that already runs**: a browser
+  gives one only inside a gesture, so before the visitor's first press the twitch is silent. At 0.6
+  of the strain's volume.
+
+**Options rejected.**
+
+- _The strain's beginning as the twitch_ (the first build). It is the motion of tearing; Jan wanted
+  the material. At 450 ms it also showed the first strands.
+- _A `scale` on the real pill._ Its round ends become ellipses once the width changes by more than a
+  little.
+- _One damping for the twitch and the steps._ At 0.42 a twitch's second swing was 3 px: it went one
+  way only.
+- _The height answering the width's distance from the pill's own width._ A pill with shorter words
+  then stood taller for as long as it said them.
+- _A new value of `data-state` for the hint._ Every handler and spec reads `whole` as the pill at
+  rest; the hint would have had to be let through each of them.
+- _The hint's words inside the link, hidden with `aria-hidden`._ The link's text became "Read the
+  CVpssst…hold me!" for anything that reads text content.
+- _Making an audio context for the twitch._ Not allowed without a gesture; and a page that sounds by
+  itself is not this one.
+
+**Cost.** The cover's script grows by 2.7 KB gzip in the two builds, to about 14.5 KB gzip.
+
+**Open.**
+
+1. Everything Jan has not seen in motion: the second build was reviewed on stills and numbers.
+2. The hint runs under a pointer that is on the pill, moving or not: only a press ends it.
+3. What a phone should say after "pssst…", where holding does nothing.
+4. Settings for the spring in the lab, when Jan wants them.
+
 ## Open
 
 1. **The merge** (answer 5, as amended): built (#322): `mergeRate` 3.6, the ploop turned round whose
-   tear meets the join, the merge after `mergeAfter` (3.5 s) without input, not while a button of
-   the pair has keyboard focus (_default_). Jan tunes the sound and the delay (#324).
+   tear meets the join, the merge after `mergeAfter` (3.5 s; 12 s since 22 Dec 2026) without input,
+   not while a button of the pair has keyboard focus (_default_), nor, since 22 Dec, under a resting
+   mouse or on a hidden page. Jan tunes the sound and the delay (#324).
 2. **The vertical split** (answer 7): built (#323), to be tuned by Jan on a phone. Open with it:
    whether the pill tears both ways or hangs from the top and only the lower half drops (now a
    setting, `columnHang`, with `columnBalance`, to choose in the lab); whether the column starts at
    760 px; equal widths or each pill its own (#324).
 3. **A package of effects** or the site's scripts (answer 1): a record of its own.
-4. **The game** the left button opens; when it is in, `splitsPill` goes and production gets the
-   split.
+4. **The game** the left button opens: in, and `splitsPill` is gone ("The release", above). Closed.
 5. **After the premiere** (11 January 2027) the cover gives way to the story: where the pill lives
    then is Jan's call.
+6. **The pill as a link for screen readers** (ADR 0018, #334): Enter follows the link; a tap and
+   Space split.
+
+## Amended, 22 Dec 2026: with reduced motion, two buttons and the game
+
+Decided by Jan (#520). Until now a visitor with reduced motion who chose the game was sent to
+`/play/`, whose words still said there was no game. That was written before the game existed.
+
+- **Two buttons from the start**, in the pill's place: "Read the CV", filled, and "Let's have some
+  fun!", quiet. The pill, its strain and its hint are not there: without the motion they say
+  nothing.
+- **The game starts for whoever asks for it.** A game needs motion, and pressing its button is
+  asking for it; leaving it out would shut people out. Its shakes start off with reduced motion, and
+  the game's menu turns them on. A choice the player made before wins.
+- **`/play/` offers the game** (`?play` on the cover) instead of saying there is none. It is where
+  the buttons lead with a failed load, a modified click or no JavaScript.
+- Without JavaScript only the CV is offered: the game needs the script.
+
+CSS chooses between the pill and the two buttons, by the same two conditions that zero the motion
+tokens, so the right one is painted first and a change of the setting moves nothing.
+
+**Rejected:** a calmer game of its own (two games to keep, and a visitor told they got the lesser
+one); keeping the pill and only opening the game from it (it hides both ways on behind a press whose
+point is the motion).

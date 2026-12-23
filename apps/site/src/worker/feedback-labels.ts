@@ -19,6 +19,13 @@ export const FLAG_LABELS: Record<FlagId, string> = {
   "quick-scan": "Quick scan",
 }
 
+/** The short form of a flag, for a badge. The full name and the rule go in its title. */
+export const FLAG_SHORT: Record<FlagId, string> = {
+  "not-convinced": "UnC",
+  "feels-junior": "FJ",
+  "quick-scan": "QS",
+}
+
 /** What each flag means in one line, for a tooltip and the export's legend. */
 export const FLAG_RULES_TEXT: Record<FlagId, string> = {
   "not-convinced": "clarity 4 or more and conviction 3 or less",
@@ -75,39 +82,71 @@ export const INVITE_WORDS = {
   empty: "No invitations yet.",
   unreadable: "The invitations could not be read.",
   none: "No invitations in this view.",
-  nameLabel: "Name",
-  noteLabel: "Note, optional",
-  noteHint: "Who they are, where the link went. 200 characters at most.",
-  variantLabel: "Variant",
   autoPrefix: "Auto, next is ",
-  create: "Create invitation",
   split: "Testers per variant",
   next: "Next variant",
   open: "open",
-  linkFor: "Link for {name}",
-  copy: "Copy",
   copyLink: "Copy link",
   copied: "Copied.",
   copyFailed: "Select the link and copy it.",
   revoke: "Revoke",
-  seeNote: "See the note",
   created: "Created",
   firstOpened: "First opened",
   lastOpened: "Last opened",
   feedback: "Feedback",
   unknownTime: "unknown time",
   status: {
-    created: "created",
-    opened: "opened",
-    feedback: "feedback",
     revoked: "revoked",
   },
-  filters: {
-    all: "All",
-    pending: "No feedback yet",
-    feedback: "Feedback",
-    revoked: "Revoked",
+  /** The two views and the state filter of the first one (#532). The view tabs say Active and Revoked; the filter's first chip is "All" (Jan, 22 Dec). */
+  views: { label: "Which invitations", active: "Active", revoked: "Revoked" },
+  filterLabel: "Filter by state",
+  anyState: "All",
+  viewEmpty: { active: "No active invitations.", revoked: "No revoked invitations." },
+  select: "Select {name}",
+  selectEvery: "Select every invitation in this view",
+  selectedBar: "Selected invitations",
+  selected: "{n} selected",
+  clear: "Clear selection",
+  restore: "Restore",
+  restored: "The link for {name} works again.",
+  restoredMany: { one: "{n} link works again.", other: "{n} links work again." },
+  restoreFailed: "Could not restore the link. Try again.",
+  revoked: "The link for {name} is revoked.",
+  revokedMany: { one: "{n} link revoked.", other: "{n} links revoked." },
+  revokeManyTitle: { one: "Revoke {n} link?", other: "Revoke {n} links?" },
+  revokeManyText: {
+    one: "The link of the {n} selected invitation stops working. The invitation and its notes stay here.",
+    other:
+      "The links of the {n} selected invitations stop working. The invitations and their notes stay here.",
   },
+  revokeManyOk: { one: "Revoke {n} link", other: "Revoke {n} links" },
+  delete: "Delete",
+  deletedLink: "Deleted",
+  deletedHeading: "Deleted invitations",
+  deletedEmpty: "Nothing deleted.",
+  deletedOn: "Deleted",
+  backToRevoked: "Back to revoked",
+  deleted: "The invitation for {name} is deleted.",
+  deletedMany: { one: "{n} invitation deleted.", other: "{n} invitations deleted." },
+  deleteFailed: "Could not delete. Try again.",
+  deleteTitle: {
+    one: "Delete {n} invitation for good?",
+    other: "Delete {n} invitations for good?",
+  },
+  deleteText: {
+    one: "Its link never works again; its notes and sessions stay.",
+    other: "Their links never work again; their notes and sessions stay.",
+  },
+  deleteOk: { one: "Delete {n} invitation", other: "Delete {n} invitations" },
+  sessions: "Sessions",
+  oneInvitation: "Showing one invitation: {name}.",
+  unknownInvitation: "this key",
+  withNotes: { one: "{n} note", other: "{n} notes" },
+  withoutNote: { one: "{n} session without a note", other: "{n} sessions without a note" },
+  noNoteHere: "No note from this invitation.",
+  clearInvite: "Show every note",
+  someFailed: { one: "{n} was not done. Try again.", other: "{n} were not done. Try again." },
   errors: {
     name: "A name is needed.",
     note: "The note is too long: 200 characters at most.",
@@ -115,8 +154,67 @@ export const INVITE_WORDS = {
     invalid: "The server could not read the form. Try again.",
     failed: "The request failed. No invitation was made.",
   },
+  /** The one-line answer of the folded section and of the status block. `{n}` is a count. */
+  summary: {
+    none: "No invitations yet",
+    invited: "{n} invited",
+    created: "{n} not opened",
+    opened: "{n} opened without a note",
+    feedback: "{n} answered",
+    revoked: "{n} revoked",
+  },
   revokeTitle: "Revoke this link?",
   revokeText: "The link for {name} stops working. The invitation and its notes stay here.",
   revokeOk: "Revoke link",
   revokeFailed: "Could not revoke the link. Try again.",
+} as const
+
+/**
+ * The words of the status block and of the folded sections' summaries. English only. The script
+ * gets the `fresh` and `lines` parts as JSON, so what it writes after the page loads reads like
+ * what the server rendered. `{n}` is a count, `{since}` a time.
+ */
+export const STATUS_WORDS = {
+  heading: "Status",
+  labels: {
+    new: "New",
+    variants: "Variants",
+    people: "People",
+    devices: "Devices",
+    invitations: "Invitations",
+  },
+  variants: {
+    noNotes: "Nobody rated a variant yet",
+    noVotes: "No favourite named yet",
+    most: "Most favourite votes",
+    each: "each",
+    of: "{n} of {total}",
+    five: "{n} of {total} variants have five ratings",
+  },
+  people: {
+    noNotes: "No notes yet",
+    noFlags: "No note carries a flag",
+    carry: "{n} of {total} notes carry a flag",
+  },
+  devices: {
+    noSessions: "No sessions yet",
+    noneRecorded: "No session recorded an environment",
+    known: { one: "{n} known environment", other: "{n} known environments" },
+    quickScans: "quick scans on {list}",
+    recordedNone: { one: "{n} session recorded none", other: "{n} sessions recorded none" },
+  },
+  fresh: {
+    first: "First visit on this device: nothing is marked as new",
+    nothing: "Nothing new since {since}",
+    since: "{parts} since {since}",
+    notes: { one: "{n} new note", other: "{n} new notes" },
+    sessions: {
+      one: "{n} new session without a note",
+      other: "{n} new sessions without a note",
+    },
+    invites: { one: "{n} invitation opened", other: "{n} invitations opened" },
+    and: "and",
+    heading: "{n} new",
+    marker: "new",
+  },
 } as const

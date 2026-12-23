@@ -25,10 +25,17 @@ pointer, and no warp under reduced motion. The wheel walk at 1280×820 is `test.
 there, and the assertion stays what G3 says. The file is the `scenarios-g` project: the walks are
 most of the Playwright job, and the performance budget waits until they are done.
 
-`specs/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on `/`, `/pl/`, `/cv/`, `/cover/`,
-`/ui/` and `/ui/primitives/`, in light and dark, at 1280×820 and 390×664. Any violation fails the
-run. An incomplete result is annotated on the test and does not fail it: axe did not decide. Theme
-is `strm-theme` in localStorage, read by the same inline script the page uses.
+`specs/a11y.spec.ts` runs axe-core (`@axe-core/playwright`) on `/`, `/pl/`, `/cv/`, `/cover/`, every
+page of `/ui/` (Overview, Tokens, Controls, Surfaces, Navigation, Motion), in light and dark, at
+1280×820 and 390×664. Any violation fails the run. An incomplete result is annotated on the test and
+does not fail it: axe did not decide. Theme is `strm-theme` in localStorage, read by the same inline
+script the page uses.
+
+The game's shared board (#317, ADR 0021) is the Worker's handler (`src/worker/board.ts`) over a
+board in memory, one per preview server: a restart empties it. Requests from `127.0.0.1` are the
+`local` stage. `cover-game.spec.ts` saves a bot's time there (a bot's time reaches the shared board
+only on a local server) and reads it back as another visitor; with `/api/board` aborted, the game
+ends on this browser's board. `feedback-panel-board.spec.ts` is the panel's section.
 
 `specs/tester-path.spec.ts` is the tester path (#291, ADR 0015): `/t/` behind an invitation key. The
 suite runs on a local build, and the preview server (`apps/site/preview-with-telemetry.mjs`) puts

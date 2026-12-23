@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, test, type Page, type Route } from "@playwright/test"
 import { buildReport } from "../../apps/site/src/worker/feedback-data.ts"
 import { fixtureConfig, fixtureRows } from "../../apps/site/src/worker/feedback-fixture.ts"
-import { renderPage } from "../../apps/site/src/worker/feedback-page.ts"
+import { formatDate, renderPage } from "../../apps/site/src/worker/feedback-page.ts"
 import type { InviteView } from "../../apps/site/src/worker/feedback.ts"
 
 // The decision review (#259): variant matrix, persona filter, flags, the single note, the
@@ -13,7 +13,11 @@ import type { InviteView } from "../../apps/site/src/worker/feedback.ts"
 
 const report = buildReport(fixtureRows(), new Date("2026-12-14T09:00:00Z"), fixtureConfig)
 
-async function serve(page: Page, invites: InviteView[] = []): Promise<void> {
+async function serve(
+  page: Page,
+  invites: InviteView[] = [],
+  room: "notes" | "invites" = "notes"
+): Promise<void> {
   await page.goto("/")
   const href = await page.locator('link[rel="stylesheet"]').evaluateAll((links) => {
     for (const link of links) {
@@ -23,17 +27,39 @@ async function serve(page: Page, invites: InviteView[] = []): Promise<void> {
     return null
   })
   expect(href, "the built strm-ui stylesheet").toBeTruthy()
-  await page.route("**/_feedback-review**", async (route: Route) => {
+  await page.route("**/_/feedback/**", async (route: Route) => {
     if (route.request().resourceType() !== "document") return route.continue()
     const asked = new URL(route.request().url()).searchParams.get("persona")
     const persona = fixtureConfig.personas.find((p) => p.id === asked)?.id ?? null
+    const room = new URL(route.request().url()).pathname.includes("/invites/") ? "invites" : "notes"
     return route.fulfill({
       status: 200,
       contentType: "text/html; charset=utf-8",
-      body: renderPage(report, { stylesheet: href, config: fixtureConfig, persona, invites }),
+      body: renderPage(report, {
+        room,
+        stylesheet: href,
+        config: fixtureConfig,
+        persona,
+        invites,
+        url: new URL(route.request().url()),
+      }),
     })
   })
-  await page.goto("/_feedback-review")
+  await page.goto(room === "invites" ? "/_/feedback/invites/" : "/_/feedback/")
+}
+
+/** Opens a folded section (#338) the way a reader does: a click on its summary, once. A room
+ *  that is the section (Invitations, #496) has no fold: it only has to be there. */
+async function openFold(page: Page, id: string): Promise<void> {
+  const details = page.locator(`${id} > details`)
+  if ((await details.count()) === 0) {
+    await expect(page.locator(id)).toBeVisible()
+    return
+  }
+  if (!(await details.evaluate((node: HTMLDetailsElement) => node.open))) {
+    await details.locator("> summary").click()
+  }
+  await expect(details).toHaveJSProperty("open", true)
 }
 
 const cards = (page: Page) => page.locator(".fr-card")
@@ -53,8 +79,8 @@ test.describe("the decision review", () => {
     await expect(a.locator(".fr-dist")).toHaveCount(3)
     const b = variant(page, "b")
     await expect(b.locator(".fr-testers")).toHaveText("3")
-    await expect(b.locator('[data-scale="clarity"]')).toContainText("average from 5 notes")
-    await expect(b.locator(".fr-votes")).toContainText("Favourite 5")
+    await expect(b.locator('[data-scale="clarity"]')).not.toContainText("average")
+    await expect(b.locator(".fr-vfav .fr-vnum")).toContainText("5")
     // The friction is quoted under the variant it was written about.
     await expect(b.locator(".fr-quotes")).toContainText("The first screen is bold")
     await expect(a.locator(".fr-quotes")).not.toContainText("The first screen is bold")
@@ -88,11 +114,18 @@ test.describe("the decision review", () => {
 
   test("flags show on the row by rule, and a clean note has none", async ({ page }) => {
     await serve(page)
+    // A row carries each flag as a short badge; the title is the name and the rule (#362).
     const flags = (session: string) =>
-      page.locator(`.fr-card[data-session="${session}"] .fr-row .fr-flag`)
-    await expect(flags("fixture-noa")).toHaveText(["Understands but not convinced", "Feels junior"])
-    await expect(flags("fixture-kai")).toHaveText(["Quick scan"])
-    await expect(flags("fixture-ivo")).toHaveText(["Feels junior"])
+      page.locator(`.fr-card[data-session="${session}"] .fr-row .fr-badge`)
+    await expect(flags("fixture-noa")).toHaveCount(2)
+    await expect(flags("fixture-noa").nth(0)).toHaveAttribute(
+      "title",
+      /^Understands but not convinced: /
+    )
+    await expect(flags("fixture-noa").nth(1)).toHaveAttribute("title", /^Feels junior: /)
+    await expect(flags("fixture-kai")).toHaveCount(1)
+    await expect(flags("fixture-kai")).toHaveAttribute("title", /^Quick scan: /)
+    await expect(flags("fixture-ivo")).toHaveAttribute("title", /^Feels junior: /)
     await expect(flags("fixture-oli")).toHaveCount(0)
     // A flag says its rule, so it is not a colour or a guess.
     await expect(flags("fixture-kai")).toHaveAttribute("title", /under 50%/)
@@ -185,10 +218,11 @@ test.describe("the decision review", () => {
     const html = renderPage(report, { config: fixtureConfig })
     const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
     const plain = await bare.newPage()
-    await plain.route("**/_feedback-review", (route) =>
+    await plain.route("**/_/feedback/", (route) =>
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
-    await plain.goto("/_feedback-review")
+    await plain.goto("/_/feedback/")
+    await expect(plain.locator(".fr-variant").first()).toBeVisible()
     await expect(plain.locator(".fr-variant")).toHaveCount(5)
     await expect(plain.locator("#note-sub-ada-0001-body .fr-friction")).toBeVisible()
     await bare.close()
@@ -205,10 +239,11 @@ test.describe("at 390", () => {
       view: window.innerWidth,
     }))
     expect(widths.scroll).toBeLessThanOrEqual(widths.view)
-    const tops = await page
-      .locator(".fr-variant")
-      .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)))
-    expect(new Set(tops).size).toBe(1)
+    // The row scrolls inside its own container (#360); it does not stack.
+    const row = await page
+      .locator(".fr-vscroll")
+      .evaluate((node) => ({ scroll: node.scrollWidth, client: node.clientWidth }))
+    expect(row.scroll).toBeGreaterThan(row.client)
   })
 
   test("the note's context link does not cover the sticky Previous button (#243)", async ({
@@ -248,6 +283,75 @@ test.describe("at 390", () => {
 
     await page.getByRole("button", { name: "Previous" }).tap()
     await expect(page).toHaveURL(/#note-sub-bo-0001$/)
+    await expect(page.locator(".fr-card.is-current")).toHaveAttribute("data-session", "fixture-bo")
+  })
+
+  test("the pager's buttons are the topmost thing at their centre all down a long note (#243)", async ({
+    page,
+  }) => {
+    await serve(page)
+    await page.getByRole("button", { name: "One by one" }).click()
+    await page.evaluate(() => {
+      location.hash = "#note-sub-ada-0001"
+    })
+    await expect(page.locator(".fr-card.is-current")).toHaveAttribute("data-session", "fixture-ada")
+    const misses = await page.evaluate(async () => {
+      const card = document.querySelector(".fr-card.is-current")
+      const pager = document.querySelector("#pager")
+      if (!card || !pager) throw new Error("no card or pager")
+      const out: string[] = []
+      const cardTop = card.getBoundingClientRect().top + window.scrollY
+      const cardBottom = card.getBoundingClientRect().bottom + window.scrollY
+      for (let y = cardTop; y < cardBottom; y += 40) {
+        window.scrollTo(0, y)
+        await new Promise((r) => requestAnimationFrame(() => r(null)))
+        for (const step of ["-1", "1"]) {
+          const button = pager.querySelector(`[data-step="${step}"]`)
+          if (!button) throw new Error("no button")
+          const b = button.getBoundingClientRect()
+          const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+          if (!(hit === button || button.contains(hit))) {
+            out.push(`${Math.round(y)}:${step}:${hit?.className ?? hit?.tagName}`)
+          }
+        }
+      }
+      return out
+    })
+    expect(misses).toEqual([])
+  })
+})
+
+test.describe("at 1280", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false })
+
+  test("the pager's buttons are the topmost thing at their centre in a long note (#243)", async ({
+    page,
+  }) => {
+    await serve(page)
+    await page.getByRole("button", { name: "One by one" }).click()
+    await page.evaluate(() => {
+      location.hash = "#note-sub-ada-0001"
+    })
+    await expect(page.locator(".fr-card.is-current")).toHaveAttribute("data-session", "fixture-ada")
+    await page.evaluate(() => {
+      const summary = document.querySelector(".fr-card.is-current details.fr-context summary")
+      const pager = document.querySelector("#pager")
+      if (!summary || !pager) throw new Error("no summary or pager")
+      const s = summary.getBoundingClientRect()
+      const p = pager.getBoundingClientRect()
+      window.scrollBy(0, s.top + s.height / 2 - (p.top + p.height / 2))
+    })
+    const hits = await page.evaluate(() =>
+      ["-1", "1"].map((step) => {
+        const button = document.querySelector(`#pager [data-step="${step}"]`)
+        if (!button) throw new Error("no button")
+        const b = button.getBoundingClientRect()
+        const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+        return hit === button || button.contains(hit)
+      })
+    )
+    expect(hits).toEqual([true, true])
+    await page.getByRole("button", { name: "Previous" }).click()
     await expect(page.locator(".fr-card.is-current")).toHaveAttribute("data-session", "fixture-bo")
   })
 })
@@ -297,22 +401,28 @@ const four: InviteView[] = [
   }),
 ]
 
+/** The invitations room (#496): its section is open, as the page's only one. */
+async function serveOpen(page: Page, invites: InviteView[] = []): Promise<void> {
+  await serve(page, invites, "invites")
+  await openFold(page, "#fr-invites")
+}
+
 const rows = (page: Page) => page.locator("#fr-inv-list .fr-inv-row")
 const filterButton = (page: Page, name: RegExp) =>
-  page.locator("#fr-inv-filter").getByRole("button", { name })
+  page.locator("#fr-inv-filter").getByRole("link", { name })
 
 test.describe("the invitations", () => {
   test.use({ viewport: { width: 1280, height: 900 } })
 
-  test("create: the POST, the new row on top, the link shown and copied", async ({
+  test("create: the POST, the new row on top, the link copied from the card", async ({
     page,
     context,
   }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"])
     // Omar (C) is an open link, so B (3 rated) is the next copy until a link is made for it.
-    await serve(page, four.slice(1))
+    await serveOpen(page, four.slice(1))
     const bodies: unknown[] = []
-    await page.route("**/api/invites", async (route) => {
+    await page.route("**/_/api/invites", async (route) => {
       if (route.request().method() !== "POST") return route.continue()
       bodies.push(route.request().postDataJSON())
       return route.fulfill({
@@ -328,98 +438,101 @@ test.describe("the invitations", () => {
         }),
       })
     })
-    await expect(rows(page)).toHaveCount(3)
+    await expect(rows(page)).toHaveCount(2)
     await expect(page.locator("#fr-inv-next strong")).toHaveText("B")
-    await page.getByLabel("Name", { exact: true }).fill("Zed Tester")
-    await page.getByLabel("Note, optional").fill("From the talk")
-    await page.getByRole("button", { name: "Create invitation" }).click()
+    await page.getByRole("button", { name: "Create invitations", exact: true }).click()
+    const dialog = page.locator("dialog#fr-inv-dialog")
+    await dialog.getByLabel("Name", { exact: true }).fill("Zed Tester")
+    await dialog.getByLabel("Note, optional").fill("From the talk")
+    await dialog.getByRole("button", { name: "Create 1 invitation" }).click()
 
     expect(bodies).toEqual([{ name: "Zed Tester", note: "From the talk" }])
-    await expect(rows(page)).toHaveCount(4)
+    await expect(rows(page)).toHaveCount(3)
     const first = rows(page).first()
     await expect(first).toContainText("Zed Tester")
     await expect(first).toContainText("From the talk")
     await expect(first).toHaveAttribute("data-status", "created")
-    await expect(first.getByRole("link")).toHaveAttribute(
+    await expect(first.locator('[data-slot="link"]')).toHaveAttribute(
       "href",
       "/t/?tester=Zed+Tester&k=ZZZZZZ&copy=b"
     )
-    const link = page.locator("#fr-inv-link")
     const origin = new URL(page.url()).origin
-    await expect(link).toHaveValue(`${origin}/t/?tester=Zed+Tester&k=ZZZZZZ&copy=b`)
-    await expect(link).toBeFocused()
-    expect(
-      await link.evaluate((input: HTMLInputElement) => input.selectionEnd! - input.selectionStart!)
-    ).toBe(origin.length + "/t/?tester=Zed+Tester&k=ZZZZZZ&copy=b".length)
-    // The form is empty again, and B has one more open link: B is no longer next.
-    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("")
+    const link = `${origin}/t/?tester=Zed+Tester&k=ZZZZZZ&copy=b`
+    // B has one more open link: B is no longer next.
     await expect(page.locator("#fr-inv-next strong")).toHaveText("Default")
-    await expect(page.locator("#fr-inv-variant")).toContainText("Auto, next is Default")
+    await expect(dialog.locator('select option[value=""]').first()).toHaveText(
+      "Auto, next is Default"
+    )
     await expect(page.locator('#fr-inv-counts li[data-variant="b"]')).toContainText("+ 1 open")
 
-    await page.getByRole("button", { name: "Copy", exact: true }).click()
-    await expect(page.locator("#fr-inv-status")).toHaveText("Copied.")
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await link.inputValue())
+    await expect(dialog).toBeHidden()
     await first.getByRole("button", { name: /Copy link/ }).click()
     await expect(first.getByRole("button", { name: /Copy|Copied/ }).first()).toHaveText("Copied.")
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await link.inputValue())
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link)
   })
 
-  test("an empty name is a 400 shown by the field, and nothing is added", async ({ page }) => {
-    await serve(page, four)
-    await page.route("**/api/invites", (route) =>
+  test("a 400 is shown by the row, and nothing is added; a failed request says so", async ({
+    page,
+  }) => {
+    await serveOpen(page, four)
+    await page.route("**/_/api/invites", (route) =>
       route.request().method() === "POST"
         ? route.fulfill({
             status: 400,
             contentType: "application/json",
-            body: JSON.stringify({ error: "name" }),
+            body: JSON.stringify({ error: "variant" }),
           })
         : route.continue()
     )
-    await page.getByRole("button", { name: "Create invitation" }).click()
-    const message = page.locator("#fr-inv-err-name")
-    await expect(message).toBeVisible()
-    await expect(message).toHaveText("A name is needed.")
-    await expect(page.getByLabel("Name", { exact: true })).toHaveAttribute("aria-invalid", "true")
-    await expect(page.getByLabel("Name", { exact: true })).toBeFocused()
-    await expect(rows(page)).toHaveCount(4)
-    // A request that fails says so, and the field's message goes.
-    await page.route("**/api/invites", (route) =>
+    await page.getByRole("button", { name: "Create invitations", exact: true }).click()
+    const dialog = page.locator("dialog#fr-inv-dialog")
+    const name = dialog.getByLabel("Name", { exact: true })
+    await name.fill("Zed")
+    await dialog.getByRole("button", { name: "Create 1 invitation" }).click()
+    const message = dialog.locator("#fr-inv-dlg-msg")
+    await expect(message).toContainText("That variant is not available.")
+    await expect(name).toHaveAttribute("aria-invalid", "true")
+    await expect(name).toBeFocused()
+    await expect(rows(page)).toHaveCount(3)
+    // A request that fails says so, and the row's mark goes.
+    await page.route("**/_/api/invites", (route) =>
       route.request().method() === "POST" ? route.abort() : route.continue()
     )
-    await page.getByRole("button", { name: "Create invitation" }).click()
-    await expect(page.locator("#fr-inv-status")).toHaveText(
-      "The request failed. No invitation was made."
-    )
-    await expect(message).toBeHidden()
+    await dialog.getByRole("button", { name: "Create 1 invitation" }).click()
+    await expect(message).toContainText("The request failed. No invitation was made.")
+    await expect(rows(page)).toHaveCount(3)
   })
 
-  test("the filter shows counts, and no feedback yet is created plus opened", async ({ page }) => {
-    await serve(page, four)
-    await expect(filterButton(page, /^All/)).toHaveText("All 4")
-    await expect(filterButton(page, /^No feedback yet/)).toHaveText("No feedback yet 2")
-    await expect(filterButton(page, /^Feedback/)).toHaveText("Feedback 1")
-    await expect(filterButton(page, /^Revoked/)).toHaveText("Revoked 1")
-    const visible = () =>
-      page.locator("#fr-inv-list .fr-inv-row:visible .fr-name").allTextContents()
+  test("the filter shows a count per state, and the cards that do not match are dimmed", async ({
+    page,
+  }) => {
+    await serveOpen(page, four)
+    await expect(filterButton(page, /^All/)).toHaveText("All 3")
+    await expect(filterButton(page, /^not opened/)).toHaveText("not opened 1")
+    await expect(filterButton(page, /^opened/)).toHaveText("opened 1")
+    await expect(filterButton(page, /^answered/)).toHaveText("answered 1")
+    await expect(page.locator(".fr-inv-views a")).toHaveText(["Active 3", "Revoked 1"])
+    // The filter dims what does not match (#363): the cards that match are the undimmed ones.
+    const matching = () =>
+      page.locator("#fr-inv-list .fr-inv-row:not(.is-off) .fr-name").allTextContents()
 
-    await filterButton(page, /^No feedback yet/).click()
-    await expect(filterButton(page, /^No feedback yet/)).toHaveAttribute("aria-pressed", "true")
-    await expect.poll(visible).toEqual(["Nina Created", "Omar Opened"])
-    await filterButton(page, /^Feedback/).click()
-    await expect.poll(visible).toEqual(["Pia Answered"])
-    await filterButton(page, /^Revoked/).click()
-    await expect.poll(visible).toEqual(["Rolf Revoked"])
+    await filterButton(page, /^not opened/).click()
+    await expect(filterButton(page, /^not opened/)).toHaveAttribute("aria-current", "true")
+    await expect(page).toHaveURL(/\/invites\/\?state=created$/)
+    await expect.poll(matching).toEqual(["Nina Created"])
+    await filterButton(page, /^answered/).click()
+    await expect.poll(matching).toEqual(["Pia Answered"])
     await filterButton(page, /^All/).click()
-    await expect.poll(visible).toHaveLength(4)
+    await expect.poll(matching).toHaveLength(3)
+    await expect(page).toHaveURL(/\/invites\/$/)
   })
 
   test("revoke asks first; Keep it leaves the row, confirming sends the DELETE and changes it", async ({
     page,
   }) => {
-    await serve(page, four)
+    await serveOpen(page, four)
     const deletes: string[] = []
-    await page.route("**/api/invites/*", (route) => {
+    await page.route("**/_/api/invites/*", (route) => {
       if (route.request().method() !== "DELETE") return route.continue()
       deletes.push(new URL(route.request().url()).pathname)
       return route.fulfill({
@@ -442,48 +555,53 @@ test.describe("the invitations", () => {
 
     await row.getByRole("button", { name: /^Revoke/ }).click()
     await dialog.getByRole("button", { name: "Revoke link" }).click()
-    await expect(row).toHaveAttribute("data-status", "revoked")
-    expect(deletes).toEqual(["/api/invites/BBBBBB"])
-    await expect(row.locator('[data-slot="status"]')).toHaveText("revoked")
-    await expect(row.getByRole("button")).toHaveCount(0)
-    await expect(row.getByRole("link")).toHaveCount(0)
-    await expect(filterButton(page, /^Revoked/)).toHaveText("Revoked 2")
-    await expect(filterButton(page, /^No feedback yet/)).toHaveText("No feedback yet 1")
+    // The card leaves the Active view; the Revoked view counts it.
+    await expect(row).toHaveCount(0)
+    expect(deletes).toEqual(["/_/api/invites/BBBBBB"])
+    await expect(page.locator(".fr-inv-views a")).toHaveText(["Active 2", "Revoked 2"])
+    await expect(filterButton(page, /^opened/)).toHaveText("opened 0")
     // C is no longer an open link, so the split loses it too.
     await expect(page.locator('#fr-inv-counts li[data-variant="c"]')).not.toContainText("open")
   })
 
   test("with no JavaScript the list and its links are plain HTML", async ({ page, browser }) => {
-    await serve(page, four)
+    await serveOpen(page, four)
     const origin = new URL(page.url()).origin
-    const html = renderPage(report, { config: fixtureConfig, invites: four })
+    const html = renderPage(report, { room: "invites", config: fixtureConfig, invites: four })
     const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
     const plain = await bare.newPage()
-    await plain.route("**/_feedback-review", (route) =>
+    await plain.route("**/_/feedback/invites/", (route) =>
       route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
     )
-    await plain.goto("/_feedback-review")
-    await expect(plain.locator("#fr-inv-list .fr-inv-row")).toHaveCount(4)
-    await expect(plain.locator(".fr-inv-row:visible")).toHaveCount(4)
+    await plain.goto("/_/feedback/invites/")
+    await expect(plain.locator("#fr-inv-list .fr-inv-row")).toHaveCount(3)
+    await expect(plain.locator(".fr-inv-row:visible")).toHaveCount(3)
     await expect(plain.getByRole("link", { name: /tester=Nina\+Created/ })).toHaveAttribute(
       "href",
       "/t/?tester=Nina+Created&k=AAAAAA&copy=b"
     )
-    await expect(plain.locator("#fr-inv-filter")).toBeHidden()
-    await expect(plain.locator("#fr-inv-form")).toBeHidden()
+    // The views and the filter are links; what needs the script is not drawn.
+    await expect(plain.locator(".fr-inv-views a")).toHaveCount(2)
+    await expect(plain.locator("#fr-inv-filter a")).toHaveCount(4)
+    await expect(plain.locator(".fr-inv-pick:visible, #fr-inv-all:visible")).toHaveCount(0)
+    await expect(plain.locator("#fr-inv-pickbar")).toBeHidden()
+    await expect(plain.locator("#fr-inv-dialog")).toBeHidden()
     await bare.close()
   })
 
   test("the empty view is one quiet line", async ({ page }) => {
-    await serve(page, [])
+    await serveOpen(page, [])
     await expect(page.locator("#fr-inv-empty")).toHaveText("No invitations yet.")
     await expect(page.locator("#fr-inv-filter")).toBeHidden()
+    await expect(
+      page.getByRole("button", { name: "Create invitations", exact: true })
+    ).toBeVisible()
   })
 
   for (const theme of ["light", "dark"] as const) {
     test(`axe finds nothing in the section, ${theme}`, async ({ page }) => {
       await page.addInitScript((value) => localStorage.setItem("strm-theme", value), theme)
-      await serve(page, four)
+      await serveOpen(page, four)
       const results = await new AxeBuilder({ page }).include("#fr-invites").analyze()
       expect(results.passes.length).toBeGreaterThan(0)
       expect(results.violations).toEqual([])
@@ -496,11 +614,339 @@ test.describe("the invitations at 390", () => {
 
   test("nothing scrolls sideways, with a long name and a long note", async ({ page }) => {
     const long = "Wolfeschlegelsteinhausenbergerdorff".repeat(2)
-    await serve(page, [invite({ key: "LLLLLL", name: long, note: long }), ...four])
+    await serveOpen(page, [invite({ key: "LLLLLL", name: long, note: long }), ...four])
     const widths = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       view: window.innerWidth,
     }))
     expect(widths.scroll).toBeLessThanOrEqual(widths.view)
+  })
+})
+
+// One calm page (#338, ADR 0019): the order, the folded sections, the status block and what is
+// new since the last visit.
+test.describe("one calm page", () => {
+  test.use({ viewport: { width: 1280, height: 900 } })
+
+  const top = (page: Page, selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((node) => node.getBoundingClientRect().top + scrollY)
+
+  test("the sections come in order, from the general to the particular", async ({ page }) => {
+    await serve(page, four)
+    const order = [
+      // The head is the frame's now (#496): the room's line under the title, then the status.
+      ".pf-head",
+      ".fr-status",
+      ".fr-filters",
+      "#variants",
+      'section[aria-labelledby="notes-h"]',
+      ".fr-silent:not(.fr-legacy)",
+      ".fr-legacy",
+      ".fr-foot",
+    ]
+    const tops = []
+    for (const selector of order) tops.push(await top(page, selector))
+    expect(tops, order.join(" < ")).toEqual([...tops].sort((a, b) => a - b))
+    // The invitations and the board are rooms of their own now (#496): not on this page.
+    await expect(page.locator("#fr-invites, #board-h")).toHaveCount(0)
+    await expect(cards(page).first()).toBeVisible()
+  })
+
+  test("every section has the one width", async ({ page }) => {
+    await serve(page, four)
+    const widths = await page
+      .locator(
+        "#variants, .fr-status, .fr-filters, .fr-silent:not(.fr-legacy), .fr-legacy, .fr-notes"
+      )
+      .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().width)))
+    expect(new Set(widths).size, widths.join(", ")).toBe(1)
+  })
+
+  for (const [width, height, screens] of [
+    [1280, 900, 1.5],
+    [390, 844, 2.5],
+  ] as const) {
+    test(`the first note starts within ${screens} screens at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await serve(page, four)
+      const at = await top(page, ".fr-card")
+      expect(at / height).toBeLessThan(screens)
+    })
+  }
+
+  test("without JavaScript the invitations room is open and its links are plain HTML", async ({
+    page,
+    browser,
+  }) => {
+    await serve(page, four)
+    const origin = new URL(page.url()).origin
+    const html = renderPage(report, { room: "invites", config: fixtureConfig, invites: four })
+    const bare = await browser.newContext({ javaScriptEnabled: false, baseURL: origin })
+    const plain = await bare.newPage()
+    await plain.route("**/_/feedback/invites/", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html })
+    )
+    await plain.goto("/_/feedback/invites/")
+    await expect(plain.locator("#fr-inv-list .fr-inv-row").first()).toBeVisible()
+    await bare.close()
+  })
+
+  test("an old address that names the invitations or the board goes to its room", async ({
+    page,
+  }) => {
+    await serve(page, four)
+    await page.goto("/_/feedback/#fr-invites")
+    await expect(page).toHaveURL(/\/_\/feedback\/invites\/#fr-invites$/)
+    await expect(
+      page.getByRole("button", { name: "Create invitations", exact: true })
+    ).toBeVisible()
+    await page.goto("/_/feedback/#fr-inv-create-slot")
+    await expect(page).toHaveURL(/\/_\/feedback\/invites\//)
+    await page.goto("/_/feedback/#board-h")
+    await expect(page).toHaveURL(/\/_\/game\/board\/#board-h$/)
+    // The status link to the variants still goes to the section, which is always open.
+    await page.goto("/_/feedback/")
+    await page.locator(".fr-status-link", { hasText: "Variants" }).click()
+    await expect(page.locator("#variants .fr-variant").first()).toBeVisible()
+  })
+
+  test("the status lines count what the fixture holds", async ({ page }) => {
+    await serve(page, four)
+    const line = (id: string) => page.locator(`#fr-status-${id} .fr-status-text`)
+    await expect(line("variants")).toHaveText(
+      "Most favourite votes: B (5 of 20) · 1 of 5 variants have five ratings"
+    )
+    await expect(line("people")).toHaveText(
+      "10 of 20 notes carry a flag: Understands but not convinced 5, Feels junior 4, Quick scan 3"
+    )
+    await expect(line("devices")).toContainText(
+      "5 known environments; quick scans on phone · iOS · Safari and phone · Android · Chrome"
+    )
+    await expect(line("invitations")).toHaveText(
+      "4 invited: 1 not opened, 1 opened without a note, 1 answered, 1 revoked"
+    )
+    // A line with a target links to its section, or to the room that has it now.
+    await expect(page.locator("#fr-status-invitations a")).toHaveAttribute(
+      "href",
+      "/_/feedback/invites/"
+    )
+    await expect(page.locator("#fr-status-devices a")).toHaveCount(0)
+  })
+
+  test("the invitations count stays on a revoke", async ({ page }) => {
+    await serveOpen(page, four)
+    await page.route("**/_/api/invites/*", (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: "{}" })
+    )
+    await page.locator('.fr-inv-row[data-key="AAAAAA"] [data-revoke]').click()
+    await page.getByRole("button", { name: "Revoke link" }).click()
+    await expect(page.locator("#fr-inv-answer")).toHaveText("4")
+    await expect(page.locator('.fr-inv-row[data-key="AAAAAA"]')).toHaveCount(0)
+  })
+
+  {
+    const byTime = [...report.notes].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
+    const since = byTime[2]?.receivedAt ?? ""
+    const between = new Date(new Date(since).getTime() + 1000).toISOString()
+    const newer = report.notes.filter((n) => n.receivedAt > between).length
+    const newSessions = report.silent.filter((s) => s.startedAt > between).length
+    const seed = (page: Page, value: string | null) =>
+      page.goto("/").then(() =>
+        page.evaluate((stored) => {
+          localStorage.clear()
+          sessionStorage.clear()
+          if (stored) localStorage.setItem("fr-seen", stored)
+        }, value)
+      )
+
+    const chip = (page: Page) => page.locator('#pf-rail [data-fresh="notes"]')
+    const week = new Date(report.generatedAt).getTime() - 7 * 24 * 60 * 60 * 1000
+    const inWeek =
+      report.notes.filter((n) => Date.parse(n.receivedAt) > week).length +
+      report.silent.filter((s) => Date.parse(s.startedAt) > week).length
+
+    test("the panel's old last visit starts the room; the badge, the marks and a reload agree", async ({
+      page,
+    }) => {
+      await seed(page, between)
+      await serve(page, four)
+      const text = page.locator("#fr-status-new .fr-status-text")
+      await expect(text).toContainText(`since ${formatDate(between)}`)
+      await expect(text).toContainText(`${newer} new note`)
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer)
+      await expect(page.locator(".fr-silent-row.pf-fresh")).toHaveCount(newSessions)
+      await expect(page.locator(".fr-card.pf-fresh .pf-fresh-word").first()).toHaveText(", new")
+      await expect(page.locator("#fr-notes-new")).toHaveText(` · ${newer} new`)
+      // The badge counts the same rows the room marks (#545).
+      await expect(chip(page)).toBeVisible()
+      await expect(chip(page).locator("[data-n]")).toHaveText(String(newer + newSessions))
+      const seen = await page.evaluate(() => localStorage.getItem("strm-private-seen"))
+      expect(JSON.parse(seen ?? "{}").notes).toBe(new Date(report.generatedAt).toISOString())
+      await page.reload()
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer)
+      await expect(chip(page).locator("[data-n]")).toHaveText(String(newer + newSessions))
+      await expect(text).toContainText(`since ${formatDate(between)}`)
+    })
+
+    test("opening a new note clears its mark, the badge and the heading drop by one", async ({
+      page,
+    }) => {
+      await seed(page, between)
+      await serve(page, four)
+      const first = page.locator(".fr-card.pf-fresh").first()
+      const id = await first.getAttribute("id")
+      await first.locator(".fr-row").click()
+      await expect(page.locator(`#${id}`)).not.toHaveClass(/pf-fresh/)
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer - 1)
+      await expect(chip(page).locator("[data-n]")).toHaveText(String(newer - 1 + newSessions))
+      if (newer > 1) await expect(page.locator("#fr-notes-new")).toHaveText(` · ${newer - 1} new`)
+      else await expect(page.locator("#fr-notes-new")).toBeHidden()
+      await page.reload()
+      await expect(page.locator(`#${id}`)).not.toHaveClass(/pf-fresh/)
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer - 1)
+    })
+
+    test("a row without an arrow clears after a moment on screen", async ({ page }) => {
+      await seed(page, between)
+      await serve(page, four, "invites")
+      const marked = page.locator(".fr-inv-row.pf-fresh--view")
+      await expect(marked).toHaveCount(2)
+      await expect(page.locator('#pf-rail [data-fresh="invitations"] [data-n]')).toHaveText("2")
+      await expect(marked).toHaveCount(0, { timeout: 6000 })
+      await expect(page.locator('#pf-rail [data-fresh="invitations"]')).toBeHidden()
+    })
+
+    test("a cleared row that is gone from the data is not taken off the badge twice", async ({
+      page,
+    }) => {
+      await seed(page, between)
+      await serve(page, four)
+      const first = page.locator(".fr-card.pf-fresh").first()
+      const id = (await first.getAttribute("id")) ?? ""
+      const session = await first.getAttribute("data-session")
+      await first.locator(".fr-row").click()
+      await expect(chip(page).locator("[data-n]")).toHaveText(String(newer - 1 + newSessions))
+      const href = (await page.locator('link[rel="stylesheet"]').first().getAttribute("href")) ?? ""
+      // The note is deleted elsewhere; the page reloads without it.
+      const without = { ...report, notes: report.notes.filter((n) => n.sessionId !== session) }
+      await page.unroute("**/_/feedback/**")
+      await page.route("**/_/feedback/**", (route: Route) =>
+        route.request().resourceType() !== "document"
+          ? route.continue()
+          : route.fulfill({
+              status: 200,
+              contentType: "text/html; charset=utf-8",
+              body: renderPage(without, { stylesheet: href, config: fixtureConfig, invites: four }),
+            })
+      )
+      await page.reload()
+      await expect(page.locator(`#${id}`)).toHaveCount(0)
+      const marks = await page.locator(".pf-fresh").count()
+      await expect(chip(page).locator("[data-n]")).toHaveText(String(marks))
+    })
+
+    test("a built page of the panel ends the visit too", async ({ page }) => {
+      await seed(page, between)
+      await serve(page, four)
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer)
+      await page.goto("/lab/")
+      await page.goto("/_/feedback/")
+      await expect(page.locator(".pf-fresh")).toHaveCount(0)
+      await expect(chip(page)).toBeHidden()
+    })
+
+    test("leaving the room ends the visit: the badge and the marks go together", async ({
+      page,
+    }) => {
+      await seed(page, between)
+      await serve(page, four)
+      await expect(page.locator(".fr-card.pf-fresh")).toHaveCount(newer)
+      await page.goto("/_/feedback/invites/")
+      await expect(chip(page)).toBeHidden()
+      await page.goto("/_/feedback/")
+      await expect(page.locator(".pf-fresh")).toHaveCount(0)
+      await expect(chip(page)).toBeHidden()
+      await expect(page.locator("#fr-notes-new")).toBeHidden()
+    })
+
+    test("a filtered view marks what it shows and leaves the room unseen", async ({ page }) => {
+      await seed(page, between)
+      await serve(page, four)
+      await page.evaluate(() => sessionStorage.clear())
+      await page.evaluate(() => localStorage.removeItem("strm-private-seen"))
+      const persona = fixtureConfig.personas[0]?.id ?? ""
+      await page.goto(`/_/feedback/?persona=${persona}`)
+      await expect(chip(page)).toBeVisible()
+      expect(await page.evaluate(() => localStorage.getItem("strm-private-seen"))).toBeNull()
+    })
+
+    test("nothing new says so", async ({ page }) => {
+      await seed(page, "2099-01-01T00:00:00.000Z")
+      await serve(page, four)
+      await expect(page.locator("#fr-status-new .fr-status-text")).toHaveText(
+        `Nothing new since ${formatDate("2099-01-01T00:00:00.000Z")}`
+      )
+      await expect(page.locator(".pf-fresh")).toHaveCount(0)
+      await expect(chip(page)).toBeHidden()
+      await expect(page.locator("#fr-notes-new")).toBeHidden()
+    })
+
+    test("a room never opened in this browser counts the last 7 days", async ({ page }) => {
+      await seed(page, null)
+      await serve(page, four)
+      await expect(page.locator(".pf-fresh")).toHaveCount(inWeek)
+      if (inWeek > 0) await expect(chip(page).locator("[data-n]")).toHaveText(String(inWeek))
+      else await expect(chip(page)).toBeHidden()
+    })
+  }
+
+  for (const theme of ["light", "dark"] as const) {
+    for (const state of ["closed", "open"] as const) {
+      test(`axe finds nothing on the whole page, sections ${state}, ${theme}`, async ({ page }) => {
+        await page.addInitScript((value) => localStorage.setItem("strm-theme", value), theme)
+        await serve(page, four)
+        if (state === "open") {
+          for (const summary of await page.locator(".fr-silent > details > summary").all()) {
+            await summary.click()
+          }
+        }
+        const results = await new AxeBuilder({ page }).analyze()
+        expect(results.passes.length).toBeGreaterThan(0)
+        expect(
+          results.violations.map(
+            (v) =>
+              `${v.id}: ${v.nodes
+                .slice(0, 3)
+                .map((n) => n.target.join(" "))
+                .join(" | ")}`
+          )
+        ).toEqual([])
+      })
+    }
+  }
+})
+
+test.describe("one calm page at 390", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test("nothing scrolls sideways, sections closed or open", async ({ page }) => {
+    await serve(page, four)
+    const wide = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(await wide()).toBeLessThanOrEqual(0)
+    for (const summary of await page.locator(".fr-silent > details > summary").all()) {
+      await summary.click()
+    }
+    expect(await wide()).toBeLessThanOrEqual(0)
+  })
+
+  test("a summary and a status link are at least 44 px high", async ({ page }) => {
+    await serve(page, four)
+    const heights = await page
+      .locator(".fr-silent > details > summary, .fr-status-link")
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height))
+    for (const height of heights) expect(height).toBeGreaterThanOrEqual(44)
   })
 })

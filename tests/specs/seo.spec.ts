@@ -5,15 +5,15 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
 import { emitsNoindex } from "../../apps/site/src/lib/indexing.ts"
-import { shareHeight, shareWidth } from "../../apps/site/src/lib/share.ts"
+import { shareHeight, shareImagePath, shareWidth } from "../../apps/site/src/lib/share.ts"
 
 const root = fileURLToPath(new URL("../../", import.meta.url))
 
 const pages = [
-  { path: "/", image: "https://strm.dev/share/en.png" },
-  { path: "/pl/", image: "https://strm.dev/share/pl.png" },
-  { path: "/cv/", image: "https://strm.dev/share/en.png" },
-  { path: "/pl/cv/", image: "https://strm.dev/share/pl.png" },
+  { path: "/", image: `https://strm.dev${shareImagePath("en")}` },
+  { path: "/pl/", image: `https://strm.dev${shareImagePath("pl")}` },
+  { path: "/cv/", image: `https://strm.dev${shareImagePath("en")}` },
+  { path: "/pl/cv/", image: `https://strm.dev${shareImagePath("pl")}` },
 ] as const
 
 interface SitemapUrl {
@@ -175,8 +175,8 @@ test.describe("what a crawler and a link preview get", () => {
     const seen = new Map<string, { width: number; height: number }>()
     const targets = [
       ...pages,
-      { path: "/ui/", image: "https://strm.dev/share/en.png" },
-      { path: "/ui/primitives/", image: "https://strm.dev/share/en.png" },
+      { path: "/ui/", image: `https://strm.dev${shareImagePath("en")}` },
+      { path: "/ui/controls/", image: `https://strm.dev${shareImagePath("en")}` },
     ]
     for (const entry of targets) {
       await page.goto(entry.path)
@@ -255,12 +255,29 @@ test.describe("what a crawler and a link preview get", () => {
       expect(home).not.toContain("data-track")
       expect(existsSync(join(out, "cover"))).toBe(false)
       expect(xml).not.toContain("/cover/")
-      // The pill does not split in production until the game is in (#305): the one link to the
-      // CV, no pair, no stand-in for the game. Nor is the lab shipped (ADR 0017).
-      expect(home).toContain('class="ui-pill cover__cv"')
-      expect(home).not.toContain("data-split")
-      expect(existsSync(join(out, "play"))).toBe(false)
+      // The pill splits in production too (#317): a plain link to the CV with the pair beside it,
+      // hidden until the script takes over, and the game's words. /play/ is shipped (where the
+      // filled pill goes with no JavaScript and under reduced motion) but never indexed. The lab
+      // is shipped only under the private prefix, behind the Worker's gate (ADR 0025).
+      expect(home).toContain("data-split")
+      // The pill's words are in a box of their own, so they can rise out and back (#394); the
+      // link's text is still "Read the CV", and the hint's words are on the root for the script.
+      expect(home).toMatch(
+        /<a class="ui-pill ui-split__whole" href="\/cv\/"><span class="ui-split__label">Read the CV<\/span><\/a>/
+      )
+      expect(home).toContain('data-hint-pssst="pssst…"')
+      expect(home).toContain('data-hint-hold="hold me!"')
+      expect(home).toContain('<span class="ui-split__parts" hidden>')
+      expect(home).toContain('href="/play/"')
+      expect(home).toContain("data-game-words")
+      expect(home).not.toContain('class="ui-pill cover__cv"')
+      const play = readFileSync(join(out, "play/index.html"), "utf8")
+      expect(play).toContain('name="robots" content="noindex"')
+      expect(play).not.toContain('rel="canonical"')
       expect(existsSync(join(out, "lab"))).toBe(false)
+      const lab = readFileSync(join(out, "_/lab/index.html"), "utf8")
+      expect(lab).toContain('href="/_/lab/split-pill/"')
+      expect(existsSync(join(out, "_/lab/split-pill/index.html"))).toBe(true)
       expect(xml).not.toContain("/play/")
       expect(xml).not.toContain("/lab/")
       expect(home).not.toContain('hreflang="pl"')
@@ -276,6 +293,7 @@ test.describe("what a crawler and a link preview get", () => {
       // Nor are the project pages: no directory, no sitemap entry, no link from the home page
       // or the CV.
       expect(existsSync(join(out, "work"))).toBe(false)
+      expect(existsSync(join(out, "_/work"))).toBe(false)
       expect(xml).not.toContain("/work/")
       expect(home).not.toContain('href="/work/')
       // The CV's blob in production: no language control (English only), the PDF and the
@@ -311,8 +329,13 @@ test.describe("what a crawler and a link preview get", () => {
       expect(tester).not.toContain("application/ld+json")
       expect(tester).toContain("data-track")
       expect(xml).not.toContain("/t/")
-      const catalogue = readFileSync(join(out, "ui/index.html"), "utf8")
+      // The design system's catalogue is private on production too (ADR 0025): under /_/ui/,
+      // nothing at /ui/, and its links stay inside the prefix.
+      expect(existsSync(join(out, "ui"))).toBe(false)
+      const catalogue = readFileSync(join(out, "_/ui/index.html"), "utf8")
       expect(catalogue).toContain('name="robots" content="noindex"')
+      expect(catalogue).toContain('href="/_/ui/controls/"')
+      expect(readFileSync(join(out, "_/ui/controls/index.html"), "utf8")).toContain('href="/_/ui/"')
       expect(xml).not.toContain("https://strm.dev/ui/")
       expect(xml).not.toContain("/404")
     } finally {

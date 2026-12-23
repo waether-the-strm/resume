@@ -29,10 +29,14 @@ component reads from tier 2 directly.
 ## Colour
 
 - Colour only where it means something. Lines sit between things, never around them.
+- One colour, one meaning, across a whole view: the rule and its neighbours are in
+  `.claude/skills/interaction-coherence/SKILL.md`, "One code for one kind of information".
 - **Signal and text pairs.** `--accent` is a signal: lines, marks, type of 24px and up (3:1). Small
   coloured text uses `--accent-text` (4.5:1). The same for the notes.
 - **Fill and on.** A surface filled with the accent is `--accent-fill`; text on it is `--on-accent`.
 - `--ink-soft` is for marks and deliberately faint words. It is not a text colour.
+- The accent is orange to Jan, whatever its primitives are called (`--p-red-*`). It is not the
+  colour of danger or of an error: those get their own hue (tokens pending, #351).
 - Every colour is written once: `light-dark(light, dark)`. Do not add theme blocks.
 - A new or changed colour is a look decision: propose it, show it at `/ui`, Jan decides. `/ui`
   measures the contrast from the CSS; "Every pair below passes" must stay true.
@@ -93,6 +97,8 @@ Jan, 11 Dec 2026 (the feedback button, `docs/design/testing-flow/`):
 - **No pill inside a pill.** A control that sits in the middle of a bar is a soft rectangle (a small
   radius such as 6–8px), not a fully rounded pill nested in a rounded container. Icon buttons in a
   panel's title bar are soft squares, and the panel's corner is computed from them.
+- **A choice of a few is `ui-segs`** (ADR 0030): soft-rectangle options, the frame computed from
+  them, one row that scrolls, a sliding fill. Do not write another segmented control in a page.
 - **Balance the space.** Equal insets where the eye compares them (an icon in a card: the same
   distance from the top and from the side; align it to the top when the text runs several lines).
 
@@ -103,9 +109,13 @@ Jan, 11 Dec 2026 (the feedback button, `docs/design/testing-flow/`):
    Start the file with a comment that says what it is for and shows the markup.
 3. Its decisions go to `tokens/component.css`. Phone values are overrides of those tokens in the
    media query there, not new rules in the component.
-4. Import it in `components/index.css`.
-5. Show it on `/ui/primitives` (`apps/site/src/pages/ui/primitives.astro`), composed the way a page
-   uses it, with real copy.
+4. Import it in `components/index.css` (public) or `app.css` (only the private pages).
+5. Show it at `/ui` (ADR 0031): an entry in `apps/site/src/lib/ui-catalogue.ts` (page, classes,
+   files, token prefixes) and a `<Specimen id="…">` on that page with the real thing on its stage,
+   composed the way a page uses it, with real copy. Its lead is the first paragraph of the CSS
+   file's header unless the entry says it better; its tokens are read from `component.css` by
+   prefix, so neither is restated. Use the system's own primitives on these pages (segments, the
+   rail, stats, folds) rather than drawing look-alikes.
 6. `pnpm test && pnpm check && pnpm build`, then look at it: 1280 wide, 390 wide, light and dark.
 
 The layout that arranges primitives on a page belongs to the page, not to strm-ui.

@@ -93,6 +93,60 @@
   --badge-min: 1.5em;
   --badge-pad: 0 0.34em;
 
+  /* count: "something new here", real text on the accent fill */
+  --count-ground: var(--accent-fill);
+  --count-ink: var(--on-accent);
+  --count-size: 12px;
+  --count-min: 20px;
+  --count-pad: 0 6px;
+
+  /* tag: a status word in a thin outline */
+  --tag-ink: var(--ink-mute);
+  --tag-line: var(--line);
+  --tag-size: 11px;
+  --tag-leading: 1.2;
+  --tag-pad: 2px 6px;
+
+  /* nav: rooms in a list; the row is one decision, the hit height is the phone's override */
+  --nav-size: 15px;
+  --nav-hit: 36px;
+  --nav-pad: var(--space-tight) var(--space-snug);
+  --nav-row-gap: 2px;
+  --nav-group-gap: var(--space-base);
+  --nav-heading-pad: 0 var(--space-snug);
+  --nav-hover: color-mix(in oklab, var(--ink) 6%, transparent);
+  --nav-current: var(--paper-raised);
+  --nav-icon: 16px;
+  --nav-icon-ink: var(--ink-mute);
+
+  /* stat: one number and where it leads, in the feedback panel's tile language */
+  --stat-pad: 0 var(--space-base) var(--space-base);
+  --stat-fill: var(--paper-raised);
+  --stat-label-row: 44px;
+  --stat-value-size: var(--type-title-size);
+  --stat-value-weight: 650;
+  --stat-lift: -2px;
+  --stat-soon-value: var(--ink-mute);
+  --stat-icon: 16px;
+
+  /* switch: a native checkbox drawn as a track and a thumb */
+  --switch-w: 40px;
+  --switch-h: 24px;
+  --switch-thumb: 16px;
+  --switch-inset: 3px;
+  --switch-line: var(--ink-mute);
+  --switch-thumb-off: var(--ink-mute);
+  --switch-hit: 32px;
+
+  /* segs: one choice out of a few in one row; the frame's corner is computed from the option's */
+  --segs-hit: 44px;
+  --segs-pad: var(--space-hair);
+  --segs-border: 1px;
+  --segs-radius: var(--radius-control);
+  --segs-item-pad: var(--space-base);
+  --segs-fade: var(--space-section);
+  --segs-slide: var(--motion-move);
+
   /* paths: ways out of a panel */
   --paths-pad: 15px;
   --paths-nudge: 6px;
@@ -162,6 +216,11 @@
   --blob-note-quiet: 0.3;
   --blob-note-quiet-scale: 0.8;
   --blob-dots: 13px;
+  /* Draft (#317): the compact blob's hamburger, and the folded button it sits in. */
+  --blob-burger: 16px;
+  --blob-burger-line: 1.5px;
+  --blob-burger-gap: 5px;
+  --blob-compact: 44px;
   --blob-strip-fill: var(--paper);
   --blob-strip-size: var(--type-micro-size);
   --blob-strip-row: 34px;
@@ -277,6 +336,12 @@
     --blob-strip-gap: 14px;
     --message-gap: 18px;
     --message-who-space: 22px;
+
+    /* the private dashboard on a phone: touch targets of 44px */
+    --nav-hit: 44px;
+    --nav-size: 16px;
+    --switch-hit: 44px;
+    --segs-item-pad: var(--space-snug);
 
     /* phone: ticks only, in a 44px gutter on the right */
     --rail-inset: 0px;

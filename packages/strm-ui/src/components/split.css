@@ -1,7 +1,7 @@
 /*
  * Split: a pill that tears into two. The motion is a script of the site (ADR 0016); this is the
- * object's look and its states, which the script sets on `data-state`: whole, splitting, split,
- * merging.
+ * object's look and its states, which the script sets on `data-state`: whole, straining (the
+ * mouse is held on the pill), splitting, split, merging.
  *   <span class="ui-split" data-split>
  *     <a class="ui-pill ui-split__whole" href="…">Read the CV</a>
  *     <span class="ui-split__parts" hidden>
@@ -17,6 +17,10 @@
 .ui-split {
   /* 0 while the right half is filled, 1 once it has emptied to its line: the script sets it. */
   --split-quiet: 0;
+  /* How far "pssst…" has moved aside for "hold me!", 0 to 1: the script sets it from the pill's
+     drawn width, and `--hint-shift` is how far it moves in all (#394, #399). */
+  --hint-slide: 0;
+  --hint-shift: 0px;
   position: relative;
   isolation: isolate;
   display: inline-grid;
@@ -100,14 +104,32 @@
   overflow: visible;
   pointer-events: none;
 }
-.ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-split__gum {
+.ui-split:is([data-state="straining"], [data-state="splitting"], [data-state="merging"])
+  .ui-split__gum,
+.ui-split[data-hint] .ui-split__gum {
   display: block;
 }
-.ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-pill {
+.ui-split:is([data-state="straining"], [data-state="splitting"], [data-state="merging"]) .ui-pill,
+.ui-split[data-hint] .ui-pill {
   background: none;
   box-shadow: none;
-  pointer-events: none;
   transition: none;
+}
+.ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-pill {
+  pointer-events: none;
+}
+/* Once the script has the pill (it writes `data-state`), a finger that stays on it strains it:
+   the system's sheet for a link and the selection of its words stay away. Without the script it
+   is a plain link and keeps both. */
+.ui-split[data-state] .ui-split__whole {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* While the press is held the pill keeps the pointer, so it stays hovered and the object does
+   not move from under it. The press is on the pill, and the script watches it from the document. */
+.ui-split[data-state="straining"] .ui-split__whole {
+  -webkit-user-drag: none;
 }
 /* The quiet pill's words are the filled pill's until the fill under them has gone. */
 .ui-split:is([data-state="splitting"], [data-state="merging"]) .ui-pill.is-quiet {
@@ -127,4 +149,63 @@
   fill: var(--pill-quiet-fill);
   stroke: var(--pill-quiet-line);
   stroke-width: var(--pill-line-width);
+}
+
+/*
+ * The pill's words, in a box of their own, so they can leave and come back by the rise (the
+ * hint, #394). The arrow goes with them: it is part of the words. The box does not change the
+ * pill's size.
+ */
+.ui-split .ui-split__whole::before {
+  content: none;
+}
+.ui-split__label {
+  display: inline-block;
+}
+.ui-split__label::before {
+  content: "→ " / "";
+}
+
+/*
+ * The hint's words stand over the pill's, in the middle of its box, and take no room: the box
+ * does not move or resize. They are beside the link and not in it, so its text, and its name for a
+ * reader, stay "Read the CV". The script adds them, from the words the server wrote on the root
+ * (`data-hint-pssst`, `data-hint-hold`), and sets how far each is in (opacity and the rise) from
+ * hint.ts. Where the pill hangs from the top of a column, they hang with it.
+ */
+.ui-split__hint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+  color: var(--pill-ink);
+  font-variation-settings:
+    "MONO" var(--voice-sans),
+    "wght" 600;
+}
+.ui-split.is-column.is-hanging .ui-split__hint {
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .ui-split.is-hanging .ui-split__hint {
+    align-items: start;
+  }
+}
+.ui-split[data-hint] .ui-split__hint {
+  visibility: visible;
+}
+/* "hold me!" is added to "pssst…": the words stand centred as they are, and slide by half of what
+   is added as the pill grows to take it (`--hint-shift`, measured; `--hint-slide`, 0 to 1). */
+.ui-split__hint-words {
+  /* The pill's own height, so the words stand where its words do. */
+  padding: var(--pill-pad);
+  padding-inline: 0;
+  display: inline-flex;
+  column-gap: 1ch;
+  translate: calc((1 - var(--hint-slide)) * var(--hint-shift)) 0;
 }

@@ -1,0 +1,180 @@
+name: Release
+
+# One run releases the head of rebuild (ADR 0023, amended 21 Dec 2026): it tests the commit, moves
+# main to it, tags it, deploys it, makes its GitHub Release and checks that strm.dev serves it.
+# Run it only on Jan's word; the job that moves main waits for his approval (the environment
+# `production`), so his word is a click GitHub asks for, not only a rule.
+#
+# Start it on rebuild. By hand: Actions, Release, "Run workflow". From a session:
+#   gh api -X POST repos/{owner}/{repo}/actions/workflows/release.yml/dispatches \
+#     -f ref=rebuild -f 'inputs[version]=v2.0.6'
+#
+# Every job works on the commit the run started on (github.sha), never on a head read later.
+# Test first, then move: main only ever points at a commit that passed, and a red suite leaves
+# nothing to undo. A push or a tag made with GITHUB_TOKEN starts no workflow, so this run calls
+# CI before main moves, and calls deploy.yml after the tag. The suite is not run a second time
+# on files that passed it already (ci.yml, "These very files").
+#
+# dry_run: the checks, CI and the rehearsal of the pushes run; nothing is moved, tagged or deployed,
+# and no approval is asked.
+# If a later job fails, use "Re-run failed jobs": "Re-run all jobs" stops at "exists already" once
+# the tag is made.
+#
+# By hand still works: push main, wait for its CI, push the tag (deploy.yml runs on the tag).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The tag, vX.Y.Z. It goes on the commit this run starts on (the head of rebuild)."
+        required: true
+        type: string
+      dry_run:
+        description: "Check and test only: nothing moved, tagged or deployed."
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the branch, the version, the tag and main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REF" == "refs/heads/rebuild" ]] || { echo "::error::Start it on rebuild, not $REF"; exit 1; }
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a version: $VERSION"; exit 1; }
+          if out=$(gh api "repos/$REPO/git/ref/tags/$VERSION" 2>&1); then
+            echo "::error::$VERSION exists already"; exit 1
+          elif ! grep -q "HTTP 404" <<<"$out"; then
+            echo "::error::Could not check whether $VERSION exists: $out"; exit 1
+          fi
+          # main may only move forward: it must be this commit or behind it.
+          main=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          status=$(gh api "repos/$REPO/compare/$main...$SHA" --jq .status)
+          [[ "$status" == "ahead" || "$status" == "identical" ]] || {
+            echo "::error::main ($main) is not behind $SHA: $status"; exit 1; }
+          echo "Releasing $VERSION: $SHA (main is at ${main:0:7}, $status)." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    with:
+      release: true
+    # A called workflow cannot hold more than its caller grants: what ci.yml's jobs ask for.
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      issues: write
+
+  # The pushes of promote, rehearsed with --dry-run before Jan is asked: the same checkout, the
+  # same commands, nothing written. A dry run of the whole workflow runs this too, so what fails
+  # after the approval fails here first (the shallow clone of v2.0.6, #487).
+  rehearse:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # git asks for the right to push even for --dry-run.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Rehearse moving main and pushing the tag
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git push --dry-run origin "$SHA:refs/heads/main"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" -m "$VERSION" "$SHA"
+          git push --dry-run origin "refs/tags/$VERSION"
+          echo "Rehearsed: main and $VERSION can be pushed to $SHA." >> "$GITHUB_STEP_SUMMARY"
+
+  # Jan's phone: when promote starts waiting for him, a comment on the pinned issue "Releases"
+  # (label `releases`, #493) mentions him with the run's link, so the push notification leads
+  # straight to the approval. The GitHub app can only cancel a run; the link opens in the browser.
+  ask:
+    needs: [ci, rehearse]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Ask Jan on the Releases issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ github.sha }}
+          ACTOR: ${{ github.triggering_actor }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          issue=$(gh issue list --label releases --state open --json number --jq '.[0].number // empty')
+          [ -n "$issue" ] || { echo "::warning::No open issue with the label releases: nobody was asked."; exit 0; }
+          gh issue comment "$issue" --body "@waether-the-strm **$VERSION** waits for your approval: $URL
+          Commit \`${SHA:0:7}\`, started by $ACTOR. Open the link in the browser, then Review deployments, \`production\`, Approve and deploy."
+
+  promote:
+    needs: [ci, rehearse]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Jan's approval: the run waits here until he approves it.
+    environment: production
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          # The whole history: git checks a push against main's commit, and refuses it ("fetch
+          # first") when that commit is not here. A shallow clone has only this one (v2.0.6, #487).
+          fetch-depth: 0
+      - name: Move main, then tag it
+        id: tag
+        env:
+          VERSION: ${{ inputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # No force: the ruleset on main refuses anything but a step forward.
+          git push origin "$SHA:refs/heads/main"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" -m "$VERSION" "$SHA"
+          git push origin "refs/tags/$VERSION"
+          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "main and $VERSION are at $SHA." >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: promote
+    # A called workflow cannot hold more than its caller grants; github-release needs write.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      ref: ${{ needs.promote.outputs.tag }}
+    secrets: inherit

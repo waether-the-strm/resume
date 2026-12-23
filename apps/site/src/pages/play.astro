@@ -1,18 +1,34 @@
 ---
-// The stand-in for the game the cover's split pill opens (#305): built only where the pill
-// splits (splitsPill), never indexed. The game replaces this page. Its words are a working draft
-// for Jan.
+// Where the game's buttons go when the game cannot open on the cover: with no JavaScript, or when
+// its files did not load (#317). Built on every stage, never indexed (lib/indexing.ts). Its words
+// are a working draft for Jan. Reduced motion no longer leads here (Jan, 22 Dec 2026).
 import Base from "../layouts/Base.astro"
 import { localePath } from "../i18n/locales"
+import { buildStage, showsCover } from "../lib/stage"
+
+// The cover starts the game by itself at this address.
+const start = `${localePath("en", showsCover(buildStage()) ? "/" : "/cover/")}?play`
 ---
 
-<Base title="Not yet" locale="en">
+<Base title="Play" locale="en">
   <main class="play">
-    <h1 class="play__title">Not yet.</h1>
-    <p class="type-lead play__line">A small game will be here. Until then, there is the CV.</p>
-    <a class="ui-pill" href={localePath("en", "/cv/")}>Read the CV</a>
+    <h1 class="play__title">Let's play.</h1>
+    <p class="type-lead play__line">
+      The game runs on the front page. It needs JavaScript and a moment to load.
+    </p>
+    <p class="play__ways">
+      <a class="ui-pill" href={start}>Start the game</a>
+      <a class="ui-pill is-quiet" href={localePath("en", "/cv/")}>Read the CV</a>
+    </p>
   </main>
 </Base>
+
+<script>
+  // How many visitors land here instead of in the game (ADR 0022).
+  import { startUsage } from "../scripts/usage.ts"
+
+  startUsage("play")
+</script>
 
 <style>
   .play {
@@ -35,5 +51,12 @@ import { localePath } from "../i18n/locales"
     margin: 0;
     max-width: 30ch;
     color: var(--ink-mute);
+  }
+  .play__ways {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--split-gap);
   }
 </style>

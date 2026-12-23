@@ -1,0 +1,884 @@
+/*
+ * The game behind "Boring, gimme some fun!" (#317), the MVP. Loaded with the game, never with
+ * the cover. The flood, the bricks, the ball, the paddle and the end card are shapes in the
+ * page's tokens; round 2 warmed them: the splat's clip is drawn by game.ts, the bricks stand
+ * apart and lift, a struck one cracks, the ball leaves a trail, the paddle flashes, crumbs glint.
+ * Only transform, scale and opacity move; nothing animates a filter.
+ */
+
+:root.is-gaming,
+:root.is-gaming body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.game {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  outline: none;
+}
+/* The cursor stays while the mouse steers: the player has to know where it is. It goes only
+   while the keys steer, and comes back with the first move of the mouse. */
+.game.is-playing.is-keyed {
+  cursor: none;
+}
+.game.is-ended {
+  cursor: auto;
+}
+.game [hidden] {
+  display: none !important;
+}
+
+.game__flood {
+  position: absolute;
+  inset: 0;
+  background: var(--accent-fill);
+  clip-path: circle(0 at 50% 50%);
+  pointer-events: none;
+}
+/* What a shake moves. */
+.game__world {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.game__field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* A brick: the word where it stood, in its own face and colour, until the paint sets it into a
+   block of the accent. The block is drawn inset from the brick's box, so two neighbours stand
+   apart with a gap of the page between them; the box itself, the one the ball meets, is
+   unchanged. Once set it lifts: the raised shadow, and a darker edge under it like a key. */
+.game__brick {
+  /* In proportion to the word: a title's lines overlap in their boxes, a small word has little room. */
+  --brick-inset: clamp(1px, 5%, 6px) clamp(1px, 2%, 3px);
+  --brick-fill: var(--accent-fill);
+  --brick-edge: color-mix(in oklab, var(--accent-fill) 62%, var(--ink));
+  position: absolute;
+  top: 0;
+  left: 0;
+  isolation: isolate;
+  color: var(--word-color);
+  transition:
+    color var(--motion-move) var(--ease-out),
+    opacity var(--motion-micro) var(--ease-out),
+    scale var(--motion-micro) var(--ease-out);
+}
+.game__brick::before,
+.game__brick::after {
+  content: "";
+  position: absolute;
+  inset: var(--brick-inset);
+  z-index: -1;
+  border-radius: var(--radius-control);
+  pointer-events: none;
+}
+.game__brick::before {
+  background: var(--brick-fill);
+  box-shadow:
+    0 2px 0 var(--brick-edge),
+    var(--shadow-raised);
+  opacity: 0;
+  transition: opacity var(--motion-micro) var(--ease-out);
+}
+.game__brick.is-set {
+  color: var(--on-accent);
+}
+.game__brick.is-set::before {
+  opacity: 1;
+}
+/* Cracked: a jagged line across the block, its angle and place set per brick by the game, and the
+   block a step paler. It also wobbles when struck (game.ts). */
+.game__brick.is-cracked {
+  --brick-fill: color-mix(in oklab, var(--accent-fill) 78%, var(--paper));
+}
+.game__brick.is-cracked::after {
+  z-index: 0;
+  background:
+    linear-gradient(
+      var(--crack),
+      transparent calc(var(--crack-at) - 1.5px),
+      var(--on-accent) calc(var(--crack-at) - 1.5px),
+      var(--on-accent) calc(var(--crack-at) + 1px),
+      transparent calc(var(--crack-at) + 1px)
+    ),
+    linear-gradient(
+        calc(var(--crack) + 50deg),
+        transparent 58%,
+        var(--on-accent) 58%,
+        var(--on-accent) calc(58% + 2px),
+        transparent calc(58% + 2px)
+      )
+      no-repeat 0 0 / 60% 100%;
+  opacity: 0.7;
+}
+.game__brick.is-broken {
+  opacity: 0;
+  scale: 1.15;
+}
+.game__word {
+  position: relative;
+  display: block;
+  width: 100%;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* A freed letter: back in the word's own colour, floating away. */
+.game__letter {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--word-color);
+  line-height: 1;
+  white-space: pre;
+  will-change: transform, opacity;
+}
+
+.game__ball,
+.game__trail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--ball);
+  height: var(--ball);
+  border-radius: 50%;
+  background: var(--ink);
+  pointer-events: none;
+}
+/* The trail: ghosts of the ball, smaller and fainter the older they are. */
+.game__trail {
+  opacity: calc(var(--ghost) * 0.45);
+  scale: calc(0.45 + var(--ghost) * 0.5);
+}
+
+/* The paddle: the pill that was pressed, fallen to the bottom. Its words stay on it while they
+   fit. */
+.game__paddle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding-inline: var(--space-tight);
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+.game__paddle-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* A flash over the paddle when the ball lands or a crumb is caught. */
+.game__paddle-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--paper);
+  opacity: 0;
+}
+
+.game__crumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--crumb);
+  height: var(--crumb);
+  pointer-events: none;
+}
+/* Two kinds, told apart by shape as well as by fill: a square of the accent takes time off, a
+   ring of ink makes the paddle wider. */
+.game__crumb.is-time {
+  background: var(--accent-fill);
+  border-radius: 2px;
+  rotate: 45deg;
+}
+.game__crumb.is-wide {
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+/* A glint: a small light that blinks on the crumb as it falls. */
+.game__crumb::after {
+  content: "";
+  position: absolute;
+  top: 12%;
+  left: 12%;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: var(--paper);
+  animation: game-glint 0.9s var(--ease-out) infinite;
+}
+@keyframes game-glint {
+  0%,
+  55% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  70% {
+    opacity: 0.95;
+    scale: 1.15;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+.game__float {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: -50% 0;
+  color: var(--ink);
+  font-size: var(--type-body-size);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  animation: game-float 1.2s var(--ease-out) forwards;
+}
+@keyframes game-float {
+  to {
+    opacity: 0;
+    translate: -50% -48px;
+  }
+}
+
+.game__hud {
+  position: absolute;
+  top: var(--space-loose);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: var(--space-loose);
+  color: var(--ink);
+  font-size: var(--type-body-size);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.game__clock {
+  font-weight: 700;
+}
+.game__freed {
+  color: var(--ink-mute);
+}
+
+.game__hint {
+  position: absolute;
+  left: var(--space-loose);
+  right: var(--space-loose);
+  bottom: 22%;
+  margin: 0;
+  display: grid;
+  gap: var(--space-hair);
+  text-align: center;
+  color: var(--ink-mute);
+  font-size: var(--type-body-size);
+  pointer-events: none;
+}
+.game__hint-launch {
+  color: var(--ink);
+}
+
+.game__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The end card (#466): three groups with one gap between them. The result; the board, with the
+   player's row standing in it where the time would go and what belongs to saving under it; the
+   ways out. An action on a thing sits with the thing; the card's foot holds only the ways out. */
+.game__card {
+  /* Centred by layout, not by a percentage translate: WebKit restarts the entrance's composited
+     scale and fade each time a translate of -50% changes with the card's height (the board
+     arriving, a tab switched), and on an iPhone the card flickered in (Jan, 20 Dec 2026). */
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  box-sizing: border-box;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  display: grid;
+  gap: var(--space-loose);
+  padding: var(--space-loose);
+  border-radius: var(--radius-panel);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-raised);
+  color: var(--ink);
+  font-size: var(--type-body-size);
+  animation: game-card var(--motion-enter) var(--ease-out) backwards;
+}
+@keyframes game-card {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+/* A change of state on the card (the board arriving, saved, removed) fades in what it adds. The
+   tokens make it instant under reduced motion. */
+@keyframes game-fade {
+  from {
+    opacity: 0;
+  }
+}
+.game__card .game__entry,
+.game__under > * {
+  animation: game-fade var(--motion-enter) var(--ease-out) backwards;
+}
+.game__won,
+.game__board-title,
+.game__result,
+.game__note {
+  margin: 0;
+}
+
+/* 1. The result: the title, then the time with "Your time" beside it (the time first to the eye). */
+.game__head {
+  display: grid;
+  gap: var(--space-hair);
+}
+.game__won {
+  font-size: var(--type-lead-size);
+  line-height: var(--type-lead-leading);
+  letter-spacing: -0.01em;
+}
+.game__result {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-tight);
+}
+.game__result-label {
+  color: var(--ink-mute);
+  font-size: var(--type-label-size);
+}
+.game__result-time {
+  order: -1;
+  color: var(--accent);
+  font-size: var(--type-title-size);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2. The board. */
+.game__standings {
+  display: grid;
+  gap: var(--space-tight);
+}
+.game__standings-head {
+  display: grid;
+}
+.game__board-title {
+  color: var(--ink);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  font-weight: 700;
+}
+.game__note {
+  color: var(--ink-mute);
+}
+/* The two boards as tabs (standings.ts): Narrow and Wide, each with its device's mark. The board
+   shown is the ink with the accent's line under it; the other is muted until pointed at. */
+.game__tabs {
+  display: flex;
+  gap: var(--space-base);
+}
+.game__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-height: 44px;
+  padding: 0 var(--space-hair);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-mute);
+  font: inherit;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color var(--motion-micro) var(--ease-out),
+    border-color var(--motion-micro) var(--ease-out);
+}
+.game__tab:hover {
+  color: var(--ink);
+}
+.game__tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+  cursor: default;
+}
+.game__tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+.game__tab-mark {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.game__panel {
+  display: grid;
+  gap: var(--space-tight);
+}
+/* The card the menu opens: the board alone, and the way back to the game. */
+.game__close {
+  font-size: var(--type-body-size);
+}
+.game__close::before {
+  content: none;
+}
+.game__card .game__note {
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-leading);
+}
+.game__board {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  counter-reset: place;
+}
+.game__entry {
+  display: grid;
+  grid-template-columns: 2ch 1fr auto;
+  gap: var(--space-tight);
+  padding-block: var(--space-hair);
+  border-top: 1px solid var(--line);
+  counter-increment: place;
+  font-variant-numeric: tabular-nums;
+}
+.game__entry::before {
+  content: counter(place);
+  color: var(--ink-mute);
+}
+.game__entry.is-mine {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.game__entry.is-empty {
+  grid-template-columns: 1fr;
+  color: var(--ink-mute);
+}
+.game__entry.is-empty::before {
+  content: none;
+}
+.game__entry-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* On the card the list is one grid and each row its subgrid, so a place of three or four digits
+   (a time far outside the ten) widens the first column for every row, and the names line up. */
+.game__card .game__board {
+  grid-template-columns: minmax(2ch, auto) minmax(0, 1fr) auto;
+  column-gap: var(--space-tight);
+}
+.game__card .game__entry {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 36px;
+  padding-block: 0;
+}
+.game__entry.is-open {
+  padding-block: var(--space-tight);
+  font-weight: 400;
+}
+/* After the ten: its place over every time on the board when the board knows it, else a dash. */
+.game__entry.is-out::before {
+  content: "\2013";
+}
+.game__entry.is-out[data-place]::before {
+  content: attr(data-place);
+}
+/* The name and its action, one control: the field, a line, the word that saves. The control is
+   the 44px target; the button inside it is 42px between its borders. */
+.game__name {
+  display: flex;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+}
+.game__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 0 var(--space-snug);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+.game__input::placeholder {
+  color: var(--ink-mute);
+}
+.game__input:focus-visible {
+  outline: 0;
+}
+.game__name:has(.game__input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.game__name-save {
+  flex: none;
+  min-height: 42px;
+  padding: 0 var(--space-snug);
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0 calc(var(--radius-control) - 1px) calc(var(--radius-control) - 1px) 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--motion-micro) var(--ease-out);
+}
+.game__name-save:not(:disabled):hover {
+  background: var(--paper-raised);
+}
+.game__name-save:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.game__name-save:disabled {
+  color: var(--ink-mute);
+  font-weight: 400;
+  cursor: default;
+}
+/* Under the list: what saving does and the box, or what was done. Its last line is a 44px target
+   around a smaller mark, so the group gives that slack back to the gap below it. */
+.game__under {
+  display: grid;
+  margin-bottom: calc(-1 * var(--space-snug));
+}
+.game__name-note,
+.game__initial {
+  color: var(--ink-mute);
+}
+.game__name-note {
+  margin: 0;
+  font-size: var(--type-micro-size);
+  line-height: var(--type-micro-leading);
+}
+/* The box that saves only the first letter (#453): a native checkbox with its label; the whole
+   line is the target. */
+.game__initial {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-height: 44px;
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-leading);
+  cursor: pointer;
+}
+.game__initial-box {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+.game__initial-box:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.game__initial:has(:disabled) {
+  cursor: default;
+}
+.game__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-snug);
+  min-height: 44px;
+  margin: 0;
+}
+/* The tick is drawn, not typed: the site's font carries no check mark. */
+.game__status-text::before {
+  content: "";
+  display: inline-block;
+  width: 0.3em;
+  height: 0.6em;
+  margin: 0 calc(var(--space-tight) + 0.1em) 0.15em 0.1em;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+/* 3. The ways out, under a line: Again (the quiet pill) at the left, back to the cover at the
+   right edge, one row. */
+.game__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-base);
+}
+.game__card .game__actions {
+  padding-top: var(--space-base);
+  border-top: 1px solid var(--line);
+}
+.game__again {
+  font-size: var(--type-body-size);
+}
+.game__again::before {
+  content: none;
+}
+/* Plain words: leaving, and taking a saved time off. */
+.game__back,
+.game__remove {
+  min-height: 44px;
+  padding: 0 var(--space-hair);
+  border: 0;
+  background: none;
+  color: var(--ink-mute);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  transition: color var(--motion-micro) var(--ease-out);
+}
+.game__back:hover,
+.game__remove:not(:disabled):hover {
+  color: var(--ink);
+}
+.game__back:focus-visible,
+.game__remove:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+.game__remove:disabled {
+  cursor: default;
+}
+
+/* The menu (menu.ts): the site's blob, compact, in the top corner, clear of the paddle. Folded,
+   a round button with a hamburger; open, the blob as anywhere else, opening downwards. Open, it
+   pauses the play. It sits over the end card. */
+.game__menu {
+  position: absolute;
+  top: var(--space-base);
+  right: var(--space-base);
+  z-index: 2;
+  display: flex;
+  justify-content: flex-end;
+  max-width: calc(100% - 2 * var(--space-base));
+  cursor: auto;
+}
+.game.is-paused {
+  cursor: auto;
+}
+/* The gem look, a prototype (gems.ts): the stones are drawn on a canvas under the words, so the
+   CSS block and its crack step aside, and a set word is a pale, half-clear light in its stone. */
+.game__gems {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.game.has-gems .game__brick::before,
+.game.has-gems .game__brick::after {
+  display: none;
+}
+.game.has-gems .game__brick.is-set {
+  color: rgb(255 247 238 / 0.8);
+  text-shadow:
+    0 1px 0 rgb(120 40 0 / 0.18),
+    0 0 0.35em rgb(255 240 225 / 0.45);
+}
+/* Once the stones can show the words themselves, bent and cut at their edges, the DOM's word
+   steps aside; the freed letters are their own elements and stay. */
+.game.has-gem-text .game__brick.is-set {
+  color: transparent;
+  text-shadow: none;
+}
+
+/* With the gems, the ball is a marble and the paddle a cut stone. The marble: dark, nearly
+   black, with pale veins that turn as it rolls (`--spin`, game.ts), and a polished light that
+   stays above left. */
+/* The stones' darks follow the theme: graphite on the light page, cream on the dark one. They
+   are the system's own roles, ink and paper, mixed: nothing is dark on dark, and nothing here is
+   a colour of its own. */
+.game.has-gems {
+  --marble-hi: color-mix(in oklab, var(--ink) 75%, var(--paper));
+  --marble-mid: color-mix(in oklab, var(--ink) 88%, var(--paper));
+  --marble-lo: var(--ink);
+  --marble-vein: color-mix(in oklab, var(--paper) 38%, transparent);
+  --slab: color-mix(in oklab, var(--ink) 85%, var(--paper));
+  --slab-ink: var(--paper);
+}
+.game.has-gems .game__ball {
+  background: none;
+  filter: drop-shadow(0 2px 2px rgb(40 20 10 / 0.3));
+}
+.game.has-gems .game__ball::before,
+.game.has-gems .game__ball::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.game.has-gems .game__ball::before {
+  background:
+    linear-gradient(118deg, transparent 38%, var(--marble-vein) 41%, transparent 44%),
+    linear-gradient(64deg, transparent 58%, var(--marble-vein) 60%, transparent 62%),
+    linear-gradient(160deg, transparent 22%, var(--marble-vein) 24%, transparent 27%),
+    radial-gradient(circle at 45% 40%, var(--marble-hi), var(--marble-mid) 60%, var(--marble-lo));
+  rotate: var(--spin, 0deg);
+}
+.game.has-gems .game__ball::after {
+  background:
+    radial-gradient(circle at 32% 27%, rgb(255 255 255 / 0.85) 0 7%, rgb(255 255 255 / 0) 22%),
+    radial-gradient(circle at 70% 82%, rgb(255 170 130 / 0.25), transparent 45%);
+  box-shadow: inset -1px -2px 3px rgb(0 0 0 / 0.45);
+}
+.game.has-gems .game__trail {
+  background: var(--marble-mid);
+}
+
+/* The paddle: a slab of matte stone, graphite on the light page and cream on the dark one (Jan), its edge evenly bevelled: a lit
+   chamfer along the top, a shaded one along the bottom, and a flat face between. A fine grain
+   keeps it from looking like plastic. It still stretches (jelly.ts). */
+.game.has-gems .game__paddle {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--slab);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.3),
+    inset 0 3px 2px rgb(255 255 255 / 0.12),
+    inset 0 -3px 0 rgb(0 0 0 / 0.3),
+    inset 2px 0 0 rgb(255 255 255 / 0.1),
+    inset -2px 0 0 rgb(0 0 0 / 0.14),
+    0 8px 14px -6px rgb(0 0 0 / 0.35);
+}
+.game.has-gems .game__paddle::before {
+  content: "";
+  position: absolute;
+  inset: 3px 5px;
+  border-radius: inherit;
+  /* The flat face, a shade lighter than the chamfers round it. */
+  background: linear-gradient(rgb(255 245 235 / 0.1), rgb(255 245 235 / 0.03));
+  box-shadow:
+    0 -1px 0 rgb(0 0 0 / 0.14),
+    0 1px 0 rgb(255 255 255 / 0.18);
+  pointer-events: none;
+}
+.game.has-gems .game__paddle-label {
+  position: relative;
+  z-index: 1;
+  color: var(--slab-ink);
+  text-shadow: none;
+}
+
+/* The bonuses are shards of stone: an orange chip of a gem takes time off, a dark chip of marble
+   makes the paddle wider. They turn slowly as they fall. */
+.game.has-gems .game__crumb {
+  border: 0;
+  border-radius: 0;
+  scale: 1.35;
+  filter: drop-shadow(0 2px 1px rgb(60 25 10 / 0.3));
+  animation: game-shard-turn 2.4s linear infinite;
+}
+.game.has-gems .game__crumb.is-time {
+  clip-path: polygon(50% 0, 92% 30%, 78% 88%, 30% 100%, 4% 52%, 18% 14%);
+  background:
+    linear-gradient(135deg, rgb(255 230 205 / 0.75) 0 22%, transparent 23%),
+    linear-gradient(200deg, transparent 55%, rgb(120 40 10 / 0.35) 56%),
+    linear-gradient(160deg, #ffb07a, #f2743c 55%, #c9532a);
+}
+.game.has-gems .game__crumb.is-wide {
+  clip-path: polygon(14% 8%, 70% 0, 100% 40%, 86% 92%, 36% 100%, 0 60%);
+  background:
+    linear-gradient(130deg, rgb(255 255 255 / 0.45) 0 20%, transparent 21%),
+    linear-gradient(118deg, transparent 45%, var(--marble-vein) 48%, transparent 51%),
+    linear-gradient(160deg, var(--marble-hi), var(--marble-mid) 60%, var(--marble-lo));
+}
+.game.has-gems .game__crumb::after {
+  background: rgb(255 255 255 / 0.9);
+}
+@keyframes game-shard-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* The window changed shape during a game (ADR 0025): the board keeps its own, drawn whole and
+   centred on its paper; what is left of the window is a quiet backdrop, a bar on two sides. */
+.game__bars {
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+  background: color-mix(in oklab, var(--ink) 8%, var(--paper));
+  touch-action: none;
+}
+.game.is-fitted {
+  inset: auto;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--ink) 14%, transparent);
+}
+.game__resized {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 51;
+  translate: -50% -50%;
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 32px));
+  display: grid;
+  gap: var(--space-base);
+  padding: var(--space-block) var(--space-loose);
+  border-radius: var(--radius-panel);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-raised);
+  color: var(--ink);
+  font-size: var(--type-body-size);
+  text-align: center;
+  animation: game-card var(--motion-enter) var(--ease-out) backwards;
+}
+.game__resized[hidden] {
+  display: none;
+}
+.game__resized-title {
+  margin: 0;
+  font-size: var(--type-title-size);
+  line-height: 1.1;
+}
+.game__resized-text {
+  margin: 0;
+  color: var(--ink-mute);
+}
+.game__resized .game__actions {
+  justify-content: center;
+}

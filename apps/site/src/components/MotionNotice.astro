@@ -1,0 +1,195 @@
+---
+// The notice about reduced motion (#520), on the cover. scripts/motion-notice.ts decides whether
+// it opens and what an answer does; closed, it is not on the page for anyone.
+interface Props {
+  copy: {
+    ask: string
+    note: string
+    on: string
+    off: string
+    toldOn: string
+    toldOff: string
+  }
+}
+const { copy } = Astro.props
+---
+
+<dialog class="notice" data-motion-notice aria-labelledby="motion-notice-ask" tabindex="-1">
+  <div class="notice__box">
+    <div class="notice__ask" data-ask>
+      <p class="notice__words" id="motion-notice-ask">{copy.ask}</p>
+      <p class="notice__note">{copy.note}</p>
+      <div class="notice__ways">
+        <button type="button" class="notice__way is-first" data-turn-on>{copy.on}</button>
+        <button type="button" class="notice__way" data-keep-off>{copy.off}</button>
+      </div>
+    </div>
+    <p class="notice__told" role="status" data-told data-on={copy.toldOn} data-off={copy.toldOff}>
+    </p>
+  </div>
+</dialog>
+
+<style>
+  /*
+   * The motion roles are zero here, since the notice is for reduced motion, and the blur must not
+   * snap on and off. So the fades keep a time of their own. They are fades only: nothing travels
+   * or scales.
+   */
+  .notice {
+    --notice-fade: 350ms;
+    position: fixed;
+    inset: auto;
+    right: var(--space-loose);
+    bottom: var(--space-loose);
+    width: 400px;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--paper-raised);
+    box-shadow: var(--shadow-raised);
+    color: var(--ink);
+    opacity: 0;
+    transition:
+      opacity var(--notice-fade) var(--ease-out),
+      overlay var(--notice-fade) allow-discrete,
+      display var(--notice-fade) allow-discrete;
+  }
+  .notice:focus {
+    outline: none;
+  }
+  .notice[open] {
+    opacity: 1;
+  }
+  .notice::backdrop {
+    background: color-mix(in oklab, var(--paper) 30%, transparent);
+    opacity: 0;
+    transition:
+      opacity 350ms ease-out,
+      background-color 350ms ease-out,
+      overlay 350ms allow-discrete,
+      display 350ms allow-discrete;
+  }
+  .notice[open]::backdrop {
+    opacity: 1;
+  }
+  /* The page changes under this one, with the thicker blur below: together they hide the change. */
+  .notice[data-step="on"]::backdrop {
+    background: color-mix(in oklab, var(--paper) 72%, transparent);
+  }
+  @starting-style {
+    .notice[open],
+    .notice[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  /* The question and its confirmation share one cell: the notice keeps its size. */
+  .notice__box {
+    display: grid;
+    align-items: center;
+    padding: var(--space-base) var(--space-loose);
+  }
+  .notice__ask,
+  .notice__told {
+    grid-area: 1 / 1;
+    margin: 0;
+    transition: opacity var(--notice-fade) var(--ease-out);
+  }
+  .notice__told {
+    opacity: 0;
+    pointer-events: none;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .notice[data-step] .notice__ask {
+    opacity: 0;
+  }
+  .notice[data-step] .notice__told {
+    opacity: 1;
+  }
+  .notice__words,
+  .notice__note {
+    margin: 0;
+    text-wrap: pretty;
+  }
+  .notice__words,
+  .notice__told {
+    line-height: 1.45;
+  }
+  .notice__note {
+    margin-top: var(--space-tight);
+    color: var(--ink-mute);
+    font-size: var(--type-label-size);
+    line-height: var(--type-label-leading);
+  }
+  .notice__ways {
+    display: flex;
+    gap: var(--space-tight);
+    margin-top: var(--space-base);
+  }
+  .notice__way {
+    flex: 1;
+    min-height: 44px;
+    padding: 0 var(--space-tight);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    font-variation-settings:
+      "MONO" var(--voice-sans),
+      "wght" 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .notice__way:hover {
+    border-color: currentColor;
+  }
+  .notice__way.is-first {
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  @media (max-width: 760px) {
+    .notice {
+      right: 14px;
+      left: 14px;
+      bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) + var(--space-tight)));
+      width: auto;
+    }
+  }
+  /* A short screen has no room under the buttons: from the top, over the title. */
+  @media (max-width: 760px) and (max-height: 760px) {
+    .notice {
+      top: max(14px, calc(env(safe-area-inset-top, 0px) + var(--space-tight)));
+      bottom: auto;
+    }
+  }
+</style>
+
+<style is:global>
+  /*
+   * The page behind the notice is blurred itself, not through the dialog's backdrop: a filter is
+   * drawn by every engine the same way, and the tests can see it in WebKit. On the two parts of the
+   * cover, not on the page: a filter on a parent would unpin the blob.
+   */
+  .cover {
+    transition: filter 350ms ease-out;
+  }
+  /* The blob's own transitions (strm-ui, blob.css), and the filter after them. */
+  .blob .ui-blob {
+    transition:
+      box-shadow var(--motion-enter) var(--ease-out),
+      border-radius var(--motion-move) var(--ease-out),
+      translate var(--motion-enter) var(--ease-out),
+      filter 350ms ease-out;
+  }
+  html:has([data-motion-notice][open]) :is(.cover, .blob .ui-blob) {
+    filter: blur(4px);
+  }
+  html:has([data-motion-notice][open][data-step="on"]) :is(.cover, .blob .ui-blob) {
+    filter: blur(16px);
+  }
+</style>
