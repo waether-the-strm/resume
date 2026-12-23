@@ -4,7 +4,7 @@
 #
 # Keep PLAYWRIGHT_VERSION equal to @playwright/test in tests/package.json. When they differ the
 # job still works: its "Install Chromium" step downloads the matching browser, which costs time.
-ARG PLAYWRIGHT_VERSION=1.65.1
+ARG PLAYWRIGHT_VERSION=1.66.1
 FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble
 
 # The runner release: https://github.com/actions/runner/releases. Runners older than the
