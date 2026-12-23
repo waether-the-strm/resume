@@ -22,10 +22,10 @@
 // this file. The motion itself
 // is worked out ahead of time (sim.ts) and drawn frame by frame (shape.ts).
 //
-// While a mouse or a pen is held on the pill it strains (strain.ts, creak.ts): the same gum, shown
-// at a playhead that is a function of the time held, as if it were about to tear and does not.
-// Letting go on the pill tears it from where the gum had got to; letting go anywhere else eases
-// it back to the one pill and nothing happens. Touch, the keyboard and reduced motion do not
+// While a mouse, a pen or a finger is held on the pill it strains (strain.ts, creak.ts): the same
+// gum, shown at a playhead that is a function of the time held, as if it were about to tear and
+// does not. Letting go on the pill tears it from where the gum had got to; letting go anywhere
+// else eases it back to the one pill and nothing happens. The keyboard and reduced motion do not
 // strain.
 //
 // While it is whole the pill hints by itself, whatever the visitor does elsewhere (hint.ts,
@@ -789,7 +789,8 @@ function enhance(
       getComputedStyle(root).visibility !== "hidden" &&
       root.getClientRects().length > 0,
     enabled: () => !!hintWords && options.hints?.() !== false,
-    // Where the strain cannot happen (no mouse that hovers) the pill does not say to hold it.
+    // Where the strain cannot happen (a layout with no reach, or the page turned it off) the pill
+    // does not say to hold it.
     holdMe: () => laid.strainReach > 0 && options.strains?.() !== false,
     rate: () => options.rate?.() ?? 1,
     show: showHint,
