@@ -31,6 +31,7 @@
   transition-timing-function: var(--ease-out);
 }
 
+/* Open, from any edge too: this outranks the edge modifiers below, so they need no open rule. */
 .ui-overlay:is([open], :popover-open) {
   opacity: 1;
   scale: 1;
@@ -54,13 +55,6 @@
 
 .ui-overlay--from-start {
   translate: calc(-1 * var(--overlay-from-travel)) 0;
-}
-
-.ui-overlay--from-bottom:is([open], :popover-open),
-.ui-overlay--from-end:is([open], :popover-open),
-.ui-overlay--from-start:is([open], :popover-open) {
-  scale: 1;
-  translate: 0 0;
 }
 
 @starting-style {
