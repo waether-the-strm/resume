@@ -8,8 +8,9 @@ section). Issue: #334. Follows ADR 0016.
 The cover's pill, "Read the CV", splits into two controls (ADR 0016). The left one will open a micro
 game, which will not be accessible without sight. A screen reader gains nothing from the split. On a
 phone, VoiceOver and TalkBack activate a control with a synthesized tap, so a reader who got the
-pair would then lose it when `mergeAfter` ran (1.5 s on a column) with nothing holding it. A reader
-cannot be detected, so the split has to sit behind inputs that readers do not use.
+pair would then lose it when `mergeAfter` ran (1.5 s on a column then; 12 s since 22 Dec 2026) with
+nothing holding it. A reader cannot be detected, so the split has to sit behind inputs that readers
+do not use.
 
 Until this record the script turned the link into a button with `aria-expanded`. Enter and a click
 both split.

@@ -57,7 +57,8 @@ so that both measure the same. Accepted by Jan, 16 Dec 2026; shown at `/ui/primi
 **The pair can be pressed as soon as it stands** (Jan). The simulation names the frame (`ready`)
 from which the pair's words are in and every edge of both bodies stays within `readyPx` of its
 button to the end; the wave and the jelly may still run. It is worked out from the motion, not typed
-in, so it follows the settings. At Jan's settings: snap 542 ms, pressable 842 ms, still 2550 ms.
+in, so it follows the settings. At Jan's settings: snap 542 ms, pressable 842 ms, still 2550 ms (on
+the test's 122 by 40 px pill; the cover's pill is wider, and its own times are not measured).
 
 **The settings are Jan's** (Jan): the set he tuned in the lab's panel is `DEFAULTS`
 (`scripts/split-pill/params.ts`). A new set from the panel replaces it as it is.
@@ -79,14 +80,15 @@ pull, `columnPull`, shorter than the row's. Below that width the pair is always 
 a row would fit.
 
 Where the column tears from is a setting, so Jan can choose it by eye (17 Dec, his request; the
-default is still the middle until he answers #324). `columnHang` 1 hangs the pill from the top: it
-rests where the upper pill does (`is-hanging`, strm-ui), tears across its middle, the upper half
-stays and the lower one drops away. `columnBalance` shifts the upper half's own pull, as a share of
-the pull, in either mode: below 0 the lower half drags it down before the snap and goes as much
-further itself, so the neck stretches as far; above 0 the upper half tears away upward on energy of
-its own, and the snap comes sooner. Jan asked for one slider for both directions, "the balance of
-the masses"; it is not strictly a mass, since the stretch is kept on the drag side and added to on
-the other, which is what each of his two pictures describes. A row ignores both.
+default was the middle then; since #329 the column plays Jan's set, in which it hangs). `columnHang`
+1 hangs the pill from the top: it rests where the upper pill does (`is-hanging`, strm-ui), tears
+across its middle, the upper half stays and the lower one drops away. `columnBalance` shifts the
+upper half's own pull, as a share of the pull, in either mode: below 0 the lower half drags it down
+before the snap and goes as much further itself, so the neck stretches as far; above 0 the upper
+half tears away upward on energy of its own, and the snap comes sooner. Jan asked for one slider for
+both directions, "the balance of the masses"; it is not strictly a mass, since the stretch is kept
+on the drag side and added to on the other, which is what each of his two pictures describes. A row
+ignores both.
 
 **A lab is a page of the site** (_default_, then ADR 0017): real tokens, real components, the
 settings as one flat record with a slider, a phase and an explanation each, and JSON out and in. The
@@ -168,8 +170,8 @@ a pointer user expects to do something. With the decision above, holding is a sl
 action, and a quick click is unchanged.
 
 **Not changed.** The split's own motion and defaults, the merge, the keyboard (Space and Enter stay
-as ADR 0018 has them), a reader's synthesized press (shorter than 10 ms, it follows the link), and
-reduced motion (no strain, no creak).
+as ADR 0018 has them), a reader's synthesized press (shorter than 10 ms, it follows the link; that
+rule went the next day, ADR 0018 as amended), and reduced motion (no strain, no creak).
 
 **Cost.** The cover's script grows by 2.3 KB gzip (6.7 KB raw).
 
@@ -311,7 +313,8 @@ preview: the waits 40% shorter (#404), and no waiting for the visitor to be idle
 
 1. Everything Jan has not seen in motion: the second build was reviewed on stills and numbers.
 2. The hint runs under a pointer that is on the pill, moving or not: only a press ends it.
-3. What a phone should say after "pssst…", where holding does nothing.
+3. What a phone should say after "pssst…", where holding does nothing. Closed on 19 Dec: a finger
+   strains too ("The release", above), so a phone says "hold me!" as well.
 4. Settings for the spring in the lab, when Jan wants them.
 
 ## Open
