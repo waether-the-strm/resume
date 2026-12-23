@@ -35,7 +35,7 @@ async function landOn(page: Page, id: string) {
 }
 
 /** A fast finger: large steps, no pause, so Chromium keeps a fling after the lift. */
-async function fling(page: Page, distance: number) {
+async function fling(page: Page, distance: number, stepPx = 48) {
   const client = await page.context().newCDPSession(page)
   const height = page.viewportSize()?.height ?? 664
   const x = Math.round((page.viewportSize()?.width ?? 390) / 2)
@@ -43,7 +43,7 @@ async function fling(page: Page, distance: number) {
   const travel = Math.min(Math.abs(distance), height - margin * 2)
   const startY = distance > 0 ? height - margin : margin
   const endY = distance > 0 ? startY - travel : startY + travel
-  const steps = Math.max(4, Math.round(travel / 48))
+  const steps = Math.max(3, Math.round(travel / stepPx))
   const point = (y: number) => [{ x, y: Math.round(y), id: 0 }]
   try {
     await client.send("Input.dispatchTouchEvent", {
@@ -65,23 +65,48 @@ async function holdId(page: Page): Promise<string> {
   return row.hold < 0 ? "travel" : (row.placed[row.hold]?.id ?? "travel")
 }
 
+/** Start recording the highest scroll position, one sample per frame, inside the page. */
+async function recordPeak(page: Page) {
+  await page.evaluate(() => {
+    const win = window as unknown as { __peakY: number; __peakOn: boolean }
+    win.__peakY = window.scrollY
+    win.__peakOn = true
+    const frame = () => {
+      win.__peakY = Math.max(win.__peakY, window.scrollY)
+      if (win.__peakOn) requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  })
+}
+
+/** Stop recording; the peak as screens from the top of the track. */
+async function readPeak(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const win = window as unknown as { __peakY: number; __peakOn: boolean }
+    win.__peakOn = false
+    const track = document.querySelector(".track")
+    const stage = document.querySelector(".stage")
+    if (!(track instanceof HTMLElement) || !(stage instanceof HTMLElement)) return 0
+    const origin = track.getBoundingClientRect().top + window.scrollY
+    return (win.__peakY - origin) / stage.offsetHeight
+  })
+}
+
 /**
  * Fling until the momentum has crossed `cardId`. A short fling that never reaches the card
- * is not the skip this issue is about; one that crosses it must still land on it.
+ * is not the skip this issue is about; one that crosses it must still land on it. Each attempt
+ * flings harder than the last (further, in bigger steps, so the finger is faster at the lift),
+ * from a fresh page, because a machine's synthetic fling can be weaker than CI's.
  */
 async function flingAcross(page: Page, fromId: string, cardId: string, distance: number) {
   const card = await stopById(page, cardId)
   for (let attempt = 0; attempt < 5; attempt++) {
+    if (attempt > 0) await openTour(page)
     await landOn(page, fromId)
-    const pending = fling(page, distance)
-    let peak = 0
-    const started = Date.now()
-    while (Date.now() - started < 700) {
-      peak = Math.max(peak, (await placed(page)).screens)
-      await page.waitForTimeout(30)
-    }
-    await pending
+    await recordPeak(page)
+    await fling(page, distance + attempt * 120, 48 + attempt * 24)
     await settle(page)
+    const peak = await readPeak(page)
     // The calm after a fling, so a later programmatic land is not pulled back.
     await page.waitForTimeout(500)
     if (peak > card.to) {
