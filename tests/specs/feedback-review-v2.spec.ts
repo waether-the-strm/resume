@@ -285,6 +285,75 @@ test.describe("at 390", () => {
     await expect(page).toHaveURL(/#note-sub-bo-0001$/)
     await expect(page.locator(".fr-card.is-current")).toHaveAttribute("data-session", "fixture-bo")
   })
+
+  test("the pager's buttons are the topmost thing at their centre all down a long note (#243)", async ({
+    page,
+  }) => {
+    await serve(page)
+    await page.getByRole("button", { name: "One by one" }).click()
+    await page.evaluate(() => {
+      location.hash = "#note-sub-ada-0001"
+    })
+    await expect(page.locator(".fr-card.is-current")).toHaveAttribute("data-session", "fixture-ada")
+    const misses = await page.evaluate(async () => {
+      const card = document.querySelector(".fr-card.is-current")
+      const pager = document.querySelector("#pager")
+      if (!card || !pager) throw new Error("no card or pager")
+      const out: string[] = []
+      const cardTop = card.getBoundingClientRect().top + window.scrollY
+      const cardBottom = card.getBoundingClientRect().bottom + window.scrollY
+      for (let y = cardTop; y < cardBottom; y += 40) {
+        window.scrollTo(0, y)
+        await new Promise((r) => requestAnimationFrame(() => r(null)))
+        for (const step of ["-1", "1"]) {
+          const button = pager.querySelector(`[data-step="${step}"]`)
+          if (!button) throw new Error("no button")
+          const b = button.getBoundingClientRect()
+          const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+          if (!(hit === button || button.contains(hit))) {
+            out.push(`${Math.round(y)}:${step}:${hit?.className ?? hit?.tagName}`)
+          }
+        }
+      }
+      return out
+    })
+    expect(misses).toEqual([])
+  })
+})
+
+test.describe("at 1280", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false })
+
+  test("the pager's buttons are the topmost thing at their centre in a long note (#243)", async ({
+    page,
+  }) => {
+    await serve(page)
+    await page.getByRole("button", { name: "One by one" }).click()
+    await page.evaluate(() => {
+      location.hash = "#note-sub-ada-0001"
+    })
+    await expect(page.locator(".fr-card.is-current")).toHaveAttribute("data-session", "fixture-ada")
+    await page.evaluate(() => {
+      const summary = document.querySelector(".fr-card.is-current details.fr-context summary")
+      const pager = document.querySelector("#pager")
+      if (!summary || !pager) throw new Error("no summary or pager")
+      const s = summary.getBoundingClientRect()
+      const p = pager.getBoundingClientRect()
+      window.scrollBy(0, s.top + s.height / 2 - (p.top + p.height / 2))
+    })
+    const hits = await page.evaluate(() =>
+      ["-1", "1"].map((step) => {
+        const button = document.querySelector(`#pager [data-step="${step}"]`)
+        if (!button) throw new Error("no button")
+        const b = button.getBoundingClientRect()
+        const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+        return hit === button || button.contains(hit)
+      })
+    )
+    expect(hits).toEqual([true, true])
+    await page.getByRole("button", { name: "Previous" }).click()
+    await expect(page.locator(".fr-card.is-current")).toHaveAttribute("data-session", "fixture-bo")
+  })
 })
 
 // The Invitations view (#291). The page is the fixture and the API is answered here, so no
