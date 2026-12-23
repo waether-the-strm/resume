@@ -28,6 +28,13 @@ const fresh = {
   },
 }
 const expected = { notes: "3", invitations: "2", board: "5" }
+// What the endpoint serves: the same times, without the rows' keys (#568).
+const served = {
+  at: fresh.at,
+  times: Object.fromEntries(
+    Object.entries(fresh.times).map(([id, list]) => [id, list.map(([t]) => [t, ""])])
+  ),
+}
 
 const docs = ROOMS.find((r) => r.id === "docs")!
 
@@ -50,10 +57,11 @@ async function serveWorker(page: Page): Promise<void> {
   )
 }
 
-/** The rail's badges as a reader sees them: room id to the number shown, hidden ones left out. */
-async function badges(page: Page): Promise<Record<string, string>> {
+/** The badges as a reader sees them (the rail's, or the phone's sheet's): room id to the number
+ *  shown, hidden ones left out. */
+async function badges(page: Page, where = "#pf-rail"): Promise<Record<string, string>> {
   return page
-    .locator("#pf-rail [data-fresh]")
+    .locator(`${where} [data-fresh]`)
     .evaluateAll((chips) =>
       Object.fromEntries(
         chips
@@ -74,7 +82,7 @@ test.describe("the rail's badges on a built page (#508)", () => {
     let asked = 0
     await page.route(`**${FRESH_PATH}`, (route) => {
       asked += 1
-      return route.fulfill({ status: 200, json: { at: fresh.at, times: fresh.times } })
+      return route.fulfill({ status: 200, json: served })
     })
     await page.goto(docs.path)
     await expect(page.locator("html.js")).toBeAttached()
@@ -92,7 +100,11 @@ test.describe("the rail's badges on a built page (#508)", () => {
     }
   })
 
-  test("a refusal or a failure draws no badge and opens no prompt", async ({ page }) => {
+  // That a refusal opens no password prompt is not shown here (a page's dialog event never sees
+  // the browser's prompt): it rests on the Worker's 401 carrying no challenge (private.test.ts).
+  test("a refusal or a failure draws no badge and throws no error", async ({ page }) => {
+    const errors: string[] = []
+    page.on("pageerror", (error) => errors.push(error.message))
     for (const answer of [
       { status: 401 },
       { status: 500 },
@@ -104,23 +116,16 @@ test.describe("the rail's badges on a built page (#508)", () => {
         asked += 1
         return route.fulfill({ contentType: "application/json", ...answer })
       })
-      const dialogs: string[] = []
-      page.on("dialog", (dialog) => {
-        dialogs.push(dialog.type())
-        void dialog.dismiss()
-      })
       await page.goto("/lab/")
       await expect.poll(() => asked).toBe(1)
       await page.waitForTimeout(200)
       expect(await badges(page), String(answer.status)).toEqual({})
-      expect(dialogs).toEqual([])
     }
+    expect(errors).toEqual([])
   })
 
   test("a built page does not count as having seen a room", async ({ page }) => {
-    await page.route(`**${FRESH_PATH}`, (route) =>
-      route.fulfill({ status: 200, json: { at: fresh.at, times: fresh.times } })
-    )
+    await page.route(`**${FRESH_PATH}`, (route) => route.fulfill({ status: 200, json: served }))
     await page.goto("/lab/")
     await expect.poll(() => badges(page)).toEqual(expected)
     const stored = await page.evaluate(() => [
@@ -128,5 +133,26 @@ test.describe("the rail's badges on a built page (#508)", () => {
       sessionStorage.getItem("strm-private-visit"),
     ])
     expect(stored).toEqual([null, null])
+  })
+})
+
+test.describe("the phone's sheet (#508)", () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test("a sheet opened before the answer shows the badges once it comes", async ({ page }) => {
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route(`**${FRESH_PATH}`, async (route) => {
+      await held
+      await route.fulfill({ status: 200, json: served })
+    })
+    await page.goto("/lab/")
+    await page.locator("[data-pf-menu]").click()
+    await expect(page.locator("#pf-sheet")).toBeVisible()
+    // The sheet's copy of the rail is in the document, its badges still hidden.
+    await expect(page.locator("#pf-sheet [data-fresh]").first()).toBeAttached()
+    expect(await badges(page, "#pf-sheet")).toEqual({})
+    release()
+    await expect.poll(() => badges(page, "#pf-sheet")).toEqual(expected)
   })
 })

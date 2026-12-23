@@ -133,8 +133,8 @@ async function route(
 
 /**
  * The rail's badges for a built page (the Lab, the Design system), which has no server to read
- * them (#508): the same data a Worker page carries in its `#pf-fresh`, read the same way for the
- * request's stage. The frame's script asks once per page view; it draws nothing when this fails.
+ * them (#508): the times a Worker page carries in its `#pf-fresh`, read the same way for the
+ * request's stage, without the rows' keys. The frame's script asks once per page view; it draws nothing when this fails.
  */
 async function freshJson(
   request: Request,
@@ -153,7 +153,16 @@ async function freshJson(
     report: options.report,
   })
   const fresh = data.fresh
-  return new Response(JSON.stringify({ at: fresh?.at, times: fresh?.times ?? {} }), {
+  // Times only. The keys name a note, a session or an invitation (an invitation's key is the
+  // secret in a tester's link); a built page never marks a row, so it never needs them and they
+  // do not travel further than the gated Worker pages that do (#568).
+  const times = Object.fromEntries(
+    Object.entries(fresh?.times ?? {}).map(([id, list]) => [
+      id,
+      list ? list.map(([t]): [string, string] => [t, ""]) : null,
+    ])
+  )
+  return new Response(JSON.stringify({ at: fresh?.at, times }), {
     headers: { "content-type": "application/json; charset=utf-8" },
   })
 }

@@ -89,13 +89,17 @@ belong on the Overview's tiles.
    (`worker/private-fresh.ts`), from what the page already read; each row carries `freshAttr(...)`
    (`data-fresh-at`, `data-fresh-key`); an arrow is a direct `.ui-expand__trigger` child. The
    frame's script (`lib/private-shell.ts`) does the rest; a room never writes its own "seen".
-5. **The same data in every room (#508).** A page that does not show a room's rows reads only what
-   its badge needs (`loadOverview`: `loadRailNotes`, the invitations, `BoardStore.recent`), never
-   the whole report. The board's badge, and the marks in its room, are the request's stage only
+5. **The same data in every room (#508).** A page that does not show a room's rows builds only what
+   its badge needs (`loadOverview`: `loadRailNotes`, the invitations, `BoardStore.recent`), not the
+   whole report: fewer rows returned and parsed, though D1 still scans the events table to find
+   them. The board's badge, and the marks in its room, are the request's stage only
    (`stageOf(url)`); the notes and the invitations have no stage yet (#441). A built page (the Lab,
    the Design system) has no data of its own: its frame asks `/_/api/fresh.json` once per page view
-   (`FRESH_PATH`), behind the gate. A refusal there carries no password challenge (a preview's built
-   pages are outside the gate), and a failure draws no badge. A built page never marks a room seen.
+   (`FRESH_PATH`), behind the gate. The endpoint carries the times only, never the rows' keys (an
+   invitation's key is the secret in a tester's link); only a gated Worker page's `#pf-fresh`
+   carries keys, for the room it is. A refusal there carries no password challenge (a preview's
+   built pages are outside the gate), and a failure draws no badge. A built page never marks a room
+   seen.
 6. Badges need JavaScript, so without it the rail has none; the Overview's totals stay readable.
 
 ## Adding a room

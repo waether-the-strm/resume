@@ -68,3 +68,80 @@ test("the rail reads the same notes and sessions as the whole report, from fewer
     .get() as { n: number }
   assert.equal(Number(sent.n), whole.notes.length + whole.legacy.length)
 })
+
+test("the rail agrees with the whole report on the rare shapes of a session", async () => {
+  const base = fixtureRows()
+  const note = base.find(
+    (r) => r.event === "feedback_submitted" && /"schemaVersion":2/.test(r.payload)
+  )!
+  let id = base.at(-1)!.id
+  const row = (at: string, event: string, session: string, payload: string): Row => ({
+    id: ++id,
+    received_at: at,
+    event,
+    session_id: session,
+    payload,
+  })
+  const notePayload = (session: string, submission: string) => {
+    const p = JSON.parse(note.payload) as Record<string, unknown>
+    return JSON.stringify({ ...p, sessionId: session, submissionId: submission })
+  }
+  const scroll = JSON.stringify({ type: "scroll_milestone", milestone: "words", depth: 0.2 })
+  const start = (session: string) =>
+    JSON.stringify({
+      ...JSON.parse(base.find((r) => r.event === "session_start")!.payload),
+      sessionId: session,
+    })
+  const extra: Row[] = [
+    // A note with no start row.
+    row("2026-12-20 09:00:00", "scroll_milestone", "edge-nostart-note", scroll),
+    row(
+      "2026-12-20 09:05:00",
+      "feedback_submitted",
+      "edge-nostart-note",
+      notePayload("edge-nostart-note", "edge-sub-1")
+    ),
+    // A start that is not the session's first row, and no note.
+    row("2026-12-20 10:00:00", "scroll_milestone", "edge-late-start", scroll),
+    row("2026-12-20 10:01:00", "session_start", "edge-late-start", start("edge-late-start")),
+    // A note that is neither v1 nor v2: neither a note nor a session without one.
+    row("2026-12-20 11:00:00", "session_start", "edge-v3", start("edge-v3")),
+    row(
+      "2026-12-20 11:01:00",
+      "feedback_submitted",
+      "edge-v3",
+      JSON.stringify({ schemaVersion: 3 })
+    ),
+    // A first row that cannot be read, nor can a JSON array: the session's time is its first
+    // row that can.
+    row("2026-12-20 12:00:00", "scroll_milestone", "edge-bad-first", "not json"),
+    row("2026-12-20 12:00:30", "scroll_milestone", "edge-bad-first", "[1, 2]"),
+    row("2026-12-20 12:01:00", "scroll_milestone", "edge-bad-first", scroll),
+  ]
+  const all = [...base, ...extra]
+  const db = sqliteD1()
+  const insert = db.raw.prepare(
+    "INSERT INTO events (id, received_at, event, session_id, payload) VALUES (?, ?, ?, ?, ?)"
+  )
+  for (const r of all) insert.run(r.id, r.received_at, r.event, r.session_id, r.payload)
+  const whole = buildReport(all, new Date(), fixtureConfig)
+  const rail = await loadRailNotes(db, fixtureConfig)
+  assert.deepEqual(
+    rail.notes,
+    whole.notes.map((n) => ({
+      submissionId: n.submissionId,
+      receivedAt: n.receivedAt,
+      inviteKey: n.inviteKey,
+    }))
+  )
+  assert.deepEqual(
+    rail.silent,
+    whole.silent.map((s) => ({ sessionId: s.sessionId, startedAt: s.startedAt }))
+  )
+  // Each case is really in the data, so the equality above is not empty.
+  assert.ok(rail.notes.some((n) => n.submissionId === "edge-sub-1"))
+  const silent = new Map(rail.silent.map((s) => [s.sessionId, s.startedAt]))
+  assert.equal(silent.get("edge-late-start"), "2026-12-20T10:01:00.000Z")
+  assert.equal(silent.get("edge-bad-first"), "2026-12-20T12:01:00.000Z")
+  assert.ok(!silent.has("edge-v3") && !silent.has("edge-nostart-note"))
+})

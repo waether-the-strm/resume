@@ -140,11 +140,17 @@ export interface RailNotes {
   silent: readonly { sessionId: string; startedAt: string }[]
 }
 
-/** Only the rows the rail needs: the starts, the notes, and each session's first row (its time
- *  when it has no start). Not the scroll, switch and follow-up rows a room's page reads. */
+/** Only the rows the rail needs: the starts, the notes, and each session's first row that
+ *  `buildReport` can read (a JSON object: its time is the session's when it has no start). Not
+ *  the scroll, switch and follow-up rows a room's page shows. It returns and parses fewer rows;
+ *  D1 still scans the table to find them. */
 export const RAIL_SELECT = `SELECT id, received_at, event, session_id, payload FROM events
   WHERE event IN ('session_start', 'feedback_submitted')
-  OR id IN (SELECT MIN(id) FROM events GROUP BY session_id)
+  OR id IN (
+    SELECT MIN(id) FROM events
+    WHERE CASE WHEN json_valid(payload) THEN json_type(payload) = 'object' ELSE 0 END
+    GROUP BY session_id
+  )
   ORDER BY id`
 
 /**
