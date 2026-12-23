@@ -153,7 +153,10 @@ test("Usage reads this stage's rows only, over the chosen period", async () => {
       await handlePrivate(basic("/_/usage/?device=phone"), ENV, { usage: store, now })
     ).text()
     assert.match(simple, /[1-9]\d* phone visits in the last 7 days · stage preview/)
-    assert.match(simple, /<nav class="ui-segs ui-segs--m ui-segs--secondary" aria-label="Device">/)
+    assert.match(
+      simple,
+      /<nav class="ui-segs ui-segs--m ui-segs--secondary us-seg" aria-label="Device">/
+    )
     assert.match(simple, /<pre id="us-brief"/)
     await handlePrivate(basic("/_/usage/?days=all"), ENV, { usage: store, now })
     assert.deepEqual(asked, [14, 180])
@@ -167,7 +170,7 @@ test("Usage reads this stage's rows only, over the chosen period", async () => {
     ).text()
     assert.match(tabbed, /[1-9]\d* desktop visits in the last 7 days · stage preview/)
     assert.match(tabbed, /aria-current="page">Game</)
-    assert.match(tabbed, /aria-current="page">Desktop</)
+    assert.match(tabbed, /aria-current="page" aria-label="Desktop"/)
     assert.match(tabbed, /Where the game catches/)
     assert.deepEqual(asked, [14, 180, 14])
   } finally {

@@ -46,6 +46,7 @@ import {
   taggedLink,
 } from "../lib/campaigns.ts"
 import { CAMPAIGNS, MEDIUMS, SOURCES } from "../lib/campaign-meanings.ts"
+import { DEVICE_PATHS, DEVICE_SVG } from "../lib/screen-icons.ts"
 
 /** The periods the room offers, as `?days=`. "all" is the store's whole window. */
 export const PERIODS = [
@@ -83,6 +84,34 @@ export interface UsagePageOptions {
   cap?: number
 }
 
+/** The head's filters, after the frame's and strm-ui's rules. Wide: as strm-ui draws compact
+ *  segments. Narrow (the room's column under 34rem, where the wide form no longer fits beside
+ *  the title: a phone, and a narrow window beside the rail): strm-ui's small size, by its values. */
+const HEAD_FILTERS = `
+.us-seg .us-seg__mark { inline-size: var(--segs-hit); padding-inline: 0; }
+/* Segments make everything inside an option transparent, to draw its words in two colours; a
+   mark is strokes, not words, so it takes its colours here. */
+.us-seg .ui-segs__track .us-seg__mark :is(svg, svg *) { color: var(--ink-mute); }
+.us-seg .ui-segs__track .us-seg__mark:is(:hover, [aria-current]) :is(svg, svg *) { color: var(--ink); }
+.us-seg__name { display: none; }
+/* Forced colours: an authored colour on an SVG is kept, so the marks take the system's; and the
+   chosen option, whose fill is forced away, gets a line. */
+@media (forced-colors: active) {
+  .us-seg .ui-segs__track .us-seg__mark :is(svg, svg *) { color: LinkText; }
+  .us-seg .ui-segs__item[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+@container (max-width: 34rem) {
+  .ui-segs.us-seg { --segs-hit: 24px; --segs-pad: calc(var(--space-hair) / 2); --segs-item-pad: var(--space-tight); --segs-radius: var(--radius-mark); font-size: var(--type-micro-size); }
+  .us-seg__name { display: inline; }
+  .us-seg-field { gap: var(--space-tight); }
+  /* The two filters stand closer, so both stay beside the title down to a 360 px screen. */
+  .pf-head__tools:has(.us-seg) { gap: var(--space-tight); }
+  .us-seg__unit { display: none; }
+  /* A target is never narrower than it is high ("7" alone would be). */
+  .us-seg .ui-segs__item { min-inline-size: var(--segs-hit); }
+}
+`
+
 /** The room's own rules, after the frame's. Tier-2 tokens only. */
 export const USAGE_STYLE = `
 .us-note { max-inline-size: 40rem; margin: 0 0 var(--space-base); color: var(--ink-mute); line-height: var(--type-body-leading); }
@@ -108,7 +137,7 @@ export const USAGE_STYLE = `
 .us-back { margin: 0 0 var(--space-base); }
 .us-days-ends { display: flex; justify-content: space-between; max-inline-size: 48rem; margin: var(--space-tight) 0 var(--space-base); color: var(--ink-mute); font-size: var(--type-micro-size); }
 .pf-main:has(> .us) { container-type: inline-size; }
-/* The tabs: plain links, one drawn at a time by the server. */
+${HEAD_FILTERS}/* The tabs: plain links, one drawn at a time by the server. */
 .us-tabs ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-base); margin: 0; padding: 0; list-style: none; border-block-end: 1px solid var(--line); }
 .us-tabs a { display: inline-block; padding: var(--space-snug) 0; border-block-end: 3px solid transparent; margin-block-end: -1px; color: var(--ink-mute); text-decoration: none; transition: color var(--motion-micro) var(--ease-out), border-color var(--motion-micro) var(--ease-out); }
 .us-tabs a:hover { color: var(--ink); }
@@ -232,19 +261,45 @@ function query(q: Query): string {
   return s ? `?${s}` : "?"
 }
 
-/** A filter of the room: strm-ui's segments as links, compact and secondary (a setting beside the
- *  content, not the choice of what the page is), named for assistive technology only: the
- *  options say what they are. Each address is a page, so the chosen one is `aria-current`. */
-function segments(
-  name: string,
-  options: { href: string; label: string; chosen: boolean }[]
-): string {
-  return `<nav class="ui-segs ui-segs--m ui-segs--secondary" aria-label="${esc(name)}"><div class="ui-segs__track">${options
-    .map(
-      (o) =>
-        `<a class="ui-segs__item" href="${esc(o.href)}"${o.chosen ? ` aria-current="page"` : ""}>${esc(o.label)}</a>`
-    )
+/** One option of a filter. `mark` is a drawing in place of the words, which stay as the link's
+ *  name; `short` and `unit` are the words in two parts ("7", " days"), the unit read on a wide
+ *  column only. */
+type Option = {
+  href: string
+  label: string
+  chosen: boolean
+  mark?: string | undefined
+  short?: string | undefined
+  unit?: string | undefined
+}
+
+/**
+ * A filter of the room's head: strm-ui's segments as links, secondary (a setting beside the
+ * content, not the choice of what the page is). Each address is a page, so the chosen option is
+ * `aria-current`. On a wide column it is compact and its options say what they are; on a narrow
+ * one it is small, loses the unit and may show `narrowLabel` before it, so both filters stand
+ * beside the title (HEAD_FILTERS below). Jan's choice of the two forms, 23 Dec 2026.
+ *
+ * Two things here are the room's own until strm-ui has them (#565): an option that is a
+ * mark, and a size that follows the column.
+ */
+function segments(name: string, options: Option[], narrowLabel = ""): string {
+  const group = `<nav class="ui-segs ui-segs--m ui-segs--secondary us-seg" aria-label="${esc(name)}"><div class="ui-segs__track">${options
+    .map((o) => {
+      // The name is an attribute, not hidden words: segments paint every glyph inside an option,
+      // a visually hidden one too.
+      const inner =
+        o.mark ??
+        (o.short !== undefined
+          ? `<span>${esc(o.short)}<span class="us-seg__unit">${esc(o.unit ?? "")}</span></span>`
+          : esc(o.label))
+      const named = o.mark || o.short !== undefined ? ` aria-label="${esc(o.label)}"` : ""
+      return `<a class="ui-segs__item${o.mark ? " us-seg__mark" : ""}" href="${esc(o.href)}"${o.chosen ? ` aria-current="page"` : ""}${named}${o.mark ? ` title="${esc(o.label)}"` : ""}>${inner}</a>`
+    })
     .join("")}</div></nav>`
+  return narrowLabel
+    ? `<div class="ui-segs-field ui-segs-field--beside us-seg-field"><span class="ui-segs-field__label us-seg__name" aria-hidden="true">${esc(narrowLabel)}</span>${group}</div>`
+    : group
 }
 
 function periods(days: number, keep: Omit<Query, "days"> = {}): string {
@@ -254,7 +309,10 @@ function periods(days: number, keep: Omit<Query, "days"> = {}): string {
       href: query({ ...keep, days: p.days }),
       label: p.label,
       chosen: p.days === days,
-    }))
+      short: String(p.days),
+      unit: " days",
+    })),
+    "Days"
   )
 }
 
@@ -877,6 +935,18 @@ const DEVICE_LABELS: Record<DeviceFilter, string> = {
   desktop: "Desktop",
 }
 
+/** The marks of the device switch: the phone and the desktop every part of the site draws
+ *  (lib/screen-icons.ts), and for all devices the two together, a phone before a screen. */
+const deviceMark = (paths: string): string =>
+  `<svg class="pf-ico" ${DEVICE_SVG} stroke-linejoin="round" aria-hidden="true" focusable="false">${paths}</svg>`
+const DEVICE_MARKS: Record<DeviceFilter, string> = {
+  all: deviceMark(
+    `<path d="M8.5 10.5h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1.25M4 13.5h3.5M5.75 10.5v3"/><rect x="10.25" y="6.5" width="4.25" height="8" rx="1"/>`
+  ),
+  phone: deviceMark(DEVICE_PATHS.phone),
+  desktop: deviceMark(DEVICE_PATHS.desktop),
+}
+
 /** Up to this many dots, one per visit; beyond it, a hundred dots, each one percent. */
 export const DOTS_MAX = 100
 
@@ -891,6 +961,7 @@ function deviceSwitch(
       href: query({ ...keep, days, device: d }),
       label: DEVICE_LABELS[d],
       chosen: d === device,
+      mark: DEVICE_MARKS[d],
     }))
   )
 }
@@ -1224,7 +1295,7 @@ function aiPart(brief: string): string {
  *  too: a filled dot against a hollow one, a ring, words. */
 export const SIMPLE_STYLE = `
 .pf-main:has(> .us) { container-type: inline-size; }
-.us > .pf-h2:first-child { margin-block-start: 0; }
+${HEAD_FILTERS}.us > .pf-h2:first-child { margin-block-start: 0; }
 .us-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-base); margin: 0; padding: 0; list-style: none; }
 @container (min-width: 52rem) { .us-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* Each card takes two rows of the list's grid (a subgrid): the sentences of a row share one

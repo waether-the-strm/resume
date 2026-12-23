@@ -149,7 +149,9 @@ for (const viewport of viewports) {
             await expect(tabs.locator('[aria-current="page"]')).toHaveText(tab.label)
             await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1)
             const device = page.getByRole("navigation", { name: "Device" })
-            await expect(device.locator('[aria-current="page"]')).toHaveText("All devices")
+            await expect(device.locator('[aria-current="page"]')).toHaveAccessibleName(
+              "All devices"
+            )
           }
           const results = await new AxeBuilder({ page }).analyze()
           expect(results.passes.length, "axe ran").toBeGreaterThan(0)
@@ -270,10 +272,73 @@ for (const viewport of viewports) {
       for (const { h, line } of lines) expect(Math.abs(h - line)).toBeLessThan(1)
     })
 
+    test("the head's filters: beside the title; words on a desktop, small on a phone", async ({
+      page,
+    }) => {
+      await open(page)
+      const title = await page.locator(".pf-title").boundingBox()
+      const period = page.getByRole("navigation", { name: "Period" })
+      const device = page.getByRole("navigation", { name: "Device" })
+      // Both filters stand in the title's row, at either width.
+      for (const group of [period, device]) {
+        const box = await group.boundingBox()
+        expect(box!.y).toBeLessThan(title!.y + title!.height)
+      }
+      // A device is a mark with its name; a period is named with its unit at either width.
+      const marks = await device.getByRole("link").all()
+      expect(marks).toHaveLength(3)
+      for (const [i, link] of marks.entries()) {
+        await expect(link).toHaveAccessibleName(["All devices", "Phone", "Desktop"][i]!)
+        await expect(link).toHaveText("")
+        expect((await link.boundingBox())!.width).toBeLessThanOrEqual(32)
+      }
+      // A mark is drawn: its strokes have a colour (segments make an option's content
+      // transparent), and the chosen one's differs from the others'. In both themes.
+      for (const theme of themes) {
+        await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme)
+        const strokes = await device
+          .locator(".ui-segs__item svg > *:first-child")
+          .evaluateAll((els) => els.map((el) => getComputedStyle(el).stroke))
+        for (const stroke of strokes) expect(stroke).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/)
+        expect(strokes[0], theme).not.toBe(strokes[1])
+        expect(strokes[1], theme).toBe(strokes[2])
+      }
+      // Every option is a target of 24 px or more, both ways.
+      for (const link of [...marks, ...(await period.getByRole("link").all())]) {
+        const box = await link.boundingBox()
+        expect(box!.width).toBeGreaterThanOrEqual(24)
+        expect(box!.height).toBeGreaterThanOrEqual(24)
+      }
+      // The focus ring is inside the option, where the scrolling track does not cut it.
+      await marks[0]!.focus()
+      await page.keyboard.press("Tab")
+      await expect(marks[1]!).toBeFocused()
+      expect(await marks[1]!.evaluate((el) => getComputedStyle(el).outlineOffset)).toBe("-2px")
+      await expect(period.getByRole("link", { name: "7 days" })).toHaveAttribute(
+        "aria-current",
+        "page"
+      )
+      const option = await period.getByRole("link", { name: "30 days" }).boundingBox()
+      const name = page.locator(".us-seg__name")
+      if (phone) {
+        // Small: 24 px high, the unit not drawn, "Days" before the numbers.
+        expect(option!.height).toBe(24)
+        expect(option!.width).toBeLessThan(40)
+        await expect(name).toBeVisible()
+        await expect(name).toHaveText("Days")
+        await expect(period.getByRole("link").first()).toHaveText("7", { useInnerText: true })
+      } else {
+        expect(option!.height).toBe(32)
+        expect(option!.width).toBeGreaterThan(60)
+        await expect(name).toBeHidden()
+        await expect(period.getByRole("link").first()).toHaveText("7 days")
+      }
+    })
+
     test("the device switch changes the cards and the counts", async ({ page }) => {
       await open(page)
       const device = page.getByRole("navigation", { name: "Device" })
-      await expect(device.locator('[aria-current="page"]')).toHaveText("All devices")
+      await expect(device.locator('[aria-current="page"]')).toHaveAccessibleName("All devices")
       const sentences = () => page.locator(".us-card__say").allTextContents()
       const all = await sentences()
       const allMeta = await page.locator(".pf-head__meta").textContent()
@@ -288,7 +353,7 @@ for (const viewport of viewports) {
       await device.getByRole("link", { name: "Phone" }).click()
       await expect(page).toHaveURL(/\?device=phone$/)
       await expect(where).toHaveCount(0)
-      await expect(device.locator('[aria-current="page"]')).toHaveText("Phone")
+      await expect(device.locator('[aria-current="page"]')).toHaveAccessibleName("Phone")
       await expect(page.locator(".pf-head__meta")).toContainText("phone visits")
       await expect(page.locator("svg.us-sk--phone").first()).toBeVisible()
       const phoneCards = await sentences()
@@ -303,7 +368,7 @@ for (const viewport of viewports) {
 
       await device.getByRole("link", { name: "Desktop" }).click()
       await expect(page).toHaveURL(/\?device=desktop$/)
-      await expect(device.locator('[aria-current="page"]')).toHaveText("Desktop")
+      await expect(device.locator('[aria-current="page"]')).toHaveAccessibleName("Desktop")
       await expect(page.locator("svg.us-sk--desktop").first()).toBeVisible()
       const desktopCards = await sentences()
       expect(desktopCards).not.toEqual(phoneCards)
@@ -358,7 +423,7 @@ for (const viewport of viewports) {
       const device = page.getByRole("navigation", { name: "Device" })
       await device.getByRole("link", { name: "Phone" }).click()
       await expect(page).toHaveURL(/\?days=30&device=phone&view=numbers&tab=game$/)
-      await expect(device.locator('[aria-current="page"]')).toHaveText("Phone")
+      await expect(device.locator('[aria-current="page"]')).toHaveAccessibleName("Phone")
       await expect(page.locator(".pf-head__meta")).toContainText("phone visits")
       await tabs.getByRole("link", { name: "Path" }).click()
       await expect(page).toHaveURL(/\?days=30&device=phone&view=numbers$/)
