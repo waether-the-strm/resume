@@ -54,11 +54,44 @@ test.describe("what the cover reports about its own use", () => {
 
   test("a visitor: the visit and the first sign of a person, in one batch", async ({ page }) => {
     await asVisitor(page)
+    // What the browser itself delivers before the test moves the mouse, heard as the tracker
+    // hears it. Once in CI a batch left with no input from the test (#462): if it happens again,
+    // the message names the event the tracker took for a person.
+    await page.addInitScript(() => {
+      const heard: string[] = []
+      ;(window as unknown as { heard: string[] }).heard = heard
+      for (const name of [
+        "pointerdown",
+        "pointermove",
+        "touchstart",
+        "keydown",
+        "wheel",
+        "scroll",
+      ]) {
+        addEventListener(
+          name,
+          (event) => {
+            if (!event.isTrusted || heard.length >= 5) return
+            const { pointerType, clientX, clientY, movementX, movementY } = event as PointerEvent
+            const where = clientX === undefined ? "" : ` at ${clientX},${clientY}`
+            const moved = movementX === undefined ? "" : `, moved ${movementX},${movementY}`
+            heard.push(
+              `${event.type} ${pointerType ?? ""}${where}${moved}, ${Math.round(event.timeStamp)} ms`
+            )
+          },
+          { capture: true, passive: true }
+        )
+      }
+    })
     const sent = batches(page)
     await page.goto(PATH)
     // Nothing goes before a person shows.
     await page.waitForTimeout(2_600)
-    expect(sent).toEqual([])
+    const heard = await page.evaluate(() => (window as unknown as { heard: string[] }).heard)
+    expect(
+      sent,
+      `before any input, the browser delivered: ${heard.join("; ") || "nothing"}`
+    ).toEqual([])
     const answered = page.waitForResponse((response) => response.url().endsWith(API))
     await page.mouse.move(200, 200)
     expect((await answered).status()).toBe(204)
