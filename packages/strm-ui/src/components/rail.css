@@ -168,11 +168,9 @@
   background: var(--rail-tick-hover);
 }
 
-/* Current wins over nearest and hover: the chapter on show stays the long tick. */
-.ui-rail__stop[aria-current="true"] .ui-rail__tick,
-.ui-rail__stop[aria-current="true"]:hover .ui-rail__tick,
-.ui-rail__stop[aria-current="true"]:focus-visible .ui-rail__tick,
-.ui-rail__stop[aria-current="true"].is-nearest .ui-rail__tick {
+/* Current wins over nearest and hover: the chapter on show stays the long tick. It has the
+   specificity of the rule above and comes after it, so it wins without restating the states. */
+.ui-rail__stop[aria-current="true"] .ui-rail__tick {
   --rail-tick-x: calc(var(--rail-tick-current) / var(--rail-tick));
   background: var(--accent);
 }
@@ -212,26 +210,22 @@
 
 /* The pulse multiplies the resting scale, so a wide tick grows from where it is. */
 @keyframes ui-rail-land {
-  0% {
+  0%,
+  100% {
     scale: var(--rail-tick-x, 1) 1;
   }
   35% {
     scale: calc(var(--rail-tick-x, 1) * var(--rail-land-scale)) 1;
   }
-  100% {
-    scale: var(--rail-tick-x, 1) 1;
-  }
 }
 
 @keyframes ui-rail-land-dot {
-  0% {
+  0%,
+  100% {
     scale: 1;
   }
   35% {
     scale: var(--rail-land-dot-scale);
-  }
-  100% {
-    scale: 1;
   }
 }
 
