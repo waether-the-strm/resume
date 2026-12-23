@@ -57,14 +57,20 @@ test("what to look at: cards, the path, the brief, the switches", () => {
     /^Read 19 Dec 2026, 14:00 \(Oslo\) · \d+ visits in the last 7 days · stage production$/
   )
   // The period and the device, each a nav with the current one marked; links keep the other.
-  assert.match(tools, /<nav class="ui-segs ui-segs--m ui-segs--secondary" aria-label="Period">/)
-  assert.match(tools, /<nav class="ui-segs ui-segs--m ui-segs--secondary" aria-label="Device">/)
-  assert.match(tools, /href="\?" aria-current="page">7 days</)
-  assert.match(tools, /href="\?" aria-current="page">All devices</)
-  assert.match(tools, /href="\?device=phone">Phone</)
+  assert.match(
+    tools,
+    /<nav class="ui-segs ui-segs--m ui-segs--secondary us-seg" aria-label="Period">/
+  )
+  assert.match(
+    tools,
+    /<nav class="ui-segs ui-segs--m ui-segs--secondary us-seg" aria-label="Device">/
+  )
+  assert.match(tools, /href="\?" aria-current="page" aria-label="7 days"/)
+  assert.match(tools, /href="\?" aria-current="page" aria-label="All devices"/)
+  assert.match(tools, /href="\?device=phone" aria-label="Phone"/)
   const phone = simple("phone")
-  assert.match(phone.tools, /href="\?days=30&amp;device=phone">30 days</)
-  assert.match(phone.tools, /href="\?device=phone" aria-current="page">Phone</)
+  assert.match(phone.tools, /href="\?days=30&amp;device=phone" aria-label="30 days"/)
+  assert.match(phone.tools, /href="\?device=phone" aria-current="page" aria-label="Phone"/)
   assert.match(phone.meta, /\d+ phone visits in the last 7 days/)
 
   const cards = body.match(/<li class="us-card">/g) ?? []
@@ -199,9 +205,12 @@ test("all the numbers: four tabs, one drawn; links keep the tab, the period and 
     "Read 19 Dec 2026, 14:00 (Oslo) · 216 visits in the last 30 days · stage production"
   )
   assert.match(tools, /href="\?days=30&amp;view=numbers" aria-current="page"/)
-  assert.match(tools, /href="\?view=numbers">7 days</)
-  assert.match(tools, /href="\?days=30&amp;view=numbers" aria-current="page">All devices</)
-  assert.match(tools, /href="\?days=30&amp;device=phone&amp;view=numbers">Phone</)
+  assert.match(tools, /href="\?view=numbers" aria-label="7 days"/)
+  assert.match(
+    tools,
+    /href="\?days=30&amp;view=numbers" aria-current="page" aria-label="All devices"/
+  )
+  assert.match(tools, /href="\?days=30&amp;device=phone&amp;view=numbers" aria-label="Phone"/)
   assert.match(body, /<p class="us-back"><a href="\?days=30">Back to what to look at<\/a><\/p>/)
   assert.match(body, /<nav class="us-tabs" aria-label="Sections">/)
   assert.match(body, /href="\?days=30&amp;view=numbers" aria-current="page">Path</)
@@ -224,9 +233,12 @@ test("all the numbers: four tabs, one drawn; links keep the tab, the period and 
   const game = numbers("game", "phone")
   assert.match(
     game.tools,
-    /href="\?days=30&amp;device=phone&amp;view=numbers&amp;tab=game" aria-current="page">30 days</
+    /href="\?days=30&amp;device=phone&amp;view=numbers&amp;tab=game" aria-current="page" aria-label="30 days"/
   )
-  assert.match(game.tools, /href="\?days=30&amp;view=numbers&amp;tab=game">All devices</)
+  assert.match(
+    game.tools,
+    /href="\?days=30&amp;view=numbers&amp;tab=game" aria-label="All devices"/
+  )
   assert.match(game.body, /<p class="us-back"><a href="\?days=30&amp;device=phone">Back/)
   assert.match(game.meta, /\d+ phone visits in the last 30 days/)
   assert.match(game.body, /aria-current="page">Game</)
