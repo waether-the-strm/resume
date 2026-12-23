@@ -4,9 +4,7 @@
 import type { Stage } from "./stops.ts"
 
 export type Frozen =
-  | { kind: "live" }
-  | { kind: "card" }
-  | { kind: "moment"; stage: Stage; t: number }
+  { kind: "live" } | { kind: "card" } | { kind: "moment"; stage: Stage; t: number }
 
 /** Reads the contract from a query string. Anything unreadable means live. */
 export function parseFrozen(search: string): Frozen {

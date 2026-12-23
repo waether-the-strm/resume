@@ -103,8 +103,7 @@ export interface KeyPattern {
 
 /** What a binding does once it matches. `step` is one stop; `cancel` stops a glide. */
 export type BindingAction =
-  | { readonly type: "step"; readonly direction: 1 | -1 }
-  | { readonly type: "cancel" }
+  { readonly type: "step"; readonly direction: 1 | -1 } | { readonly type: "cancel" }
 
 /** Which interface string fills the description of a hint row. */
 export type HintSlot = "next" | "previous"

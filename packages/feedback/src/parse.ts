@@ -8,8 +8,7 @@ import { MAX_BODY, parseV1, type TelemetryEventV1 } from "./schema-v1.ts"
 import { parseV2, type TelemetryEventV2 } from "./schema-v2.ts"
 
 export type FeedbackEvent =
-  | { version: 1; event: TelemetryEventV1 }
-  | { version: 2; event: TelemetryEventV2 }
+  { version: 1; event: TelemetryEventV1 } | { version: 2; event: TelemetryEventV2 }
 
 /**
  * Validates one object. No `schemaVersion` means v1 (the rows written before versions
