@@ -113,6 +113,17 @@ labelled `delegable`. Their contract is `AGENTS.md`.
 - The reading of a delegated pull request can go to a subagent on a cheaper model, briefed with the
   issue, `AGENTS.md` and what changed on `rebuild` since the branch was cut. The decision to merge
   stays with the lead session.
+- **Several agents at once on one machine** (23 Dec 2026): each brief gives the agent its own
+  worktree cut from `origin/rebuild`, its own `E2E_PORT` (Playwright serves on 4333 and reuses a
+  server it finds there, so two worktrees on one port test each other's build), and its own scratch
+  folder (two wrote a pull request's description to the same file name, and one pull request showed
+  the other's text). One Playwright command at a time in a `tests/` folder: a second wipes the
+  first's `test-results`. Times measured while five suites run are not times; say so in the report.
+- **A review that measures finds what a reading does not:** ask the reviewer to run the new test on
+  its own machine and to compare the built output with the base's, not only to read the diff. A test
+  that passes only on CI's machine is found this way (#342).
+- **Start a release before merging what should not be in it.** A Release run works on the commit it
+  was started from; later merges wait for the next one.
 
 ## Several agents on one integration branch
 
