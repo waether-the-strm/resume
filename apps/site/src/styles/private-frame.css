@@ -68,6 +68,11 @@ html.pf-doc :focus-visible,
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
+/* Segments scroll inside their frame, which would cut a ring drawn outside an option: the ring
+   goes inside, as strm-ui draws it (the rule above outranks the primitive's own). */
+html.pf-doc .ui-segs__item:focus-visible {
+  outline-offset: -2px;
+}
 /* The main column takes the focus only as a target (the skip link, a script moving the focus
    back), never as a control: it draws no ring round the whole view (Jan, 22 Dec). Its links,
    buttons and cards keep theirs. */

@@ -85,7 +85,8 @@ export interface UsagePageOptions {
 }
 
 /** The head's filters, after the frame's and strm-ui's rules. Wide: as strm-ui draws compact
- *  segments. Narrow (the room's column under 40rem): strm-ui's small size, by its values. */
+ *  segments. Narrow (the room's column under 34rem, where the wide form no longer fits beside
+ *  the title: a phone, and a narrow window beside the rail): strm-ui's small size, by its values. */
 const HEAD_FILTERS = `
 .us-seg .us-seg__mark { inline-size: var(--segs-hit); padding-inline: 0; }
 /* Segments make everything inside an option transparent, to draw its words in two colours; a
@@ -93,11 +94,21 @@ const HEAD_FILTERS = `
 .us-seg .ui-segs__track .us-seg__mark :is(svg, svg *) { color: var(--ink-mute); }
 .us-seg .ui-segs__track .us-seg__mark:is(:hover, [aria-current]) :is(svg, svg *) { color: var(--ink); }
 .us-seg__name { display: none; }
-@container (max-width: 40rem) {
+/* Forced colours: an authored colour on an SVG is kept, so the marks take the system's; and the
+   chosen option, whose fill is forced away, gets a line. */
+@media (forced-colors: active) {
+  .us-seg .ui-segs__track .us-seg__mark :is(svg, svg *) { color: LinkText; }
+  .us-seg .ui-segs__item[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+@container (max-width: 34rem) {
   .ui-segs.us-seg { --segs-hit: 24px; --segs-pad: calc(var(--space-hair) / 2); --segs-item-pad: var(--space-tight); --segs-radius: var(--radius-mark); font-size: var(--type-micro-size); }
   .us-seg__name { display: inline; }
   .us-seg-field { gap: var(--space-tight); }
+  /* The two filters stand closer, so both stay beside the title down to a 360 px screen. */
+  .pf-head__tools:has(.us-seg) { gap: var(--space-tight); }
   .us-seg__unit { display: none; }
+  /* A target is never narrower than it is high ("7" alone would be). */
+  .us-seg .ui-segs__item { min-inline-size: var(--segs-hit); }
 }
 `
 

@@ -290,9 +290,30 @@ for (const viewport of viewports) {
       for (const [i, link] of marks.entries()) {
         await expect(link).toHaveAccessibleName(["All devices", "Phone", "Desktop"][i]!)
         await expect(link).toHaveText("")
-        await expect(link.locator("svg")).toBeVisible()
         expect((await link.boundingBox())!.width).toBeLessThanOrEqual(32)
       }
+      // A mark is drawn: its strokes have a colour (segments make an option's content
+      // transparent), and the chosen one's differs from the others'. In both themes.
+      for (const theme of themes) {
+        await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme)
+        const strokes = await device
+          .locator(".ui-segs__item svg > *:first-child")
+          .evaluateAll((els) => els.map((el) => getComputedStyle(el).stroke))
+        for (const stroke of strokes) expect(stroke).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/)
+        expect(strokes[0], theme).not.toBe(strokes[1])
+        expect(strokes[1], theme).toBe(strokes[2])
+      }
+      // Every option is a target of 24 px or more, both ways.
+      for (const link of [...marks, ...(await period.getByRole("link").all())]) {
+        const box = await link.boundingBox()
+        expect(box!.width).toBeGreaterThanOrEqual(24)
+        expect(box!.height).toBeGreaterThanOrEqual(24)
+      }
+      // The focus ring is inside the option, where the scrolling track does not cut it.
+      await marks[0]!.focus()
+      await page.keyboard.press("Tab")
+      await expect(marks[1]!).toBeFocused()
+      expect(await marks[1]!.evaluate((el) => getComputedStyle(el).outlineOffset)).toBe("-2px")
       await expect(period.getByRole("link", { name: "7 days" })).toHaveAttribute(
         "aria-current",
         "page"
