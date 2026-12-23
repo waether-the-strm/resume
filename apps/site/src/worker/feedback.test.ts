@@ -552,3 +552,33 @@ test("without JavaScript a note body is open and not inert", () => {
   assert.ok(!html.includes('id="note-sub-ada-0001-body" inert'))
   assert.match(html, /id="note-sub-ada-0001-body"/)
 })
+
+test("the board room marks, and its badge counts, only the request's stage's times (#508)", async () => {
+  const at = new Date().toISOString()
+  const board = memoryBoard([
+    { name: "Prod", ms: 12_000, at, stage: "production", hidden: false },
+    { name: "Prev", ms: 11_000, at, stage: "preview", hidden: false },
+  ])
+  const page = async (host: string) =>
+    (
+      await handleFeedback(get("/_/game/board/", basic(PASSWORD), host), env(), {
+        ...opts(),
+        board,
+      })
+    ).text()
+  for (const [host, mine, other] of [
+    ["strm.dev", 1, 2],
+    ["pr-1-strm-dev.example.workers.dev", 2, 1],
+  ] as const) {
+    const html = await page(host)
+    // Both stages' times are listed; only this stage's can be new.
+    assert.match(html, new RegExp(`data-board="${mine}" data-fresh-at=`), host)
+    assert.match(html, new RegExp(`data-board="${other}">`), host)
+    const data = JSON.parse(/id="pf-fresh">(.*?)<\/script>/.exec(html)?.[1] ?? "null")
+    assert.deepEqual(
+      data.times.board.map(([, key]: [string, string]) => key),
+      [`board:${mine}`],
+      host
+    )
+  }
+})

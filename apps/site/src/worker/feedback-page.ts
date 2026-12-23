@@ -63,7 +63,7 @@ import {
 } from "./feedback-page/status.ts"
 import { renderMatrix, variantsScript, variantsStyle } from "./feedback-page/variants.ts"
 import { boardScript, boardStyle, renderBoard } from "./feedback-page/board.ts"
-import type { BoardEntry } from "./board.ts"
+import type { BoardEntry, BoardTime, Stage } from "./board.ts"
 import { ROOMS } from "../lib/private-rooms.ts"
 import { renderFrame, type Fresh } from "./private-frame.ts"
 import { freshOf } from "./private-fresh.ts"
@@ -96,6 +96,12 @@ export interface PageOptions {
   invites?: InviteView[] | null | undefined
   /** The game's board, every stage, hidden too. `null` when it could not be read. */
   board?: BoardEntry[] | null | undefined
+  /** The stage of the request: the board's badge counts, and its room marks, only this stage's
+   *  times (#508). None: every stage's (a test that renders a page by itself). */
+  stage?: Stage | undefined
+  /** This stage's newest visible times, read for the rail's badge (`BoardStore.recent`). None:
+   *  taken from `board`. `null`: could not be read. */
+  boardTimes?: BoardTime[] | null | undefined
   /** What the rail's badges count (#545). By default, read from this page's own data. */
   fresh?: Fresh
   /** The request's address (the frame's breadcrumb and prefix); defaults to the room's own. */
@@ -151,7 +157,14 @@ function pageFresh(
       : room === "invites"
         ? view !== "revoked" && view !== "deleted"
         : true
-  const board = options.board === undefined ? null : options.board
+  const board =
+    options.boardTimes !== undefined
+      ? options.boardTimes
+      : options.board
+        ? options.board.filter(
+            (e) => !e.hidden && (options.stage === undefined || e.stage === options.stage)
+          )
+        : null
   return freshOf({ report, invites, board }, new Date(report.generatedAt), whole)
 }
 
@@ -201,7 +214,7 @@ ${CONFIRM_DIALOG}
       ...common,
       meta: `${readAt(report)}${shown}`,
       body: `<div class="fr">
-${renderBoard(board)}
+${renderBoard(board, options.stage)}
 ${CONFIRM_DIALOG}
 </div>`,
       script: `${SCRIPT_HEAD}\n${sharedScriptMotion}\n\n${boardScript}`,

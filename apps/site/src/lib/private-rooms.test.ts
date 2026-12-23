@@ -6,10 +6,17 @@ import {
   ROOMS,
   crumbs,
   refLinks,
-  roomByPath,
   roomHref,
   roomsInGroup,
+  type Room,
 } from "./private-rooms.ts"
+
+/** The room at a path, ignoring a room's `#anchor`: a test's way to name a room (no page needs
+ *  it, #508). */
+function roomByPath(pathname: string): Room | undefined {
+  const bare = pathname.length > 1 && !pathname.endsWith("/") ? `${pathname}/` : pathname
+  return ROOMS.find((room) => room.path.split("#")[0] === bare)
+}
 
 test("room ids and paths are unique", () => {
   assert.equal(new Set(ROOMS.map((r) => r.id)).size, ROOMS.length)
@@ -36,7 +43,7 @@ test("a room that is not live says where it is tracked; every room has one sente
   for (const item of FOOT) assert.ok(item.ref && item.status === "planned", item.id)
 })
 
-test("roomByPath finds a room by its path, with or without the slash, ignoring anchors", () => {
+test("a room is found by its path, with or without the slash, ignoring anchors", () => {
   assert.equal(roomByPath("/_/")?.id, "overview")
   assert.equal(roomByPath("/_/feedback")?.id, "notes")
   assert.equal(roomByPath("/_/feedback/")?.id, "notes")

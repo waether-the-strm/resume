@@ -247,12 +247,6 @@ export function roomHref(room: Room, prefix: "" | "/_" = ""): string {
   return room.page ? `${prefix}${room.path}` : room.path
 }
 
-/** The room a pathname belongs to, ignoring a room's `#anchor`; the first room with that path. */
-export function roomByPath(pathname: string): Room | undefined {
-  const bare = pathname.length > 1 && !pathname.endsWith("/") ? `${pathname}/` : pathname
-  return ROOMS.find((room) => room.path.split("#")[0] === bare)
-}
-
 export function roomsInGroup(id: GroupId): Room[] {
   return ROOMS.filter((room) => room.group === id)
 }

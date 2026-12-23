@@ -1,7 +1,7 @@
 // The game's shared board in the panel (#317, ADR 0021): every saved time, fastest first, by
 // stage, in the rows of the quiet lists. Hide takes a time off the board; it stays on record.
 
-import type { BoardEntry } from "../board.ts"
+import type { BoardEntry, Stage } from "../board.ts"
 import { shortDate } from "./codes.ts"
 import { esc } from "./shared.ts"
 import { freshAttr, freshKey } from "../private-fresh.ts"
@@ -16,8 +16,9 @@ const screenOf = (e: BoardEntry): string => {
 }
 
 /** The Board room's body (`null` when the board could not be read: it says so). The room is the
- *  section: no fold and no heading repeating the title; the count is in the head's line. */
-export function renderBoard(entries: BoardEntry[] | null): string {
+ *  section: no fold and no heading repeating the title; the count is in the head's line. Only
+ *  the times of `stage` can be marked new, as the rail's badge counts only those (#508). */
+export function renderBoard(entries: BoardEntry[] | null, stage?: Stage): string {
   if (entries === null) {
     return `<section class="fr-room fr-board">
   <p class="fr-meta">The game's board could not be read (are migrations 0004 and 0006 applied?).</p>
@@ -32,7 +33,7 @@ export function renderBoard(entries: BoardEntry[] | null): string {
     .map(
       (
         e
-      ) => `<li class="fr-board-row fr-quiet-row" data-board="${e.id}"${e.hidden ? " data-hidden" : freshAttr(e.at, freshKey.board(e.id))}>
+      ) => `<li class="fr-board-row fr-quiet-row" data-board="${e.id}"${e.hidden ? " data-hidden" : stage === undefined || e.stage === stage ? freshAttr(e.at, freshKey.board(e.id)) : ""}>
     <span class="fr-name">${esc(e.name)}</span>
     <span class="fr-board-time">${seconds(e.ms)}</span>
     <span class="fr-quiet-fav">${esc(e.stage)} · ${esc(screenOf(e))}</span>

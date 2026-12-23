@@ -42,10 +42,8 @@ test("the badges' data: notes and sessions without a note, testers' steps, visib
         silent: [{ startedAt: "2026-12-21 11:00:00", sessionId: "s1" }],
       },
       invites: [invite({ firstSeenAt: "2026-12-20 10:00:00" }), invite({ key: "BBBBBB" })],
-      board: [
-        { hidden: false, at: "2026-12-19 10:00:00", id: 7 },
-        { hidden: true, at: "2026-12-19 11:00:00", id: 8 },
-      ],
+      // The board's visible times of this stage: the query leaves the hidden ones out (#508).
+      board: [{ at: "2026-12-19 10:00:00", id: 7 }],
     },
     NOW
   )

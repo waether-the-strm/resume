@@ -102,13 +102,60 @@ test("a failed read is a dash and 'could not read', never a failed page", async 
   const response = await handlePrivate(basic("/_/"), ENV, {
     report: boom,
     invites: { ...memoryInvites(), list: boom },
-    board: { ...memoryBoard(), all: boom },
+    board: { ...memoryBoard(), countSince: boom, recent: boom },
   })
   assert.equal(response.status, 200)
   const html = await response.text()
   assert.match(html, /data-count-value="notesWeek">–</)
   assert.match(html, /notes in the last 7 days: could not read/)
   assert.match(html, /data-count-value="boardWeek">–</)
+})
+
+test("the built pages' badges: the same data as a Worker page, behind the gate (#508)", async () => {
+  const now = new Date()
+  const report = buildReport(fixtureRows(), now, fixtureConfig)
+  const board = memoryBoard([
+    { name: "Ada", ms: 12_000, at: now.toISOString(), stage: "preview", hidden: false },
+    { name: "Prod", ms: 11_000, at: now.toISOString(), stage: "production", hidden: false },
+  ])
+  const options = { report: async () => report, invites: memoryInvites(), board }
+  const page = await (await handlePrivate(basic("/_/docs/"), ENV, options)).text()
+  const inPage = JSON.parse(/id="pf-fresh">(.*?)<\/script>/.exec(page)?.[1] ?? "null")
+  const response = await handlePrivate(basic("/_/api/fresh.json"), ENV, options)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get("cache-control"), "private, no-store")
+  assert.match(response.headers.get("content-type") ?? "", /application\/json/)
+  const served = await response.json()
+  assert.deepEqual(served.times, inPage.times)
+  // The preview's time only, and never a name.
+  assert.deepEqual(
+    served.times.board.map(([, key]: [string, string]) => key),
+    ["board:1"]
+  )
+  assert.doesNotMatch(JSON.stringify(served), /Ada|Prod/)
+  assert.ok(served.times.notes.length > 0)
+
+  // Without the password: refused, with no challenge, so a public page's script never opens the
+  // browser's password prompt.
+  for (const request of [
+    new Request("https://pr-1-strm-dev.example.workers.dev/_/api/fresh.json"),
+    new Request("https://pr-1-strm-dev.example.workers.dev/_/api/fresh.json", {
+      headers: { authorization: `Basic ${btoa("jan:wrong")}` },
+    }),
+  ]) {
+    const refused = await handlePrivate(request, ENV, options)
+    assert.equal(refused.status, 401)
+    assert.equal(refused.headers.get("www-authenticate"), null)
+    assert.equal(await refused.text(), "")
+  }
+  // A room still challenges.
+  const room = await handlePrivate(
+    new Request("https://pr-1-strm-dev.example.workers.dev/_/docs/"),
+    ENV,
+    options
+  )
+  assert.match(room.headers.get("www-authenticate") ?? "", /Basic/)
+  assert.equal((await handlePrivate(basic("/_/api/fresh.json", "POST"), ENV, options)).status, 405)
 })
 
 const usageStore = (rows: StoredUsageRow[]) => {

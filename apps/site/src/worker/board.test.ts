@@ -543,3 +543,79 @@ test("the edge keeps the ten alone, whatever the time asked; a removal drops tha
     delete g.caches
   }
 })
+
+// The rail's reads (#508): this stage only, visible only, no name, and a count that is a
+// `COUNT(*)`, on the memory store and on the real SQL against the migrations.
+
+const WEEK_AGO = "2026-12-15 12:00:00"
+const seedRows: { stage: Stage; name: string; ms: number; at: string; hidden: boolean }[] = [
+  // Slower than fifty faster times of the same board and stage: once off the panel's list.
+  ...Array.from({ length: 55 }, (_, i) => ({
+    stage: "production" as Stage,
+    name: `Fast${i}`,
+    ms: 9_000 + i,
+    at: "2026-12-01 10:00:00",
+    hidden: false,
+  })),
+  { stage: "production", name: "Slow", ms: 59_000, at: "2026-12-21 09:00:00", hidden: false },
+  { stage: "production", name: "New", ms: 20_000, at: "2026-12-20 09:00:00", hidden: false },
+  { stage: "production", name: "Gone", ms: 21_000, at: "2026-12-20 10:00:00", hidden: true },
+  { stage: "production", name: "Edge", ms: 22_000, at: WEEK_AGO, hidden: false },
+  { stage: "preview", name: "Elsewhere", ms: 23_000, at: "2026-12-21 10:00:00", hidden: false },
+]
+
+async function sqliteBoard() {
+  const { sqliteD1 } = await import("./sqlite-d1.ts")
+  const { d1Board } = await import("./board.ts")
+  const db = sqliteD1()
+  const insert = db.raw.prepare(
+    "INSERT INTO board (stage, screen, w, h, name, ms, run_id, created_at, hidden_at) VALUES (?, 'narrow', 390, 844, ?, ?, ?, ?, ?)"
+  )
+  seedRows.forEach((r, i) =>
+    insert.run(r.stage, r.name, r.ms, `run${i}`, r.at, r.hidden ? r.at : null)
+  )
+  return { db, store: d1Board(db) }
+}
+
+const memorySeeded = () =>
+  memoryBoard(seedRows.map((r) => ({ ...r, screen: "narrow" as Screen, w: 390, h: 844 })))
+
+test("countSince counts this stage's visible times since a moment, the slow new one too", async () => {
+  const { db, store } = await sqliteBoard()
+  for (const board of [memorySeeded(), store]) {
+    // Slow, New and Edge (on the boundary); not the hidden one, not the preview's.
+    assert.equal(await board.countSince("production", WEEK_AGO), 3)
+    assert.equal(await board.countSince("preview", WEEK_AGO), 1)
+    assert.equal(await board.countSince("local", WEEK_AGO), 0)
+  }
+  const row = db.raw
+    .prepare(
+      "SELECT COUNT(*) AS n FROM board WHERE stage = 'production' AND hidden_at IS NULL AND created_at >= ?"
+    )
+    .get(WEEK_AGO) as { n: number }
+  assert.equal(await store.countSince("production", WEEK_AGO), Number(row.n))
+})
+
+test("recent reads this stage's newest visible times: an id and a time, never a name", async () => {
+  const { store } = await sqliteBoard()
+  for (const board of [memorySeeded(), store]) {
+    const times = await board.recent("production", 3)
+    assert.deepEqual(
+      times.map((t) => t.at),
+      ["2026-12-21 09:00:00", "2026-12-20 09:00:00", WEEK_AGO]
+    )
+    for (const t of times) assert.deepEqual(Object.keys(t).sort(), ["at", "id"])
+    assert.equal((await board.recent("preview", 10)).length, 1)
+    // Every visible time of the stage when the cap allows: the 55 old ones too.
+    assert.equal((await board.recent("production", 200)).length, 58)
+  }
+})
+
+test("the rail's board queries never name a column that could join a visit", async () => {
+  const { SQL } = await import("./board.ts")
+  for (const sql of [SQL.countSince, SQL.recent]) {
+    assert.doesNotMatch(sql, /\bname\b|run_id/)
+    assert.match(sql, /stage = \?/)
+    assert.match(sql, /hidden_at IS NULL/)
+  }
+})
