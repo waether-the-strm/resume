@@ -1,0 +1,12 @@
+# Security updates only (#547, step 4). With the limit at 0 Dependabot opens no pull request for a
+# new version; it still opens one when an advisory names a dependency, once "Dependabot alerts" and
+# "Dependabot security updates" are on in the repository's settings. Those pull requests go to the
+# default branch, `rebuild`; no `target-branch` here, or this file would stop applying to them.
+# pnpm is the "npm" ecosystem; one lockfile at the root covers the workspace.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
