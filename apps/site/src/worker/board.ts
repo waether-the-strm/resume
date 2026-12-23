@@ -35,6 +35,9 @@ export const HIDE_PREFIX = "/_/api/board/"
 
 /** The board shows this many. */
 export const BOARD_SIZE = 10
+/** The most of a stage's newest times the rail's badge reads (#508): more new times than this
+ *  since a browser's last visit show as this many. */
+export const RAIL_BOARD_MAX = 200
 export const NAME_MAX = 16
 /** No time under this is believed: a perfect bot takes about 21 s on the cover. */
 export const MIN_MS = 8_000
@@ -65,6 +68,18 @@ export interface BoardEntry {
   hidden: boolean
 }
 
+/** A saved time as the rail reads it: no name, no run, nothing that joins two visits. */
+export interface BoardTime {
+  id: number
+  /** When it was saved, SQLite's UTC datetime. */
+  at: string
+}
+
+/** A time as SQLite's `datetime('now')` stores it: UTC, without a zone. */
+export function sqliteTime(date: Date): string {
+  return date.toISOString().slice(0, 19).replace("T", " ")
+}
+
 export interface BoardStore {
   /** Notes a new run; sweeps runs older than `RUN_LIFE_MS`. */
   start(id: string, stage: Stage, now: number): Promise<void>
@@ -87,6 +102,12 @@ export interface BoardStore {
    * without a screen, before migration 0006, are a third group), production first:
    * for the panel, so a flood of previews never pushes production's rows off it. */
   all(size: number): Promise<BoardEntry[]>
+  /** How many visible times of a stage were saved at or after `since` (SQLite's UTC datetime,
+   *  as `sqliteTime` writes it): the Overview's tile, as one `COUNT(*)` (#508). */
+  countSince(stage: Stage, since: string): Promise<number>
+  /** The newest visible times of a stage, newest first, at most `size`: each one's id and when
+   *  it was saved, never its name (ADR 0022). What the rail's badge counts from (#508). */
+  recent(stage: Stage, size: number): Promise<BoardTime[]>
   /** Hides one. False when the id is unknown. */
   hide(id: number): Promise<boolean>
   /** Deletes the entry a run of this stage saved and frees the run, so it can save again;
@@ -395,6 +416,10 @@ export const SQL = {
   ) WHERE place <= ?
   ORDER BY CASE stage WHEN 'production' THEN 0 WHEN 'preview' THEN 1 ELSE 2 END,
     CASE screen WHEN 'wide' THEN 0 WHEN 'narrow' THEN 1 ELSE 2 END, ms, id`,
+  countSince: `SELECT COUNT(*) AS n FROM board WHERE stage = ? AND hidden_at IS NULL
+  AND created_at >= ?`,
+  recent: `SELECT id, created_at AS at FROM board WHERE stage = ? AND hidden_at IS NULL
+  ORDER BY created_at DESC, id DESC LIMIT ?`,
   hide: "UPDATE board SET hidden_at = COALESCE(hidden_at, datetime('now')) WHERE id = ?",
   remove: "DELETE FROM board WHERE run_id = ? AND stage = ? RETURNING screen, ms",
   place: `SELECT COUNT(*) AS n FROM board WHERE stage = ? AND screen = ? AND hidden_at IS NULL
@@ -433,6 +458,17 @@ export function d1Board(db: BoardDb): BoardStore {
     async all(size) {
       return (await db.prepare(SQL.all).bind(size).all<BoardEntry>()).results.map(fromRow)
     },
+    async countSince(stage, since) {
+      const row = await db.prepare(SQL.countSince).bind(stage, since).first<{ n: number }>()
+      return Number(row?.n ?? 0)
+    },
+    async recent(stage, size) {
+      const { results } = await db
+        .prepare(SQL.recent)
+        .bind(stage, size)
+        .all<{ id: number; at: string }>()
+      return results.map((row) => ({ id: Number(row.id), at: row.at }))
+    },
     async hide(id) {
       const result = await db.prepare(SQL.hide).bind(id).run()
       return (result.meta?.changes ?? 0) > 0
@@ -455,6 +491,13 @@ export function d1Board(db: BoardDb): BoardStore {
       return Number(row?.n ?? 0) + 1
     },
   }
+}
+
+/** A stored time in milliseconds: SQLite's UTC datetime, or an ISO string (the memory store's
+ *  seeds use both). */
+function storedMs(value: string): number {
+  const text = /[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`
+  return new Date(text).getTime()
 }
 
 /** The same in memory: tests and the local preview server. */
@@ -492,7 +535,7 @@ export function memoryBoard(
     async add({ stage, screen, w, h, name, ms, run }) {
       const id = ++lastId
       runOf.set(id, run)
-      const at = new Date().toISOString().slice(0, 19).replace("T", " ")
+      const at = sqliteTime(new Date())
       rows.push({ id, stage, screen, w, h, name, ms, at, hidden: false })
       return id
     },
@@ -515,6 +558,17 @@ export function memoryBoard(
             .map((r) => ({ ...r }))
         )
       )
+    },
+    async countSince(stage, since) {
+      const from = storedMs(since)
+      return rows.filter((r) => r.stage === stage && !r.hidden && storedMs(r.at) >= from).length
+    },
+    async recent(stage, size) {
+      return rows
+        .filter((r) => r.stage === stage && !r.hidden)
+        .sort((a, b) => storedMs(b.at) - storedMs(a.at) || b.id - a.id)
+        .slice(0, size)
+        .map((r) => ({ id: r.id, at: r.at }))
     },
     async hide(id) {
       const row = rows.find((r) => r.id === id)

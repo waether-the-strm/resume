@@ -9,7 +9,13 @@
 
 import { cleanName, nextVariant, readText, type FeedbackConfig } from "@strm/feedback"
 import { authorize, type AuthOptions, type FeedbackAuthEnv } from "./feedback-auth.ts"
-import { deleteSession, loadReport, type FeedbackDb, type FeedbackReport } from "./feedback-data.ts"
+import {
+  deleteSession,
+  loadReport,
+  type FeedbackDb,
+  type FeedbackReport,
+  type RailNotes,
+} from "./feedback-data.ts"
 import { renderPage, type PanelRoom } from "./feedback-page.ts"
 import { accessConfigured } from "./access.ts"
 import { privatePrefix } from "../lib/stage.ts"
@@ -24,7 +30,7 @@ import {
   type InviteStore,
 } from "./invites.ts"
 import type { Assets } from "./not-found.ts"
-import { d1Board, stageOf, type BoardDb, type BoardStore } from "./board.ts"
+import { RAIL_BOARD_MAX, d1Board, stageOf, type BoardDb, type BoardStore } from "./board.ts"
 import { feedbackConfig } from "../testing/config.ts"
 import {
   d1Usage,
@@ -125,9 +131,11 @@ async function route(
     const report = await loadReport(db, now, config)
     const store = options.invites ?? d1Invites(db as unknown as InviteDb)
     const invites = await loadInviteViews(store, report)
-    const board = await (options.board ?? d1Board(db as unknown as BoardDb))
-      .all(50)
-      .catch(() => null)
+    const boards = options.board ?? d1Board(db as unknown as BoardDb)
+    const stage = stageOf(url)
+    const board = await boards.all(50).catch(() => null)
+    // The rail's badge reads this stage's newest times on its own (#508), as on every other page.
+    const boardTimes = await boards.recent(stage, RAIL_BOARD_MAX).catch(() => null)
     const html = renderPage(report, {
       room,
       persona,
@@ -135,9 +143,11 @@ async function route(
       config,
       invites,
       board,
+      boardTimes,
+      stage,
       url,
       signOut: accessConfigured(env),
-      prefix: privatePrefix(stageOf(url)),
+      prefix: privatePrefix(stage),
       stylesheet: await findStylesheet(request, env),
     })
     return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } })
@@ -284,7 +294,7 @@ function foreignOrigin(request: Request, url: URL): boolean {
 }
 
 /** The time of the newest note per invitation key, from the report that is already built. */
-function feedbackTimes(report: FeedbackReport): Map<string, string> {
+function feedbackTimes(report: Pick<RailNotes, "notes">): Map<string, string> {
   const times = new Map<string, string>()
   for (const note of report.notes) {
     if (!note.inviteKey) continue
@@ -301,7 +311,7 @@ function feedbackTimes(report: FeedbackReport): Map<string, string> {
  */
 export async function loadInviteViews(
   store: InviteStore,
-  report: FeedbackReport
+  report: Pick<RailNotes, "notes">
 ): Promise<InviteView[] | null> {
   try {
     const feedback = feedbackTimes(report)

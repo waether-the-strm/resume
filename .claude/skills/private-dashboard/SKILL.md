@@ -27,6 +27,7 @@ changing anything here: it holds the options that were rejected.
 | What only built pages need                   | `apps/site/src/styles/private-page.css`                                   |
 | Routing behind the gate                      | `apps/site/src/worker/private.ts` (`handlePrivate`, `renderRoom`)         |
 | What the badges count                        | `apps/site/src/worker/private-fresh.ts` (`freshOf`, `freshAttr`)          |
+| What the rail and the tiles read             | `apps/site/src/worker/private-overview.ts` (`loadOverview`)               |
 | The app layer of strm-ui                     | `packages/strm-ui/src/components/{nav,count,tag,stat,switch}.css`         |
 | The measuring specs                          | `tests/specs/private-shell.spec.ts`, `private-pages.spec.ts`, `private-*` |
 
@@ -88,7 +89,18 @@ belong on the Overview's tiles.
    (`worker/private-fresh.ts`), from what the page already read; each row carries `freshAttr(...)`
    (`data-fresh-at`, `data-fresh-key`); an arrow is a direct `.ui-expand__trigger` child. The
    frame's script (`lib/private-shell.ts`) does the rest; a room never writes its own "seen".
-5. Badges need JavaScript, so without it the rail has none; the Overview's totals stay readable.
+5. **The same data in every room (#508).** A page that does not show a room's rows builds only what
+   its badge needs (`loadOverview`: `loadRailNotes`, the invitations, `BoardStore.recent`), not the
+   whole report: fewer rows returned and parsed, though D1 still scans the events table to find
+   them. The board's badge, and the marks in its room, are the request's stage only
+   (`stageOf(url)`); the notes and the invitations have no stage yet (#441). A built page (the Lab,
+   the Design system) has no data of its own: its frame asks `/_/api/fresh.json` once per page view
+   (`FRESH_PATH`), behind the gate. The endpoint carries the times only, never the rows' keys (an
+   invitation's key is the secret in a tester's link); only a gated Worker page's `#pf-fresh`
+   carries keys, for the room it is. A refusal there carries no password challenge (a preview's
+   built pages are outside the gate), and a failure draws no badge. A built page never marks a room
+   seen.
+6. Badges need JavaScript, so without it the rail has none; the Overview's totals stay readable.
 
 ## Adding a room
 
@@ -105,7 +117,8 @@ belong on the Overview's tiles.
 4. **Its numbers.** A read is for the request's stage (`stageOf(url)`), never for every stage. A
    read that fails renders "could not read", an empty one says so plainly; neither fails the page. A
    number for a tile is its own count query, not the length of a list read for another purpose
-   (#508). No name, no visit id, nothing that joins two visits (ADR 0022).
+   (#508; the board's tile is `BoardStore.countSince`, a `COUNT(*)`). No name, no visit id, nothing
+   that joins two visits (ADR 0022).
 5. **Its specs.** Draw it from its renderer with a fixture and serve it with `page.route`, as the
    existing specs do: light and dark, 1280 and 390, axe, no overflow, the contract's numbers against
    the Overview. Real rows never enter the repository: fixtures only.

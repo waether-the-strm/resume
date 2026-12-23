@@ -4,8 +4,15 @@
 
 import { roomIcon } from "../lib/private-icons.ts"
 import { ROOMS, roomHref, type Room } from "../lib/private-rooms.ts"
-import { d1Board, type BoardDb, type BoardStore } from "./board.ts"
-import { loadReport, type FeedbackDb, type FeedbackReport } from "./feedback-data.ts"
+import {
+  RAIL_BOARD_MAX,
+  d1Board,
+  sqliteTime,
+  type BoardDb,
+  type BoardStore,
+  type BoardTime,
+} from "./board.ts"
+import { loadRailNotes, type FeedbackDb, type RailNotes } from "./feedback-data.ts"
 import { loadInviteViews } from "./feedback.ts"
 import { d1Invites, type InviteDb, type InviteStore } from "./invites.ts"
 import { esc } from "./feedback-page/shared.ts"
@@ -34,7 +41,8 @@ export interface OverviewSources {
   db?: FeedbackDb | undefined
   invites?: InviteStore | undefined
   board?: BoardStore | undefined
-  report?: (() => Promise<FeedbackReport>) | undefined
+  /** The notes as the rail reads them; tests pass a whole report, which is one. */
+  report?: (() => Promise<RailNotes>) | undefined
   now?: Date
   /** Read the tiles' own numbers too (the Overview page only); the rail does not need them. */
   tiles?: boolean
@@ -48,13 +56,14 @@ export function storedTime(value: string): Date {
   return new Date(text)
 }
 
-/** The tiles' totals from what a page has already read. A source that is `null` is a number that
- *  could not be read. The panel's pages use this with their own reads; the Overview reads first. */
+/** The tiles' totals. Each source is the rail's own read of it (#508), and `null` is a number
+ *  that could not be read: the notes' times, the invitations with their status, and the board's
+ *  count, a `COUNT(*)` of this stage's visible times of the week (`BoardStore.countSince`). */
 export function countsOf(
   read: {
-    noteTimes: string[] | null
-    invites: { status: string }[] | null
-    board: { hidden: boolean; at: string }[] | null
+    noteTimes: readonly string[] | null
+    invites: readonly { status: string }[] | null
+    boardWeek: number | null
   },
   now: Date = new Date()
 ): Counts {
@@ -67,54 +76,67 @@ export function countsOf(
     invitesOpen: read.invites
       ? read.invites.filter((v) => v.status === "created" || v.status === "opened").length
       : null,
-    boardWeek: read.board
-      ? read.board.filter((e) => !e.hidden && storedTime(e.at).getTime() >= since).length
-      : null,
+    boardWeek: read.boardWeek,
   }
 }
 
-/** Reads what the rail and the tiles count. Each number fails on its own. */
+/**
+ * Reads what the rail and the tiles count (#508), for the request's stage: the notes and the
+ * sessions without a note (only the rows the rail needs, `loadRailNotes`), the invitations, and
+ * the board's newest times of this stage. The board's tile is a count query of its own, read
+ * only when the tiles are asked for. Each number fails on its own. The notes and the invitations
+ * have no stage yet (#441): every stage reads the same ones.
+ */
 export async function loadOverview(sources: OverviewSources): Promise<OverviewData> {
   const now = sources.now ?? new Date()
-  let noteTimes: string[] | null = null
-  let report: FeedbackReport | null = null
+  const stage = sources.stage ?? "production"
+  let notes: RailNotes | null = null
   let invites: Awaited<ReturnType<typeof loadInviteViews>> = null
-  let board: { hidden: boolean; at: string; id: number }[] | null = null
+  let boardTimes: BoardTime[] | null = null
+  let boardWeek: number | null = null
   try {
-    const read = sources.report ?? (sources.db ? () => loadReport(sources.db!, now) : null)
-    if (read) {
-      report = await read()
-      noteTimes = report.notes.map((note) => note.receivedAt)
-    }
+    const read = sources.report ?? (sources.db ? () => loadRailNotes(sources.db!) : null)
+    if (read) notes = await read()
   } catch {
-    report = null
+    notes = null
   }
   try {
     const store =
       sources.invites ?? (sources.db ? d1Invites(sources.db as unknown as InviteDb) : null)
-    if (store && report) invites = await loadInviteViews(store, report)
+    if (store && notes) invites = await loadInviteViews(store, notes)
   } catch {
     invites = null
   }
-  try {
-    const store = sources.board ?? (sources.db ? d1Board(sources.db as unknown as BoardDb) : null)
-    if (store) board = await store.all(50)
-  } catch {
-    board = null
+  const board = sources.board ?? (sources.db ? d1Board(sources.db as unknown as BoardDb) : null)
+  if (board) {
+    try {
+      boardTimes = await board.recent(stage, RAIL_BOARD_MAX)
+    } catch {
+      boardTimes = null
+    }
+    if (sources.tiles) {
+      try {
+        boardWeek = await board.countSince(stage, sqliteTime(new Date(now.getTime() - WEEK_MS)))
+      } catch {
+        boardWeek = null
+      }
+    }
   }
   let visitsWeek: number | null | undefined
   if (sources.tiles) {
     visitsWeek = null
     try {
-      if (sources.usage)
-        visitsWeek = await sources.usage.visits({ stage: sources.stage ?? "production", days: 7 })
+      if (sources.usage) visitsWeek = await sources.usage.visits({ stage, days: 7 })
     } catch {
       visitsWeek = null
     }
   }
   return {
-    counts: countsOf({ noteTimes, invites, board }, now),
-    fresh: freshOf({ report, invites, board }, now),
+    counts: countsOf(
+      { noteTimes: notes ? notes.notes.map((note) => note.receivedAt) : null, invites, boardWeek },
+      now
+    ),
+    fresh: freshOf({ report: notes, invites, board: boardTimes }, now),
     visitsWeek,
   }
 }

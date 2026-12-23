@@ -11,6 +11,9 @@
 // `compact` is for a full-screen experiment: the bar on every width, no rail, no head; the bar
 // says where you are and links back to the room.
 //
+// The rail's badges: a built page has no data of its own, so the frame's script asks the Worker
+// for it once (`renderFreshSource`, #508); a compact page has no rail and does not ask.
+//
 // Sign out: production's gate is Cloudflare Access (ADR 0025; `/_/` answers with an Access login),
 // so a production build draws it. Elsewhere the gate is the password, and there is nothing to
 // sign out of.
@@ -24,6 +27,7 @@ import {
   headScript,
   renderBar,
   renderCrumbs,
+  renderFreshSource,
   renderRail,
   renderSheet,
   renderSkip,
@@ -102,4 +106,5 @@ const current = (href: string) => isSamePage(href, Astro.url.pathname, prefix)
   <Fragment set:html={renderRail({ room, prefix, signOut })} />
 </div>
 <Fragment set:html={renderSheet()} />
+{!compact && <Fragment set:html={renderFreshSource()} />}
 <script is:inline set:html={frameScript(SITE_THEME_KEY)} />

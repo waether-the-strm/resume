@@ -130,6 +130,51 @@ export async function loadReport(
   return buildReport(results, now, config)
 }
 
+/**
+ * What the rail reads of the notes (#508): each note's time, its key and the invitation it came
+ * by, and each session without a note with its start. A structural part of `FeedbackReport`, so
+ * a page that has the whole report passes it as it is.
+ */
+export interface RailNotes {
+  notes: readonly { submissionId: string; receivedAt: string; inviteKey: string }[]
+  silent: readonly { sessionId: string; startedAt: string }[]
+}
+
+/** Only the rows the rail needs: the starts, the notes, and each session's first row that
+ *  `buildReport` can read (a JSON object: its time is the session's when it has no start). Not
+ *  the scroll, switch and follow-up rows a room's page shows. It returns and parses fewer rows;
+ *  D1 still scans the table to find them. */
+export const RAIL_SELECT = `SELECT id, received_at, event, session_id, payload FROM events
+  WHERE event IN ('session_start', 'feedback_submitted')
+  OR id IN (
+    SELECT MIN(id) FROM events
+    WHERE CASE WHEN json_valid(payload) THEN json_type(payload) = 'object' ELSE 0 END
+    GROUP BY session_id
+  )
+  ORDER BY id`
+
+/**
+ * The rail's read of the notes, for a page that does not show them (the Overview, Usage, a room
+ * not built yet, the built pages' endpoint): the same notes and sessions as the whole report,
+ * read by the same `buildReport`, from fewer rows. Only the times and keys are kept: the rest of
+ * a note's context needs the rows left out.
+ */
+export async function loadRailNotes(
+  db: FeedbackDb,
+  config: FeedbackConfig = feedbackConfig
+): Promise<RailNotes> {
+  const { results } = await db.prepare(RAIL_SELECT).all<Row>()
+  const report = buildReport(results, new Date(), config)
+  return {
+    notes: report.notes.map(({ submissionId, receivedAt, inviteKey }) => ({
+      submissionId,
+      receivedAt,
+      inviteKey,
+    })),
+    silent: report.silent.map(({ sessionId, startedAt }) => ({ sessionId, startedAt })),
+  }
+}
+
 export async function deleteSession(db: FeedbackDb, sessionId: string): Promise<number> {
   const result = await db.prepare(DELETE).bind(sessionId).run()
   return result.meta?.changes ?? 0

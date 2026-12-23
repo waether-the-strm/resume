@@ -46,6 +46,10 @@ export const OLD_SEEN_KEY = "fr-seen"
 /** The prefix a built page's path gets on this stage (`privatePrefix`). */
 export type Prefix = "" | "/_"
 
+/** Where a built page's frame asks for the badges' data (#508): the Worker's, behind the gate,
+ *  on every stage (`{ at, times }`, as `Fresh`). */
+export const FRESH_PATH = "/_/api/fresh.json"
+
 export function esc(value: unknown): string {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -236,6 +240,12 @@ export function renderFreshData(fresh: Fresh | undefined, room: Room | null): st
   return `<script type="application/json" id="pf-fresh">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`
 }
 
+/** On a built page (the lab, /ui), which has no data of its own: where the frame's script asks
+ *  for it. One request a page view, never repeated; nothing is drawn when it fails (#508). */
+export function renderFreshSource(): string {
+  return `<script type="application/json" id="pf-fresh-src">${JSON.stringify({ src: FRESH_PATH })}</script>`
+}
+
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 /** How long a row without an arrow must be on screen before its mark counts as seen. */
 const SEEN_AFTER_MS = 2500
@@ -254,9 +264,7 @@ function freshScript(): string {
   const freshNode = document.getElementById("pf-fresh")
   let fresh = null
   try { fresh = freshNode ? JSON.parse(freshNode.textContent) : null } catch {}
-  // A page with no badges (the lab, /ui) is another page of the panel too: it ends a visit.
-  if (!fresh) { try { sessionStorage.removeItem("${VISIT_KEY}") } catch {} }
-  if (fresh) {
+  const applyFresh = (fresh) => {
     const read = (kind, key) => { try { return JSON.parse(window[kind].getItem(key) || "null") } catch { return null } }
     const write = (kind, key, value) => { try { window[kind].setItem(key, JSON.stringify(value)) } catch {} }
     const time = (value) => { const t = typeof value === "string" ? Date.parse(value) : NaN; return Number.isNaN(t) ? null : t }
@@ -352,6 +360,25 @@ function freshScript(): string {
           summary.append(said)
         }
       }
+    }
+  }
+  if (fresh) applyFresh(fresh)
+  else {
+    // A page with no data of its own (the lab, /ui) is another page of the panel too: it ends a
+    // visit. Its rail asks the Worker for the badges once (#508); a refusal or a failure (a
+    // preview's lab is outside the gate) leaves them hidden.
+    try { sessionStorage.removeItem("${VISIT_KEY}") } catch {}
+    let src = null
+    try { src = JSON.parse(document.getElementById("pf-fresh-src")?.textContent || "null")?.src } catch {}
+    if (typeof src === "string" && document.querySelector("[data-fresh]") && typeof fetch === "function") {
+      fetch(src, { credentials: "same-origin", redirect: "manual", headers: { accept: "application/json" } })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => {
+          if (data && typeof data.at === "string" && data.times && typeof data.times === "object") {
+            applyFresh({ at: data.at, room: null, keep: false, times: data.times })
+          }
+        })
+        .catch(() => {})
     }
   }
 `

@@ -18,11 +18,12 @@ export interface FreshInvite {
 export interface FreshSources {
   /** The notes and the sessions without a note: both are rows of the Notes room. */
   report: {
-    notes: { receivedAt: string; submissionId: string }[]
-    silent: { startedAt: string; sessionId: string }[]
+    notes: readonly { receivedAt: string; submissionId: string }[]
+    silent: readonly { startedAt: string; sessionId: string }[]
   } | null
   invites: FreshInvite[] | null
-  board: { hidden: boolean; at: string; id: number }[] | null
+  /** The visible times of the request's stage, newest first (`BoardStore.recent`, #508). */
+  board: { at: string; id: number }[] | null
 }
 
 /** The key of a row, the same in the badges' data and on the row (`freshAttr`), so a row whose
@@ -77,9 +78,7 @@ export function freshOf(read: FreshSources, now: Date, keep = true): Fresh {
         ? list(read.invites.map((v) => [inviteFreshAt(v), freshKey.invite(v.key)]))
         : null,
       board: read.board
-        ? list(
-            read.board.filter((e) => !e.hidden).map((e) => [freshTime(e.at), freshKey.board(e.id)])
-          )
+        ? list(read.board.map((e) => [freshTime(e.at), freshKey.board(e.id)]))
         : null,
     },
   }

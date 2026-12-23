@@ -6,6 +6,7 @@ import type { FeedbackConfig } from "@strm/feedback"
 import type { FeedbackReport, Note } from "../feedback-data.ts"
 import { freshLine, inviteLine } from "../feedback-status.ts"
 import { STATUS_WORDS } from "../feedback-labels.ts"
+import { esc } from "../../lib/private-shell.ts"
 
 const MILESTONE_NAMES: Record<string, string> = {
   equation: "Equation",
@@ -17,14 +18,8 @@ const MILESTONE_NAMES: Record<string, string> = {
   depth: "Depth",
 }
 
-export function esc(value: unknown): string {
-  return String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-}
+// One escape for the private part: the shell's (#508, it was written twice).
+export { esc }
 
 export function formatDate(iso: string): string {
   const date = new Date(iso)

@@ -11,6 +11,7 @@
 //   /_/docs/ …         a room that is not built yet: the frame and a placeholder (private-rooms.ts)
 //   /_/feedback/        the notes (was /_feedback-review), in the frame
 //   /_/feedback/invites/, /_/game/board/  the invitations and the board, rooms of their own
+//   /_/api/fresh.json   what the rail's badges count, for the built pages' frame (#508)
 //   /_/api/...          the panel's API (feedback.ts, board.ts)
 //   /_/lab/, /_/ui/, /_/work/  the private pages a production build moves here (ADR 0025)
 //   anything else       a file of the build, or the 404 page, only after the gate
@@ -18,10 +19,11 @@
 import { HIDE_PREFIX, handleBoard, stageOf, type BoardEnv } from "./board.ts"
 import { privatePrefix } from "../lib/stage.ts"
 import { APP_CSS_PATH, ROOMS, type Room } from "../lib/private-rooms.ts"
+import { FRESH_PATH } from "../lib/private-shell.ts"
 import { accessConfigured } from "./access.ts"
 import { authorize, type AuthOptions, type FeedbackAuthEnv } from "./feedback-auth.ts"
 import { findStylesheet, handleFeedback, isFeedbackPath, type FeedbackEnv } from "./feedback.ts"
-import type { FeedbackReport } from "./feedback-data.ts"
+import type { RailNotes } from "./feedback-data.ts"
 import type { InviteStore } from "./invites.ts"
 import type { BoardStore } from "./board.ts"
 import { renderFrame } from "./private-frame.ts"
@@ -55,7 +57,8 @@ export const PRIVATE_ROOT = "/_/"
 export interface PrivateOptions extends AuthOptions {
   invites?: InviteStore
   board?: BoardStore
-  report?: () => Promise<FeedbackReport>
+  /** The notes as the rail reads them (`loadRailNotes`); tests pass a whole report. */
+  report?: () => Promise<RailNotes>
   /** The usage rows the Usage room reads (tests pass a memory store), and its clock. */
   usage?: UsageStore
   now?: () => number
@@ -104,7 +107,7 @@ async function route(
   }
 
   const denied = await authorize(request, env, options)
-  if (denied) return denied
+  if (denied) return url.pathname === FRESH_PATH ? unchallenged(denied) : denied
   const passed = { ...options, passed: true }
 
   if (
@@ -122,9 +125,56 @@ async function route(
     }
     return renderRoom(request, env, options, url, room)
   }
+  if (url.pathname === FRESH_PATH) return freshJson(request, env, options, url)
   if (isFeedbackPath(url.pathname)) return handleFeedback(request, env, passed)
   if (url.pathname.startsWith(HIDE_PREFIX)) return handleBoard(request, env, { passed: true })
   return handle(request, env)
+}
+
+/**
+ * The rail's badges for a built page (the Lab, the Design system), which has no server to read
+ * them (#508): the times a Worker page carries in its `#pf-fresh`, read the same way for the
+ * request's stage, without the rows' keys. The frame's script asks once per page view; it draws nothing when this fails.
+ */
+async function freshJson(
+  request: Request,
+  env: PrivateEnv,
+  options: PrivateOptions,
+  url: URL
+): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } })
+  }
+  const data = await loadOverview({
+    stage: stageOf(url),
+    db: env.TELEMETRY_DB,
+    invites: options.invites,
+    board: options.board,
+    report: options.report,
+  })
+  const fresh = data.fresh
+  // Times only. The keys name a note, a session or an invitation (an invitation's key is the
+  // secret in a tester's link); a built page never marks a row, so it never needs them and they
+  // do not travel further than the gated Worker pages that do (#568).
+  const times = Object.fromEntries(
+    Object.entries(fresh?.times ?? {}).map(([id, list]) => [
+      id,
+      list ? list.map(([t]): [string, string] => [t, ""]) : null,
+    ])
+  )
+  return new Response(JSON.stringify({ at: fresh?.at, times }), {
+    headers: { "content-type": "application/json; charset=utf-8" },
+  })
+}
+
+/**
+ * A refusal without the password's challenge. The endpoint is asked by a script on the built
+ * pages, and on a preview those are outside the gate: a challenge there would open the browser's
+ * password prompt over a public page. A browser that has the password sends it unasked.
+ */
+function unchallenged(denied: Response): Response {
+  if (!denied.headers.has("www-authenticate")) return denied
+  return new Response(null, { status: denied.status })
 }
 
 function redirect(to: URL): Response {
@@ -156,7 +206,9 @@ function priv(response: Response): Response {
   return new Response(response.body, { status: response.status, headers })
 }
 
-/** The rooms the Worker draws itself, besides those not built yet. */
+/** The rooms the Worker draws itself, besides those not built yet. A room that turns `live`
+ *  stops being a placeholder here: it needs its own route (a feedback page, a branch in
+ *  `renderRoom`) or it falls through to the 404 (the private-dashboard skill, "Adding a room"). */
 const WORKER_ROOMS = new Set(["overview", "usage"])
 
 /** The room a Worker page answers for: the Overview, Usage, and the rooms not built yet. */

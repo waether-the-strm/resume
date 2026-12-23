@@ -102,13 +102,112 @@ test("a failed read is a dash and 'could not read', never a failed page", async 
   const response = await handlePrivate(basic("/_/"), ENV, {
     report: boom,
     invites: { ...memoryInvites(), list: boom },
-    board: { ...memoryBoard(), all: boom },
+    board: { ...memoryBoard(), countSince: boom, recent: boom },
   })
   assert.equal(response.status, 200)
   const html = await response.text()
   assert.match(html, /data-count-value="notesWeek">–</)
   assert.match(html, /notes in the last 7 days: could not read/)
   assert.match(html, /data-count-value="boardWeek">–</)
+})
+
+test("the built pages' badges: the same times as a Worker page, without keys, behind the gate (#508)", async () => {
+  const now = new Date()
+  const report = buildReport(fixtureRows(), now, fixtureConfig)
+  const board = memoryBoard([
+    { name: "Ada", ms: 12_000, at: now.toISOString(), stage: "preview", hidden: false },
+    { name: "Prod", ms: 11_000, at: now.toISOString(), stage: "production", hidden: false },
+  ])
+  // An invitation a tester has opened: news, keyed by the secret in its link.
+  const invites = memoryInvites([
+    {
+      key: "KEYAB7",
+      name: "Tester",
+      variant: "a",
+      note: "",
+      createdAt: "2026-12-01 10:00:00",
+      firstSeenAt: now.toISOString(),
+      lastSeenAt: now.toISOString(),
+      revokedAt: null,
+    },
+  ])
+  const options = { report: async () => report, invites, board }
+  const page = await (await handlePrivate(basic("/_/docs/"), ENV, options)).text()
+  const inPage = JSON.parse(/id="pf-fresh">(.*?)<\/script>/.exec(page)?.[1] ?? "null")
+  // The gated Worker page keeps the keys: it marks the rows of the room it is.
+  const keys = JSON.stringify(inPage.times)
+  for (const kind of ["invite:", "session:", "note:", "board:"])
+    assert.ok(keys.includes(kind), kind)
+  assert.ok(keys.includes("invite:KEYAB7"))
+
+  const response = await handlePrivate(basic("/_/api/fresh.json"), ENV, options)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get("cache-control"), "private, no-store")
+  assert.match(response.headers.get("content-type") ?? "", /application\/json/)
+  const text = await response.text()
+  const served = JSON.parse(text)
+  // The same times, room by room, with every key left out.
+  const timesOf = (times: Record<string, [string, string][] | null>) =>
+    Object.fromEntries(
+      Object.entries(times).map(([id, list]) => [id, list ? list.map(([t]) => t) : null])
+    )
+  assert.deepEqual(timesOf(served.times), timesOf(inPage.times))
+  for (const list of Object.values(served.times) as [string, string][][]) {
+    for (const [, key] of list) assert.equal(key, "")
+  }
+  assert.doesNotMatch(text, /invite:|session:|note:|board:|KEYAB7/)
+  // The preview's time only, and never a name.
+  assert.equal(served.times.board.length, 1)
+  assert.doesNotMatch(text, /Ada|Prod|Tester/)
+  assert.ok(served.times.notes.length > 0)
+  assert.equal(served.times.invitations.length, 1)
+
+  // Without the password: refused, with no challenge, so a public page's script never opens the
+  // browser's password prompt.
+  for (const request of [
+    new Request("https://pr-1-strm-dev.example.workers.dev/_/api/fresh.json"),
+    new Request("https://pr-1-strm-dev.example.workers.dev/_/api/fresh.json", {
+      headers: { authorization: `Basic ${btoa("jan:wrong")}` },
+    }),
+  ]) {
+    const refused = await handlePrivate(request, ENV, options)
+    assert.equal(refused.status, 401)
+    assert.equal(refused.headers.get("www-authenticate"), null)
+    assert.equal(await refused.text(), "")
+  }
+  // A room still challenges.
+  const room = await handlePrivate(
+    new Request("https://pr-1-strm-dev.example.workers.dev/_/docs/"),
+    ENV,
+    options
+  )
+  assert.match(room.headers.get("www-authenticate") ?? "", /Basic/)
+  assert.equal((await handlePrivate(basic("/_/api/fresh.json", "POST"), ENV, options)).status, 405)
+})
+
+test("the endpoint counts against the limit like any page: a wrong password does, none does not", async () => {
+  const hits = new Map<string, number[]>()
+  const options = { hits, limit: 2, now: () => 1_000_000 }
+  const at = (path: string, authorization?: string) =>
+    new Request(`https://pr-1-strm-dev.example.workers.dev${path}`, {
+      headers: { "cf-connecting-ip": "9.9.9.9", ...(authorization ? { authorization } : {}) },
+    })
+  const counted = () => hits.get("feedback:9.9.9.9")?.length ?? 0
+  const wrong = `Basic ${btoa("jan:wrong")}`
+
+  // No credentials: the browser asking, or a public page's script. Never counted.
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await handlePrivate(at("/_/api/fresh.json"), ENV, options)).status, 401)
+  }
+  assert.equal(counted(), 0)
+  // A wrong password is counted, on the endpoint as on a room.
+  assert.equal((await handlePrivate(at("/_/api/fresh.json", wrong), ENV, options)).status, 401)
+  assert.equal(counted(), 1)
+  assert.equal((await handlePrivate(at("/_/docs/", wrong), ENV, options)).status, 401)
+  assert.equal(counted(), 2)
+  // Over the limit: the endpoint answers 429 too, the password not even compared.
+  const over = await handlePrivate(at("/_/api/fresh.json", `Basic ${btoa("jan:pw")}`), ENV, options)
+  assert.equal(over.status, 429)
 })
 
 const usageStore = (rows: StoredUsageRow[]) => {
