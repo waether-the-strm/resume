@@ -311,8 +311,7 @@ async function readPage(page: Page, state: PageState): Promise<BrowserReading> {
     const paints = performance.getEntriesByType("paint")
     const fcp = paints.find((entry) => entry.name === "first-contentful-paint")
     const navigationEntry = performance.getEntriesByType("navigation")[0] as
-      | PerformanceNavigationTiming
-      | undefined
+      PerformanceNavigationTiming | undefined
     const resources = performance.getEntriesByType("resource").map((entry) => {
       const timing = entry as PerformanceResourceTiming
       return {

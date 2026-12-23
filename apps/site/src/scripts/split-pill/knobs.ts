@@ -19,14 +19,7 @@ export type Motion = "split" | "strain" | "hint"
  * when it is chosen there.
  */
 export type SplitStage =
-  | "Wind-up"
-  | "Pull"
-  | "Strands let go"
-  | "Snap"
-  | "After the snap"
-  | "Pressable"
-  | "Rest"
-  | "Merge"
+  "Wind-up" | "Pull" | "Strands let go" | "Snap" | "After the snap" | "Pressable" | "Rest" | "Merge"
 
 /**
  * The strain's stages, as moments of a press held on the pill. The wind-up is the split's own, and

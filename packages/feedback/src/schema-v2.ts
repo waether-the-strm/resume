@@ -135,10 +135,7 @@ export interface EnvironmentWithdrawn {
 }
 
 export type TelemetryEventV2 =
-  | SessionStartV2
-  | FeedbackSubmittedV2
-  | FollowupAnswered
-  | EnvironmentWithdrawn
+  SessionStartV2 | FeedbackSubmittedV2 | FollowupAnswered | EnvironmentWithdrawn
 
 export const v2EventNames = [
   "session_start",
