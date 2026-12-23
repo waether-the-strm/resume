@@ -10,16 +10,16 @@
     "test": "node --test \"src/**/*.test.ts\""
   },
   "dependencies": {
-    "@astrojs/sitemap": "^3.7.6",
+    "@astrojs/sitemap": "^3.7.8",
     "@strm/feedback": "workspace:*",
     "@strm/narrative": "workspace:*",
     "@strm/ui": "workspace:*",
-    "astro": "^7.4.13"
+    "astro": "^7.5.3"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@types/node": "^24.19.2",
     "typescript": "^6.0.3",
-    "wrangler": "^4.165.0"
+    "wrangler": "^4.177.0"
   }
 }
